@@ -61,8 +61,12 @@ Surface {
         run()
     }
 
+    // The widest the message and its link may be together, so a long one wraps inside what holds the toast.
+    readonly property real room: parent
+        ? parent.width - 2 * Math.max(anchors.leftMargin, 3 * Theme.layout.spacing) - 40 : Infinity
+
     implicitWidth: row.implicitWidth + 40
-    implicitHeight: 44
+    implicitHeight: Math.max(44, row.implicitHeight + 24)
     radius: Theme.toast.radius
     fill: Theme.toast.background
     fillEnd: Theme.toast.backgroundEnd
@@ -90,10 +94,16 @@ Surface {
 
         Label {
             id: label
+            width: Math.min(implicitWidth,
+                            root.room - (root.link ? linkLabel.implicitWidth + row.spacing : 0))
+            // A path has no spaces to break at.
+            wrapMode: Text.Wrap
             color: Theme.toast.text
         }
 
         Label {
+            id: linkLabel
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.link !== null
             text: root.link?.text ?? ""
             color: linkHover.hovered ? Theme.toast.linkHover : Theme.toast.link
