@@ -1,5 +1,6 @@
 #pragma once
 
+#include "http.h"
 #include "releasesource.h"
 
 #include <QCryptographicHash>
@@ -74,6 +75,8 @@ public:
     void setDownloadOnly(bool only) { m_downloadOnly = only; }
     // Reads this many bytes every tick instead of all that has arrived (so a screenshot can catch the progress).
     void setPace(qint64 bytes, int tickMs);
+    // How long the download may stall (tests shorten it).
+    void setTransferTimeout(int ms) { m_transferTimeoutMs = ms; }
 
     void start();
     void cancel();
@@ -92,6 +95,7 @@ private:
     void install(const QString &partial, const QString &name);
     void end(const Result &result);
     void fail(const QString &error);
+    Http::Policy policy() const;
     QString partialPath(const QString &name) const;
 
     QNetworkAccessManager *m_network;
@@ -103,6 +107,7 @@ private:
     bool m_requireChecksum = true;
     bool m_replace = false;
     bool m_downloadOnly = false;
+    int m_transferTimeoutMs = 30000;
     qint64 m_paceBytes = 0;
     QTimer m_paceTimer;
 

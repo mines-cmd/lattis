@@ -12,7 +12,6 @@
 #include <functional>
 
 class QJSEngine;
-class QNetworkAccessManager;
 class QNetworkReply;
 class QQmlEngine;
 
@@ -142,7 +141,6 @@ signals:
 private:
     enum class State { Idle, Checking, Downloading, Ready, Failed };
 
-    QNetworkAccessManager *network();
     void gotRelease(quint64 serial, const QByteArray &json, const QString &networkError, bool fromCache, bool quiet);
     void downloadFinished(quint64 serial, const AppImageDownload::Result &result);
     void fail(const QString &error, bool quiet = false);
@@ -161,7 +159,6 @@ private:
     Setup m_setup;
     bool m_available = false;
     QString m_blocker;
-    QNetworkAccessManager *m_network = nullptr;
     QUrl m_releaseUrl;
     QString m_currentVersion;
     bool m_relaxed = false;

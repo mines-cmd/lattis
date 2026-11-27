@@ -4,7 +4,6 @@
 
 #include <QDateTime>
 #include <QJsonObject>
-#include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -92,7 +91,6 @@ private:
 
     std::shared_ptr<SecretStore> m_store;
     QUrl m_base;
-    QNetworkAccessManager m_network;
     QTimer m_pollTimer;
     QPointer<QNetworkReply> m_pending;
     int m_generation = 0;

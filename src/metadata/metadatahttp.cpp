@@ -1,6 +1,7 @@
 #include "metadatahttp.h"
 #include "atomicwrite.h"
 #include "gameid.h"
+#include "http.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -27,12 +28,6 @@ constexpr int kIgdbDefaultRetryAfter = 5; // seconds, without a Retry-After head
 constexpr int kIgdbMaxRetryAfter = 120;
 constexpr qint64 kApiLimit = qint64(4) * 1024 * 1024;
 constexpr qint64 kImageLimit = qint64(32) * 1024 * 1024;
-
-// Keys travel in headers and a body, so a redirect to another origin must not take them along.
-void keepToOrigin(QNetworkRequest &request)
-{
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
-}
 
 QByteArray largestAsPng(const QByteArray &data)
 {
@@ -79,11 +74,27 @@ void MetadataHttp::setCredentials(const Credentials &credentials)
 
 QNetworkAccessManager *MetadataHttp::network()
 {
-    if (!m_network) {
-        qCDebug(lcMetadata) << "network manager created";
-        m_network = new QNetworkAccessManager(this);
-    }
+    if (!m_network)
+        m_network = Http::manager();
     return m_network;
+}
+
+Http::Policy MetadataHttp::policy(qint64 limit) const
+{
+    Http::Policy policy;
+    // Without data for m_timeoutMs, not in total: a large image on a slow line still arrives.
+    policy.timeout = Http::Timeout::Silence;
+    policy.timeoutMs = m_timeoutMs;
+    policy.maxBytes = limit > 0 ? limit : kApiLimit;
+    return policy;
+}
+
+// Keys travel in headers and a body, so a redirect to another origin must not take them along.
+Http::Policy MetadataHttp::keyedPolicy() const
+{
+    Http::Policy keyed = policy();
+    keyed.redirect = Http::Redirect::SameOrigin;
+    return keyed;
 }
 
 QString MetadataHttp::serviceName(Service service)
@@ -100,29 +111,8 @@ QString MetadataHttp::serviceName(Service service)
     }
 }
 
-void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject> context, Callback done, bool json,
-                        qint64 limit)
+void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject> context, Callback done, bool json)
 {
-    if (limit <= 0)
-        limit = kApiLimit;
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, limit](qint64 received, qint64 total) {
-        if ((received > limit || total > limit) && !reply->property("tooLarge").toBool()) {
-            reply->setProperty("tooLarge", true);
-            qCDebug(lcMetadata).noquote() << "stopped" << reply->url().path() << "after" << received
-                                          << "bytes: the limit is" << limit;
-            reply->abort();
-        }
-    });
-    // Without data for m_timeoutMs, not in total: a large image on a slow line still arrives.
-    auto *timer = new QTimer(reply);
-    timer->setSingleShot(true);
-    connect(timer, &QTimer::timeout, reply, [reply] {
-        reply->setProperty("timedOut", true);
-        reply->abort();
-    });
-    connect(reply, &QNetworkReply::downloadProgress, timer, qOverload<>(&QTimer::start));
-    timer->start(m_timeoutMs);
-
     connect(reply, &QNetworkReply::finished, this, [this, service, reply, context, json, done = std::move(done)] {
         reply->deleteLater();
         MetadataReply out;
@@ -133,9 +123,9 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
             out.retryAfterSeconds = retryAfter;
         const QString name = serviceName(service);
         const QByteArray body = reply->readAll();
-        if (reply->property("timedOut").toBool()) {
+        if (Http::timedOut(reply)) {
             out.error = tr("Couldn't reach %1 (no answer in %2 s)").arg(name).arg(m_timeoutMs / 1000.0);
-        } else if (reply->property("tooLarge").toBool()) {
+        } else if (Http::tooLarge(reply)) {
             out.error = tr("%1 sent more than the launcher accepts").arg(name);
         } else if (out.status == 401 || out.status == 403 || (service == Service::Twitch && out.status == 400)) {
             out.error = tr("%1 didn't accept your keys").arg(name);
@@ -266,9 +256,8 @@ void MetadataHttp::sendIgdb(Pending pending)
     request.setRawHeader("Client-ID", m_credentials.igdbClientId.toUtf8());
     request.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("text/plain"));
-    keepToOrigin(request);
     const QString sentToken = m_token;
-    send(Service::Igdb, network()->post(request, pending.query), this,
+    send(Service::Igdb, Http::post(request, pending.query, keyedPolicy(), this, network()), this,
          [this, pending, sentToken](const MetadataReply &reply) mutable {
              --m_igdbOpen;
              if (reply.status == 401 && !pending.retried) {
@@ -304,9 +293,9 @@ void MetadataHttp::fetchToken()
     form.addQueryItem(QStringLiteral("grant_type"), QStringLiteral("client_credentials"));
     QNetworkRequest request(m_endpoints.twitchToken);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/x-www-form-urlencoded"));
-    keepToOrigin(request);
     // In the body, not the URL, so the secret never shows up in a URL.
-    send(Service::Twitch, network()->post(request, form.toString(QUrl::FullyEncoded).toUtf8()), this,
+    const QByteArray body = form.toString(QUrl::FullyEncoded).toUtf8();
+    send(Service::Twitch, Http::post(request, body, keyedPolicy(), this, network()), this,
          [this](const MetadataReply &reply) {
              m_fetchingToken = false;
              const QJsonObject o = reply.json.object();
@@ -393,8 +382,7 @@ void MetadataHttp::steamGridDb(const QString &path, const QUrlQuery &query, QObj
     url.setQuery(query);
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", "Bearer " + m_credentials.steamGridDbKey.toUtf8());
-    keepToOrigin(request);
-    send(Service::SteamGridDb, network()->get(request), context, std::move(done));
+    send(Service::SteamGridDb, Http::get(request, keyedPolicy(), this, network()), context, std::move(done));
 }
 
 void MetadataHttp::steamStore(const QString &path, const QUrlQuery &query, QObject *context, Callback done)
@@ -409,7 +397,7 @@ void MetadataHttp::steamStore(const QString &path, const QUrlQuery &query, QObje
     QUrl url = m_endpoints.steamStore;
     url.setPath(url.path() + path, QUrl::TolerantMode);
     url.setQuery(query);
-    send(Service::Steam, network()->get(QNetworkRequest(url)), context, std::move(done));
+    send(Service::Steam, Http::get(QNetworkRequest(url), policy(), this, network()), context, std::move(done));
 }
 
 void MetadataHttp::steamStoreSearch(const QString &path, const QUrlQuery &query, QObject *context, Callback done)
@@ -423,7 +411,7 @@ void MetadataHttp::steamStoreSearch(const QString &path, const QUrlQuery &query,
     QUrl url = m_endpoints.steamStoreSearch;
     url.setPath(url.path() + path, QUrl::TolerantMode);
     url.setQuery(query);
-    send(Service::Steam, network()->get(QNetworkRequest(url)), context, std::move(done));
+    send(Service::Steam, Http::get(QNetworkRequest(url), policy(), this, network()), context, std::move(done));
 }
 
 void MetadataHttp::steamWeb(const QString &path, const QUrlQuery &query, QObject *context, Callback done)
@@ -451,7 +439,7 @@ void MetadataHttp::steamWeb(const QString &path, const QUrlQuery &query, QObject
     url.setPath(url.path() + path, QUrl::TolerantMode);
     url.setQuery(query);
     // The query holds the access token or the key: send() logs the path only.
-    send(Service::Steam, network()->get(QNetworkRequest(url)), context, std::move(done));
+    send(Service::Steam, Http::get(QNetworkRequest(url), policy(), this, network()), context, std::move(done));
 }
 
 void MetadataHttp::protonDb(const QString &path, QObject *context, Callback done)
@@ -479,7 +467,7 @@ void MetadataHttp::protonDb(const QString &path, QObject *context, Callback done
     QUrl url = m_endpoints.protonDb;
     url.setPath(url.path() + path, QUrl::TolerantMode);
     QTimer::singleShot(int(now.msecsTo(at)), context, [this, url, context, done = std::move(done)]() mutable {
-        send(Service::ProtonDb, network()->get(QNetworkRequest(url)), context, std::move(done));
+        send(Service::ProtonDb, Http::get(QNetworkRequest(url), policy(), this, network()), context, std::move(done));
     });
 }
 
@@ -576,7 +564,7 @@ void MetadataHttp::download(const QUrl &url, const QString &fileName, QObject *c
         });
         return;
     }
-    send(Service::SteamGridDb, network()->get(QNetworkRequest(url)), context,
+    send(Service::SteamGridDb, Http::get(QNetworkRequest(url), policy(kImageLimit), this, network()), context,
          [this, path, convert, folder, done = std::move(done)](const MetadataReply &reply) {
              if (!reply.ok()) {
                  done({}, reply.error, reply.status);
@@ -598,7 +586,7 @@ void MetadataHttp::download(const QUrl &url, const QString &fileName, QObject *c
              }
              done(path, {}, reply.status);
          },
-         false, kImageLimit);
+         false);
 }
 
 void MetadataHttp::testIgdb(QObject *context, std::function<void(const QString &)> done)

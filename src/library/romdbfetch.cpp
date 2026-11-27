@@ -1,12 +1,10 @@
 #include "romdbfetch.h"
+#include "http.h"
 
 #include <QDir>
-#include <QEventLoop>
 #include <QFile>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QTimer>
 #include <QUrl>
 
 Q_LOGGING_CATEGORY(lcRomDbFetch, "launcher.romdb")
@@ -39,44 +37,25 @@ bool download(const QString &base, const QString &platform, const QString &path,
     const QString file = RomDb::fileOf(platform);
     if (file.isEmpty())
         return false;
+    Http::Policy policy;
+    policy.timeout = Http::Timeout::Total;
+    policy.timeoutMs = timeoutMs;
+    policy.maxBytes = kMaxBytes;
+    // The scan's thread sets the flag; nothing can signal the blocked thread from outside.
+    policy.cancelled = cancelled;
     // The canned-answers mode of the metadata lookup never reaches the network.
-    if (qEnvironmentVariableIsSet("LATTIS_METADATA_FIXTURES") && !qEnvironmentVariableIsSet("LATTIS_ROMDB_URL"))
-        return false;
+    policy.fixture = [](const QUrl &) {
+        return qEnvironmentVariableIsSet("LATTIS_METADATA_FIXTURES") && !qEnvironmentVariableIsSet("LATTIS_ROMDB_URL");
+    };
 
-    QNetworkAccessManager network;
-    QNetworkRequest request{QUrl(base + file + QStringLiteral(".tsv"))};
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    QNetworkReply *reply = network.get(request);
-    bool tooLarge = false;
-    QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [&](qint64 received, qint64 total) {
-        if (!tooLarge && (received > kMaxBytes || total > kMaxBytes)) {
-            tooLarge = true;
-            qCDebug(lcRomDbFetch).noquote() << "stopped" << request.url().toString() << "after" << received
-                                            << "bytes: the limit is" << kMaxBytes;
-            reply->abort();
-        }
+    const QNetworkRequest request{QUrl(base + file + QStringLiteral(".tsv"))};
+    QByteArray body;
+    Http::fetch(request, policy, [&](QNetworkReply *reply) {
+        if (reply->error() == QNetworkReply::NoError && !Http::tooLarge(reply))
+            body = reply->readAll();
+        else if (!Http::tooLarge(reply))
+            qCDebug(lcRomDbFetch).noquote() << "could not download" << request.url().toString() << reply->errorString();
     });
-    QEventLoop loop;
-    QTimer timer;
-    timer.setSingleShot(true);
-    QObject::connect(&timer, &QTimer::timeout, reply, &QNetworkReply::abort);
-    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-    timer.start(timeoutMs);
-    // The scan's thread sets the flag; nothing here can signal this loop from outside.
-    QTimer poll;
-    if (cancelled) {
-        QObject::connect(&poll, &QTimer::timeout, reply, [&] {
-            if (cancelled())
-                reply->abort();
-        });
-        poll.start(50);
-    }
-    loop.exec();
-
-    const QByteArray body = reply->error() == QNetworkReply::NoError && !tooLarge ? reply->readAll() : QByteArray();
-    if (reply->error() != QNetworkReply::NoError && !tooLarge)
-        qCDebug(lcRomDbFetch).noquote() << "could not download" << request.url().toString() << reply->errorString();
-    reply->deleteLater();
     // A page that isn't a database (an error page with a 200) parses to nothing.
     if (RomDb::parse(body).isEmpty())
         return false;

@@ -1,5 +1,6 @@
 #include "ffmpegtool.h"
 
+#include "http.h"
 #include "releasesource.h"
 
 #include <QCoreApplication>
@@ -8,9 +9,7 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QTimer>
@@ -204,13 +203,6 @@ QString FfmpegTool::state() const
     return QStringLiteral("idle");
 }
 
-QNetworkAccessManager *FfmpegTool::network()
-{
-    if (!m_network)
-        m_network = new QNetworkAccessManager(this);
-    return m_network;
-}
-
 QString FfmpegTool::ownFolder() const
 {
     return QDir(m_setup.toolsDir).filePath(QStringLiteral("ffmpeg"));
@@ -250,12 +242,12 @@ void FfmpegTool::install()
     const auto source = ReleaseSources::parse(ReleaseProject);
     QNetworkRequest request(m_releaseUrl.isEmpty() ? source->apiUrl() : m_releaseUrl);
     request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QCoreApplication::applicationName() + u'/' + QCoreApplication::applicationVersion());
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(15000);
+    Http::Policy policy;
+    policy.timeoutMs = m_transferTimeoutMs;
+    policy.appUserAgent = true;
+    policy.abortOnQuit = true;
     setState(State::Checking);
-    QNetworkReply *reply = network()->get(request);
+    QNetworkReply *reply = Http::get(request, policy, this);
     m_reply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial] {
         reply->deleteLater();
@@ -290,7 +282,7 @@ void FfmpegTool::gotRelease(quint64 serial, const QByteArray &json, const QStrin
     m_size = asset->size;
     QDir().mkpath(m_setup.toolsDir);
     m_archive = QDir(m_setup.toolsDir).filePath(QStringLiteral(".%1.partial").arg(asset->name));
-    auto *transfer = new AppImageDownload(network(), *asset, {}, m_setup.toolsDir, this);
+    auto *transfer = new AppImageDownload(Http::manager(), *asset, {}, m_setup.toolsDir, this);
     m_download = transfer;
     transfer->setDownloadOnly(true);
     transfer->setRelaxed(m_relaxed);

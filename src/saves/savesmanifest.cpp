@@ -1,16 +1,14 @@
 #include "savesmanifest.h"
 #include "atomicwrite.h"
 #include "apppaths.h"
+#include "http.h"
 
 #include <QDir>
-#include <QEventLoop>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QTimer>
 #include <QUrl>
 
 Q_LOGGING_CATEGORY(lcSavesManifest, "launcher.saves")
@@ -44,34 +42,26 @@ struct Reply
 
 Reply get(const QString &url, const QString &etag, int timeoutMs)
 {
-    QNetworkAccessManager network;
     QNetworkRequest request{QUrl(url)};
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     if (!etag.isEmpty())
         request.setRawHeader("If-None-Match", etag.toUtf8());
-    QNetworkReply *reply = network.get(request);
-    QEventLoop loop;
-    QTimer timer;
-    timer.setSingleShot(true);
-    QObject::connect(&timer, &QTimer::timeout, reply, &QNetworkReply::abort);
-    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-    timer.start(timeoutMs);
-    loop.exec();
+    Http::Policy policy;
+    policy.timeout = Http::Timeout::Total;
+    policy.timeoutMs = timeoutMs;
 
     Reply out;
-    out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (out.status == 304) {
-        reply->deleteLater();
-        return out;
-    }
-    if (reply->error() != QNetworkReply::NoError) {
-        out.error = reply->errorString();
-        qCDebug(lcSavesManifest).noquote() << "could not download" << url << out.error;
-    } else {
-        out.body = reply->readAll();
-        out.etag = QString::fromUtf8(reply->rawHeader("ETag"));
-    }
-    reply->deleteLater();
+    Http::fetch(request, policy, [&](QNetworkReply *reply) {
+        out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (out.status == 304)
+            return;
+        if (reply->error() != QNetworkReply::NoError) {
+            out.error = reply->errorString();
+            qCDebug(lcSavesManifest).noquote() << "could not download" << url << out.error;
+        } else {
+            out.body = reply->readAll();
+            out.etag = QString::fromUtf8(reply->rawHeader("ETag"));
+        }
+    });
     return out;
 }
 }

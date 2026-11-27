@@ -13,7 +13,6 @@
 #include <functional>
 
 class QJSEngine;
-class QNetworkAccessManager;
 class QNetworkReply;
 class QQmlEngine;
 
@@ -89,6 +88,8 @@ public:
     void setReleaseUrl(const QUrl &url) { m_releaseUrl = url; }
     void setAssetName(const QString &name) { m_assetName = name; }
     void setRelaxed(bool relaxed) { m_relaxed = relaxed; }
+    // How long the release request may stall (tests shorten it).
+    void setTransferTimeout(int ms) { m_transferTimeoutMs = ms; }
 
 signals:
     void changed();
@@ -96,7 +97,6 @@ signals:
 private:
     enum class State { Idle, Checking, Downloading, Installing, Failed };
 
-    QNetworkAccessManager *network();
     void gotRelease(quint64 serial, const QByteArray &json, const QString &networkError);
     void downloadFinished(quint64 serial, const AppImageDownload::Result &result);
     void extracted(quint64 serial);
@@ -110,10 +110,10 @@ private:
 
     static Setup s_setup;
     Setup m_setup;
-    QNetworkAccessManager *m_network = nullptr;
     QUrl m_releaseUrl;
     QString m_assetName;
     bool m_relaxed = false;
+    int m_transferTimeoutMs = 15000;
 
     State m_state = State::Idle;
     double m_progress = -1;

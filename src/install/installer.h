@@ -17,7 +17,6 @@
 #include <optional>
 
 class QJSEngine;
-class QNetworkAccessManager;
 class QNetworkReply;
 class QQmlEngine;
 
@@ -190,7 +189,6 @@ private:
     };
 
     bool updatingGame(const QString &gameId) const;
-    QNetworkAccessManager *network();
     bool busy(const QString &id) const;
     Job &startJob(const ReleaseTarget &target, Kind kind);
     static ReleaseTarget targetOf(const EmulatorDef &emulator);
@@ -232,7 +230,6 @@ private:
     int m_fixtureDelayMs = 400;
     int m_fixtureTickMs = 60;
     int m_transferTimeoutMs = 15000;
-    QNetworkAccessManager *m_network = nullptr;
     QString m_flatpakProgram;
     QHash<QString, Job> m_jobs;
     QHash<QString, Update> m_updates;

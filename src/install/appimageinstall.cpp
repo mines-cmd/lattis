@@ -1,11 +1,10 @@
 #include "appimageinstall.h"
+#include "http.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QtConcurrent>
 
 #include <archive.h>
@@ -174,6 +173,18 @@ QString AppImageDownload::partialPath(const QString &name) const
     return QDir(m_folder).filePath(QStringLiteral(".%1.partial").arg(name));
 }
 
+Http::Policy AppImageDownload::policy() const
+{
+    Http::Policy policy;
+    policy.timeoutMs = m_transferTimeoutMs;
+    policy.schemes = {QStringLiteral("https")};
+    if (m_relaxed)
+        policy.schemes << QStringLiteral("http") << QStringLiteral("file");
+    // Every owner cancels its download on quit; this holds for one that doesn't.
+    policy.abortOnQuit = true;
+    return policy;
+}
+
 void AppImageDownload::start()
 {
     if (!ReleaseSources::safeFileName(m_asset.name)) {
@@ -184,8 +195,7 @@ void AppImageDownload::start()
         QTimer::singleShot(0, this, [this] { fail(AppImageInstall::noChecksumText()); });
         return;
     }
-    const QString scheme = m_asset.url.scheme();
-    if (scheme != QLatin1String("https") && !(m_relaxed && (scheme == QLatin1String("http") || scheme == QLatin1String("file")))) {
+    if (!Http::allows(policy(), m_asset.url)) {
         QTimer::singleShot(0, this, [this] { fail(tr("The download is not over HTTPS, so it was refused")); });
         return;
     }
@@ -199,10 +209,7 @@ void AppImageDownload::start()
         return;
     }
 
-    QNetworkRequest request(m_asset.url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(30000);
-    m_reply = m_network->get(request);
+    m_reply = Http::get(QNetworkRequest(m_asset.url), policy(), nullptr, m_network);
     if (m_paceBytes > 0)
         m_paceTimer.start();
     else

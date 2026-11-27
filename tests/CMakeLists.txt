@@ -33,8 +33,9 @@ function(lattis_test name)
     endif()
 endfunction()
 
-# Source groups, each with what it needs: TOML parsing, Steam, the library's files, the whole library,
-# the backups.
+# Source groups, each with what it needs: network requests, TOML parsing, Steam, the library's files, the whole
+# library, the backups.
+set(HTTP_SOURCES ../src/core/http.h ../src/core/http.cpp)
 set(CORE_SOURCES
     ../src/core/suggestion.h ../src/core/suggestion.cpp
     ../src/core/tomlsection.h ../src/core/tomlsection.cpp
@@ -78,6 +79,7 @@ set(LIBRARY_FILE_SOURCES
     ${STEAM_SOURCES}
 )
 set(LIBRARY_SOURCES
+    ${HTTP_SOURCES}
     ../src/library/library.h ../src/library/library.cpp
     ../src/library/managericon.h ../src/library/managericon.cpp
     ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp
@@ -111,6 +113,7 @@ set(LIBRARY_SOURCES
     ${LIBRARY_FILE_SOURCES}
 )
 set(BACKUP_SOURCES
+    ${HTTP_SOURCES}
     ../src/saves/savesindex.h ../src/saves/savesindex.cpp
     ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
     ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
@@ -182,12 +185,12 @@ lattis_test(qrcode_test
     SOURCES ../src/core/qrcode.h ../src/core/qrcode.cpp
     LIBS Qt6::Core)
 lattis_test(steamauth_test
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/steam/steamauth.h ../src/steam/steamauth.cpp
             ../src/core/secretstore.h ../src/core/secretstore.cpp
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent)
 lattis_test(steamlibrarysync_test OFFSCREEN
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/steam/steamlibrarysync.h ../src/steam/steamlibrarysync.cpp
             ../src/steam/steamwebapi.h ../src/steam/steamwebapi.cpp
             ../src/steam/steamauth.h ../src/steam/steamauth.cpp
@@ -203,7 +206,7 @@ lattis_test(steamlibrarysync_test OFFSCREEN
             ${CORE_SOURCES}
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent Qt6::Gui tomlplusplus::tomlplusplus)
 lattis_test(steamlibrary_test OFFSCREEN
-    SOURCES fakehttpserver.h testfiles.h
+    SOURCES fakehttpserver.h testfiles.h ${HTTP_SOURCES}
             ../src/steam/steamlibrary.h ../src/steam/steamlibrary.cpp
             ../src/steam/steamlibrarysync.h ../src/steam/steamlibrarysync.cpp
             ../src/steam/steamfriends.h ../src/steam/steamfriends.cpp
@@ -223,7 +226,7 @@ lattis_test(steamlibrary_test OFFSCREEN
             ${CORE_SOURCES}
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent Qt6::Gui Qt6::Qml tomlplusplus::tomlplusplus)
 lattis_test(steamfriends_test OFFSCREEN
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/steam/steamfriends.h ../src/steam/steamfriends.cpp
             ../src/steam/steamwebapi.h ../src/steam/steamwebapi.cpp
             ../src/steam/steampresets.h ../src/steam/steampresets.cpp
@@ -315,7 +318,8 @@ lattis_test(romdb_test
     SOURCES ${LIBRARY_FILE_SOURCES}
     LIBS tomlplusplus::tomlplusplus)
 lattis_test(romdbfetch_test
-    SOURCES fakehttpserver.h ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp ${LIBRARY_FILE_SOURCES}
+    SOURCES fakehttpserver.h ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp ${HTTP_SOURCES}
+            ${LIBRARY_FILE_SOURCES}
     LIBS Qt6::Network tomlplusplus::tomlplusplus
     DEFINES "TLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/tls\"")
 find_program(PYTHON3 python3)
@@ -477,7 +481,7 @@ lattis_test(namematch_test
     SOURCES ../src/metadata/namematch.h ../src/metadata/namematch.cpp
             ../src/core/searchtext.h ../src/core/searchtext.cpp)
 lattis_test(metadata_test
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
             ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
             ../src/metadata/igdb.h ../src/metadata/igdb.cpp
@@ -502,7 +506,7 @@ lattis_test(metadata_test
     DEFINES "METADATA_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/metadata\"")
 
 lattis_test(protondb_test
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
             ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
             ../src/metadata/protondb.h ../src/metadata/protondb.cpp
@@ -524,7 +528,7 @@ lattis_test(protondb_test
 
 # Installing emulators
 lattis_test(install_test
-    SOURCES fakehttpserver.h
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
             ../src/install/desktopentry.h ../src/install/desktopentry.cpp
             ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
@@ -543,7 +547,7 @@ lattis_test(install_test
 find_package(yaml-cpp REQUIRED)
 set(SAVES_FIXTURE "SAVES_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/saves\"")
 lattis_test(savesmanifest_test
-    SOURCES ../src/saves/savesindex.h ../src/saves/savesindex.cpp
+    SOURCES ${HTTP_SOURCES} ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
             ../src/core/apppaths.h ../src/core/apppaths.cpp ../src/core/parsed.h
     LIBS Qt6::Network yaml-cpp::yaml-cpp
@@ -575,7 +579,7 @@ lattis_test(savesfinder_test
     LIBS yaml-cpp::yaml-cpp
     DEFINES ${SAVES_FIXTURE})
 lattis_test(savesbackup_test
-    SOURCES ../src/saves/savesindex.h ../src/saves/savesindex.cpp
+    SOURCES ${HTTP_SOURCES} ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
@@ -623,6 +627,33 @@ lattis_test(restore_test
             ${BACKUP_SOURCES}
     LIBS Qt6::Qml Qt6::Concurrent Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp
     DEFINES ${STEAM_DATA})
+
+# Every user of Http against each network rule.
+lattis_test(http_test
+    SOURCES fakehttpserver.h testfiles.h ${HTTP_SOURCES}
+            ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
+            ../src/metadata/credentials.h ../src/metadata/credentials.cpp
+            ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
+            ../src/core/secretstore.h ../src/core/secretstore.cpp
+            ../src/steam/steamauth.h ../src/steam/steamauth.cpp
+            ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp
+            ../src/saves/savesindex.h ../src/saves/savesindex.cpp
+            ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
+            ../src/core/apppaths.h ../src/core/apppaths.cpp
+            ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
+            ../src/install/desktopentry.h ../src/install/desktopentry.cpp
+            ../src/install/installrecord.h ../src/install/installrecord.cpp
+            ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
+            ../src/install/installer.h ../src/install/installer.cpp
+            ../src/install/ffmpegtool.h ../src/install/ffmpegtool.cpp
+            ../src/install/versions.h ../src/install/versions.cpp
+            ../src/install/appupdate.h ../src/install/appupdate.cpp
+            ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
+            ${LIBRARY_FILE_SOURCES}
+    LIBS Qt6::Network Qt6::DBus Qt6::Concurrent Qt6::Qml Qt6::Gui LibArchive::LibArchive tomlplusplus::tomlplusplus
+         yaml-cpp::yaml-cpp
+    DEFINES "TLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/tls\""
+            "SAVES_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/saves\"")
 
 # QML and JavaScript tests (tests/qml/tst_*.qml), run from the source folder.
 find_package(Qt6 REQUIRED COMPONENTS QuickTest)

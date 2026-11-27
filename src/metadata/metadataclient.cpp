@@ -512,12 +512,14 @@ int MetadataClient::download(const QString &url, const QString &kind, const QStr
     QObject *context = start(&request);
     const QUrl source(url);
     static const QStringList folders = {QStringLiteral("editor"), QStringLiteral("bulk"), QStringLiteral("steam")};
-    const bool local = source.scheme() == QLatin1String("http") && source.host() == QLatin1String("127.0.0.1");
+    Http::Policy art;
+    art.schemes = {QStringLiteral("https")};
+    art.localHttp = true;
     if (!folders.contains(folder)) {
         QTimer::singleShot(0, context, [this, request] { finish(request, failure(tr("Unknown downloads folder"))); });
         return request;
     }
-    if (source.scheme() != QLatin1String("https") && !local) {
+    if (!Http::allows(art, source)) {
         QTimer::singleShot(0, context, [this, request] {
             finish(request, failure(tr("The launcher only downloads art over https")));
         });

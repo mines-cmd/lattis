@@ -3,6 +3,7 @@
 #include "atomicwrite.h"
 #include "appupdate.h"
 #include "desktopentry.h"
+#include "http.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -14,9 +15,7 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QtConcurrent>
 
 Q_LOGGING_CATEGORY(lcInstall, "launcher.install")
@@ -128,13 +127,6 @@ void Installer::startDailyCheck(std::function<bool()> autoCheck, int delayMs)
 {
     m_autoCheck = std::move(autoCheck);
     m_daily.start(delayMs);
-}
-
-QNetworkAccessManager *Installer::network()
-{
-    if (!m_network)
-        m_network = new QNetworkAccessManager(this);
-    return m_network;
 }
 
 QString Installer::stateName(State state)
@@ -623,11 +615,11 @@ void Installer::begin(const ReleaseTarget &emulator)
 
     QNetworkRequest request(source->apiUrl());
     request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QCoreApplication::applicationName() + u'/' + QCoreApplication::applicationVersion());
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(m_transferTimeoutMs);
-    QNetworkReply *reply = network()->get(request);
+    Http::Policy policy;
+    policy.timeoutMs = m_transferTimeoutMs;
+    policy.appUserAgent = true;
+    policy.abortOnQuit = true;
+    QNetworkReply *reply = Http::get(request, policy, this);
     job.reply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, emulator, serial] {
         reply->deleteLater();
@@ -832,7 +824,7 @@ void Installer::download(const ReleaseTarget &emulator)
     job.state = State::Downloading;
     job.progress = -1;
 
-    auto *transfer = new AppImageDownload(network(), job.asset, emulator.inside, job.folder, this);
+    auto *transfer = new AppImageDownload(Http::manager(), job.asset, emulator.inside, job.folder, this);
     job.download = transfer;
     transfer->setReplace(updating);
     // Only Install anyway, or a fixture's made-up file, goes without one.

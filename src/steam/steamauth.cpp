@@ -1,4 +1,5 @@
 #include "steamauth.h"
+#include "http.h"
 
 #include <QFutureWatcher>
 #include <QJsonDocument>
@@ -104,7 +105,7 @@ void SteamAuth::post(const QString &method, const QJsonObject &input, AnswerCall
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
     const QByteArray body = "input_json="
         + QUrl::toPercentEncoding(QString::fromUtf8(QJsonDocument(input).toJson(QJsonDocument::Compact)));
-    QNetworkReply *reply = m_network.post(request, body);
+    QNetworkReply *reply = Http::post(request, body, {}, this);
     m_pending = reply;
     const int generation = m_generation;
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation, done = std::move(done)] {

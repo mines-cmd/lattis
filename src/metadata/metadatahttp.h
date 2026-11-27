@@ -1,6 +1,7 @@
 #pragma once
 
 #include "credentials.h"
+#include "http.h"
 
 #include <QDateTime>
 #include <QJsonDocument>
@@ -103,8 +104,9 @@ private:
 
     QNetworkAccessManager *network();
     // A reply is stopped once its body passes `limit` bytes (0: an API answer's).
-    void send(Service service, QNetworkReply *reply, QPointer<QObject> context, Callback done, bool json = true,
-              qint64 limit = 0);
+    Http::Policy policy(qint64 limit = 0) const;
+    Http::Policy keyedPolicy() const;
+    void send(Service service, QNetworkReply *reply, QPointer<QObject> context, Callback done, bool json = true);
     void pumpIgdb();
     void sendIgdb(Pending pending);
     void fetchToken();

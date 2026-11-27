@@ -1,6 +1,7 @@
 #include "appupdate.h"
 
 #include "atomicwrite.h"
+#include "http.h"
 #include "releasesource.h"
 #include "tomlsection.h"
 #include "versions.h"
@@ -12,9 +13,7 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QLoggingCategory>
-#include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -188,13 +187,6 @@ void AppUpdate::setPace(qint64 bytes, int tickMs)
     m_paceTickMs = tickMs;
 }
 
-QNetworkAccessManager *AppUpdate::network()
-{
-    if (!m_network)
-        m_network = new QNetworkAccessManager(this);
-    return m_network;
-}
-
 QString AppUpdate::cachedReleasePath() const
 {
     return QDir(m_setup.cacheDir).filePath(QStringLiteral("releases/app-update.json"));
@@ -253,12 +245,11 @@ void AppUpdate::check(bool quiet)
     const auto source = ReleaseSources::parse(ReleaseProject);
     QNetworkRequest request(m_releaseUrl.isEmpty() ? source->apiUrl() : m_releaseUrl);
     request.setRawHeader("Accept", "application/vnd.github+json");
-    request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QCoreApplication::applicationName() + u'/' + QCoreApplication::applicationVersion());
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setTransferTimeout(m_transferTimeoutMs);
+    Http::Policy policy;
+    policy.timeoutMs = m_transferTimeoutMs;
+    policy.appUserAgent = true;
     setState(State::Checking);
-    QNetworkReply *reply = network()->get(request);
+    QNetworkReply *reply = Http::get(request, policy, this);
     m_reply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial, quiet] {
         reply->deleteLater();
@@ -319,7 +310,7 @@ void AppUpdate::update()
     }
     const quint64 serial = ++m_serial;
     const QFileInfo target(m_setup.appImage);
-    auto *transfer = new AppImageDownload(network(), m_asset, {}, target.absolutePath(), this);
+    auto *transfer = new AppImageDownload(Http::manager(), m_asset, {}, target.absolutePath(), this);
     m_download = transfer;
     // The same path keeps every menu entry, the autostart entry and the Steam shortcut that point at the file working.
     transfer->setTargetName(target.fileName());

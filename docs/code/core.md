@@ -1,6 +1,6 @@
 # src/core
 
-`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, reading and editing TOML) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
+`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, network requests, reading and editing TOML) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
 
 Nothing here includes from `src/library`, and the build fails if something does (`tools/check-layers.cmake`, which holds `theme`, `steam` and `heroic` to the same, and keeps the last two apart). The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
 
@@ -119,6 +119,39 @@ It returns an empty string, or why it failed in Qt's words. Each caller puts tha
 
 Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `QSaveFile` of its own, because it asks whether Steam is running between the write and the rename. Writers that stream something large (archives, downloads, made images) and `RomDbFetch` write a `.partial` file and rename it.
 
+## Network requests
+
+Every request the app makes goes through `Http` (`http.*`), so a rule is written once and each caller says which rules it wants in an `Http::Policy`. `get()` and `post()` send through one `QNetworkAccessManager`, `manager()`, made on first use on the main thread, and give back the `QNetworkReply`; the caller connects to it as usual. A reply is deleted with the `owner` it was sent for. `fetch()` is for the two callers that block a worker thread (the name databases and the saves manifest): it runs a GET to its end with a manager of its own and hands the finished reply to a function. QML's thumbnails keep their own manager ([metadata](metadata.md)).
+
+| Policy value | What it does | Default |
+|---|---|---|
+| `redirect` | `NoLessSafe` (never from https to http) or `SameOrigin`, which fails a redirect to another scheme, host or port | `NoLessSafe` |
+| `timeoutMs`, `timeout` | `Transfer`: Qt's transfer timeout, and the reply fails with Qt's error. `Silence`: aborted after that long without downloaded bytes. `Total`: aborted that long after it was sent. `timedOut(reply)` is true after the last two | none |
+| `maxBytes` | The reply is stopped once its `Content-Length` or the bytes received pass it; `tooLarge(reply)` | none |
+| `schemes`, `localHttp` | The URL schemes that may be asked for, and `http:` to 127.0.0.1 besides (the fixtures' own server). `allows(policy, url)` asks without sending; `get()` gives null for a refused URL | any |
+| `appUserAgent` | `User-Agent: <name>/<version>` instead of Qt's | off |
+| `abortOnQuit` | Aborted on `aboutToQuit` | off |
+| `cancelled` | A flag polled every 50 ms on the request's thread | none |
+| `fixture` | Asked before sending: true means the request is answered elsewhere, or not at all, and `get()` gives null | none |
+
+Who sets what:
+
+| Caller | Redirect | Timeout | Limit | Also |
+|---|---|---|---|---|
+| IGDB, the Twitch token, SteamGridDB (`MetadataHttp`) | same origin | 10 s of silence | 4 MB | |
+| Steam store and Web API, ProtonDB (`MetadataHttp`) | | 10 s of silence | 4 MB | |
+| Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | `MetadataClient::download` asks for `https:` or local `http:` |
+| Name databases (`RomDbFetch`) | | 20 s in all | 16 MB | the scan's cancel flag, no request in fixture mode |
+| Saves manifest (`SavesManifest`) | | 120 s in all | none | |
+| Steam sign-in (`SteamAuth`) | | none | none | |
+| Release checks (`Installer`, `FfmpegTool`) | | 15 s transfer | none | app user agent, abort on quit |
+| Release check (`AppUpdate`) | | 15 s transfer | none | app user agent |
+| Downloads (`AppImageDownload`) | | 30 s transfer | none | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
+
+`http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included.
+
+---
+
 ## Reading a settings section
 
 Each part of `settings.toml` has its own parser (`[general]`, `[launch]`, `[metadata]`, `[list]`, `[steam]`), and they all start the same way, through `TomlSection`. It parses the file and finds the `[name]` table. A syntax error makes `ok` false, with the line in `warnings`. A missing section leaves `table` null with no warning, and a `name` that isn't a table leaves it null with the warning "`name` must be a [`name`] section". The parser then reads the keys it owns from `table` and words its warnings with `where(node)` (`settings.toml:<line>`). The object owns the parsed file, so it can't be copied, as `table` points into it.
@@ -175,6 +208,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `tomlstring.h` | `tomlQuote()`, the one way to write a string into a TOML file |
 | `tomlsection.*` | A settings section parsed: the table, its warnings, `where()`; `parseToml()`, `tomlWhere()` and `toQString()` for every TOML reader |
 | `atomicwrite.h` | `writeAtomically(path, bytes, permissions)`: replacing a file in one step |
+| `http.*` | `Http`: the one way to make a network request, with a policy per request |
 | `uidriver.*` | `UiDriver`: replays a UI test script of clicks and keys in the running app |
 | `windowstate.*` | Window size, maximized state and the selected game across starts |
 
