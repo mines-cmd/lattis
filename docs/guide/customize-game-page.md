@@ -115,6 +115,7 @@ The big button under the banner. It changes label and color with the game's stat
 - `radius`: its roundness.
 - `border`, `border_width`: its outline (none by default).
 - `hover_brightness`: how much brighter it gets under the mouse. 1 = no change.
+- `disabled_opacity`: how faint it is while the game's own file is being updated and it can't be launched.
 - `gradient_direction`: the direction of its gradients.
 
 ### Colors by state

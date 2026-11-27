@@ -15,7 +15,7 @@ The `src/theme/` folder implements the theme system: every visual setting is dec
 
 ## The schema
 
-Every theme setting is one row in `kThemeSettings` in `themeschema.cpp`. Each row carries the section (`palette`, `rail`, `launch_button`, …), the key, the type, the default value, a description, an optional range (integers and reals), allowed values (enums and string lists), and a fallback color (for color references that can't be resolved). There is no other authoritative list: the loader validates files against it, the Colors and Style pages are generated from it, and `reference.toml` is regenerated from it on each start.
+Every theme setting is one row in `kSettings` in `themeschema.cpp`. Each row carries the section (`palette`, `rail`, `launch_button`, …), the key, the type, the default value, a description, an optional range (integers and reals), allowed values (enums and string lists), and a fallback color (for color references that can't be resolved). There is no other authoritative list: the loader validates files against it, the Colors and Style pages are generated from it, and `reference.toml` is regenerated from it on each start. The user guide's [Customize reference](../guide/customize.md) names the settings by hand; `themeguide_test` compares it, and the setting names on its other pages, with the schema.
 
 A number setting that follows another (`"@font.title_size"`) takes the target's value through the follower's own range check, so its range must be at least as wide as its target's; a schema test checks every pair. A setting nothing reads is deleted, not kept: `tools/ui-lint.py` fails on a row that no QML or C++ file names and no other row follows (a name built at run time goes in its exemption list).
 

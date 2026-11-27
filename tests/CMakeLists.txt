@@ -285,6 +285,9 @@ lattis_test(theme_test OFFSCREEN
             ../src/core/uninstall.h ../src/core/uninstall.cpp
             ../src/install/appicon.h ../src/install/appicon.cpp
     LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
+lattis_test(themeguide_test
+    SOURCES ../src/theme/themeschema.h ../src/theme/themeschema.cpp
+    DEFINES ${DOCS})
 lattis_test(appicon_test OFFSCREEN
     SOURCES ../src/install/appicon.h ../src/install/appicon.cpp
             ../src/install/appiconsync.h ../src/install/appiconsync.cpp

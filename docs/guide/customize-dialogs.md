@@ -192,6 +192,16 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `lookup_background`, `lookup_text`, `lookup_padding`, `lookup_radius`: the row under the title showing a lookup's progress.
 - `pick_cover_height`, `pick_hover`: the list of games to pick from.
 
+### Copies
+
+The Copies tab, which lists a game's linked copies.
+
+- `copy_cover_height`, `copy_cover_radius`: each copy's cover and its roundness.
+- `copy_hover`, `copy_row_radius`: the highlight behind the copy under the mouse and its roundness.
+- `copy_main_tag`: the **Main** tag beside the main copy.
+- `copy_current_marker`, `copy_current_marker_width`: the bar beside the copy whose Properties are open. 0 width = none.
+- `copy_dimmed_opacity`: how visible a copy waiting to be unlinked is.
+
 ### Art browser
 
 - `browser_width`, `browser_max_height`: its size.

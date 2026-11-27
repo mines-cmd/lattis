@@ -164,7 +164,8 @@ Panels that open from a button: the filter panel, Collections, the stats period 
 The picker that opens from a color swatch in Customize, on the tag palette and on Settings → Library.
 
 - `background`, `border`, `border_width`, `padding`: the picker's panel. Follows `[popover]`.
-- `size`: the shade square's size; `strip_width`: the width of the hue and opacity strips beside it.
+- `size`: the shade square's size.
+- `strip_width`: the width of the hue and opacity strips beside it.
 - `marker`, `marker_outline`: the ring and bars marking the picked color, and the thin outline that keeps them visible on light colors.
 - `theme_columns`, `theme_rows`: how many of your theme's palette colors show under the picker, per row and in rows (0 rows hides them).
 - `swatch_radius`, `swatch_border`, `swatch_border_width`: those palette colors' corners and outline.
