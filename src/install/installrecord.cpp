@@ -1,19 +1,27 @@
 #include "installrecord.h"
-#include "atomicwrite.h"
-#include "tomlsection.h"
+#include "tomlrecords.h"
 
-#include <QDir>
-#include <QFile>
 #include <QFileInfo>
-
-#include <sstream>
 
 namespace InstallRecords {
 namespace {
-QString text(const toml::table &table, std::string_view key)
+const TomlRecords<InstallRecord> &file()
 {
-    const auto *s = table[key].as_string();
-    return s ? toQString(s->get()) : QString();
+    static const TomlRecords<InstallRecord> file{
+        QStringLiteral("installs.toml"),
+        "# What Lattis installed on this computer; written by the app.",
+        {{"route", &InstallRecord::route},
+         {"file", &InstallRecord::file},
+         {"tag", &InstallRecord::tag},
+         {"prerelease", &InstallRecord::prerelease},
+         {"sha256", &InstallRecord::sha256},
+         {"asset_id", &InstallRecord::assetId},
+         {"asset_date", &InstallRecord::assetDate},
+         {"installed", &InstallRecord::installed},
+         {"desktop", &InstallRecord::desktop},
+         {"icon", &InstallRecord::icon}},
+        [](const InstallRecord &r) { return !r.route.isEmpty() && !r.file.isEmpty(); }};
+    return file;
 }
 }
 
@@ -24,81 +32,17 @@ QString path(const QString &stateDir)
 
 Parsed<Records> parse(const QByteArray &bytes)
 {
-    Parsed<Records> out;
-    toml::table root;
-    if (!parseToml(bytes, QStringLiteral("installs.toml"), &root, &out.warnings))
-        return out;
-    out.ok = true;
-    for (auto &&[key, node] : root) {
-        const toml::table *table = node.as_table();
-        if (!table)
-            continue;
-        InstallRecord r;
-        r.route = text(*table, "route");
-        r.file = text(*table, "file");
-        r.tag = text(*table, "tag");
-        r.prerelease = text(*table, "prerelease") == QLatin1String("true");
-        r.sha256 = text(*table, "sha256");
-        r.assetId = text(*table, "asset_id");
-        r.assetDate = text(*table, "asset_date");
-        r.installed = text(*table, "installed");
-        r.desktop = text(*table, "desktop");
-        r.icon = text(*table, "icon");
-        if (r.route.isEmpty() || r.file.isEmpty())
-            continue;
-        out.value.insert(toQString(key.str()), r);
-    }
-    return out;
+    return file().parse(bytes);
 }
 
 Parsed<Records> read(const QString &path)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        Parsed<Records> none;
-        none.ok = true;
-        return none;
-    }
-    Parsed<Records> out = parse(file.readAll());
-    for (QString &warning : out.warnings)
-        warning.replace(QStringLiteral("installs.toml"), path);
-    return out;
+    return file().read(path);
 }
 
 bool write(const QString &path, const Records &records, QString *error)
 {
-    toml::table root;
-    for (auto it = records.cbegin(); it != records.cend(); ++it) {
-        toml::table values;
-        const auto put = [&](const char *key, const QString &value) {
-            if (!value.isEmpty())
-                values.insert(key, value.toStdString());
-        };
-        const InstallRecord &r = it.value();
-        put("route", r.route);
-        put("file", r.file);
-        put("tag", r.tag);
-        put("prerelease", r.prerelease ? QStringLiteral("true") : QString());
-        put("sha256", r.sha256);
-        put("asset_id", r.assetId);
-        put("asset_date", r.assetDate);
-        put("installed", r.installed);
-        put("desktop", r.desktop);
-        put("icon", r.icon);
-        root.insert(it.key().toStdString(), std::move(values));
-    }
-    std::ostringstream out;
-    out << "# What Lattis installed on this computer; written by the app.\n\n" << toml::toml_formatter(root);
-
-    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
-        *error = QStringLiteral("Couldn't make the folder for %1").arg(path);
-        return false;
-    }
-    if (const QString failure = writeAtomically(path, QByteArray::fromStdString(out.str())); !failure.isEmpty()) {
-        *error = QStringLiteral("Couldn't write %1: %2").arg(path, failure);
-        return false;
-    }
-    return true;
+    return file().write(path, records, error);
 }
 
 bool stillThere(const InstallRecord &record, const QSet<QString> &userFlatpaks)
@@ -111,10 +55,20 @@ bool stillThere(const InstallRecord &record, const QSet<QString> &userFlatpaks)
 
 namespace GameUpdateRecords {
 namespace {
-QString text(const toml::table &table, std::string_view key)
+const TomlRecords<GameUpdateRecord> &file()
 {
-    const auto *s = table[key].as_string();
-    return s ? toQString(s->get()) : QString();
+    static const TomlRecords<GameUpdateRecord> file{
+        QStringLiteral("game-updates.toml"),
+        "# The AppImage builds of games Lattis checks for updates on this computer; written by the app.",
+        {{"file", &GameUpdateRecord::file},
+         {"size", &GameUpdateRecord::size},
+         {"sha256", &GameUpdateRecord::sha256},
+         {"asset_id", &GameUpdateRecord::assetId},
+         {"asset_date", &GameUpdateRecord::assetDate},
+         {"tag", &GameUpdateRecord::tag},
+         {"checked", &GameUpdateRecord::checked}},
+        [](const GameUpdateRecord &r) { return !r.file.isEmpty(); }};
+    return file;
 }
 }
 
@@ -125,75 +79,16 @@ QString path(const QString &stateDir)
 
 Parsed<Records> parse(const QByteArray &bytes)
 {
-    Parsed<Records> out;
-    toml::table root;
-    if (!parseToml(bytes, QStringLiteral("game-updates.toml"), &root, &out.warnings))
-        return out;
-    out.ok = true;
-    for (auto &&[key, node] : root) {
-        const toml::table *table = node.as_table();
-        if (!table)
-            continue;
-        GameUpdateRecord r;
-        r.file = text(*table, "file");
-        r.size = text(*table, "size").toLongLong();
-        r.sha256 = text(*table, "sha256");
-        r.assetId = text(*table, "asset_id");
-        r.assetDate = text(*table, "asset_date");
-        r.tag = text(*table, "tag");
-        r.checked = text(*table, "checked");
-        if (r.file.isEmpty())
-            continue;
-        out.value.insert(toQString(key.str()), r);
-    }
-    return out;
+    return file().parse(bytes);
 }
 
 Parsed<Records> read(const QString &path)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        Parsed<Records> none;
-        none.ok = true;
-        return none;
-    }
-    Parsed<Records> out = parse(file.readAll());
-    for (QString &warning : out.warnings)
-        warning.replace(QStringLiteral("game-updates.toml"), path);
-    return out;
+    return file().read(path);
 }
 
 bool write(const QString &path, const Records &records, QString *error)
 {
-    toml::table root;
-    for (auto it = records.cbegin(); it != records.cend(); ++it) {
-        toml::table values;
-        const auto put = [&](const char *key, const QString &value) {
-            if (!value.isEmpty())
-                values.insert(key, value.toStdString());
-        };
-        const GameUpdateRecord &r = it.value();
-        put("file", r.file);
-        put("size", r.size > 0 ? QString::number(r.size) : QString());
-        put("sha256", r.sha256);
-        put("asset_id", r.assetId);
-        put("asset_date", r.assetDate);
-        put("tag", r.tag);
-        put("checked", r.checked);
-        root.insert(it.key().toStdString(), std::move(values));
-    }
-    std::ostringstream out;
-    out << "# The AppImage builds of games Lattis checks for updates on this computer; written by the app.\n\n"
-        << toml::toml_formatter(root);
-
-    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
-        *error = QStringLiteral("Couldn't make the folder for %1").arg(path);
-        return false;
-    }
-    if (const QString failure = writeAtomically(path, QByteArray::fromStdString(out.str())); !failure.isEmpty()) {
-        *error = QStringLiteral("Couldn't write %1: %2").arg(path, failure);
-        return false;
-    }
-    return true;
+    return file().write(path, records, error);
 }
 }

@@ -128,6 +128,21 @@ set(BACKUP_SOURCES
     ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
     ${LIBRARY_FILE_SOURCES}
 )
+# The Installer, ffmpeg and the launcher's own update, on top of the library's files.
+set(INSTALL_SOURCES
+    ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
+    ../src/install/archiveunpacker.h ../src/install/archiveunpacker.cpp
+    ../src/install/releasefetcher.h ../src/install/releasefetcher.cpp
+    ../src/install/desktopentry.h ../src/install/desktopentry.cpp
+    ../src/install/tomlrecords.h
+    ../src/install/installrecord.h ../src/install/installrecord.cpp
+    ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
+    ../src/install/installer.h ../src/install/installer.cpp
+    ../src/install/ffmpegtool.h ../src/install/ffmpegtool.cpp
+    ../src/install/versions.h ../src/install/versions.cpp
+    ../src/install/appupdate.h ../src/install/appupdate.cpp
+    ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
+)
 set(LIBRARY_LIBS Qt6::Qml Qt6::Gui Qt6::Concurrent Qt6::Network Qt6::Multimedia tomlplusplus::tomlplusplus)
 set(STEAM_DATA "STEAM_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/steam\"")
 set(DEMO_DATA "DEMO_DATA_DIR=\"${CMAKE_SOURCE_DIR}/tools/demo-data\"")
@@ -529,15 +544,7 @@ lattis_test(protondb_test
 # Installing emulators
 lattis_test(install_test
     SOURCES fakehttpserver.h ${HTTP_SOURCES}
-            ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
-            ../src/install/desktopentry.h ../src/install/desktopentry.cpp
-            ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
-            ../src/install/installrecord.h ../src/install/installrecord.cpp
-            ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
-            ../src/install/installer.h ../src/install/installer.cpp
-            ../src/install/ffmpegtool.h ../src/install/ffmpegtool.cpp
-            ../src/install/versions.h ../src/install/versions.cpp
-            ../src/install/appupdate.h ../src/install/appupdate.cpp
+            ${INSTALL_SOURCES}
             ../src/install/applocation.h ../src/install/applocation.cpp
             ${LIBRARY_FILE_SOURCES}
     LIBS Qt6::Network Qt6::Concurrent Qt6::Qml Qt6::Gui LibArchive::LibArchive tomlplusplus::tomlplusplus
@@ -640,15 +647,7 @@ lattis_test(http_test
             ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
             ../src/core/apppaths.h ../src/core/apppaths.cpp
-            ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
-            ../src/install/desktopentry.h ../src/install/desktopentry.cpp
-            ../src/install/installrecord.h ../src/install/installrecord.cpp
-            ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
-            ../src/install/installer.h ../src/install/installer.cpp
-            ../src/install/ffmpegtool.h ../src/install/ffmpegtool.cpp
-            ../src/install/versions.h ../src/install/versions.cpp
-            ../src/install/appupdate.h ../src/install/appupdate.cpp
-            ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
+            ${INSTALL_SOURCES}
             ${LIBRARY_FILE_SOURCES}
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent Qt6::Qml Qt6::Gui LibArchive::LibArchive tomlplusplus::tomlplusplus
          yaml-cpp::yaml-cpp

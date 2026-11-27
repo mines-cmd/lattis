@@ -1,6 +1,7 @@
 #pragma once
 
 #include "appimageinstall.h"
+#include "releasefetcher.h"
 
 #include <QFutureWatcher>
 #include <QObject>
@@ -97,7 +98,7 @@ signals:
 private:
     enum class State { Idle, Checking, Downloading, Installing, Failed };
 
-    void gotRelease(quint64 serial, const QByteArray &json, const QString &networkError);
+    void gotRelease(quint64 serial, const ReleaseFetcher::Request &request, const ReleaseFetcher::Answer &answer);
     void downloadFinished(quint64 serial, const AppImageDownload::Result &result);
     void extracted(quint64 serial);
     void verify(quint64 serial);

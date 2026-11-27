@@ -4,6 +4,7 @@
 #include "emulators.h"
 #include "flatpakinstall.h"
 #include "installrecord.h"
+#include "releasefetcher.h"
 
 #include <QHash>
 #include <QSet>
@@ -201,8 +202,8 @@ private:
     QString gameBlocker(const GameTarget &game) const;
     void updateGameFile(const GameTarget &game);
     void begin(const ReleaseTarget &target);
-    void gotRelease(const ReleaseTarget &target, quint64 serial, const QByteArray &json, const QString &networkError,
-                    bool fromCache);
+    void gotRelease(const ReleaseTarget &target, quint64 serial, const ReleaseFetcher::Request &request,
+                    const ReleaseFetcher::Answer &answer);
     void checked(const ReleaseTarget &target);
     void checkedGame(const ReleaseTarget &target);
     void gameCheckDone(const ReleaseTarget &target, bool newer);

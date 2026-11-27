@@ -32,7 +32,7 @@ An emulator with `release` and `release_asset` can be installed as an AppImage. 
 
 ## Releases
 
-`releasesource.*` is pure: no network, no files.
+`releasesource.*` is pure: no network, no files. Asking for a release is `ReleaseFetcher`'s job (below).
 
 | Function | What it does |
 |---|---|
@@ -43,6 +43,10 @@ An emulator with `release` and `release_asset` can be installed as an AppImage. 
 | `ReleaseSources::withoutZsync(patterns)` | Drops a trailing `.zsync` from each `;`-separated pattern (Gear Lever's and the AppImage's own patterns name the zsync file; Lattis downloads the AppImage itself), and empty ones |
 | `ReleaseSources::matches(name, patterns)` | `*` and `?` patterns, anchored, case-insensitive, `;`-separated |
 | `ReleaseSources::pickAsset(release, patterns)` | The first pattern that matches any asset wins, then the asset's place in the release |
+
+### Asking for a release
+
+`ReleaseFetcher` (`releasefetcher.*`) is how the `Installer`, `AppUpdate` and `FfmpegTool` get a release. A `Request` names the source and says what may answer it: `url` instead of the API's address, a `cacheFile` that keeps a good answer from the network and, with `useCache`, answers for an hour, or a `fixtureFile` that stands in for the network and leaves the cache alone. `fetch(request, owner, done)` asks through [`Http`](core.md#network-requests) (`Accept: application/vnd.github+json`, the app's user agent, a transfer timeout) and calls `done` later with an `Answer`: the JSON, Qt's error, and `fromCache` for an answer that isn't fresh from the network. It gives back the reply, for the caller to abort (null when the cache or the fixture answers), and an aborted one calls nothing. `read(request, answer, &reason)` parses it, writes the cache or drops one that doesn't parse, and on failure gives the reason the callers put after their "Couldn't check…" sentence. The two are separate so a caller can drop a stale answer before it touches the cache.
 
 ### An AppImage's own update information
 
@@ -55,7 +59,7 @@ An emulator with `release` and `release_asset` can be installed as an AppImage. 
 0. An asset whose name has a `/` or `\`, starts with `.` or is empty is refused before anything is requested (`ReleaseSources::safeFileName`; `parseRelease` also leaves such assets out), so the name can't leave the target folder through `.<name>.partial`. An asset with no `sha256` is refused too, with "This release has no checksum. Lattis can't check the download.", unless the caller turned `setRequireChecksum(false)` on (the default is on). Only the Installer's **Install anyway** does, for that one download.
 1. Only an `https` URL is requested ([`Http`](core.md#network-requests)'s `schemes`); redirects may not go to a less safe scheme. `setRelaxed(true)` also allows `http` and `file` URLs, for the tests and the fixtures.
 2. The bytes go to `.<name>.partial` in the target folder while a SHA-256 is computed. At the end the size must match the asset's, when the release lists one, and the hash must match its `sha256`, when it has one. A mismatch deletes the file and fails.
-3. A zip or tarball is unpacked on a worker thread by `AppImageInstall::extractOne()`: one entry, the first regular file whose name matches `release_inside`, written to `.<name>.partial`. An entry whose path is absolute or holds `..` makes the whole archive refused; a matching entry that is a link is refused; nothing larger than 2 GiB is written. The archive's partial file is then deleted.
+3. A zip or tarball is unpacked on a worker thread by `AppImageInstall::extractOne()`: one entry, the first regular file whose name matches `release_inside`, written to `.<name>.partial`. It walks the archive with `ArchiveUnpacker` (`archiveunpacker.*`), which ffmpeg's unpacker uses too: libarchive opened for tar, or tar and zip, one entry per `next()`, the entry's kind, size and link target, and `copyTo()` with an optional limit on the bytes read over several entries; what to keep and what to refuse is each unpacker's. An entry whose path is absolute or holds `..` makes the whole archive refused; a matching entry that is a link is refused; nothing larger than 2 GiB is written. The archive's partial file is then deleted.
 4. The AppImage is made executable (0755) and renamed to its upstream name. A file with that name already in the folder fails the install, unless `setReplace(true)` (an update): then the old file is first moved to `.<name>.replaced/<name>` beside it (`AppImageInstall::asidePath()`; when that exists, because an earlier update's old build is still there, the first free `<name>.2`, `<name>.3`… in that folder: an existing aside is never removed), the new one renamed in, and `Result::replaced` names the moved file for the caller to trash with `AppImageInstall::trashOld()`. When the trash refuses, that returns a text naming the folder the old file stays in: `Installer::message` (a toast) for an emulator's or a game's update, `AppUpdate::notice` (a line on the ready card) for Lattis's own. If the new file can't be put in place, the old one is moved back.
 5. A failure or `cancel()` deletes every partial file. Destroying the object does too.
 
@@ -124,6 +128,8 @@ Without a terminal `flatpak install` prints no percentages, so a Flatpak job has
 `~/.local/state/lattis/installs.toml` (`installrecord.*`) says what Lattis installed on this computer, one table per emulator id: `route` (`appimage` or `flatpak`), `file` (the AppImage, or the Flatpak id), `tag`, `sha256`, `asset_id`, `asset_date`, `installed` (the date), `desktop` and `icon` (the menu entry and its icon, when made). A Flatpak record has only `route`, `file` and `installed`. It is in the state dir, not the data dir, because it describes this machine: a backup doesn't carry it.
 
 `InstallRecords::stillThere(record, userFlatpaks)` is what "installed by Lattis" means: the record exists and its AppImage is still a file (or its Flatpak is still in the user installation). A file Gear Lever moved stops counting, and the emulator shows only as found. An unreadable file is a warning and counts as empty; entries without a `route` and a `file` are skipped.
+
+The file, like `game-updates.toml`, is a `TomlRecords<T>` (`tomlrecords.h`): one table per id, each field a row naming its key and member, every value written as text.
 
 ## The Installer
 

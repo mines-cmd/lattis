@@ -434,6 +434,9 @@ qt_add_qml_module(lattis
         src/library/mediafavorites.h src/library/mediafavorites.cpp
         src/library/videothumbnails.h src/library/videothumbnails.cpp
         src/install/releasesource.h src/install/releasesource.cpp
+        src/install/releasefetcher.h src/install/releasefetcher.cpp
+        src/install/archiveunpacker.h src/install/archiveunpacker.cpp
+        src/install/tomlrecords.h
         src/install/appimageupdateinfo.h src/install/appimageupdateinfo.cpp
         src/install/appimageinstall.h src/install/appimageinstall.cpp
         src/install/desktopentry.h src/install/desktopentry.cpp

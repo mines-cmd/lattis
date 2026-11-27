@@ -144,8 +144,8 @@ Who sets what:
 | Name databases (`RomDbFetch`) | | 20 s in all | 16 MB | the scan's cancel flag, no request in fixture mode |
 | Saves manifest (`SavesManifest`) | | 120 s in all | none | |
 | Steam sign-in (`SteamAuth`) | | none | none | |
-| Release checks (`Installer`, `FfmpegTool`) | | 15 s transfer | none | app user agent, abort on quit |
-| Release check (`AppUpdate`) | | 15 s transfer | none | app user agent |
+| Release checks of the `Installer` and `FfmpegTool` (`ReleaseFetcher`) | | 15 s transfer | none | app user agent, abort on quit |
+| Release check of `AppUpdate` (`ReleaseFetcher`) | | 15 s transfer | none | app user agent |
 | Downloads (`AppImageDownload`) | | 30 s transfer | none | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
 
 `unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read").

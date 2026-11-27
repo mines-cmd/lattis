@@ -1,4 +1,5 @@
 #include "appimageinstall.h"
+#include "archiveunpacker.h"
 #include "http.h"
 
 #include <QCoreApplication>
@@ -6,11 +7,6 @@
 #include <QFileInfo>
 #include <QNetworkReply>
 #include <QtConcurrent>
-
-#include <archive.h>
-#include <archive_entry.h>
-
-#include <memory>
 
 namespace AppImageInstall {
 namespace {
@@ -20,11 +16,6 @@ QString tr(const char *text)
 {
     return QCoreApplication::translate("AppImageInstall", text);
 }
-
-struct ReadCloser
-{
-    void operator()(struct archive *a) const { archive_read_free(a); }
-};
 }
 
 QString asidePath(const QString &folder, const QString &name)
@@ -78,49 +69,25 @@ bool isArchive(const QString &fileName)
 Extracted extractOne(const QString &archivePath, const QString &inside, const QString &folder,
                      const std::atomic_bool *cancel)
 {
-    std::unique_ptr<struct archive, ReadCloser> a(archive_read_new());
-    archive_read_support_filter_all(a.get());
-    archive_read_support_format_zip(a.get());
-    archive_read_support_format_tar(a.get());
-    if (archive_read_open_filename(a.get(), QFile::encodeName(archivePath).constData(), 64 * 1024) != ARCHIVE_OK)
-        return {{}, tr("Couldn't open the download: %1").arg(QString::fromLocal8Bit(archive_error_string(a.get())))};
-
-    struct archive_entry *entry = nullptr;
-    int status = ARCHIVE_OK;
-    while ((status = archive_read_next_header(a.get(), &entry)) == ARCHIVE_OK || status == ARCHIVE_WARN) {
-        if (cancel && cancel->load())
-            return {{}, {}};
-        const QString path = QString::fromUtf8(archive_entry_pathname(entry));
-        const QStringList parts = path.split(u'/', Qt::SkipEmptyParts);
-        if (path.startsWith(u'/') || parts.contains(QStringLiteral("..")))
-            return {{}, tr("The download holds a path that leads outside its folder, so it was not unpacked")};
+    ArchiveUnpacker archive(archivePath, ArchiveUnpacker::Formats::TarAndZip, cancel);
+    while (archive.next()) {
+        const QStringList &parts = archive.parts();
         if (parts.isEmpty() || !ReleaseSources::matches(parts.last(), inside))
             continue;
-        if (archive_entry_filetype(entry) != AE_IFREG || archive_entry_hardlink(entry) || archive_entry_symlink(entry))
+        if (!archive.isFile() || archive.isHardlink() || archive.hasLinkTarget())
             return {{}, tr("%1 in the download is a link, not a file, so it was not unpacked").arg(parts.last())};
-        if (archive_entry_size(entry) > ExtractedLimit)
+        if (archive.size() > ExtractedLimit)
             return {{}, tr("%1 in the download is too large").arg(parts.last())};
 
         const QString name = parts.last();
         QFile out(QDir(folder).filePath(QStringLiteral(".%1.partial").arg(name)));
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
             return {{}, tr("Couldn't write %1: %2").arg(out.fileName(), out.errorString())};
-        char block[64 * 1024];
-        for (;;) {
-            if (cancel && cancel->load()) {
-                out.close();
-                out.remove();
-                return {{}, {}};
-            }
-            const la_ssize_t n = archive_read_data(a.get(), block, sizeof block);
-            if (n == 0)
-                break;
-            if (n < 0 || out.write(block, n) != n) {
-                const QString error = n < 0 ? QString::fromLocal8Bit(archive_error_string(a.get())) : out.errorString();
-                out.close();
-                out.remove();
-                return {{}, tr("Couldn't unpack %1: %2").arg(name, error)};
-            }
+        QString reason;
+        if (!archive.copyTo(out, &reason)) {
+            out.close();
+            out.remove();
+            return archive.cancelled() ? Extracted{} : Extracted{{}, tr("Couldn't unpack %1: %2").arg(name, reason)};
         }
         if (!out.flush()) {
             out.remove();
@@ -128,8 +95,10 @@ Extracted extractOne(const QString &archivePath, const QString &inside, const QS
         }
         return {name, {}};
     }
-    if (status != ARCHIVE_EOF)
-        return {{}, tr("Couldn't read the download: %1").arg(QString::fromLocal8Bit(archive_error_string(a.get())))};
+    if (archive.cancelled())
+        return {};
+    if (!archive.error().isEmpty())
+        return {{}, archive.error()};
     return {{}, tr("The download has no file matching %1").arg(inside)};
 }
 }

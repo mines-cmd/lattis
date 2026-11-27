@@ -1,7 +1,7 @@
 #include "ffmpegtool.h"
 
-#include "http.h"
-#include "releasesource.h"
+#include "archiveunpacker.h"
+#include "releasefetcher.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -14,11 +14,6 @@
 #include <QSysInfo>
 #include <QTimer>
 #include <QtConcurrent>
-
-#include <archive.h>
-#include <archive_entry.h>
-
-#include <memory>
 
 Q_LOGGING_CATEGORY(lcFfmpeg, "launcher.ffmpeg")
 
@@ -33,11 +28,6 @@ QString tr(const char *text)
 {
     return QCoreApplication::translate("FfmpegTool", text);
 }
-
-struct ReadCloser
-{
-    void operator()(struct archive *a) const { archive_read_free(a); }
-};
 
 enum class Part { Skip, Binary, Library, License };
 
@@ -76,63 +66,46 @@ QString assetName(const QString &cpu)
 
 Extracted extract(const QString &archivePath, const QString &folder, const std::atomic_bool *cancel)
 {
-    std::unique_ptr<struct archive, ReadCloser> a(archive_read_new());
-    archive_read_support_filter_all(a.get());
-    archive_read_support_format_tar(a.get());
-    if (archive_read_open_filename(a.get(), QFile::encodeName(archivePath).constData(), 64 * 1024) != ARCHIVE_OK)
-        return {false, tr("Couldn't open the download: %1").arg(QString::fromLocal8Bit(archive_error_string(a.get())))};
+    ArchiveUnpacker archive(archivePath, ArchiveUnpacker::Formats::Tar, cancel);
+    if (!archive.error().isEmpty())
+        return {false, archive.error()};
 
     QDir().mkpath(folder + QStringLiteral("/bin"));
     QDir().mkpath(folder + QStringLiteral("/lib"));
     qint64 total = 0;
     bool binary = false;
-    struct archive_entry *entry = nullptr;
-    int status = ARCHIVE_OK;
-    while ((status = archive_read_next_header(a.get(), &entry)) == ARCHIVE_OK || status == ARCHIVE_WARN) {
-        if (cancel && cancel->load())
-            return {true, {}};
-        const QString path = QString::fromUtf8(archive_entry_pathname(entry));
-        const QStringList parts = path.split(u'/', Qt::SkipEmptyParts);
-        if (path.startsWith(u'/') || parts.contains(QStringLiteral("..")))
-            return {false, tr("The download holds a path that leads outside its folder, so it was not unpacked")};
+    while (archive.next()) {
+        const QStringList &parts = archive.parts();
         const Part part = partOf(parts);
         if (part == Part::Skip)
             continue;
 
         const QString name = parts.last();
         const QString target = folder + u'/' + (part == Part::License ? QString() : parts[1] + u'/') + name;
-        if (archive_entry_hardlink(entry))
+        if (archive.isHardlink())
             return {false, tr("%1 in the download is a link, not a file, so it was not unpacked").arg(name)};
-        if (archive_entry_filetype(entry) == AE_IFLNK) {
+        if (archive.isSymlink()) {
             // The libraries' version links (libavutil.so.61 -> libavutil.so.61.20.100), kept beside their targets.
-            const QString link = QString::fromUtf8(archive_entry_symlink(entry));
+            const QString link = archive.linkTarget();
             if (part != Part::Library || link.isEmpty() || link.contains(u'/'))
                 return {false, tr("%1 in the download is a link, not a file, so it was not unpacked").arg(name)};
             if (!QFile::link(link, target))
                 return {false, tr("Couldn't write %1").arg(target)};
             continue;
         }
-        if (archive_entry_filetype(entry) != AE_IFREG)
+        if (!archive.isFile())
             return {false, tr("%1 in the download is not a file, so it was not unpacked").arg(name)};
-        if (archive_entry_size(entry) > FileLimit)
+        if (archive.size() > FileLimit)
             return {false, tr("%1 in the download is too large").arg(name)};
 
         QFile out(target);
         if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
             return {false, tr("Couldn't write %1: %2").arg(out.fileName(), out.errorString())};
-        char block[64 * 1024];
-        for (;;) {
-            if (cancel && cancel->load())
+        QString reason;
+        if (!archive.copyTo(out, &reason, &total, TotalLimit)) {
+            if (archive.cancelled())
                 return {true, {}};
-            const la_ssize_t n = archive_read_data(a.get(), block, sizeof block);
-            if (n == 0)
-                break;
-            total += qMax<la_ssize_t>(n, 0);
-            if (n < 0 || total > TotalLimit || out.write(block, n) != n) {
-                const QString error = n < 0 ? QString::fromLocal8Bit(archive_error_string(a.get()))
-                                            : total > TotalLimit ? tr("it is too large") : out.errorString();
-                return {false, tr("Couldn't unpack %1: %2").arg(name, error)};
-            }
+            return {false, tr("Couldn't unpack %1: %2").arg(name, reason)};
         }
         if (!out.flush())
             return {false, tr("Couldn't write %1: %2").arg(name, out.errorString())};
@@ -143,8 +116,10 @@ Extracted extract(const QString &archivePath, const QString &folder, const std::
                                                         | QFileDevice::ReadOther | QFileDevice::ExeOther);
         binary = binary || part == Part::Binary;
     }
-    if (status != ARCHIVE_EOF)
-        return {false, tr("Couldn't read the download: %1").arg(QString::fromLocal8Bit(archive_error_string(a.get())))};
+    if (archive.cancelled())
+        return {true, {}};
+    if (!archive.error().isEmpty())
+        return {false, archive.error()};
     if (!binary)
         return {false, tr("The download has no bin/ffmpeg")};
     return {};
@@ -239,33 +214,24 @@ void FfmpegTool::install()
         fail(tr("Lattis can't download ffmpeg for this computer's processor (%1)").arg(QSysInfo::currentCpuArchitecture()));
         return;
     }
-    const auto source = ReleaseSources::parse(ReleaseProject);
-    QNetworkRequest request(m_releaseUrl.isEmpty() ? source->apiUrl() : m_releaseUrl);
-    request.setRawHeader("Accept", "application/vnd.github+json");
-    Http::Policy policy;
-    policy.timeoutMs = m_transferTimeoutMs;
-    policy.appUserAgent = true;
-    policy.abortOnQuit = true;
+    const ReleaseFetcher::Request request{.source = *ReleaseSources::parse(ReleaseProject),
+                                          .url = m_releaseUrl,
+                                          .timeoutMs = m_transferTimeoutMs,
+                                          .abortOnQuit = true};
     setState(State::Checking);
-    QNetworkReply *reply = Http::get(request, policy, this);
-    m_reply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, serial] {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::OperationCanceledError)
-            return;
-        gotRelease(serial, reply->readAll(), reply->error() == QNetworkReply::NoError ? QString() : reply->errorString());
+    m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial](const ReleaseFetcher::Answer &answer) {
+        gotRelease(serial, request, answer);
     });
 }
 
-void FfmpegTool::gotRelease(quint64 serial, const QByteArray &json, const QString &networkError)
+void FfmpegTool::gotRelease(quint64 serial, const ReleaseFetcher::Request &request, const ReleaseFetcher::Answer &answer)
 {
     if (serial != m_serial || m_state != State::Checking)
         return;
-    const auto source = ReleaseSources::parse(ReleaseProject);
-    QString error;
-    const auto release = ReleaseSources::parseRelease(*source, json, &error);
+    QString reason;
+    const auto release = ReleaseFetcher::read(request, answer, &reason);
     if (!release) {
-        fail(tr("Couldn't check the latest ffmpeg release: %1").arg(json.isEmpty() && !networkError.isEmpty() ? networkError : error));
+        fail(tr("Couldn't check the latest ffmpeg release: %1").arg(reason));
         return;
     }
     const QString name = m_assetName.isEmpty() ? FfmpegInstall::assetName(QSysInfo::currentCpuArchitecture()) : m_assetName;

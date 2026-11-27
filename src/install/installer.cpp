@@ -3,7 +3,6 @@
 #include "atomicwrite.h"
 #include "appupdate.h"
 #include "desktopentry.h"
-#include "http.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -49,7 +48,6 @@ QString versionText(const QString &tag, bool prerelease)
 
 constexpr qint64 FixtureAssetSize = 2 * 1024 * 1024;
 constexpr int FixtureSteps = 40;
-constexpr qint64 ReleaseCacheSeconds = 3600;
 constexpr int DayMs = 24 * 60 * 60 * 1000;
 
 QSet<QString> userFlatpaks(const Installer::Setup &setup)
@@ -588,69 +586,36 @@ void Installer::begin(const ReleaseTarget &emulator)
     const Kind kind = job.kind;
     rebuild();
 
+    ReleaseFetcher::Request request{.source = *source,
+                                    .assets = emulator.assets,
+                                    .cacheFile = cachedReleasePath(emulator.release),
+                                    // Only the quiet looks reuse an answer; an install or update asks again for the newest.
+                                    .useCache = kind == Kind::Check,
+                                    .fixtureDelayMs = m_fixtureDelayMs,
+                                    .timeoutMs = m_transferTimeoutMs,
+                                    .abortOnQuit = true};
     if (!m_fixturesDir.isEmpty()) {
-        const QString path = QDir(m_fixturesDir).filePath(releaseFileName(emulator.release));
-        QTimer::singleShot(m_fixtureDelayMs, this, [this, emulator, serial, path] {
-            QFile file(path);
-            if (!file.open(QIODevice::ReadOnly))
-                gotRelease(emulator, serial, {}, tr("No canned release answer in %1").arg(path), true);
-            else
-                gotRelease(emulator, serial, file.readAll(), {}, true);
-        });
-        return;
+        request.fixtureFile = QDir(m_fixturesDir).filePath(releaseFileName(emulator.release));
+        request.fixtureMissing = tr("No canned release answer in %1").arg(request.fixtureFile);
     }
-
-    // Only the quiet looks reuse an answer; an install or update asks again for the newest.
-    if (kind == Kind::Check) {
-        const QString cached = cachedReleasePath(emulator.release);
-        const QFileInfo info(cached);
-        QFile file(cached);
-        if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < ReleaseCacheSeconds
-            && file.open(QIODevice::ReadOnly)) {
-            const QByteArray body = file.readAll();
-            QTimer::singleShot(0, this, [this, emulator, serial, body] { gotRelease(emulator, serial, body, {}, true); });
-            return;
-        }
-    }
-
-    QNetworkRequest request(source->apiUrl());
-    request.setRawHeader("Accept", "application/vnd.github+json");
-    Http::Policy policy;
-    policy.timeoutMs = m_transferTimeoutMs;
-    policy.appUserAgent = true;
-    policy.abortOnQuit = true;
-    QNetworkReply *reply = Http::get(request, policy, this);
-    job.reply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, emulator, serial] {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::OperationCanceledError)
-            return;
-        const QByteArray body = reply->readAll();
-        gotRelease(emulator, serial, body, reply->error() == QNetworkReply::NoError ? QString() : reply->errorString(),
-                   false);
-    });
+    const auto answered = [this, emulator, serial, request](const ReleaseFetcher::Answer &answer) {
+        gotRelease(emulator, serial, request, answer);
+    };
+    if (QNetworkReply *reply = ReleaseFetcher::fetch(request, this, answered))
+        job.reply = reply;
 }
 
-void Installer::gotRelease(const ReleaseTarget &emulator, quint64 serial, const QByteArray &json,
-                           const QString &networkError, bool fromCache)
+void Installer::gotRelease(const ReleaseTarget &emulator, quint64 serial, const ReleaseFetcher::Request &request,
+                           const ReleaseFetcher::Answer &answer)
 {
     const auto it = m_jobs.find(emulator.id);
     if (it == m_jobs.end() || it->serial != serial || it->state != State::Checking)
         return;
-    const auto source = sourceOf(emulator.release, emulator.prereleases);
-    QString error;
-    const auto release = source ? ReleaseSources::parseRelease(*source, json, &error, emulator.assets) : std::nullopt;
+    QString reason;
+    const auto release = ReleaseFetcher::read(request, answer, &reason);
     if (!release) {
-        if (fromCache && m_fixturesDir.isEmpty())
-            QFile::remove(cachedReleasePath(emulator.release));
-        const QString reason = json.isEmpty() && !networkError.isEmpty() ? networkError : error;
         fail(emulator.id, tr("Couldn't check the latest release: %1").arg(reason));
         return;
-    }
-    if (!fromCache) {
-        const QString cached = cachedReleasePath(emulator.release);
-        QDir().mkpath(QFileInfo(cached).absolutePath());
-        writeAtomically(cached, json);
     }
     const ReleaseAsset *asset = ReleaseSources::pickAsset(*release, emulator.assets);
     if (!asset) {

@@ -1,7 +1,6 @@
 #include "appupdate.h"
 
 #include "atomicwrite.h"
-#include "http.h"
 #include "releasesource.h"
 #include "tomlsection.h"
 #include "versions.h"
@@ -26,7 +25,6 @@ Q_LOGGING_CATEGORY(lcAppUpdate, "launcher.appupdate")
 AppUpdate::Setup AppUpdate::s_setup;
 
 namespace {
-constexpr qint64 ReleaseCacheSeconds = 3600;
 constexpr qint64 DaySeconds = 24 * 3600;
 const QString ReleaseProject = QStringLiteral("github:mines-cmd/lattis");
 const QString AssetPattern = QStringLiteral("Lattis-*-x86_64.AppImage");
@@ -229,55 +227,27 @@ void AppUpdate::check(bool quiet)
     const quint64 serial = ++m_serial;
 
     // Only the answer from the real API is cached.
-    if (m_releaseUrl.isEmpty()) {
-        const QString cached = cachedReleasePath();
-        const QFileInfo info(cached);
-        QFile file(cached);
-        if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < ReleaseCacheSeconds
-            && file.open(QIODevice::ReadOnly)) {
-            const QByteArray body = file.readAll();
-            setState(State::Checking);
-            QTimer::singleShot(0, this, [this, serial, body, quiet] { gotRelease(serial, body, {}, true, quiet); });
-            return;
-        }
-    }
-
-    const auto source = ReleaseSources::parse(ReleaseProject);
-    QNetworkRequest request(m_releaseUrl.isEmpty() ? source->apiUrl() : m_releaseUrl);
-    request.setRawHeader("Accept", "application/vnd.github+json");
-    Http::Policy policy;
-    policy.timeoutMs = m_transferTimeoutMs;
-    policy.appUserAgent = true;
+    const ReleaseFetcher::Request request{.source = *ReleaseSources::parse(ReleaseProject),
+                                          .url = m_releaseUrl,
+                                          .cacheFile = m_releaseUrl.isEmpty() ? cachedReleasePath() : QString(),
+                                          .useCache = true,
+                                          .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
-    QNetworkReply *reply = Http::get(request, policy, this);
-    m_reply = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, serial, quiet] {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::OperationCanceledError)
-            return;
-        gotRelease(serial, reply->readAll(), reply->error() == QNetworkReply::NoError ? QString() : reply->errorString(),
-                   false, quiet);
+    m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial, quiet](const ReleaseFetcher::Answer &answer) {
+        gotRelease(serial, request, answer, quiet);
     });
 }
 
-void AppUpdate::gotRelease(quint64 serial, const QByteArray &json, const QString &networkError, bool fromCache,
+void AppUpdate::gotRelease(quint64 serial, const ReleaseFetcher::Request &request, const ReleaseFetcher::Answer &answer,
                            bool quiet)
 {
     if (serial != m_serial || m_state != State::Checking)
         return;
-    const auto source = ReleaseSources::parse(ReleaseProject);
-    QString error;
-    const auto release = ReleaseSources::parseRelease(*source, json, &error);
+    QString reason;
+    const auto release = ReleaseFetcher::read(request, answer, &reason);
     if (!release) {
-        if (fromCache)
-            QFile::remove(cachedReleasePath());
-        fail(tr("Couldn't check for a newer Lattis: %1").arg(json.isEmpty() && !networkError.isEmpty() ? networkError : error),
-             quiet);
+        fail(tr("Couldn't check for a newer Lattis: %1").arg(reason), quiet);
         return;
-    }
-    if (!fromCache && m_releaseUrl.isEmpty()) {
-        QDir().mkpath(QFileInfo(cachedReleasePath()).absolutePath());
-        writeAtomically(cachedReleasePath(), json);
     }
     saveLastCheck();
 
