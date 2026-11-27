@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // See docs/code/qml.md.
@@ -26,11 +27,11 @@ Rectangle {
                      ? Gradient.Horizontal : Gradient.Vertical
         GradientStop {
             position: 0
-            color: root.direction === "up" || root.direction === "left" ? faded(root.fillEnd) : faded(root.fill)
+            color: root.direction === "up" || root.direction === "left" ? root.faded(root.fillEnd) : root.faded(root.fill)
         }
         GradientStop {
             position: 1
-            color: root.direction === "up" || root.direction === "left" ? faded(root.fill) : faded(root.fillEnd)
+            color: root.direction === "up" || root.direction === "left" ? root.faded(root.fill) : root.faded(root.fillEnd)
         }
     }
 }

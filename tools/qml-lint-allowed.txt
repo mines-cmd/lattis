@@ -90,7 +90,6 @@ property-override qml/views/ArtEditor.qml 1
 property-override qml/views/EditorUpdatesCard.qml 1
 property-override qml/views/GameMenu.qml 2
 property-override qml/views/StatsPage.qml 2
-unqualified qml/components/Surface.qml 4
 unqualified qml/settings/AppIconField.qml 25
 unqualified qml/settings/AppearancePage.qml 5
 unqualified qml/settings/BackupDialog.qml 17
