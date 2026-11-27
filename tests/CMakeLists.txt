@@ -690,3 +690,11 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     add_test(NAME ui_lint COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ui-lint.py)
 endif()
+
+# The qmllint warnings, which may only get fewer. The script reads which qmllint to run from the build folder,
+# so it finds the build's own Qt when run by hand too.
+if(Python3_FOUND AND TARGET Qt6::qmllint)
+    file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/qmllint-path.txt CONTENT "$<TARGET_FILE:Qt6::qmllint>")
+    add_test(NAME qml_lint COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/../tools/qml-lint.py
+        --build ${CMAKE_BINARY_DIR})
+endif()
