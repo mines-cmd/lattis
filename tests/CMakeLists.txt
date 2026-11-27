@@ -327,7 +327,8 @@ lattis_test(actions_test OFFSCREEN
     SOURCES ../src/input/actions.h ../src/input/actions.cpp
             ../src/input/actionschema.h ../src/input/actionschema.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${CORE_SOURCES}
-    LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
+    LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus
+    DEFINES "QML_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/../qml\"")
 
 # Library
 lattis_test(herocache_test SOURCES ../src/library/herocache.h ../src/library/herocache.cpp

@@ -13,7 +13,7 @@ The `src/input/` folder handles keyboard shortcuts: every action the app can per
 
 ## The action schema
 
-Every action is one row in `kActions` in `actionschema.cpp`. Each row names a group, an action (`"launch"`, `"toggle_favorite"`, …), default keys in Qt's portable form (`"Ctrl+D"`, space-separated when there are several), and a display title. Groups carry a scope: `Main` actions are handled in the main window, `Settings` actions in the settings window, and `App` actions work in every window. Adding an action means adding a row here and handling its name in the `run()` method of the window that owns it.
+Every action is one row in `kActions` in `actionschema.cpp`. Each row names a group, an action (`"launch"`, `"toggle_favorite"`, …), default keys in Qt's portable form (`"Ctrl+D"`, space-separated when there are several), and a display title. Groups carry a scope: `Main` actions are handled in the main window, `Settings` actions in the settings window, and `App` actions work in every window. Adding an action means adding a row here and handling its name in the `run()` method of the window that owns it. A row without a handler would be a key that does nothing, so `actions_test` reads the table and fails unless each action has a `case` (or a `name.startsWith()` for its prefix) in the `run()` of every window it works in: `Main.qml`'s, or the list's and grid's that it hands the rest to, and `SettingsWindow.qml`'s. An `App` action needs both windows, except `open_settings`.
 
 Groups serve two purposes: they determine scope, and they organise the Keyboard settings page. The page shows groups as sections with a header, and `sections` on `ActionListModel` gives the section nav.
 

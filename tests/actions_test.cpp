@@ -2,11 +2,50 @@
 #include "actionschema.h"
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <unistd.h>
+
+namespace {
+// The body of a QML file's run(name), without its comment lines: up to the brace that closes it at the same indent.
+QString runBody(const QString &file)
+{
+    QFile source(QStringLiteral(QML_DIR "/") + file);
+    if (!source.open(QIODevice::ReadOnly))
+        return {};
+    const QStringList lines = QString::fromUtf8(source.readAll()).split(u'\n');
+    for (qsizetype first = 0; first < lines.size(); ++first) {
+        if (lines[first].trimmed() != u"function run(name) {")
+            continue;
+        const QString closing = lines[first].left(lines[first].indexOf(u'f')) + u'}';
+        QString body;
+        for (qsizetype i = first + 1; i < lines.size(); ++i) {
+            if (lines[i] == closing)
+                return body;
+            if (!lines[i].trimmed().startsWith(u"//"))
+                body += lines[i] + u'\n';
+        }
+    }
+    return {};
+}
+
+// Whether the body has a case for the action, or takes it by the start of its name.
+bool handles(const QString &body, const QString &action)
+{
+    if (body.contains(QRegularExpression(QStringLiteral(R"(\bcase\s+"%1"\s*:)").arg(action))))
+        return true;
+    static const QRegularExpression byPrefix(QStringLiteral(R"re(\bname\.startsWith\("([a-z0-9_]+)"\))re"));
+    for (auto it = byPrefix.globalMatch(body); it.hasNext();) {
+        if (action.startsWith(it.next().captured(1)))
+            return true;
+    }
+    return false;
+}
+}
 
 // Loading [shortcuts] from settings.toml, validation, conflicts, and saving edits back.
 // No QML engine involved; Actions is plain C++ here.
@@ -27,6 +66,7 @@ private slots:
     void sequenceForNormalizes();
     void namesAndTrigger();
     void everyActionHasAGroup();
+    void everyActionHasAHandler();
     void listModel();
     void listModelFilter();
 
@@ -269,6 +309,38 @@ void ActionsTest::everyActionHasAGroup()
         QCOMPARE(g->name, a.group);
     }
     QCOMPARE(ActionSchema::groupOf({"nowhere", "nothing", "", ""}), nullptr);
+}
+
+// An action without a case is a key that does nothing, and nothing else says so.
+void ActionsTest::everyActionHasAHandler()
+{
+    const QString mainWindow = QStringLiteral("Main.qml");
+    const QString settingsWindow = QStringLiteral("settings/SettingsWindow.qml");
+    // The main window passes what it doesn't take itself to the list or the grid.
+    const QStringList views = {QStringLiteral("views/GameList.qml"), QStringLiteral("views/GameGrid.qml")};
+    QHash<QString, QString> bodies;
+    for (const QString &file : QStringList{mainWindow, settingsWindow} + views) {
+        bodies.insert(file, runBody(file));
+        QVERIFY2(!bodies.value(file).isEmpty(), qPrintable(file + QStringLiteral(": no run(name) found")));
+    }
+
+    for (const ActionSchema::Action &a : ActionSchema::actions()) {
+        const QString name = QString::fromUtf8(a.name.data(), int(a.name.size()));
+        const ActionSchema::Group *group = ActionSchema::groupOf(a);
+        QVERIFY2(group, qPrintable(name));
+        // Each window the action works in needs its own handler.
+        QList<QStringList> windows;
+        if (group->scope != ActionSchema::Scope::Settings)
+            windows.append(QStringList{mainWindow} + views);
+        // The Settings window is already open where open_settings is pressed in it.
+        if (group->scope != ActionSchema::Scope::Main && name != u"open_settings")
+            windows.append(QStringList{settingsWindow});
+        for (const QStringList &files : windows) {
+            const bool handled = std::any_of(files.cbegin(), files.cend(),
+                                             [&](const QString &file) { return handles(bodies.value(file), name); });
+            QVERIFY2(handled, qPrintable(name + QStringLiteral(" has no case in run() of ") + files.join(u", ")));
+        }
+    }
 }
 
 void ActionsTest::listModel()
