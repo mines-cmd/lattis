@@ -252,7 +252,7 @@ The file is a JSON array of `[key, metadata]` pairs, most of them unrelated to c
 | `steampresets.*` | `SteamPreset`, `SteamSettings`; `parseSteamSettings()`; `LaunchOptions::isOn()`, `turnOn()`, `turnOff()` |
 | `steamart.*` | `SteamArt::find()`, `writeGrid()`; `GridFile`, `GridFiles` |
 | `steamscan.*` | `SteamStamp`, `SteamApp`, `SteamAppConfig`, `CompatTool`, `SteamState`; `SteamScan::scan()`, `isBlocked()`, `valveToolName()` |
-| `../library/gameupdate.h` | `GameUpdate` (`None`, `Waiting`, `Downloading`, `Paused`), shared by Steam and Epic games; `Game::update` |
+| `../core/gameupdate.h` | `GameUpdate` (`None`, `Waiting`, `Downloading`, `Paused`), shared by Steam and Epic games; `Game::update` |
 | `steamdownloads.*` | `SteamDownloads`: `setApps()`, `progress()`, `changed()`; `parseLog()`, `directorySize()` |
 | `steamstatus.*` | `SteamStatus`: `status`, `running`, `avatar`, `setStatus()`, `openFriends()`, `start()`, `changed()`; `Source` (install, running, open), `setup()`; `parse()` |
 | `steammedia.*` | `SteamMedia::Clip`, `Screenshot`; `listClips()`, `listScreenshots()`, `listAll()`, `AppMedia`, `remuxClip()`, `parseDurationMs()`, `lengthText()` |

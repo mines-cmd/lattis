@@ -25,7 +25,7 @@ What the files hold is described for users in the guide's [data folder](../guide
 
 ## Where games come from
 
-A game is identified by an **id**, a lowercase ASCII slug like `switch-metroid-dread` or `steam-1145360`. The id names its game file (`library/games/<id>.toml`) and its art folder (`art/<id>/`), so it's restricted to `a-z`, `0-9` and `-`. That way it matches on case-insensitive FAT/exFAT drives and looks the same to every program. An id never changes once it's given, even when the game is renamed (`gameid.*`).
+A game is identified by an **id**, a lowercase ASCII slug like `switch-metroid-dread` or `steam-1145360`. The id names its game file (`library/games/<id>.toml`) and its art folder (`art/<id>/`), so it's restricted to `a-z`, `0-9` and `-`. That way it matches on case-insensitive FAT/exFAT drives and looks the same to every program. An id never changes once it's given, even when the game is renamed (`GameId`, in [core](core.md#ids)).
 
 A game can be known from two kinds of file, and is usually known from both:
 
@@ -130,7 +130,7 @@ Nothing is written when:
 1. `m_games` holds every game, hidden ones too, in title order: case ignored, numbers by value ("Game 2" before "Game 10"), then by id (`titleBefore()`).
 2. The filters pick the games to list. They combine, so a game is listed only when it passes every one:
    - the platform selected in the rail,
-   - the search: every word must appear in the title, in any order, ignoring case, accents and punctuation (`searchtext.*`),
+   - the search: every word must appear in the title, in any order, ignoring case, accents and punctuation (`SearchText`, in [core](core.md#search-text)),
    - installed only (on by default),
    - favorites only,
    - tags (any, or all with "match all"),
@@ -467,7 +467,7 @@ Importing again finds a collection by `steam_id`, never by name: `added` is repl
 
 ## Uninstalling
 
-Uninstalling a Proton or Linux game deletes real folders, so `Uninstall::refusal()` checks every folder first, and again just before it goes. It refuses:
+Uninstalling a Proton or Linux game deletes real folders, so `Uninstall::refusal()` (in [core](core.md#removing-folders)) checks every folder first, and again just before it goes. It refuses:
 
 - a link,
 - `/`, the home folder and its Desktop, Documents, Downloads…,
@@ -504,7 +504,6 @@ Folders go to the trash. Where there's no trash for a folder (another drive, say
 | `modmanagers.*` | `ModManager`: parsing and formatting `mod-managers/<id>.toml`, and which linked games are missing |
 | `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none |
 | `game.h` | `Game`: a game as the UI shows it |
-| `gameid.*` | Ids: slugs, validation, `steam-<appid>` |
 | `emulators.*` | Emulator presets, `emulators.toml`, the merge, detection, Flatpak permissions |
 | `emulatorscreenshots.*` | An emulator's screenshots of a game, or of all its games in one pass; ROM info kept for the session |
 | `mediafolders.*` | The pictures and videos in a game's own media folders |
@@ -512,16 +511,13 @@ Folders go to the trash. Where there's no trash for a folder (another drive, say
 | `romscan.*` | ROM file names, the ROM index update, the folder scan, "+"'s inspection of a ROM |
 | `romfoldermatch.*` | Matching folder names to platforms |
 | `listsettings.*` | `[list]` in `settings.toml` |
-| `searchtext.*` | Folding titles and searches for matching |
 | `artimage.*` | Copying art, shrinking it when too large |
 | `herocache.*` | The display copies of heroes in the cache: their names, making, listing and pruning, and the baseline JPEG check |
 | `playhistory.*` | Play history: the session files, the Steam diff and its seen totals, a game's summary, the month statistics |
-| `uninstall.*` | Which folders may be deleted, and deleting them |
 | `libraryversion.*` | The format version check and upgrades |
 | `lookupgame.h` | What "Look up missing info" needs to know about a game |
-| `parsed.h` | `Parsed<T>`: a parsed value with its warnings |
 
-The parsing and merging files (`libraryfiles`, `gamefile`, `emulators` apart from detection, `romscan`'s name handling, `gameid`, `searchtext`, `romfoldermatch`, `listsettings`) are pure functions: bytes or names in, values and warnings out. They run on any thread and are tested directly. Warnings read `<file>:<line>: …`.
+The parsing and merging files (`libraryfiles`, `gamefile`, `emulators` apart from detection, `romscan`'s name handling, `romfoldermatch`, `listsettings`) are pure functions: bytes or names in, values and warnings out. They run on any thread and are tested directly. Warnings read `<file>:<line>: …`.
 
 ## QML reference
 

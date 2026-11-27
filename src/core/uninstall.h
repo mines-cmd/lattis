@@ -7,7 +7,7 @@
 #include <functional>
 #include <utility>
 
-// See docs/code/library.md.
+// See docs/code/core.md.
 namespace Uninstall {
 struct Places
 {

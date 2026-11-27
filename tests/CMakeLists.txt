@@ -38,7 +38,7 @@ endfunction()
 set(CORE_SOURCES
     ../src/core/suggestion.h ../src/core/suggestion.cpp
     ../src/core/tomlsection.h ../src/core/tomlsection.cpp
-    ../src/library/parsed.h
+    ../src/core/parsed.h
 )
 set(STEAM_SOURCES
     ../src/steam/vdf.h ../src/steam/vdf.cpp
@@ -74,7 +74,7 @@ set(LIBRARY_FILE_SOURCES
     ../src/library/collection.h ../src/library/collection.cpp
     ../src/library/listsettings.h ../src/library/listsettings.cpp
     ../src/library/modmanagers.h ../src/library/modmanagers.cpp
-    ../src/library/gameid.h ../src/library/gameid.cpp
+    ../src/core/gameid.h ../src/core/gameid.cpp
     ${STEAM_SOURCES}
 )
 set(LIBRARY_SOURCES
@@ -85,7 +85,7 @@ set(LIBRARY_SOURCES
     ../src/steam/steamdownloads.h ../src/steam/steamdownloads.cpp
     ../src/metadata/igdb.h ../src/metadata/igdb.cpp
     ../src/metadata/namematch.h ../src/metadata/namematch.cpp
-    ../src/library/uninstall.h ../src/library/uninstall.cpp
+    ../src/core/uninstall.h ../src/core/uninstall.cpp
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
     ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
@@ -101,7 +101,7 @@ set(LIBRARY_SOURCES
     ../src/library/libraryversion.h ../src/library/libraryversion.cpp
     ../src/library/librarycache.h ../src/library/librarycache.cpp
     ../src/library/romfoldermatch.h ../src/library/romfoldermatch.cpp
-    ../src/library/searchtext.h ../src/library/searchtext.cpp
+    ../src/core/searchtext.h ../src/core/searchtext.cpp
     ../src/core/apppaths.h ../src/core/apppaths.cpp
     ../src/core/dateformat.h ../src/core/dateformat.cpp
     ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
@@ -115,7 +115,7 @@ set(BACKUP_SOURCES
     ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
     ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
     ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
-    ../src/library/searchtext.h ../src/library/searchtext.cpp ../src/library/parsed.h
+    ../src/core/searchtext.h ../src/core/searchtext.cpp ../src/core/parsed.h
     ../src/core/apppaths.h ../src/core/apppaths.cpp
     ../src/backup/backupplan.h ../src/backup/backupplan.cpp
     ../src/backup/besiderom.h ../src/backup/besiderom.cpp
@@ -195,7 +195,7 @@ lattis_test(steamlibrarysync_test OFFSCREEN
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
             ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
-            ../src/library/gameid.h ../src/library/gameid.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/library/gamefile.h ../src/library/gamefile.cpp
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ${CORE_SOURCES}
@@ -215,7 +215,7 @@ lattis_test(steamlibrary_test OFFSCREEN
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
             ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
-            ../src/library/gameid.h ../src/library/gameid.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/library/gamefile.h ../src/library/gamefile.cpp
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ${CORE_SOURCES}
@@ -229,7 +229,7 @@ lattis_test(steamfriends_test OFFSCREEN
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
             ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
-            ../src/library/gameid.h ../src/library/gameid.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/library/gamefile.h ../src/library/gamefile.cpp
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ${CORE_SOURCES}
@@ -254,7 +254,7 @@ lattis_test(theme_test OFFSCREEN
             ../src/core/gamepagemigration.h ../src/core/gamepagemigration.cpp
             ../src/core/gamepagesettings.h ../src/core/gamepagesettings.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${CORE_SOURCES}
-            ../src/library/uninstall.h ../src/library/uninstall.cpp
+            ../src/core/uninstall.h ../src/core/uninstall.cpp
             ../src/install/appicon.h ../src/install/appicon.cpp
     LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
 lattis_test(appicon_test OFFSCREEN
@@ -306,7 +306,7 @@ lattis_test(actions_test OFFSCREEN
 # Library
 lattis_test(herocache_test SOURCES ../src/library/herocache.h ../src/library/herocache.cpp
     ../src/library/artimage.h ../src/library/artimage.cpp LIBS Qt6::Gui)
-lattis_test(gameid_test SOURCES ../src/library/gameid.h ../src/library/gameid.cpp)
+lattis_test(gameid_test SOURCES ../src/core/gameid.h ../src/core/gameid.cpp)
 lattis_test(romfoldermatch_test SOURCES ../src/library/romfoldermatch.h ../src/library/romfoldermatch.cpp)
 lattis_test(rominfo_test SOURCES ../src/library/rominfo.h ../src/library/rominfo.cpp)
 lattis_test(romdb_test
@@ -473,7 +473,7 @@ lattis_test(steampresets_test
 # Metadata
 lattis_test(namematch_test
     SOURCES ../src/metadata/namematch.h ../src/metadata/namematch.cpp
-            ../src/library/searchtext.h ../src/library/searchtext.cpp)
+            ../src/core/searchtext.h ../src/core/searchtext.cpp)
 lattis_test(metadata_test
     SOURCES fakehttpserver.h
             ../src/metadata/credentials.h ../src/metadata/credentials.cpp
@@ -490,8 +490,8 @@ lattis_test(metadata_test
             ../src/metadata/metadatasettings.h ../src/metadata/metadatasettings.cpp
             ../src/library/lookupgame.h
             ../src/core/apppaths.h ../src/core/apppaths.cpp
-            ../src/library/searchtext.h ../src/library/searchtext.cpp
-            ../src/library/gameid.h ../src/library/gameid.cpp
+            ../src/core/searchtext.h ../src/core/searchtext.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/library/gamefile.h ../src/library/gamefile.cpp
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
@@ -511,8 +511,8 @@ lattis_test(protondb_test
             ../src/metadata/metadataclient.h ../src/metadata/metadataclient.cpp
             ../src/library/lookupgame.h
             ../src/core/apppaths.h ../src/core/apppaths.cpp
-            ../src/library/searchtext.h ../src/library/searchtext.cpp
-            ../src/library/gameid.h ../src/library/gameid.cpp
+            ../src/core/searchtext.h ../src/core/searchtext.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/library/gamefile.h ../src/library/gamefile.cpp
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
@@ -543,7 +543,7 @@ set(SAVES_FIXTURE "SAVES_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/saves\"")
 lattis_test(savesmanifest_test
     SOURCES ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
-            ../src/core/apppaths.h ../src/core/apppaths.cpp ../src/library/parsed.h
+            ../src/core/apppaths.h ../src/core/apppaths.cpp ../src/core/parsed.h
     LIBS Qt6::Network yaml-cpp::yaml-cpp
     DEFINES ${SAVES_FIXTURE})
 lattis_test(heroicsaves_test
@@ -569,7 +569,7 @@ lattis_test(savesfinder_test
     SOURCES ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
-            ../src/library/searchtext.h ../src/library/searchtext.cpp ../src/library/parsed.h
+            ../src/core/searchtext.h ../src/core/searchtext.cpp ../src/core/parsed.h
     LIBS yaml-cpp::yaml-cpp
     DEFINES ${SAVES_FIXTURE})
 lattis_test(savesbackup_test
@@ -578,7 +578,7 @@ lattis_test(savesbackup_test
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
             ../src/saves/savesbackup.h ../src/saves/savesbackup.cpp
-            ../src/library/searchtext.h ../src/library/searchtext.cpp ../src/library/parsed.h
+            ../src/core/searchtext.h ../src/core/searchtext.cpp ../src/core/parsed.h
             ../src/core/apppaths.h ../src/core/apppaths.cpp
             ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
             ../src/backup/protonsaves.h ../src/backup/protonsaves.cpp

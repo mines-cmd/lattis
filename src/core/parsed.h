@@ -2,7 +2,7 @@
 
 #include <QStringList>
 
-// See docs/code/library.md.
+// See docs/code/core.md.
 template<typename T>
 struct Parsed
 {

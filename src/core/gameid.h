@@ -5,7 +5,7 @@
 
 // Lowercase ASCII `a-z`, `0-9` and `-`: ids name files (library/games/<id>.toml, art/<id>/),
 // which must match on case-insensitive FAT/exFAT drives and look the same to every program.
-// See docs/code/library.md.
+// See docs/code/core.md.
 namespace GameId {
 QString slug(const QString &text);
 

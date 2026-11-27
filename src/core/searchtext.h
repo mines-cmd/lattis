@@ -3,7 +3,7 @@
 #include <QString>
 #include <QStringList>
 
-// See docs/code/library.md.
+// See docs/code/core.md.
 namespace SearchText {
 QString fold(const QString &text);
 

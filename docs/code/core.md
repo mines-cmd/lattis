@@ -1,8 +1,8 @@
 # src/core
 
-`src/core` handles everything that runs before the UI is ready and keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, editing settings files without destroying a user's formatting, and restarting the app after a library import.
+`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, reading and editing TOML) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
 
-Nothing here touches the game library, Steam, or the launcher. Those concerns live in `src/library`, `src/steam`, and `src/launch`.
+Nothing here includes from `src/library`. The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
 
 ---
 
@@ -117,6 +117,20 @@ Each part of `settings.toml` has its own parser (`[general]`, `[launch]`, `[meta
 
 The header also has `toQString(std::string_view)`, which every file that reads TOML uses.
 
+## Ids
+
+A game's id is lowercase ASCII (`a-z`, `0-9`, `-`) because it names files, which must match on case-insensitive drives. `GameId::slug(text)` makes one from any text (accents folded away; empty when nothing ASCII is left), `isValid()` checks one, `forTitle(platform, title, taken)` makes a free `<platform>-<slug>` (with `-2`, `-3`… on a clash), and `forSteamApp()` and `steamAppId()` go between `steam-<appid>` and the number. Where ids are given out is the [library](library.md#where-games-come-from)'s business.
+
+## Search text
+
+`SearchText::fold()` strips case, accents and punctuation from a title or a search, `words()` splits a search into folded words, and `matches(foldedTitle, words)` is true when every word appears in the title, in any order. The list, the saves finder and the name matching of lookups all compare text this way.
+
+## Removing folders
+
+`Uninstall` is what stands between an Uninstall button and the user's files. `refusal(folder, places)` says why a folder may not be deleted, or nothing; `places` lists what has to survive (the home folder and its user folders, the data dir, Steam and its libraries, other games' files). `remove(folder, permanent, trash)` moves it to the trash, and says `needsPermanent` where there is none; it deletes for good only when asked. `systemTrash()` and `systemCanTrash()` are the real trash, and tests pass their own. What the library refuses and what it does afterwards is in [Uninstalling](library.md#uninstalling).
+
+---
+
 ## Secrets
 
 `SecretStore` keeps a secret (one item: a label, attributes that find it, bytes) outside the data dir. `SecretStore::create()` returns a `SecretServiceStore` when something on the session bus answers for `org.freedesktop.secrets` (GNOME Keyring, KWallet), else a `MemorySecretStore`, whose items last until the process quits; `persistent()` tells which. There is no file fallback, so a secret never reaches the data dir or a backup.
@@ -132,6 +146,11 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | File | Responsibility |
 |---|---|
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
+| `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
+| `gameid.*` | `GameId`: ids (slugs, validation, `steam-<appid>`) |
+| `searchtext.*` | `SearchText`: folding titles and searches for matching |
+| `gameupdate.h` | `GameUpdate` (`None`, `Waiting`, `Downloading`, `Paused`, `Queued`): a game's update state, shared by Steam and Epic games |
+| `uninstall.*` | `Uninstall`: which folders may be deleted, and deleting them |
 | `qrcode.*` | `QrCode`: a QR encoder (byte mode, level M, versions 1–10); `encode()`, `toSvgPath()`, `selfCheck()` |
 | `secretstore.*` | `SecretStore`, `SecretServiceStore`, `MemorySecretStore`: one secret in the Secret Service or in memory |
 | `autostart.*` | XDG autostart entry: read, write, remove, the Exec line |

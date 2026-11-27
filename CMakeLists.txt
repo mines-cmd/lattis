@@ -388,6 +388,11 @@ qt_add_qml_module(lattis
     SOURCES
         src/core/apppaths.h src/core/apppaths.cpp
         src/core/dateformat.h src/core/dateformat.cpp
+        src/core/gameid.h src/core/gameid.cpp
+        src/core/gameupdate.h
+        src/core/parsed.h
+        src/core/searchtext.h src/core/searchtext.cpp
+        src/core/uninstall.h src/core/uninstall.cpp
         src/core/autostart.h src/core/autostart.cpp
         src/core/general.h src/core/general.cpp
         src/core/gamepagemigration.h src/core/gamepagemigration.cpp
@@ -410,7 +415,6 @@ qt_add_qml_module(lattis
         src/library/herocache.h src/library/herocache.cpp
         src/library/game.h
         src/library/lookupgame.h
-        src/library/gameid.h src/library/gameid.cpp
         src/library/gamefile.h src/library/gamefile.cpp
         src/library/collection.h src/library/collection.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp
@@ -440,18 +444,15 @@ qt_add_qml_module(lattis
         src/install/appicon.h src/install/appicon.cpp
         src/install/appiconsync.h src/install/appiconsync.cpp
         src/install/appiconimage.h src/install/appiconimage.cpp
-        src/library/parsed.h
         src/library/romfoldermatch.h src/library/romfoldermatch.cpp
         src/library/romscan.h src/library/romscan.cpp
         src/library/rominfo.h src/library/rominfo.cpp
         src/library/romdb.h src/library/romdb.cpp
         src/library/romdbfetch.h src/library/romdbfetch.cpp
-        src/library/searchtext.h src/library/searchtext.cpp
         src/library/listsettings.h src/library/listsettings.cpp
         src/library/library.h src/library/library.cpp
         src/library/playhistory.h src/library/playhistory.cpp
         src/library/libraryoverview.h src/library/libraryoverview.cpp
-        src/library/uninstall.h src/library/uninstall.cpp
         src/launch/launchsettings.h src/launch/launchsettings.cpp
         src/launch/launchcommand.h src/launch/launchcommand.cpp
         src/launch/launchoptions.h src/launch/launchoptions.cpp
