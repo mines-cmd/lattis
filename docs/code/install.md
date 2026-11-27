@@ -133,9 +133,18 @@ The file, like `game-updates.toml`, is a `TomlRecords<T>` (`tomlrecords.h`): one
 
 ## The Installer
 
-Its code is a file per job: `releaselookup.cpp` (asking for a release and what is done with it), `emulatorinstaller.cpp`, `gameupdater.cpp`, `flatpakroute.cpp`, `installerrows.cpp` (the maps QML reads) and `installjobs.cpp` (jobs and the download), with `installer.cpp` for the rest.
-
 `Installer` (`installer.*`) is the QML singleton, created on first use like `Backups`; `Installer::setup()` at startup gives it the state and cache dirs and callbacks: the emulator definitions, the install locations, "look for emulators again" (`Library::scanNow()`), the environment `flatpak` runs with, the trash (`Uninstall::systemTrash`) and "the title of a game running in the emulator with this name" (`GameRunner::runningIn`). The last three are optional. Nothing is made, and nothing reaches the network, until QML uses it.
+
+The singleton is the face of six parts, one job each; it makes them, sends each call to the one whose job it is, and turns their events into its signals:
+
+| Part | Its job |
+|---|---|
+| `InstallJobs` (`installjobs.*`) | What the others work on: the job list and its start, failure and cancel, the download of a job's AppImage, the two records, the known updates, and the `Setup` callbacks. Its `events` tell the Installer when to rebuild the rows or send a signal |
+| `ReleaseLookup` (`releaselookup.*`) | A job's release, from asking (`ReleaseFetcher`) to the picked asset, then on to the check or the download; Install anyway; counting the checks the user asked about |
+| `EmulatorInstaller` (`emulatorinstaller.*`) | Install, update, check and uninstall of emulators, and what happens once the AppImage is in place |
+| `GameUpdater` (`gameupdater.*`) | The AppImage games: their release sources, checks, the first check's hash, updates and the record |
+| `FlatpakRoute` (`flatpakroute.*`) | Installing and uninstalling with `flatpak` |
+| `InstallerRows` (`installerrows.*`) | `build()`: the `emulators`, `updates` and `games` maps QML reads, made from the state alone |
 
 Each emulator has at most one job; several emulators can have one at once. A job has a kind (install, update, check, uninstall) and a state. A failure keeps its message until the next job for that emulator or `cancel()`; `retry(id)` runs the failed job again (the same kind, and for an install the same route). **No checksum:** when an install or update finds that the release lists no sha256 for the asset, nothing is downloaded; the job fails with the text above and its row has `unchecked: true`, and the card shows the text. In Settings → Emulators it has only **Dismiss** (no Try again): the AppImage tile's **Install AppImage** calls `installAnyway()` while `unchecked` is set. The Updates dialog (the text under the notes) and a game's Updates card offer **Install anyway**. `installAnyway(id)` downloads that job's asset with the check off, once; `retry()` and a new install ask again. A fixture's made-up file counts as checked. `cancel(id)` stops a job at any step and deletes what it wrote; quitting cancels them all.
 
@@ -179,7 +188,7 @@ A release counts as newer when the matching asset's sha256 differs from the reco
 
 ### Games
 
-The same engine updates AppImage games. Both go through one private `ReleaseTarget` (job key, name, source, file patterns, pre-releases, the zip member, and for a game its id and file): `targetOf(EmulatorDef)` and `targetOf(GameTarget)` build it, and `begin`, `gotRelease`, `checked` and `download` run on it, so the release cache, the hour-long reuse (one request per distinct source an hour, whoever asks), the digest rules and the replace-in-place download are shared. A game's job key is `game:<id>`, so it never meets an emulator's id; `update()`, `checkUpdates()`, `cancel()` and `retry()` take it, and `updateGame(id)` and `checkGame(id)` add the prefix.
+The same engine updates AppImage games. Both go through one `InstallJobs::Target` (job key, name, source, file patterns, pre-releases, the zip member, and for a game its id and file): `EmulatorInstaller` and `GameUpdater` each build their own, and `ReleaseLookup` and `InstallJobs::download()` run on it, so the release cache, the hour-long reuse (one request per distinct source an hour, whoever asks), the digest rules and the replace-in-place download are shared. A game's job key is `game:<id>`, so it never meets an emulator's id; `update()`, `checkUpdates()`, `cancel()` and `retry()` take it, and `updateGame(id)` and `checkGame(id)` add the prefix.
 
 `Setup::games` lists the AppImage games with a release source as `GameTarget {id, title, file, source, asset, prereleases}` (`main.cpp` builds it from the library's program files: the game's own `update_source` keys, else the AppImage's `.upd_info`); `Setup::gameRunningTitle(id)` is the title of that game while it runs. `checkUpdates()` with no id looks at every one whose file is there, quietly, before the emulators (the games are checked first); `checkUpdatesAsked()` counts them too.
 
@@ -241,6 +250,9 @@ Tests and screenshots set `HOME` to a scratch folder, so nothing is installed fo
 | File | What it holds |
 |---|---|
 | `releasesource.*` | `ReleaseSource`, `Release`, `ReleaseAsset`; parsing a `release` value and the two APIs' JSON; asset patterns; a pasted repository URL as a source (`fromUrl`) |
+| `releasefetcher.*` | `ReleaseFetcher::fetch()` and `read()` |
+| `archiveunpacker.*` | `ArchiveUnpacker` |
+| `tomlrecords.h` | `TomlRecords<T>` |
 | `appimageupdateinfo.*` | `AppImageUpdateInfo`: `readSection()`, `parse()`, `read()` |
 | `appimageinstall.*` | `AppImageDownload`; `targetFolder()`, `isArchive()`, `extractOne()` |
 | `applocation.*` | `AppLocation` and `AppLocations::moveInto()`, `moveBlocker()`: moving Lattis's own AppImage into the applications folder |
@@ -251,6 +263,12 @@ Tests and screenshots set `HOME` to a scratch folder, so nothing is installed fo
 | `flatpakinstall.*` | `FlatpakJob` and the `FlatpakInstall` helpers |
 | `installrecord.*` | `InstallRecord`; reading, writing and judging `installs.toml`; `GameUpdateRecord` for `game-updates.toml` |
 | `installer.*` | The `Installer` singleton |
+| `installjobs.*` | `InstallJobs`, `InstallSetup`, `InstallGameTarget` |
+| `releaselookup.*` | `ReleaseLookup` |
+| `emulatorinstaller.*` | `EmulatorInstaller` |
+| `gameupdater.*` | `GameUpdater` |
+| `flatpakroute.*` | `FlatpakRoute` |
+| `installerrows.*` | `InstallerRows::build()` |
 | `ffmpegtool.*` | The `FfmpegTool` singleton; `FfmpegInstall::assetName()` and `extract()` |
 | `versions.*` | `Versions::parse()` and `newer()` |
 | `appupdate.*` | The `AppUpdate` singleton; `AppUpdates::replaceBlocker()` |

@@ -1,17 +1,18 @@
-#include "installjobs.h"
+#include "installerrows.h"
+#include "releaselookup.h"
 
 #include <QFileInfo>
 
-using namespace InstallerParts;
-
+namespace InstallerRows {
 namespace {
+using State = InstallJobs::State;
+
 QString versionText(const QString &tag, bool prerelease)
 {
     return prerelease ? tag + QStringLiteral(" (pre-release)") : tag;
 }
-}
 
-QString Installer::stateName(State state)
+QString stateName(State state)
 {
     switch (state) {
     case State::Idle: return QStringLiteral("idle");
@@ -24,25 +25,26 @@ QString Installer::stateName(State state)
     }
     return {};
 }
+}
 
-void Installer::rebuild()
+Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool flatpakAvailable)
 {
     QVariantMap out;
     QVariantList updateList;
-    const QList<EmulatorDef> defs = m_setup.emulators ? m_setup.emulators() : QList<EmulatorDef>();
-    const QSet<QString> flatpaks = userFlatpaks(m_setup);
+    const QList<EmulatorDef> defs = jobs.setup.emulators ? jobs.setup.emulators() : QList<EmulatorDef>();
+    const QSet<QString> flatpaks = jobs.userFlatpaks();
     for (const EmulatorDef &def : defs) {
         const bool appImage = !def.release.isEmpty() && !def.releaseAsset.isEmpty();
         const bool flatpak = FlatpakInstall::validId(def.flatpak);
-        if (!appImage && !flatpak && !m_jobs.contains(def.id) && !m_records.contains(def.id))
+        if (!appImage && !flatpak && !jobs.jobs.contains(def.id) && !jobs.records.contains(def.id))
             continue;
-        const Job job = m_jobs.value(def.id);
-        const InstallRecord record = m_records.value(def.id);
-        const bool byApp = m_records.contains(def.id) && InstallRecords::stillThere(record, flatpaks);
+        const InstallJobs::Job job = jobs.jobs.value(def.id);
+        const InstallRecord record = jobs.records.value(def.id);
+        const bool byApp = jobs.records.contains(def.id) && InstallRecords::stillThere(record, flatpaks);
         QStringList routes;
         if (appImage)
             routes.append(QStringLiteral("appimage"));
-        if (flatpak && !m_flatpakProgram.isEmpty()) {
+        if (flatpak && flatpakAvailable) {
             if (def.releaseUnofficial.isEmpty())
                 routes.append(QStringLiteral("flatpak"));
             else
@@ -50,13 +52,13 @@ void Installer::rebuild()
         }
         QString source;
         QString project;
-        if (const auto parsed = sourceOf(def.release, def.releasePrereleases)) {
+        if (const auto parsed = ReleaseLookup::sourceOf(def.release, def.releasePrereleases)) {
             source = parsed->label();
             project = parsed->project;
         }
         QString updateVersion;
         if (byApp && record.route == QLatin1String("appimage")) {
-            if (const auto update = m_updates.constFind(def.id); update != m_updates.cend())
+            if (const auto update = jobs.updates.constFind(def.id); update != jobs.updates.cend())
                 updateVersion = update->release.tag.isEmpty() ? update->asset.date
                                                                : versionText(update->release.tag, update->release.prerelease);
         }
@@ -67,8 +69,8 @@ void Installer::rebuild()
                                           {QStringLiteral("name"), def.name},
                                           {QStringLiteral("version"), updateVersion},
                                           {QStringLiteral("from"), versionText(record.tag, record.prerelease)},
-                                          {QStringLiteral("notes"), m_updates.value(def.id).release.notes},
-                                          {QStringLiteral("size"), double(m_updates.value(def.id).asset.size)},
+                                          {QStringLiteral("notes"), jobs.updates.value(def.id).release.notes},
+                                          {QStringLiteral("size"), double(jobs.updates.value(def.id).asset.size)},
                                           {QStringLiteral("state"), stateName(job.state)}});
         out.insert(def.id, QVariantMap{
                                {QStringLiteral("state"), stateName(job.state)},
@@ -78,7 +80,7 @@ void Installer::rebuild()
                                {QStringLiteral("jobRoute"), job.state == State::Idle ? QString()
                                     : job.flatpak.isNull() ? QStringLiteral("appimage") : QStringLiteral("flatpak")},
                                {QStringLiteral("routes"), routes},
-                               {QStringLiteral("noFlatpak"), flatpak && m_flatpakProgram.isEmpty()},
+                               {QStringLiteral("noFlatpak"), flatpak && !flatpakAvailable},
                                {QStringLiteral("source"), source},
                                {QStringLiteral("installedByApp"), byApp},
                                {QStringLiteral("route"), byApp ? record.route : QString()},
@@ -87,7 +89,7 @@ void Installer::rebuild()
                                {QStringLiteral("version"), byApp ? versionText(record.tag, record.prerelease) : QString()},
                                {QStringLiteral("updateVersion"), updateVersion},
                                {QStringLiteral("upToDate"), byApp && record.route == QLatin1String("appimage")
-                                                                && updateVersion.isEmpty() && m_upToDate.contains(def.id)},
+                                                                && updateVersion.isEmpty() && jobs.upToDate.contains(def.id)},
                                {QStringLiteral("project"), project},
                                {QStringLiteral("unofficial"), appImage && !def.releaseUnofficial.isEmpty()},
                                {QStringLiteral("size"), job.state == State::Downloading ? double(job.asset.size) : 0.0},
@@ -96,15 +98,14 @@ void Installer::rebuild()
                            });
     }
     QVariantMap gameRows;
-    const QList<GameTarget> games = gameTargets();
-    for (const GameTarget &game : games) {
-        const QString key = gameKey(game.id);
-        const Job job = m_jobs.value(key);
-        const GameUpdateRecord record = m_gameRecords.value(game.id);
+    for (const InstallGameTarget &game : games) {
+        const QString key = InstallJobs::gameKey(game.id);
+        const InstallJobs::Job job = jobs.jobs.value(key);
+        const GameUpdateRecord record = jobs.gameRecords.value(game.id);
         const bool recorded = record.file == QFileInfo(game.file).absoluteFilePath();
-        const auto update = m_updates.constFind(key);
-        const bool hasUpdate = update != m_updates.cend();
-        const bool upToDate = !hasUpdate && m_upToDate.contains(key);
+        const auto update = jobs.updates.constFind(key);
+        const bool hasUpdate = update != jobs.updates.cend();
+        const bool upToDate = !hasUpdate && jobs.upToDate.contains(key);
         if (!hasUpdate && !upToDate && job.state == State::Idle)
             continue;
         QString updateVersion;
@@ -123,7 +124,7 @@ void Installer::rebuild()
                                           {QStringLiteral("size"), double(update->asset.size)},
                                           {QStringLiteral("state"), stateName(job.state)}});
         QString project;
-        if (const auto parsed = sourceOf(game.source, game.prereleases))
+        if (const auto parsed = ReleaseLookup::sourceOf(game.source, game.prereleases))
             project = parsed->label();
         gameRows.insert(game.id, QVariantMap{
                                      {QStringLiteral("state"), stateName(job.state)},
@@ -133,18 +134,14 @@ void Installer::rebuild()
                                      {QStringLiteral("version"), version},
                                      {QStringLiteral("updateVersion"), updateVersion},
                                      {QStringLiteral("upToDate"), upToDate},
-                                     {QStringLiteral("match"), m_matched.value(key)},
-                                     {QStringLiteral("matched"), m_matched.contains(key)},
+                                     {QStringLiteral("match"), jobs.matched.value(key)},
+                                     {QStringLiteral("matched"), jobs.matched.contains(key)},
                                      {QStringLiteral("notes"), hasUpdate ? update->release.notes : QString()},
                                      {QStringLiteral("size"), hasUpdate ? double(update->asset.size) : 0.0},
                                      {QStringLiteral("source"), project},
                                      {QStringLiteral("canCancel"), job.state != State::Installing},
                                  });
     }
-    if (out != m_emulators || gameRows != m_gameRows) {
-        m_emulators = out;
-        m_updateList = updateList;
-        m_gameRows = gameRows;
-        emit emulatorsChanged();
-    }
+    return {out, updateList, gameRows};
+}
 }

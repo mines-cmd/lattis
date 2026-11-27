@@ -1,4 +1,4 @@
-#include "installjobs.h"
+#include "gameupdater.h"
 #include "appupdate.h"
 
 #include <QCryptographicHash>
@@ -8,6 +8,9 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QtConcurrent>
+
+using State = InstallJobs::State;
+using Kind = InstallJobs::Kind;
 
 namespace {
 QString fileSha256(const QString &path)
@@ -22,17 +25,17 @@ QString fileSha256(const QString &path)
 }
 }
 
-bool Installer::updatingGame(const QString &gameId) const
+bool GameUpdater::updating(const QString &gameId) const
 {
-    const auto it = m_jobs.constFind(gameKey(gameId));
-    return it != m_jobs.cend() && it->kind == Kind::Update
+    const auto it = m_jobs.jobs.constFind(InstallJobs::gameKey(gameId));
+    return it != m_jobs.jobs.cend() && it->kind == Kind::Update
            && (it->state == State::Downloading || it->state == State::Extracting || it->state == State::Installing);
 }
 
-Installer::ReleaseTarget Installer::targetOf(const GameTarget &game)
+InstallJobs::Target GameUpdater::targetOf(const InstallGameTarget &game)
 {
-    ReleaseTarget target;
-    target.id = gameKey(game.id);
+    InstallJobs::Target target;
+    target.id = InstallJobs::gameKey(game.id);
     target.name = game.title;
     target.release = game.source;
     target.assets = ReleaseSources::withoutZsync(game.asset);
@@ -43,11 +46,11 @@ Installer::ReleaseTarget Installer::targetOf(const GameTarget &game)
     return target;
 }
 
-QList<Installer::GameTarget> Installer::gameTargets() const
+QList<InstallGameTarget> GameUpdater::targets() const
 {
-    QList<GameTarget> games = m_setup.games ? m_setup.games() : QList<GameTarget>();
-    for (auto it = m_gameOverrides.cbegin(); it != m_gameOverrides.cend(); ++it) {
-        const auto same = [&](const GameTarget &g) { return g.id == it.key(); };
+    QList<InstallGameTarget> games = m_jobs.setup.games ? m_jobs.setup.games() : QList<InstallGameTarget>();
+    for (auto it = m_overrides.cbegin(); it != m_overrides.cend(); ++it) {
+        const auto same = [&](const InstallGameTarget &g) { return g.id == it.key(); };
         if (const auto found = std::find_if(games.begin(), games.end(), same); found != games.end())
             *found = it.value();
         else
@@ -56,63 +59,64 @@ QList<Installer::GameTarget> Installer::gameTargets() const
     return games;
 }
 
-void Installer::setGameSource(const QString &gameId, const QString &file, const QString &title, const QString &source,
-                              const QString &asset, bool prereleases)
+void GameUpdater::setSource(const InstallGameTarget &typed)
 {
-    m_gameOverrides.insert(gameId, {gameId, title, file, source.trimmed(), ReleaseSources::withoutZsync(asset),
-                                    prereleases});
+    InstallGameTarget game = typed;
+    game.source = typed.source.trimmed();
+    game.asset = ReleaseSources::withoutZsync(typed.asset);
+    m_overrides.insert(game.id, game);
 }
 
-void Installer::checkGameWith(const QString &gameId, const QString &file, const QString &title, const QString &source,
-                              const QString &asset, bool prereleases)
+void GameUpdater::checkWith(const InstallGameTarget &typed)
 {
-    const QString key = gameKey(gameId);
-    if (busy(key))
+    const QString key = InstallJobs::gameKey(typed.id);
+    if (m_jobs.busy(key))
         return;
-    setGameSource(gameId, file, title, source, asset, prereleases);
-    m_updates.remove(key);
-    m_upToDate.remove(key);
-    m_matched.remove(key);
-    const ReleaseTarget target = targetOf(m_gameOverrides.value(gameId));
-    startJob(target, Kind::Check);
-    if (!QFileInfo(file).isFile()) {
-        fail(key, tr("The AppImage file isn't there"));
+    setSource(typed);
+    m_jobs.updates.remove(key);
+    m_jobs.upToDate.remove(key);
+    m_jobs.matched.remove(key);
+    const InstallJobs::Target target = targetOf(m_overrides.value(typed.id));
+    m_jobs.start(target, Kind::Check);
+    if (!QFileInfo(typed.file).isFile()) {
+        m_jobs.fail(key, tr("The AppImage file isn't there"));
         return;
     }
-    begin(target);
+    m_lookup.begin(target);
 }
 
-void Installer::forgetGameSource(const QString &gameId)
+void GameUpdater::forgetSource(const QString &gameId)
 {
-    const QString key = gameKey(gameId);
-    const auto it = m_gameOverrides.find(gameId);
-    if (it == m_gameOverrides.end() || busy(key))
+    const QString key = InstallJobs::gameKey(gameId);
+    const auto it = m_overrides.find(gameId);
+    if (it == m_overrides.end() || m_jobs.busy(key))
         return;
-    const GameTarget typed = it.value();
-    m_gameOverrides.erase(it);
-    const QList<GameTarget> saved = m_setup.games ? m_setup.games() : QList<GameTarget>();
-    const auto same = [&](const GameTarget &g) {
+    const InstallGameTarget typed = it.value();
+    m_overrides.erase(it);
+    const QList<InstallGameTarget> saved
+        = m_jobs.setup.games ? m_jobs.setup.games() : QList<InstallGameTarget>();
+    const auto same = [&](const InstallGameTarget &g) {
         return g.id == gameId && g.source == typed.source && g.asset == typed.asset && g.prereleases == typed.prereleases;
     };
     if (std::none_of(saved.cbegin(), saved.cend(), same)) {
-        m_updates.remove(key);
-        m_upToDate.remove(key);
-        m_matched.remove(key);
-        m_jobs.remove(key);
+        m_jobs.updates.remove(key);
+        m_jobs.upToDate.remove(key);
+        m_jobs.matched.remove(key);
+        m_jobs.jobs.remove(key);
     }
-    rebuild();
+    m_jobs.events.rebuild();
 }
 
-std::optional<Installer::GameTarget> Installer::findGame(const QString &gameId) const
+std::optional<InstallGameTarget> GameUpdater::find(const QString &gameId) const
 {
-    const QList<GameTarget> games = gameTargets();
-    for (const GameTarget &game : games)
+    const QList<InstallGameTarget> games = targets();
+    for (const InstallGameTarget &game : games)
         if (game.id == gameId)
             return game;
     return std::nullopt;
 }
 
-QString Installer::gameBlocker(const GameTarget &game) const
+QString GameUpdater::blocker(const InstallGameTarget &game) const
 {
     const QFileInfo file(game.file);
     if (!file.isFile())
@@ -120,8 +124,8 @@ QString Installer::gameBlocker(const GameTarget &game) const
     if (!QFileInfo(file.absolutePath()).isWritable())
         return tr("%1 can't be written to").arg(QDir::toNativeSeparators(file.absolutePath()));
     QString applications;
-    if (m_setup.locations) {
-        const InstallLocations where = m_setup.locations();
+    if (m_jobs.setup.locations) {
+        const InstallLocations where = m_jobs.setup.locations();
         applications = where.xdgDirs.contains(QStringLiteral("data"))
                            ? where.xdgDirs.value(QStringLiteral("data")) + QStringLiteral("/applications")
                            : where.home + QStringLiteral("/.local/share/applications");
@@ -131,51 +135,71 @@ QString Installer::gameBlocker(const GameTarget &game) const
     return {};
 }
 
-void Installer::updateGameFile(const GameTarget &game)
+void GameUpdater::check(const QString &key)
 {
-    const ReleaseTarget target = targetOf(game);
-    startJob(target, Kind::Update);
-    if (const QString running = m_setup.gameRunningTitle ? m_setup.gameRunningTitle(game.id) : QString();
-        !running.isEmpty()) {
-        fail(target.id, tr("Close %1 first").arg(running));
-        return;
+    const QList<InstallGameTarget> games = targets();
+    for (const InstallGameTarget &game : games) {
+        const QString own = InstallJobs::gameKey(game.id);
+        if ((!key.isEmpty() && own != key) || game.source.isEmpty() || game.asset.isEmpty()
+            || !QFileInfo(game.file).isFile() || m_jobs.busy(own))
+            continue;
+        // A job left in the list has failed; the quiet check leaves alone that, and a game whose Properties card is open.
+        if (key.isEmpty() && (m_jobs.jobs.contains(own) || m_overrides.contains(game.id)))
+            continue;
+        const InstallJobs::Target target = targetOf(game);
+        m_jobs.start(target, Kind::Check).quiet = key.isEmpty();
+        m_lookup.begin(target);
     }
-    if (const QString blocker = gameBlocker(game); !blocker.isEmpty()) {
-        fail(target.id, blocker);
-        return;
-    }
-    m_jobs[target.id].oldFile = game.file;
-    begin(target);
 }
 
-void Installer::checkedGame(const ReleaseTarget &target)
+void GameUpdater::update(const QString &key)
 {
-    const Job job = m_jobs.value(target.id);
+    const auto game = find(key.mid(InstallJobs::gameKey({}).size()));
+    if (!game || m_jobs.busy(key))
+        return;
+    const InstallJobs::Target target = targetOf(*game);
+    m_jobs.start(target, Kind::Update);
+    if (const QString running = m_jobs.setup.gameRunningTitle ? m_jobs.setup.gameRunningTitle(game->id) : QString();
+        !running.isEmpty()) {
+        m_jobs.fail(target.id, tr("Close %1 first").arg(running));
+        return;
+    }
+    if (const QString reason = blocker(*game); !reason.isEmpty()) {
+        m_jobs.fail(target.id, reason);
+        return;
+    }
+    m_jobs.jobs[target.id].oldFile = game->file;
+    m_lookup.begin(target);
+}
+
+void GameUpdater::checked(const InstallJobs::Target &target)
+{
+    const InstallJobs::Job job = m_jobs.jobs.value(target.id);
     const ReleaseAsset &asset = job.asset;
     const QFileInfo file(target.file);
-    const GameUpdateRecord record = m_gameRecords.value(target.gameId);
+    const GameUpdateRecord record = m_jobs.gameRecords.value(target.gameId);
     const bool known = record.file == file.absoluteFilePath() && record.size == file.size() && !record.sha256.isEmpty();
     if (known) {
         const bool newer = !asset.sha256.isEmpty() ? record.sha256 != asset.sha256
                                                     : record.assetId != asset.id || record.assetDate != asset.date;
-        gameCheckDone(target, newer);
+        m_jobs.checkDone(target.id, newer);
         return;
     }
     // Nothing says which build is installed: its checksum is compared to the release's.
     if (asset.sha256.isEmpty()) {
-        gameCheckDone(target, true);
+        m_jobs.checkDone(target.id, true);
         return;
     }
     const quint64 serial = job.serial;
-    auto *watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, target, serial] {
+    auto *watcher = new QFutureWatcher<QString>(m_jobs.owner);
+    QObject::connect(watcher, &QFutureWatcher<QString>::finished, m_jobs.owner, [this, watcher, target, serial] {
         const QString hash = watcher->result();
         watcher->deleteLater();
-        const auto it = m_jobs.constFind(target.id);
-        if (it == m_jobs.cend() || it->serial != serial || it->state != State::Checking)
+        const auto it = m_jobs.jobs.constFind(target.id);
+        if (it == m_jobs.jobs.cend() || it->serial != serial || it->state != State::Checking)
             return;
         if (hash.isEmpty()) {
-            fail(target.id, tr("Couldn't read %1").arg(QDir::toNativeSeparators(target.file)));
+            m_jobs.fail(target.id, tr("Couldn't read %1").arg(QDir::toNativeSeparators(target.file)));
             return;
         }
         const ReleaseAsset &asset = it->asset;
@@ -191,78 +215,33 @@ void Installer::checkedGame(const ReleaseTarget &target)
             record.assetDate = asset.date;
         }
         record.checked = QDate::currentDate().toString(Qt::ISODate);
-        saveGameRecord(target.gameId, record);
-        gameCheckDone(target, !same);
+        m_jobs.saveGameRecord(target.gameId, record);
+        m_jobs.checkDone(target.id, !same);
     });
     watcher->setFuture(QtConcurrent::run(fileSha256, target.file));
 }
 
-void Installer::gameCheckDone(const ReleaseTarget &target, bool newer)
+void GameUpdater::installed(const QString &key, const InstallJobs::Job &job, const AppImageDownload::Result &result)
 {
-    const QString key = target.id;
-    const Job job = m_jobs.value(key);
-    if (newer) {
-        m_updates.insert(key, {job.release, job.asset});
-        m_upToDate.remove(key);
-    } else {
-        m_updates.remove(key);
-        m_upToDate.insert(key);
-    }
-    m_jobs.remove(key);
-    rebuild();
-    askedDone(key, false);
-}
-
-void Installer::saveGameRecord(const QString &gameId, const GameUpdateRecord &record)
-{
-    GameUpdateRecords::Records records = GameUpdateRecords::read(GameUpdateRecords::path(m_setup.stateDir)).value;
-    records.insert(gameId, record);
-    QString error;
-    if (!GameUpdateRecords::write(GameUpdateRecords::path(m_setup.stateDir), records, &error))
-        qCWarning(lcInstall).noquote() << error;
-    m_gameRecords = records;
-}
-
-void Installer::gameDownloadFinished(const QString &key, const AppImageDownload::Result &result)
-{
-    const auto it = m_jobs.find(key);
-    if (it == m_jobs.end())
-        return;
-    if (it->download)
-        it->download->deleteLater();
-    if (result.cancelled) {
-        m_jobs.erase(it);
-        changed();
-        return;
-    }
-    if (!result.ok) {
-        fail(key, result.error);
-        return;
-    }
-
-    const QString gameId = key.mid(gameKey({}).size());
-    const QString name = it->emulatorName;
-    const Release release = it->release;
-    const QString oldFile = it->oldFile;
+    const QString gameId = key.mid(InstallJobs::gameKey({}).size());
     GameUpdateRecord record;
     record.file = QFileInfo(result.path).absoluteFilePath();
     record.size = QFileInfo(result.path).size();
     record.sha256 = result.sha256;
-    record.assetId = it->asset.id;
-    record.assetDate = it->asset.date;
-    record.tag = release.tag;
+    record.assetId = job.asset.id;
+    record.assetDate = job.asset.date;
+    record.tag = job.release.tag;
     record.checked = QDate::currentDate().toString(Qt::ISODate);
-    m_jobs.erase(it);
-    saveGameRecord(gameId, record);
-    m_updates.remove(key);
-    m_upToDate.insert(key);
+    m_jobs.saveGameRecord(gameId, record);
+    m_jobs.updates.remove(key);
+    m_jobs.upToDate.insert(key);
 
     // The new file is in place and recorded; only now does the old one go.
-    const QString old = result.replaced.isEmpty() ? oldFile : result.replaced;
+    const QString old = result.replaced.isEmpty() ? job.oldFile : result.replaced;
     if (!old.isEmpty() && old != result.path)
-        trashOld(old, !result.replaced.isEmpty());
-    rebuild();
-    if (m_setup.redetect)
-        m_setup.redetect();
-    emit emulatorUpdated(name, release.tag, release.notes);
+        m_jobs.trashOld(old, !result.replaced.isEmpty());
+    m_jobs.events.rebuild();
+    if (m_jobs.setup.redetect)
+        m_jobs.setup.redetect();
+    m_jobs.events.updated(job.emulatorName, job.release.tag, job.release.notes);
 }

@@ -1,13 +1,7 @@
 #include "installer.h"
-#include "installjobs.h"
 
 #include <QCoreApplication>
-#include <QFileInfo>
 #include <QJSEngine>
-#include <QLoggingCategory>
-#include <QNetworkReply>
-
-Q_LOGGING_CATEGORY(lcInstall, "launcher.install")
 
 Installer::Setup Installer::s_setup;
 
@@ -31,21 +25,40 @@ Installer *s_made = nullptr;
 
 bool Installer::gameUpdating(const QString &gameId)
 {
-    return s_made && s_made->updatingGame(gameId);
+    return s_made && s_made->m_gameUpdater.updating(gameId);
 }
 
 Installer::Installer(const Setup &setup, QObject *parent)
     : QObject(parent)
-    , m_setup(setup)
-    , m_fixturesDir(qEnvironmentVariable("LATTIS_INSTALL_FIXTURES"))
+    , m_jobs(setup, this)
+    , m_lookup(m_jobs)
+    , m_flatpak(m_jobs)
+    , m_emulatorInstaller(m_jobs, m_lookup, m_flatpak)
+    , m_gameUpdater(m_jobs, m_lookup)
 {
     s_made = this;
+    m_jobs.events = {.rebuild = [this] { rebuild(); },
+                     .changed = [this] { changed(); },
+                     .checkEnded = [this](const QString &id, bool failed) { m_lookup.ended(id, failed); },
+                     .message = [this](const QString &text) { emit message(text); },
+                     .updated = [this](const QString &name, const QString &version, const QString &notes) {
+                         emit emulatorUpdated(name, version, notes);
+                     }};
+    m_lookup.events = {.check =
+                           [this](const InstallJobs::Target &target) {
+                               if (target.game)
+                                   m_gameUpdater.checked(target);
+                               else
+                                   m_emulatorInstaller.checked(target);
+                           },
+                       .download = [this](const InstallJobs::Target &target) { download(target); },
+                       .allChecked = [this](int checked, int failed) { emit updatesChecked(checked, failed); }};
     m_changed.setSingleShot(true);
     m_changed.setInterval(80);
     connect(&m_changed, &QTimer::timeout, this, &Installer::rebuild);
     if (auto *app = QCoreApplication::instance()) {
         connect(app, &QCoreApplication::aboutToQuit, this, [this] {
-            const QStringList ids = m_jobs.keys();
+            const QStringList ids = m_jobs.jobs.keys();
             for (const QString &id : ids)
                 cancel(id);
         });
@@ -73,9 +86,8 @@ void Installer::startDailyCheck(std::function<bool()> autoCheck, int delayMs)
 
 void Installer::refresh()
 {
-    m_flatpakProgram = FlatpakInstall::program();
-    m_records = InstallRecords::read(InstallRecords::path(m_setup.stateDir)).value;
-    m_gameRecords = GameUpdateRecords::read(GameUpdateRecords::path(m_setup.stateDir)).value;
+    m_flatpak.findProgram();
+    m_jobs.readRecords();
     rebuild();
 }
 
@@ -85,105 +97,106 @@ void Installer::changed()
         m_changed.start();
 }
 
+void Installer::rebuild()
+{
+    InstallerRows::Rows rows = InstallerRows::build(m_jobs, m_gameUpdater.targets(), m_flatpak.available());
+    if (rows.emulators != m_emulators || rows.games != m_gameRows) {
+        m_emulators = rows.emulators;
+        m_updateList = rows.updates;
+        m_gameRows = rows.games;
+        emit emulatorsChanged();
+    }
+}
+
+void Installer::download(const InstallJobs::Target &target)
+{
+    m_jobs.download(target, [this, id = target.id, game = target.game](const InstallJobs::Job &job,
+                                                                       const AppImageDownload::Result &result) {
+        if (game)
+            m_gameUpdater.installed(id, job, result);
+        else
+            m_emulatorInstaller.installed(id, job, result);
+    });
+}
+
 QString Installer::sourceFromText(const QString &text)
 {
     return ReleaseSources::fromUrl(text);
 }
 
+void Installer::install(const QString &id, const QString &route)
+{
+    m_emulatorInstaller.install(id, route);
+}
+
 void Installer::update(const QString &id)
 {
-    if (id.startsWith(gameKey({}))) {
-        const auto game = findGame(id.mid(gameKey({}).size()));
-        if (game && !busy(id))
-            updateGameFile(*game);
-        return;
-    }
-    const QList<EmulatorDef> defs = m_setup.emulators ? m_setup.emulators() : QList<EmulatorDef>();
-    const EmulatorDef *def = Emulators::find(defs, id);
-    if (!def || busy(id))
-        return;
-    const auto record = installedByApp(id);
-    startJob(targetOf(*def), Kind::Update);
-    if (!record || record->route != QLatin1String("appimage")) {
-        fail(id, tr("%1 wasn't installed as an AppImage by Lattis, so it can't be updated here").arg(def->name));
-        return;
-    }
-    if (const QString game = gameRunning(*def); !game.isEmpty()) {
-        fail(id, tr("Close %1 first").arg(game));
-        return;
-    }
-    m_jobs[id].oldFile = record->file;
-    begin(targetOf(*def));
+    if (id.startsWith(gameKey({})))
+        m_gameUpdater.update(id);
+    else
+        m_emulatorInstaller.update(id);
+}
+
+void Installer::uninstall(const QString &id)
+{
+    m_emulatorInstaller.uninstall(id);
 }
 
 void Installer::checkUpdates(const QString &id)
 {
-    const QList<EmulatorDef> defs = m_setup.emulators ? m_setup.emulators() : QList<EmulatorDef>();
     if (id.isEmpty() || id.startsWith(gameKey({}))) {
-        const QList<GameTarget> games = gameTargets();
-        for (const GameTarget &game : games) {
-            if ((!id.isEmpty() && gameKey(game.id) != id) || game.source.isEmpty() || game.asset.isEmpty()
-                || !QFileInfo(game.file).isFile() || busy(gameKey(game.id)))
-                continue;
-            // A job left in m_jobs has failed; the quiet check leaves alone that, and a game whose Properties card is open.
-            if (id.isEmpty() && (m_jobs.contains(gameKey(game.id)) || m_gameOverrides.contains(game.id)))
-                continue;
-            const ReleaseTarget target = targetOf(game);
-            startJob(target, Kind::Check).quiet = id.isEmpty();
-            begin(target);
-        }
+        m_gameUpdater.check(id);
         if (!id.isEmpty())
             return;
     }
-    const QStringList ids = id.isEmpty() ? m_records.keys() : QStringList{id};
-    for (const QString &target : ids) {
-        const EmulatorDef *def = Emulators::find(defs, target);
-        if (!def || def->release.isEmpty() || def->releaseAsset.isEmpty() || busy(target))
-            continue;
-        const auto record = installedByApp(target);
-        if (!record || record->route != QLatin1String("appimage"))
-            continue;
-        startJob(targetOf(*def), Kind::Check).quiet = id.isEmpty();
-        begin(targetOf(*def));
-    }
+    m_emulatorInstaller.check(id);
+}
+
+int Installer::checkUpdatesAsked()
+{
+    m_lookup.forgetAsked();
+    checkUpdates();
+    return m_lookup.askAboutRunning();
+}
+
+void Installer::setGameSource(const QString &gameId, const QString &file, const QString &title, const QString &source,
+                              const QString &asset, bool prereleases)
+{
+    m_gameUpdater.setSource({gameId, title, file, source, asset, prereleases});
+}
+
+void Installer::checkGameWith(const QString &gameId, const QString &file, const QString &title, const QString &source,
+                              const QString &asset, bool prereleases)
+{
+    m_gameUpdater.checkWith({gameId, title, file, source, asset, prereleases});
+}
+
+void Installer::forgetGameSource(const QString &gameId)
+{
+    m_gameUpdater.forgetSource(gameId);
 }
 
 void Installer::retry(const QString &id)
 {
-    const auto it = m_jobs.constFind(id);
-    if (it == m_jobs.cend() || it->state != State::Failed)
+    const auto it = m_jobs.jobs.constFind(id);
+    if (it == m_jobs.jobs.cend() || it->state != InstallJobs::State::Failed)
         return;
-    const Kind kind = it->kind;
+    const InstallJobs::Kind kind = it->kind;
     const QString route = it->route;
     switch (kind) {
-    case Kind::Install: install(id, route); break;
-    case Kind::Update: update(id); break;
-    case Kind::Check: checkUpdates(id); break;
-    case Kind::Uninstall: uninstall(id); break;
+    case InstallJobs::Kind::Install: install(id, route); break;
+    case InstallJobs::Kind::Update: update(id); break;
+    case InstallJobs::Kind::Check: checkUpdates(id); break;
+    case InstallJobs::Kind::Uninstall: uninstall(id); break;
     }
+}
+
+void Installer::installAnyway(const QString &id)
+{
+    m_lookup.installAnyway(id);
 }
 
 void Installer::cancel(const QString &id)
 {
-    const auto it = m_jobs.find(id);
-    if (it == m_jobs.end())
-        return;
-    if (it->state == State::Failed || it->state == State::Idle) {
-        m_jobs.erase(it);
-        rebuild();
-        return;
-    }
-    if (it->flatpak) {
-        it->flatpak->cancel();
-        return;
-    }
-    if (it->state == State::Checking) {
-        if (it->reply)
-            it->reply->abort();
-        m_jobs.erase(it);
-        rebuild();
-        return;
-    }
-    if (it->download)
-        it->download->cancel();
+    m_jobs.cancel(id);
 }

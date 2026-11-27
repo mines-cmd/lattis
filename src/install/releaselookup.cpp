@@ -1,18 +1,10 @@
-#include "installjobs.h"
+#include "releaselookup.h"
 
 #include <QDir>
 #include <QNetworkReply>
 
-namespace InstallerParts {
-std::optional<ReleaseSource> sourceOf(const QString &release, bool prereleases, QString *problem)
-{
-    auto source = ReleaseSources::parse(release, problem);
-    if (source && source->host == ReleaseSource::Host::GitHub)
-        source->prereleases = prereleases;
-    return source;
-}
-}
-using namespace InstallerParts;
+using State = InstallJobs::State;
+using Kind = InstallJobs::Kind;
 
 namespace {
 QString releaseFileName(const QString &release)
@@ -23,12 +15,23 @@ QString releaseFileName(const QString &release)
 }
 }
 
-int Installer::checkUpdatesAsked()
+std::optional<ReleaseSource> ReleaseLookup::sourceOf(const QString &release, bool prereleases, QString *problem)
+{
+    auto source = ReleaseSources::parse(release, problem);
+    if (source && source->host == ReleaseSource::Host::GitHub)
+        source->prereleases = prereleases;
+    return source;
+}
+
+void ReleaseLookup::forgetAsked()
 {
     m_asked.clear();
-    checkUpdates();
+}
+
+int ReleaseLookup::askAboutRunning()
+{
     // Includes a look already running, whose end counts too.
-    for (auto it = m_jobs.cbegin(); it != m_jobs.cend(); ++it)
+    for (auto it = m_jobs.jobs.cbegin(); it != m_jobs.jobs.cend(); ++it)
         if (it->kind == Kind::Check && it->quiet)
             m_asked.insert(it.key());
     m_askedTotal = m_asked.size();
@@ -36,102 +39,103 @@ int Installer::checkUpdatesAsked()
     return m_askedTotal;
 }
 
-void Installer::askedDone(const QString &id, bool failed)
+void ReleaseLookup::ended(const QString &id, bool failed)
 {
     if (!m_asked.remove(id))
         return;
     if (failed)
         ++m_askedFailed;
     if (m_asked.isEmpty())
-        emit updatesChecked(m_askedTotal, m_askedFailed);
+        events.allChecked(m_askedTotal, m_askedFailed);
 }
 
-QString Installer::cachedReleasePath(const QString &release) const
+QString ReleaseLookup::cachedReleasePath(const QString &release) const
 {
-    return QDir(m_setup.cacheDir).filePath(QStringLiteral("releases/") + releaseFileName(release));
+    return QDir(m_jobs.setup.cacheDir).filePath(QStringLiteral("releases/") + releaseFileName(release));
 }
 
-void Installer::begin(const ReleaseTarget &emulator)
+void ReleaseLookup::begin(const InstallJobs::Target &target)
 {
-    const QString id = emulator.id;
-    Job &job = m_jobs[id];
+    const QString id = target.id;
+    InstallJobs::Job &job = m_jobs.jobs[id];
     QString problem;
-    const auto source = sourceOf(emulator.release, emulator.prereleases, &problem);
-    if (emulator.release.isEmpty() || emulator.assets.isEmpty()) {
-        fail(id, tr("%1 has no AppImage to download").arg(emulator.name));
+    const auto source = sourceOf(target.release, target.prereleases, &problem);
+    if (target.release.isEmpty() || target.assets.isEmpty()) {
+        m_jobs.fail(id, tr("%1 has no AppImage to download").arg(target.name));
         return;
     }
     if (!source) {
-        fail(id, problem);
+        m_jobs.fail(id, problem);
         return;
     }
     job.state = State::Checking;
     job.progress = -1;
     const quint64 serial = job.serial;
     const Kind kind = job.kind;
-    rebuild();
+    m_jobs.events.rebuild();
 
     ReleaseFetcher::Request request{.source = *source,
-                                    .assets = emulator.assets,
-                                    .cacheFile = cachedReleasePath(emulator.release),
+                                    .assets = target.assets,
+                                    .cacheFile = cachedReleasePath(target.release),
                                     // Only the quiet looks reuse an answer; an install or update asks again for the newest.
                                     .useCache = kind == Kind::Check,
-                                    .fixtureDelayMs = m_fixtureDelayMs,
-                                    .timeoutMs = m_transferTimeoutMs,
+                                    .fixtureDelayMs = m_jobs.fixtureDelayMs,
+                                    .timeoutMs = m_jobs.transferTimeoutMs,
                                     .abortOnQuit = true};
-    if (!m_fixturesDir.isEmpty()) {
-        request.fixtureFile = QDir(m_fixturesDir).filePath(releaseFileName(emulator.release));
+    if (!m_jobs.fixturesDir.isEmpty()) {
+        request.fixtureFile = QDir(m_jobs.fixturesDir).filePath(releaseFileName(target.release));
         request.fixtureMissing = tr("No canned release answer in %1").arg(request.fixtureFile);
     }
-    const auto answered = [this, emulator, serial, request](const ReleaseFetcher::Answer &answer) {
-        gotRelease(emulator, serial, request, answer);
+    const auto answered = [this, target, serial, request](const ReleaseFetcher::Answer &answer) {
+        gotRelease(target, serial, request, answer);
     };
-    if (QNetworkReply *reply = ReleaseFetcher::fetch(request, this, answered))
+    if (QNetworkReply *reply = ReleaseFetcher::fetch(request, m_jobs.owner, answered))
         job.reply = reply;
 }
 
-void Installer::gotRelease(const ReleaseTarget &emulator, quint64 serial, const ReleaseFetcher::Request &request,
-                           const ReleaseFetcher::Answer &answer)
+void ReleaseLookup::gotRelease(const InstallJobs::Target &target, quint64 serial,
+                               const ReleaseFetcher::Request &request, const ReleaseFetcher::Answer &answer)
 {
-    const auto it = m_jobs.find(emulator.id);
-    if (it == m_jobs.end() || it->serial != serial || it->state != State::Checking)
+    const auto it = m_jobs.jobs.find(target.id);
+    if (it == m_jobs.jobs.end() || it->serial != serial || it->state != State::Checking)
         return;
     QString reason;
     const auto release = ReleaseFetcher::read(request, answer, &reason);
     if (!release) {
-        fail(emulator.id, tr("Couldn't check the latest release: %1").arg(reason));
+        m_jobs.fail(target.id, tr("Couldn't check the latest release: %1").arg(reason));
         return;
     }
-    const ReleaseAsset *asset = ReleaseSources::pickAsset(*release, emulator.assets);
+    const ReleaseAsset *asset = ReleaseSources::pickAsset(*release, target.assets);
     if (!asset) {
-        m_matched.insert(emulator.id, QString());
-        fail(emulator.id, tr("The latest release (%1) has no download named %2").arg(release->tag, emulator.assets));
+        m_jobs.matched.insert(target.id, QString());
+        m_jobs.fail(target.id,
+                    tr("The latest release (%1) has no download named %2").arg(release->tag, target.assets));
         return;
     }
     it->release = *release;
     it->asset = *asset;
-    it->target = emulator;
-    m_matched.insert(emulator.id, asset->name);
+    it->target = target;
+    m_jobs.matched.insert(target.id, asset->name);
     if (it->kind == Kind::Check) {
-        checked(emulator);
+        events.check(target);
     } else if (asset->sha256.isEmpty() && !it->allowUnchecked) {
-        fail(emulator.id, AppImageInstall::noChecksumText());
-        if (const auto failed = m_jobs.find(emulator.id); failed != m_jobs.end()) {
+        m_jobs.fail(target.id, AppImageInstall::noChecksumText());
+        if (const auto failed = m_jobs.jobs.find(target.id); failed != m_jobs.jobs.end()) {
             failed->unchecked = true;
-            rebuild();
+            m_jobs.events.rebuild();
         }
     } else {
-        download(emulator);
+        events.download(target);
     }
 }
 
-void Installer::installAnyway(const QString &id)
+void ReleaseLookup::installAnyway(const QString &id)
 {
-    const auto it = m_jobs.find(id);
-    if (it == m_jobs.end() || it->state != State::Failed || !it->unchecked)
+    const auto it = m_jobs.jobs.find(id);
+    if (it == m_jobs.jobs.end() || it->state != State::Failed || !it->unchecked)
         return;
     it->unchecked = false;
     it->allowUnchecked = true;
     it->error.clear();
-    download(it->target);
+    events.download(it->target);
 }
