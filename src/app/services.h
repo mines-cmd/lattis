@@ -1,0 +1,43 @@
+#pragma once
+
+#include "core/general.h"
+#include "core/windowstate.h"
+#include "input/actions.h"
+#include "install/appiconsync.h"
+#include "launch/gamerunner.h"
+#include "library/library.h"
+#include "metadata/scanlookup.h"
+#include "metadata/steamartfetch.h"
+#include "saves/savesbackup.h"
+#include "theme/theme.h"
+
+#include <memory>
+#include <optional>
+
+// Every object the app is built from, made and connected in an order that matters. Must outlive the QML engine.
+class Services
+{
+public:
+    // `arguments` are the ones main() got, for a restart.
+    Services(const QString &dataDir, const QStringList &arguments);
+
+    void startAfterFirstFrame();
+
+    Library &library() { return *m_library; }
+    GameRunner &runner() { return *m_runner; }
+    ScanLookup &scanLookup() { return *m_scanLookup; }
+
+private:
+    // Destroyed from the last to the first: a member may use only the ones above it.
+    const QString m_dataDir;
+    std::optional<Theme> m_theme;
+    std::optional<General> m_general;
+    std::optional<Actions> m_actions;
+    std::optional<Library> m_library;
+    std::optional<GameRunner> m_runner;
+    std::optional<WindowState> m_windowState;
+    std::optional<ScanLookup> m_scanLookup;
+    std::optional<SteamArtFetch> m_steamArtFetch;
+    std::optional<SavesBackup::Service> m_savesBackup;
+    std::unique_ptr<AppIconUpdater> m_appIcon;
+};

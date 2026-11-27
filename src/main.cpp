@@ -1,61 +1,27 @@
-#include "dateformat.h"
-#include "backup/backups.h"
-#include "install/appiconimage.h"
-#include "install/appiconsync.h"
-#include "install/applocation.h"
-#include "install/appupdate.h"
-#include "install/ffmpegtool.h"
-#include "install/installer.h"
-#include "saves/gamesaves.h"
-#include "saves/savesbackuplibrary.h"
-#include "saves/savessettings.h"
+#include "app/services.h"
 #include "core/apppaths.h"
-#include "core/gamepagemigration.h"
-#include "core/general.h"
-#include "core/generalsettings.h"
 #include "core/oldname.h"
 #include "core/pluralfallback.h"
 #include "core/restart.h"
 #include "core/singleinstance.h"
 #include "core/uidriver.h"
-#include "core/uninstall.h"
-#include "core/windowstate.h"
-#include "input/actions.h"
-#include "launch/gamerunner.h"
+#include "install/appiconimage.h"
+#include "install/appupdate.h"
+#include "install/installer.h"
 #include "launch/launchcommand.h"
 #include "library/artimage.h"
-#include "library/library.h"
-#include "library/romdbfetch.h"
-#include "metadata/bulklookup.h"
-#include "metadata/metadataclient.h"
-#include "metadata/protondb.h"
-#include "metadata/scanlookup.h"
-#include "metadata/steamartfetch.h"
 #include "metadata/thumbnailcache.h"
-#include "steam/friendsactivity.h"
-#include "steam/steamfriends.h"
-#include "steam/steamlibrarysync.h"
-#include "steam/steamstatus.h"
-#include "theme/theme.h"
 
-#include <QClipboard>
 #include <QDir>
-#include <QtConcurrent>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
-#include <QLocale>
 #include <QGuiApplication>
 #include <QIcon>
-#include <QImageReader>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
-#include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QTimer>
-
-#include <memory>
-#include <utility>
 
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -153,308 +119,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Set before the library is built, which sorts titles in the default locale. A missing
-    // settings.toml gives the same default as the file the theme creates.
-    {
-        QFile file(dataDir + QStringLiteral("/settings.toml"));
-        const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-        if (!parseGeneralSettings(bytes, QStringLiteral("settings.toml")).value.systemLocale)
-            QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
-    }
-    // The cache is read and the game list built while the theme and settings load.
-    QFuture<LibraryPreload> libraryPreload = QtConcurrent::run(&Library::preload, dataDir, AppPaths::cacheDir());
-
-    // All are exposed to QML as singletons (see their create()); they must outlive the engine.
-    // Theme first: it creates settings.toml, which Actions and General read too.
-    Theme theme(dataDir);
-    {
-        QString migrationError;
-        const QString marker = AppPaths::stateDir() + QStringLiteral("/game-page-migrated-") + AppPaths::dataDirKey(dataDir);
-        GamePageMigration::run(dataDir + QStringLiteral("/settings.toml"), marker, theme.legacyGamePage(), &migrationError);
-        if (!migrationError.isEmpty())
-            qWarning().noquote() << "can't move the game page settings out of the style:" << migrationError;
-    }
-    General general(dataDir);
-    DateFormat::setSystemLocale(general.systemLocale());
-    Actions actions(dataDir);
-    RomDbFetch::setEnabled(true);
-    Library library(dataDir, AppPaths::cacheDir(), NewLibrary::WithSetup, libraryPreload.takeResult());
-    // Qt Quick's first image load calls supportedImageFormats(), which loads every image format
-    // plugin installed: about 40 ms on a desktop with KDE's set, on the GUI thread during the QML
-    // load. Started here, it overlaps the QML load; earlier, it slowed the theme down as much.
-    (void)QtConcurrent::run([] { QImageReader::supportedImageFormats(); });
-    library.store().setStateDir(AppPaths::stateDir());
-    if (const QByteArray fake = qgetenv("LATTIS_HEROIC_RUNNING"); !fake.isEmpty())
-        library.setHeroicRunningCheck([running = fake != "0"] { return running; });
-    library.setHeroicPendingFile(AppPaths::stateDir() + QStringLiteral("/heroic-pending-")
-                                 + AppPaths::dataDirKey(dataDir) + QStringLiteral(".json"));
-    library.setUndoDir(AppPaths::stateDir() + QStringLiteral("/undo"));
-    library.setViewStateFile(AppPaths::stateDir() + QStringLiteral("/view-") + AppPaths::dataDirKey(dataDir)
-                             + QStringLiteral(".json"));
-    GameRunner runner(&library, dataDir, AppPaths::cacheDir());
-    if (const QString legendary = qEnvironmentVariable("LATTIS_LEGENDARY"); !legendary.isEmpty())
-        runner.setLegendaryProgram(legendary);
-    SteamWebApi::adoptLegacyCache(AppPaths::cacheDir(), AppPaths::dataDirKey(dataDir));
-    library.store().setSteamWebCache(SteamWebApi::cachePath(AppPaths::cacheDir(), AppPaths::dataDirKey(dataDir)));
-    library.setRarityFetcher([](qint64 appId, QObject *context, auto done) {
-        MetadataHttp *http = MetadataClient::instance()->http();
-        if (!http || http->usesFixtures())
-            return;
-        const SteamWebApi::Request request = SteamWebApi::achievementPercentagesRequest(appId);
-        http->steamWeb(request.path, request.query, context, [done = std::move(done)](const MetadataReply &reply) {
-            if (reply.ok())
-                done(SteamWebApi::parseAchievementPercentages(reply.json));
-        });
-    });
-    {
-        SteamLibrarySync::Setup web;
-        web.dataDir = dataDir;
-        web.cacheDir = AppPaths::cacheDir();
-        web.cacheKey = AppPaths::dataDirKey(dataDir);
-        web.stateFile = AppPaths::stateDir() + QStringLiteral("/steam-library-") + AppPaths::dataDirKey(dataDir)
-                        + QStringLiteral(".toml");
-        web.steamId = [&library] { return library.store().snapshot().steam.install.activeSteamId64(); };
-        web.held = [&library] { return library.setupPending(); };
-        web.http = [] { return MetadataClient::instance()->http(); };
-        web.changed = [&library] { library.store().refresh(); };
-        web.fixturesDir = qEnvironmentVariable("LATTIS_STEAM_WEB_FIXTURES");
-        // A fixture run never reaches the real keyring.
-        if (!web.fixturesDir.isEmpty())
-            web.secrets = std::make_shared<MemorySecretStore>();
-        SteamLibrarySync::setup(web);
-
-        SteamFriends::Setup friends;
-        friends.dataDir = dataDir;
-        friends.cacheDir = AppPaths::cacheDir();
-        friends.cacheKey = AppPaths::dataDirKey(dataDir);
-        friends.steamId = web.steamId;
-        friends.held = web.held;
-        friends.http = web.http;
-        friends.fixturesDir = web.fixturesDir;
-        SteamFriends::setup(friends);
-    }
-    SteamStatus::setup({[&library] { return library.store().snapshot().steam.install; },
-                        [&runner] { return runner.steamRunning(); },
-                        [&runner](const QString &url) { return runner.openSteamUrl(url); }});
-    FriendsActivity::setup([&runner](const QString &url) { return runner.openSteamUrl(url); });
-    WindowState windowState(AppPaths::stateDir(), AppPaths::dataDirKey(dataDir));
-
-    BulkLookup::setLibrary([&library] { return library.lookupGames(); },
-                           [&library](const auto &games) { return library.saveGames(games); },
-                           [&library](const auto &art) { return library.setArts(art); },
-                           [&library] { return library.tagMappings(); });
-    ScanLookup scanLookup([&library] { return library.lookupGames(); },
-                          [&library](const auto &games) { return library.saveGames(games); },
-                          [&library](const auto &art) { return library.setArts(art); },
-                          dataDir + QStringLiteral("/settings.toml"), nullptr, nullptr,
-                          [&library] { return library.tagMappings(); });
-    SteamArtFetch steamArtFetch(
-        [&library](const QStringList &ids) {
-            const QSet<QString> wanted(ids.cbegin(), ids.cend());
-            const LibraryContent &content = library.store().snapshot().content;
-            QList<SteamArtFetch::Wanted> out;
-            for (const LookupGame &g : library.lookupGames()) {
-                const qint64 appId = GameId::steamAppId(g.id);
-                if (appId <= 0 || g.platform != kSteamPlatform || !wanted.contains(g.id))
-                    continue;
-                const QStringList skip = content.games.value(g.id).skipSteamArt;
-                QStringList kinds;
-                for (const QString &kind : {QStringLiteral("cover"), QStringLiteral("hero"), QStringLiteral("logo")}) {
-                    if (!g.art.contains(kind) && !skip.contains(kind))
-                        kinds.append(kind);
-                }
-                out.append({g.id, appId, kinds});
-            }
-            return out;
-        },
-        [&library](const auto &art) { return library.setArts(art); });
-    QObject::connect(&library.store(), &LibraryStore::gamesAdded, &steamArtFetch, &SteamArtFetch::add);
-    QObject::connect(&library.store(), &LibraryStore::gamesAdded, &scanLookup, &ScanLookup::add);
-    Backups::setup({dataDir, AppPaths::stateDir(), AppPaths::dataDirKey(dataDir),
-                    [&library] {
-                        const LibraryStore &store = library.store();
-                        const LibrarySnapshot &snapshot = store.snapshot();
-                        BackupPlan::Sources s;
-                        s.dataDir = store.dataDir();
-                        s.home = store.installLocations().home;
-                        s.library = {store.versionStatus().version, store.versionStatus().id};
-                        s.platforms = snapshot.content.platforms;
-                        s.games = library.allGames();
-                        s.emulators = library.emulators();
-                        s.installs = library.installs();
-                        s.saveGames = SavesBackup::queriesFor(library);
-                        s.savesEnv = SavesFinder::Env::system();
-                        s.savesEnv.home = s.home;
-                        s.manifestDir = SavesManifest::defaultDir();
-                        if (!snapshot.steam.libraries.isEmpty())
-                            s.compatdata = snapshot.steam.libraries.first() + QStringLiteral("/compatdata");
-                        return s;
-                    },
-                    [&library, &runner] {
-                        QStringList titles;
-                        for (const QString &id : runner.running())
-                            titles.append(runner.runningTitle(id));
-                        return titles;
-                    },
-                    [&library](bool on) { library.store().hold(on); },
-                    [&library, arguments] {
-                        library.store().forgetCache();
-                        QString error;
-                        if (Restart::start(arguments, &error))
-                            qInfo() << "restarting on the restored library";
-                        else
-                            qCritical().noquote() << "can't start the app again after the import:" << error;
-                        QCoreApplication::quit();
-                    }});
-    SavesBackup::Service savesBackup(
-        [&library, &dataDir](const QString &id) {
-            return SavesBackup::inputFor(library, id, dataDir, QStringLiteral(LATTIS_VERSION));
-        },
-        [&library, &runner](const QString &id) {
-            if (runner.running().contains(id))
-                return true;
-            const QStringList open = runner.runningManagers();
-            for (const QVariant &manager : library.modManagersFor(id)) {
-                if (open.contains(manager.toMap().value(QStringLiteral("id")).toString()))
-                    return true;
-            }
-            return false;
-        },
-        [&runner] { return runner.minSessionSeconds(); });
-    SavesSettings::setup({dataDir, SavesManifest::defaultDir()});
-    library.setBackupFolder([&library, &dataDir] { return SavesBackup::autoFolder(library, dataDir); });
-    library.setProtonDb([](const QList<qint64> &ids) { return ProtonDb::instance()->cachedTiers(ids); },
-                        [](const QList<qint64> &ids) { return ProtonDb::instance()->unfresh(ids); });
-    GameSaves::setup(
-        {[&library, &dataDir](const QString &id) {
-             return SavesBackup::inputFor(library, id, dataDir, QStringLiteral(LATTIS_VERSION), true);
-         },
-         [&library, &dataDir] {
-             return SavesBackup::inputsForPlayed(library, dataDir, QStringLiteral(LATTIS_VERSION));
-         },
-         [&library](const QString &id, const QString &name) {
-             return library.saveGame(id, {{QStringLiteral("saves_game"), name.isEmpty() ? QVariant() : QVariant(name)}});
-         }});
-    QObject::connect(&runner, &GameRunner::copyRequested, &runner,
-                     [](const QString &text) { QGuiApplication::clipboard()->setText(text); });
-    QObject::connect(&runner, &GameRunner::sessionStarted, &savesBackup, &SavesBackup::Service::started);
-    QObject::connect(&runner, &GameRunner::sessionEnded, &savesBackup, &SavesBackup::Service::ended);
-    QObject::connect(&savesBackup, &SavesBackup::Service::message, &runner, &GameRunner::message);
-    QObject::connect(&savesBackup, &SavesBackup::Service::finished, GameSaves::instance(), &GameSaves::refreshLast);
-    runner.setFindSaves([](const QString &id, std::function<void(const QStringList &)> done) {
-        GameSaves::instance()->findPaths(id, std::move(done));
-    });
-    runner.setUpdating([](const QString &id) { return Installer::gameUpdating(id); });
-    Installer::setup({AppPaths::stateDir(), AppPaths::cacheDir(), [&library] { return library.emulators(); },
-                      [&library] { return library.store().installLocations(); }, [&library] { library.scanNow(); },
-                      [] { return programEnvironment(QProcessEnvironment::systemEnvironment().toStringList()); },
-                      [](const QString &path, QString *error) { return Uninstall::systemTrash(path, error); },
-                      [&library, &runner](const QString &emulatorName) {
-                          const QString id = runner.runningIn(emulatorName);
-                          const Game *game = id.isEmpty() ? nullptr : library.game(id);
-                          return game ? game->title : id;
-                      },
-                      [&library] {
-                          QList<Installer::GameTarget> targets;
-                          const auto files = library.store().snapshot().programFiles;
-                          for (auto it = files.cbegin(); it != files.cend(); ++it) {
-                              const Game *game = library.game(it.key());
-                              if (!game || !it->appImage || !it->updateSource.isSet() || it->updateSource.asset.isEmpty())
-                                  continue;
-                              targets.append({it.key(), game->title, it->exe, it->updateSource.source,
-                                              it->updateSource.asset, it->updateSource.prereleases});
-                          }
-                          return targets;
-                      },
-                      [&runner](const QString &gameId) {
-                          const QStringList running = runner.running();
-                          return running.contains(gameId) ? runner.runningTitle(gameId) : QString();
-                      }});
-    {
-        AppUpdate::Setup update;
-        update.stateDir = AppPaths::stateDir();
-        update.cacheDir = AppPaths::cacheDir();
-#ifdef LATTIS_UPDATES
-        update.enabled = true;
-#endif
-        update.appImage = qEnvironmentVariable("APPIMAGE");
-        update.applicationsDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                                 + QStringLiteral("/applications");
-        update.autoCheck = [&general] { return general.checkForUpdates(); };
-        update.skippedVersion = [&general] { return general.skippedUpdate(); };
-        update.setSkippedVersion = [&general](const QString &version) { general.setSkippedUpdate(version); };
-        update.trash = [](const QString &path, QString *error) { return Uninstall::systemTrash(path, error); };
-        update.runningGame = [&library, &runner] {
-            const QStringList running = runner.running();
-            if (running.isEmpty())
-                return QString();
-            return runner.runningTitle(running.first());
-        };
-        update.restart = [arguments](QString *error) {
-            if (!Restart::start(arguments, error))
-                return false;
-            QCoreApplication::quit();
-            return true;
-        };
-        AppUpdate::setup(update);
-    }
-    // A screenshot or UI test run on the user's own data folder would render into, and clean up,
-    // their real icons folder.
-    const bool scratchRun = !qEnvironmentVariableIsEmpty("LATTIS_SCREENSHOT") || !qEnvironmentVariableIsEmpty("LATTIS_UI_SCRIPT");
-    std::unique_ptr<AppIconUpdater> appIcon;
-    if (!scratchRun || !qEnvironmentVariableIsEmpty("XDG_DATA_HOME")) {
-        AppIconUpdater::Setup setup;
-        setup.choice = [&general] { return general.appIcon(); };
-        setup.menuEntry = [&general] { return general.appMenuEntry(); };
-        setup.activeColors = [&theme] { return theme.activeColors(); };
-        setup.availableColors = [&theme] { return theme.availableColors(); };
-        setup.dogColors = [&theme](const QString &name) { return theme.dogColors(name); };
-        setup.applied = [&general](const QString &icon, const QString &managedBy) {
-            general.setAppIconApplied(icon, managedBy);
-        };
-        setup.dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-        setup.dataDirs = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
-        setup.dataDirs.removeAll(setup.dataHome);
-        setup.entries = qEnvironmentVariableIsEmpty("LATTIS_INSTALL_FIXTURES");
-        setup.managedBy = &AppUpdates::managedBy;
-        appIcon = std::make_unique<AppIconUpdater>(setup);
-        AppIconUpdater *updater = appIcon.get();
-        QObject::connect(&general, &General::appIconChanged, updater, [updater] { updater->request(); });
-        QObject::connect(&general, &General::settingsChanged, updater,
-                         [updater, &general, menuEntry = general.appMenuEntry()]() mutable {
-                             if (std::exchange(menuEntry, general.appMenuEntry()) != menuEntry)
-                                 updater->request();
-                         });
-        // Dragging through themes in the picker switches the theme many times; only where it
-        // settles gets an icon.
-        const auto settled = [updater] { updater->request(AppIconUpdater::kSettleMs); };
-        QObject::connect(&theme, &Theme::activeColorsChanged, updater, settled);
-        QObject::connect(&theme, &Theme::availableChanged, updater, settled);
-        QObject::connect(&theme, &Theme::valueChanged, updater, [settled](const QString &section, const QString &key) {
-            if (section == QLatin1String("rail") && key.startsWith(QLatin1String("dog_")))
-                settled();
-        });
-    }
-    const auto syncMenuEntry = [updater = appIcon.get()] {
-        if (updater)
-            updater->request();
-    };
-    {
-        AppLocation::Setup location;
-        location.appImage = qEnvironmentVariable("APPIMAGE");
-        location.home = QDir::homePath();
-        location.applicationsDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-                                   + QStringLiteral("/applications");
-        location.moved = [&general, syncMenuEntry](const QString &newPath) {
-            qputenv("APPIMAGE", newPath.toUtf8());
-            AppUpdate::instance()->setAppImage(newPath);
-            general.refreshAutostart();
-            syncMenuEntry();
-        };
-        AppLocation::setup(location);
-    }
-    FfmpegTool::setup({AppPaths::toolsDir(),
-                       [] { return programEnvironment(QProcessEnvironment::systemEnvironment().toStringList()); }});
+    Services services(dataDir, arguments);
     ThumbnailCache thumbnails(AppPaths::cacheDir());
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&thumbnails);
@@ -469,22 +134,10 @@ int main(int argc, char *argv[])
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
         QObject::connect(
             window, &QQuickWindow::frameSwapped, window,
-            [&startup, &library, &runner, &general, &instance, window, updater = appIcon.get()] {
+            [&startup, &services, &instance, window] {
                 qInfo() << "first frame after" << startup.elapsed() << "ms";
                 window->setProperty("startedUp", true);
-                QTimer::singleShot(0, &library, &Library::startRefresh);
-                QTimer::singleShot(0, &runner, &GameRunner::start);
-                QTimer::singleShot(0, &general, &General::refreshAutostart);
-                if (updater)
-                    QTimer::singleShot(0, updater, &AppIconUpdater::begin);
-                // Not before the first frame, and its own 10 s after it.
-                QTimer::singleShot(0, [] { AppUpdate::instance()->startDailyCheck(); });
-                QTimer::singleShot(0, [&general] {
-                    Installer::instance()->startDailyCheck([&general] { return general.checkForUpdates(); });
-                });
-                QTimer::singleShot(0, [&library] { SavesSettings::startDailyCheck([&library] { return SavesBackup::anyOn(library); }); });
-                QTimer::singleShot(0, [] { SteamLibrarySync::instance()->startDaily(); });
-                QTimer::singleShot(0, [] { SteamFriends::instance()->startDaily(); });
+                services.startAfterFirstFrame();
                 if (!instance.listen())
                     qWarning() << "can't listen for other copies of the app starting";
             },
@@ -515,6 +168,9 @@ int main(int argc, char *argv[])
 
         const QString screenshot = qEnvironmentVariable("LATTIS_SCREENSHOT");
         if (!screenshot.isEmpty()) {
+            Library &library = services.library();
+            GameRunner &runner = services.runner();
+            ScanLookup &scanLookup = services.scanLookup();
             bool ok = false;
             const int delay = qEnvironmentVariableIntValue("LATTIS_SCREENSHOT_DELAY", &ok);
             const int actualDelay = ok ? delay : 1500;

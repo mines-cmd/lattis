@@ -93,7 +93,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `GameRunner` (Hyprland focus) and `WindowState::compositorRounding` | `hyprctl` |
 | `LegendaryJobs` (jobs and `legendary info`) | Legendary |
 | `SteamMedia::remuxClip` | `ffmpeg` |
-| `FfmpegTool` and `FlatpakJob` (`main()` hands them `programEnvironment()` of the launcher's own) | the ffmpeg check, `flatpak` |
+| `FfmpegTool` and `FlatpakJob` (`Services` hands them `programEnvironment()` of the launcher's own) | the ffmpeg check, `flatpak` |
 | `DesktopEntry` | `--appimage-extract` |
 | `Restart` | the new launcher |
 | `openUrl()` | `xdg-open` |
@@ -154,7 +154,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `openEmulator(gameId)` | `string` | Open the emulator without the game (or Steam's game page) |
 | `openFolder(gameId)` | `string` | Open the game's folder in the file manager |
 | `saveFolder(gameId)` | `string` | The folder Open save folder would open without the saves finder, or `""`: the first of the game's `save_paths` that exists (a file's folder), else the guessed one: for a ROM game, the ROM's folder if its emulator (the one it would launch with, else its first) has `saves_beside_rom`, then the first existing entry of the emulator's `saves` for the install found; for a Proton game, its prefix's `pfx/drive_c/users/steamuser` (`Library::protonPrefix()`); for a Steam game, `compatdata/<appid>/pfx/drive_c/users/steamuser` in the first Steam library that has it. Linux games have no guessed one. The menu entry and the page button show only when it isn't empty |
-| `openSaveFolder(gameId)` | `string` | Opens the first own save location that exists; else, for a game that isn't a ROM, asks `setFindSaves()`'s function (main.cpp: `GameSaves::findPaths`) for the saves a backup would find and opens the first one's folder once they're found, falling back to the guessed folder; a ROM game opens the guessed folder at once. Returns the toast or `""`; a failure after the search arrives through `message` |
+| `openSaveFolder(gameId)` | `string` | Opens the first own save location that exists; else, for a game that isn't a ROM, asks `setFindSaves()`'s function (from `Services`: `GameSaves::findPaths`) for the saves a backup would find and opens the first one's folder once they're found, falling back to the guessed folder; a ROM game opens the guessed folder at once. Returns the toast or `""`; a failure after the search arrives through `message` |
 | `folderExists(path)` | `bool` | Whether `path` (`~` expanded) is a folder; Properties uses it to dim a media folder that isn't found |
 | `shownPath(path)` | `string` | The path with `~` for the home folder, as written to the game files |
 | `openUrl(url)` | `bool` | Open a link, folder or file with `xdg-open` (the environment rule above); false when `xdg-open` can't start |

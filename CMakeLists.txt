@@ -386,6 +386,7 @@ qt_add_qml_module(lattis
         qml/settings/editors/ColorListEditor.qml
         qml/settings/editors/ColorPickerPopup.qml
     SOURCES
+        src/app/services.h src/app/services.cpp
         src/core/apppaths.h src/core/apppaths.cpp
         src/core/dateformat.h src/core/dateformat.cpp
         src/core/gameid.h src/core/gameid.cpp

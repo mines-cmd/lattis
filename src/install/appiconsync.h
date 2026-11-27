@@ -65,7 +65,7 @@ public:
 
     explicit AppIconUpdater(Setup setup, QObject *parent = nullptr);
 
-    // Nothing runs before begin(), which main.cpp calls after the first frame.
+    // Nothing runs before begin(), which Services calls after the first frame.
     void begin();
     void request(int delayMs = 0);
 
