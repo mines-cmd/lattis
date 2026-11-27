@@ -133,6 +133,7 @@ set(VDF_DATA "VDF_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/vdf\"")
 set(HISTORY_DATA "HISTORY_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/history\"")
 
 # Core
+lattis_test(atomicwrite_test SOURCES ../src/core/atomicwrite.h)
 lattis_test(tomlstring_test
     SOURCES ../src/core/tomlstring.h
     LIBS tomlplusplus::tomlplusplus)

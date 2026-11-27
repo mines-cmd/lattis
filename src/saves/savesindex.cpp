@@ -1,10 +1,11 @@
 #include "savesindex.h"
 
+#include "atomicwrite.h"
+
 #include <QDataStream>
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
-#include <QSaveFile>
 
 #include <yaml-cpp/eventhandler.h>
 #include <yaml-cpp/yaml.h>
@@ -243,10 +244,8 @@ Parsed<SavesIndex> parse(const QByteArray &yaml)
 bool save(const QString &path, const SavesIndex &index)
 {
     QDir().mkpath(QFileInfo(path).path());
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly))
-        return false;
-    QDataStream s(&file);
+    QByteArray bytes;
+    QDataStream s(&bytes, QIODevice::WriteOnly);
     s.setVersion(kStreamVersion);
     s << kMagic << kFormatVersion << quint32(index.games.size());
     for (const SavesGame &g : index.games) {
@@ -257,7 +256,7 @@ bool save(const QString &path, const SavesIndex &index)
                 s << w.os << w.store;
         }
     }
-    return s.status() == QDataStream::Ok && file.commit();
+    return s.status() == QDataStream::Ok && writeAtomically(path, bytes).isEmpty();
 }
 
 std::optional<SavesIndex> load(const QString &path)

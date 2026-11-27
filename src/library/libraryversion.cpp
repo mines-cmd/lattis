@@ -1,4 +1,5 @@
 #include "libraryversion.h"
+#include "atomicwrite.h"
 #include "libraryfiles.h"
 #include "librarystore.h"
 #include "tomlpatch.h"
@@ -7,7 +8,6 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
-#include <QSaveFile>
 #include <QUuid>
 
 namespace LibraryVersion {
@@ -50,18 +50,15 @@ Status prepare(const QString &dataDir, int appVersion, const QList<Upgrade> &ste
     const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     if (!QFileInfo::exists(infoPath)) {
         QDir().mkpath(libraryDir);
-        QSaveFile file(infoPath);
-        if (file.open(QIODevice::WriteOnly)) {
-            file.write(QStringLiteral("# Library format version and id. Don't edit: the app keeps them.\n"
-                                      "version = %1\nid = \"%2\"\n%3")
-                           .arg(appVersion)
-                           .arg(newId, withSetup ? QStringLiteral("setup = \"pending\"\n") : QString())
-                           .toUtf8());
-            if (file.commit()) {
-                status.id = newId;
-                status.created = true;
-                status.setupPending = withSetup;
-            }
+        const QByteArray text = QStringLiteral("# Library format version and id. Don't edit: the app keeps them.\n"
+                                               "version = %1\nid = \"%2\"\n%3")
+                                    .arg(appVersion)
+                                    .arg(newId, withSetup ? QStringLiteral("setup = \"pending\"\n") : QString())
+                                    .toUtf8();
+        if (writeAtomically(infoPath, text).isEmpty()) {
+            status.id = newId;
+            status.created = true;
+            status.setupPending = withSetup;
         }
         if (!QFileInfo::exists(infoPath))
             status.problems.append(tr("could not create %1").arg(infoPath));

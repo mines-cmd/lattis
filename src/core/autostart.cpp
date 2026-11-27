@@ -1,9 +1,10 @@
 #include "autostart.h"
 
+#include "atomicwrite.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextStream>
 
@@ -138,11 +139,8 @@ QString writeEntry(const QString &folder, const QString &program, const QString 
     if (!QDir().mkpath(folder))
         return QStringLiteral("Could not create %1").arg(folder);
 
-    QSaveFile file(folder + u'/' + kFileName);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
-        return QStringLiteral("Could not write %1: %2").arg(file.fileName(), file.errorString());
-
-    QTextStream out(&file);
+    QString text;
+    QTextStream out(&text);
     out << "[Desktop Entry]\n";
     out << "Type=Application\n";
     out << "Name=Lattis\n";
@@ -150,8 +148,9 @@ QString writeEntry(const QString &folder, const QString &program, const QString 
     out << "Exec=" << entryExec(program, dataDir) << "\n";
     out << "X-Lattis-Autostart=true\n";
 
-    if (!file.commit())
-        return QStringLiteral("Could not write %1: %2").arg(file.fileName(), file.errorString());
+    const QString path = folder + u'/' + kFileName;
+    if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty())
+        return QStringLiteral("Could not write %1: %2").arg(path, error);
     return {};
 }
 

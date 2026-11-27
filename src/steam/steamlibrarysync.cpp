@@ -1,4 +1,5 @@
 #include "steamlibrarysync.h"
+#include "atomicwrite.h"
 #include "credentials.h"
 #include "metadatahttp.h"
 #include "steampresets.h"
@@ -10,7 +11,6 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 Q_LOGGING_CATEGORY(lcSteamWeb, "launcher.steam.web")
 
@@ -423,14 +423,10 @@ void SteamLibrarySync::writeState()
     if (m_setup.stateFile.isEmpty())
         return;
     QDir().mkpath(QFileInfo(m_setup.stateFile).absolutePath());
-    QSaveFile file(m_setup.stateFile);
-    if (!file.open(QIODevice::WriteOnly))
-        return;
     QString text;
     if (m_lastFetch.isValid())
         text += QStringLiteral("last_fetch = \"%1\"\n").arg(m_lastFetch.toUTC().toString(Qt::ISODate));
     if (!m_signedInAs.isEmpty())
         text += QStringLiteral("signed_in = \"%1\"\n").arg(m_signedInAs);
-    file.write(text.toUtf8());
-    file.commit();
+    writeAtomically(m_setup.stateFile, text.toUtf8());
 }

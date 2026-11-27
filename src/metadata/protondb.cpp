@@ -1,4 +1,5 @@
 #include "protondb.h"
+#include "atomicwrite.h"
 #include "apppaths.h"
 #include "metadataclient.h"
 
@@ -8,7 +9,6 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 
 namespace {
 const QString kCacheFile = QStringLiteral("protondb.json");
@@ -80,11 +80,8 @@ void ProtonDb::save() const
         apps.insert(QString::number(it.key()), o);
     }
     QDir().mkpath(m_cacheDir);
-    QSaveFile file(QDir(m_cacheDir).filePath(kCacheFile));
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(QJsonObject{{QStringLiteral("apps"), apps}}).toJson(QJsonDocument::Compact));
-        file.commit();
-    }
+    writeAtomically(QDir(m_cacheDir).filePath(kCacheFile),
+                    QJsonDocument(QJsonObject{{QStringLiteral("apps"), apps}}).toJson(QJsonDocument::Compact));
 }
 
 QVariantMap ProtonDb::summary(qint64 appId)

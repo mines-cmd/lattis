@@ -1,4 +1,5 @@
 #include "steamsync.h"
+#include "atomicwrite.h"
 #include "tomlsection.h"
 
 #include "binaryvdf.h"
@@ -219,10 +220,9 @@ bool writeSteamFile(const QString &path, const QString &root, const QByteArray &
     const QString backup = backupDir + u'/' + QDir(root).relativeFilePath(path);
     if (existed && !QFileInfo::exists(backup)) {
         QDir().mkpath(QFileInfo(backup).absolutePath());
-        QSaveFile copy(backup);
-        if (!copy.open(QIODevice::WriteOnly) || !copy.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
-            || copy.write(original) < 0 || !copy.commit()) {
-            out->error = QStringLiteral("could not back up %1 to %2: %3").arg(path, backup, copy.errorString());
+        if (const QString error = writeAtomically(backup, original, QFile::ReadOwner | QFile::WriteOwner);
+            !error.isEmpty()) {
+            out->error = QStringLiteral("could not back up %1 to %2: %3").arg(path, backup, error);
             return false;
         }
         out->log.append(QStringLiteral("backed up %1 to %2").arg(path, backup));
@@ -425,10 +425,9 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
                                .arg(dataDir);
 
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(header.toUtf8()) < 0
-        || file.write(QByteArray::fromStdString(text.str())) < 0 || !file.commit()) {
-        *error = QStringLiteral("could not write %1: %2").arg(path, file.errorString());
+    if (const QString failure = writeAtomically(path, header.toUtf8() + QByteArray::fromStdString(text.str()));
+        !failure.isEmpty()) {
+        *error = QStringLiteral("could not write %1: %2").arg(path, failure);
         return false;
     }
     return true;

@@ -1,11 +1,12 @@
 #include "steamwebapi.h"
 
+#include "atomicwrite.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QSaveFile>
 
 namespace SteamWebApi {
 
@@ -375,8 +376,7 @@ bool loadCache(const QString &path, Cache *out)
 bool saveCache(const QString &path, const Cache &cache)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(formatCache(cache)) >= 0 && file.commit();
+    return writeAtomically(path, formatCache(cache)).isEmpty();
 }
 
 FriendGroup groupOf(const FriendGame &game)
@@ -508,7 +508,6 @@ bool loadFriendsCache(const QString &path, FriendsCache *out)
 bool saveFriendsCache(const QString &path, const FriendsCache &cache)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(formatFriendsCache(cache)) >= 0 && file.commit();
+    return writeAtomically(path, formatFriendsCache(cache)).isEmpty();
 }
 }

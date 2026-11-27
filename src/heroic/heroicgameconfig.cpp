@@ -1,11 +1,12 @@
 #include "heroicgameconfig.h"
 
+#include "atomicwrite.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 
 #include <algorithm>
 
@@ -328,8 +329,7 @@ bool write(const QString &root, const QString &appName, const HeroicGameEdits &e
 
     if (!QDir().mkpath(QFileInfo(filePath).absolutePath()))
         return fail(error, QStringLiteral("%1: can't create the folder").arg(filePath));
-    QSaveFile out(filePath);
-    if (!out.open(QIODevice::WriteOnly) || out.write(text.toUtf8()) < 0 || !out.commit())
+    if (!writeAtomically(filePath, text.toUtf8()).isEmpty())
         return fail(error, QStringLiteral("%1: can't write the file").arg(filePath));
     return true;
 }

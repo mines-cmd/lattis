@@ -1,4 +1,5 @@
 #include "emulators.h"
+#include "atomicwrite.h"
 #include "tomlsection.h"
 #include "gamefile.h"
 #include "gameid.h"
@@ -12,7 +13,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 #include <toml++/toml.hpp>
 
@@ -727,8 +727,7 @@ bool writeReference(const QString &dataDir, const QList<EmulatorDef> &emulators)
     const QByteArray content = referenceText(emulators).toUtf8();
     if (QFile existing(path); existing.open(QIODevice::ReadOnly) && existing.readAll() == content)
         return true;
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && file.commit();
+    return writeAtomically(path, content).isEmpty();
 }
 }
 

@@ -1,5 +1,7 @@
 #include "appicon.h"
 
+#include "atomicwrite.h"
+
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
@@ -7,7 +9,6 @@
 #include <QImageReader>
 #include <QLoggingCategory>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -274,8 +275,10 @@ QString write(const QString &folder, const Colors &colors)
         if (QFile::exists(path))
             continue;
         const QImage image = render(colors, size);
-        QSaveFile file(path);
-        if (image.isNull() || !file.open(QIODevice::WriteOnly) || !image.save(&file, "PNG") || !file.commit()) {
+        QByteArray png;
+        QBuffer buffer(&png);
+        if (image.isNull() || !buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")
+            || !writeAtomically(path, png).isEmpty()) {
             qCWarning(lcAppIcon) << "can't write" << path;
             return {};
         }

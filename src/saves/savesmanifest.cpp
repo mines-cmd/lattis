@@ -1,4 +1,5 @@
 #include "savesmanifest.h"
+#include "atomicwrite.h"
 #include "apppaths.h"
 
 #include <QDir>
@@ -9,7 +10,6 @@
 #include <QLoggingCategory>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
-#include <QSaveFile>
 #include <QTimer>
 #include <QUrl>
 
@@ -23,20 +23,15 @@ QString metaPath(const QString &dir) { return QDir(dir).filePath(QStringLiteral(
 
 bool writeMeta(const QString &dir, const Meta &meta)
 {
-    QSaveFile file(metaPath(dir));
-    if (!file.open(QIODevice::WriteOnly))
-        return false;
     const QJsonObject json{{QStringLiteral("etag"), meta.etag},
                            {QStringLiteral("fetched"), meta.fetched.toString(Qt::ISODate)},
                            {QStringLiteral("checked"), meta.checked.toString(Qt::ISODate)}};
-    file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
-    return file.commit();
+    return writeAtomically(metaPath(dir), QJsonDocument(json).toJson(QJsonDocument::Compact)).isEmpty();
 }
 
 bool writeFile(const QString &path, const QByteArray &bytes)
 {
-    QSaveFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+    return writeAtomically(path, bytes).isEmpty();
 }
 
 struct Reply

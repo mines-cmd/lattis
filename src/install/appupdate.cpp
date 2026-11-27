@@ -1,5 +1,6 @@
 #include "appupdate.h"
 
+#include "atomicwrite.h"
 #include "releasesource.h"
 #include "tomlsection.h"
 #include "versions.h"
@@ -14,7 +15,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QSaveFile>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -286,9 +286,7 @@ void AppUpdate::gotRelease(quint64 serial, const QByteArray &json, const QString
     }
     if (!fromCache && m_releaseUrl.isEmpty()) {
         QDir().mkpath(QFileInfo(cachedReleasePath()).absolutePath());
-        QSaveFile file(cachedReleasePath());
-        if (file.open(QIODevice::WriteOnly) && file.write(json) == json.size())
-            file.commit();
+        writeAtomically(cachedReleasePath(), json);
     }
     saveLastCheck();
 
@@ -431,16 +429,8 @@ void AppUpdate::saveUpdated()
 {
     QDir().mkpath(m_setup.stateDir);
     QDir().mkpath(m_setup.cacheDir);
-    QSaveFile notes(notesPath());
-    if (notes.open(QIODevice::WriteOnly)) {
-        notes.write(m_release.notes.toUtf8());
-        notes.commit();
-    }
-    QSaveFile marker(updatedPath());
-    if (marker.open(QIODevice::WriteOnly)) {
-        marker.write(QStringLiteral("version = \"%1\"\n").arg(m_version).toUtf8());
-        marker.commit();
-    }
+    writeAtomically(notesPath(), m_release.notes.toUtf8());
+    writeAtomically(updatedPath(), QStringLiteral("version = \"%1\"\n").arg(m_version).toUtf8());
 }
 
 void AppUpdate::loadWhatsNew()
@@ -522,11 +512,8 @@ void AppUpdate::dismissWhatsNew()
 void AppUpdate::saveLastCheck()
 {
     QDir().mkpath(m_setup.stateDir);
-    QSaveFile file(lastCheckPath());
-    if (!file.open(QIODevice::WriteOnly))
-        return;
-    file.write(QStringLiteral("last_check = \"%1\"\n").arg(QDateTime::currentDateTimeUtc().toString(Qt::ISODate)).toUtf8());
-    file.commit();
+    const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+    writeAtomically(lastCheckPath(), QStringLiteral("last_check = \"%1\"\n").arg(now).toUtf8());
 }
 
 void AppUpdate::startDailyCheck(int delayMs)

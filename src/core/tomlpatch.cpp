@@ -1,8 +1,8 @@
 #include "tomlpatch.h"
+#include "atomicwrite.h"
 #include "tomlstring.h"
 
 #include <QFile>
-#include <QSaveFile>
 
 #include <toml++/toml.hpp>
 
@@ -714,21 +714,14 @@ Result moveBlock(const QString &text, const Block &block, const QString &beforeV
 }
 
 namespace {
-bool writeAtomically(const QString &path, const QString &text, QString *error)
+bool writeText(const QString &path, const QString &text, QString *error)
 {
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-    file.write(text.toUtf8());
-    if (!file.commit()) {
-        if (error)
-            *error = file.errorString();
-        return false;
-    }
-    return true;
+    const QString failure = writeAtomically(path, text.toUtf8());
+    if (failure.isEmpty())
+        return true;
+    if (error)
+        *error = failure;
+    return false;
 }
 
 QString readFile(const QString &path, bool *ok)
@@ -757,7 +750,7 @@ bool setValueInFile(const QString &path, const QString &section, const QString &
     }
     if (result.text == original)
         return true;
-    return writeAtomically(path, result.text, error);
+    return writeText(path, result.text, error);
 }
 
 bool removeValueInFile(const QString &path, const QString &section, const QString &key,
@@ -778,6 +771,6 @@ bool removeValueInFile(const QString &path, const QString &section, const QStrin
     }
     if (result.text == original)
         return true;
-    return writeAtomically(path, result.text, error);
+    return writeText(path, result.text, error);
 }
 }

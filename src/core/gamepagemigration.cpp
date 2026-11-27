@@ -1,4 +1,5 @@
 #include "gamepagemigration.h"
+#include "atomicwrite.h"
 #include "gamepagesettings.h"
 #include "tomlpatch.h"
 #include "tomlsection.h"
@@ -7,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 
 namespace GamePageMigration {
 const QMap<QString, QString> &legacyKeys()
@@ -83,10 +83,9 @@ bool run(const QString &settingsFile, const QString &markerFile, const QVariantM
                              .arg(toQString(e.description()));
             return false;
         }
-        QSaveFile out(settingsFile);
-        if (!out.open(QIODevice::WriteOnly) || out.write(text.toUtf8()) < 0 || !out.commit()) {
+        if (const QString failure = writeAtomically(settingsFile, text.toUtf8()); !failure.isEmpty()) {
             if (error)
-                *error = out.errorString();
+                *error = failure;
             return false;
         }
     }

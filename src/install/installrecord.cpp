@@ -1,10 +1,10 @@
 #include "installrecord.h"
+#include "atomicwrite.h"
 #include "tomlsection.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 
 #include <sstream>
 
@@ -98,11 +98,8 @@ bool write(const QString &path, const Records &records, QString *error)
         *error = QStringLiteral("Couldn't make the folder for %1").arg(path);
         return false;
     }
-    QSaveFile file(path);
-    const std::string bytes = out.str();
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes.data(), qint64(bytes.size())) != qint64(bytes.size())
-        || !file.commit()) {
-        *error = QStringLiteral("Couldn't write %1: %2").arg(path, file.errorString());
+    if (const QString failure = writeAtomically(path, QByteArray::fromStdString(out.str())); !failure.isEmpty()) {
+        *error = QStringLiteral("Couldn't write %1: %2").arg(path, failure);
         return false;
     }
     return true;
@@ -202,11 +199,8 @@ bool write(const QString &path, const Records &records, QString *error)
         *error = QStringLiteral("Couldn't make the folder for %1").arg(path);
         return false;
     }
-    QSaveFile file(path);
-    const std::string bytes = out.str();
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes.data(), qint64(bytes.size())) != qint64(bytes.size())
-        || !file.commit()) {
-        *error = QStringLiteral("Couldn't write %1: %2").arg(path, file.errorString());
+    if (const QString failure = writeAtomically(path, QByteArray::fromStdString(out.str())); !failure.isEmpty()) {
+        *error = QStringLiteral("Couldn't write %1: %2").arg(path, failure);
         return false;
     }
     return true;

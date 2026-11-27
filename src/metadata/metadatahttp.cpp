@@ -1,4 +1,5 @@
 #include "metadatahttp.h"
+#include "atomicwrite.h"
 #include "gameid.h"
 
 #include <QCryptographicHash>
@@ -14,7 +15,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 Q_LOGGING_CATEGORY(lcMetadata, "launcher.metadata")
 
@@ -355,14 +355,10 @@ void MetadataHttp::saveToken()
     if (QFile created(path); !created.open(QIODevice::WriteOnly | QIODevice::NewOnly, ownerOnly)
         && !QFile::setPermissions(path, ownerOnly))
         return;
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly))
-        return;
     const QJsonObject o{{QStringLiteral("client_id"), m_credentials.igdbClientId},
                         {QStringLiteral("access_token"), m_token},
                         {QStringLiteral("expires_at"), m_tokenExpires.toString(Qt::ISODate)}};
-    file.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    file.commit();
+    writeAtomically(path, QJsonDocument(o).toJson(QJsonDocument::Compact));
 }
 
 void MetadataHttp::steamGridDb(const QString &path, const QUrlQuery &query, QObject *context, Callback done)
@@ -595,9 +591,8 @@ void MetadataHttp::download(const QUrl &url, const QString &fileName, QObject *c
                      return;
                  }
              }
-             QSaveFile file(path);
-             if (!file.open(QIODevice::WriteOnly) || file.write(body) < 0 || !file.commit()) {
-                 qCWarning(lcMetadata) << "couldn't save" << path << file.errorString();
+             if (const QString error = writeAtomically(path, body); !error.isEmpty()) {
+                 qCWarning(lcMetadata) << "couldn't save" << path << error;
                  done({}, tr("Couldn't save the image"), reply.status);
                  return;
              }

@@ -1,4 +1,5 @@
 #include "backup.h"
+#include "atomicwrite.h"
 #include "gamefile.h"
 
 #include <QCoreApplication>
@@ -7,7 +8,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
-#include <QSaveFile>
 #include <QTimeZone>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -253,10 +253,9 @@ bool writeLast(const QString &file, const QString &kind, const Last &last, QStri
         text += QStringLiteral("\n[%1]\npath = %2\ntime = %3\n").arg(k, tomlString(l.path), time.toString(Qt::ISODate));
     }
     QDir().mkpath(QFileInfo(file).absolutePath());
-    QSaveFile out(file);
-    if (!out.open(QIODevice::WriteOnly) || out.write(text.toUtf8()) < 0 || !out.commit()) {
+    if (const QString failure = writeAtomically(file, text.toUtf8()); !failure.isEmpty()) {
         if (error)
-            *error = out.errorString();
+            *error = failure;
         return false;
     }
     return true;

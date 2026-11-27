@@ -1,4 +1,5 @@
 #include "librarystore.h"
+#include "atomicwrite.h"
 #include "apppaths.h"
 #include "artimage.h"
 #include "gameid.h"
@@ -20,7 +21,6 @@
 #include <QImageReader>
 #include <QLocale>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QTimeZone>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -1310,9 +1310,8 @@ QString LibraryStore::writeRomIndex(const QString &platform, const QList<RomEntr
     }
     const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
     const QString path = m_dataDir + u'/' + relative;
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(formatRomIndex(name, entries).toUtf8()) < 0 || !file.commit())
-        return tr("Could not save %1: %2").arg(relative, file.errorString());
+    if (const QString error = writeAtomically(path, formatRomIndex(name, entries).toUtf8()); !error.isEmpty())
+        return tr("Could not save %1: %2").arg(relative, error);
     // Record the new stamp, so the watcher's scan sees the file as already up to date.
     m_snapshot.files[relative] = {stampOf(QFileInfo(path)), {}, true};
     qCInfo(lcLibrary).noquote() << "wrote" << relative;
@@ -1877,9 +1876,8 @@ QString LibraryStore::editFile(const QString &relative, const QString &header,
         return {};
 
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(r.text.toUtf8()) < 0 || !file.commit()) {
-        const QString problem = tr("Could not save %1: %2").arg(relative, file.errorString());
+    if (const QString error = writeAtomically(path, r.text.toUtf8()); !error.isEmpty()) {
+        const QString problem = tr("Could not save %1: %2").arg(relative, error);
         qCWarning(lcLibrary).noquote() << problem;
         return problem;
     }
@@ -2165,9 +2163,8 @@ QString LibraryStore::fileToOpen(const QString &relative, const QString &header)
     const QString path = m_dataDir + u'/' + relative;
     if (!QFileInfo::exists(path) && !m_versionStatus.readOnly) {
         QDir().mkpath(QFileInfo(path).absolutePath());
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(header.toUtf8()) < 0 || !file.commit())
-            qCWarning(lcLibrary).noquote() << QStringLiteral("Could not create %1: %2").arg(relative, file.errorString());
+        if (const QString error = writeAtomically(path, header.toUtf8()); !error.isEmpty())
+            qCWarning(lcLibrary).noquote() << QStringLiteral("Could not create %1: %2").arg(relative, error);
     }
     return path;
 }
@@ -2232,9 +2229,8 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         }
         forget(m_snapshot, relative);
     } else {
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit()) {
-            const QString problem = tr("Could not save %1: %2").arg(relative, file.errorString());
+        if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty()) {
+            const QString problem = tr("Could not save %1: %2").arg(relative, error);
             qCWarning(lcLibrary).noquote() << problem;
             return problem;
         }
@@ -2574,9 +2570,8 @@ QString LibraryStore::writeNewGameFile(const QString &id, const QList<std::pair<
     if (const QFileInfo existing(filePath); existing.exists() || existing.isSymLink())
         return tr("%1 already exists, so it wasn't replaced").arg(relative);
     QDir().mkpath(QFileInfo(filePath).absolutePath());
-    QSaveFile file(filePath);
-    if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit())
-        return tr("Could not save %1: %2").arg(relative, file.errorString());
+    if (const QString error = writeAtomically(filePath, text.toUtf8()); !error.isEmpty())
+        return tr("Could not save %1: %2").arg(relative, error);
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(filePath));
     entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
@@ -2982,9 +2977,8 @@ LibraryStore::AddedModManager LibraryStore::addModManager(const ModManager &mana
     }
     const QString text = ModManagers::formatNew(manager);
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit()) {
-        out.error = tr("Could not save %1: %2").arg(relative, file.errorString());
+    if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty()) {
+        out.error = tr("Could not save %1: %2").arg(relative, error);
         return out;
     }
     CachedFile &entry = m_snapshot.files[relative];
@@ -3380,9 +3374,8 @@ QString LibraryStore::patchAndLoad(const QString &relative, const QString &heade
     }
     if (r.text == before)
         return {};
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(r.text.toUtf8()) < 0 || !file.commit()) {
-        const QString problem = tr("Could not save %1: %2").arg(relative, file.errorString());
+    if (const QString error = writeAtomically(path, r.text.toUtf8()); !error.isEmpty()) {
+        const QString problem = tr("Could not save %1: %2").arg(relative, error);
         qCWarning(lcLibrary).noquote() << problem;
         return problem;
     }

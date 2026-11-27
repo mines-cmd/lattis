@@ -1,5 +1,6 @@
 #include "desktopentry.h"
 
+#include "atomicwrite.h"
 #include "launchcommand.h"
 
 #include <QDir>
@@ -7,7 +8,6 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QProcessEnvironment>
-#include <QSaveFile>
 #include <QTemporaryDir>
 
 namespace DesktopEntry {
@@ -56,10 +56,10 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error)
         *error = QStringLiteral("couldn't make %1").arg(QFileInfo(path).path());
         return false;
     }
-    QSaveFile out(path);
-    if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size() && out.commit())
+    const QString failure = writeAtomically(path, bytes);
+    if (failure.isEmpty())
         return true;
-    *error = QStringLiteral("couldn't write %1: %2").arg(path, out.errorString());
+    *error = QStringLiteral("couldn't write %1: %2").arg(path, failure);
     return false;
 }
 

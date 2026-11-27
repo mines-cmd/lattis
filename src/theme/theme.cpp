@@ -1,4 +1,5 @@
 #include "theme.h"
+#include "atomicwrite.h"
 #include "tomlstring.h"
 #include "gamepagemigration.h"
 #include "tomlsection.h"
@@ -14,7 +15,6 @@
 #include <QFileInfo>
 #include <QJSEngine>
 #include <QLoggingCategory>
-#include <QSaveFile>
 
 #include <toml++/toml.hpp>
 
@@ -480,11 +480,7 @@ void Theme::migrateRadiusTiers()
         if (text == original)
             continue;
 
-        QSaveFile out(path);
-        if (out.open(QIODevice::WriteOnly)) {
-            out.write(text.toUtf8());
-            out.commit();
-        }
+        writeAtomically(path, text.toUtf8());
     }
 }
 
@@ -517,11 +513,7 @@ void Theme::writeReference(Half half)
         return;
     existing.close();
 
-    QSaveFile file(path);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(content);
-        file.commit();
-    }
+    writeAtomically(path, content);
 }
 
 QString Theme::readAppearance(Half half) const
@@ -1290,8 +1282,7 @@ QString Theme::editFilePath(Half half)
                                  "# Every setting you can use is in themes/%3/reference.toml.\n")
                       .arg(name, word(half), folder(half));
     }
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || (file.write(content.toUtf8()), !file.commit()))
+    if (!writeAtomically(path, content.toUtf8()).isEmpty())
         warn(QStringLiteral("could not create %1").arg(path));
     return path;
 }
@@ -1658,9 +1649,8 @@ QString Theme::undoRemoveUnknownSettings()
         if (contentsOf(removal.path) != removal.after) {
             failure = tr("%1 has changed since, so it was left as it is").arg(name);
         } else {
-            QSaveFile file(removal.path);
-            if (!file.open(QIODevice::WriteOnly) || file.write(removal.before) < 0 || !file.commit())
-                failure = tr("%1: %2").arg(name, file.errorString());
+            if (const QString error = writeAtomically(removal.path, removal.before); !error.isEmpty())
+                failure = tr("%1: %2").arg(name, error);
         }
         if (error.isEmpty())
             error = failure;
@@ -1790,8 +1780,7 @@ bool Theme::createHalf(Half half, const QString &rawName, const QString &basedOn
     const QString capped = description.simplified().left(kMaxDescription);
     if (half == Half::Style && !capped.isEmpty())
         content += QStringLiteral("description = %1\n").arg(tomlQuote(capped));
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || (file.write(content.toUtf8()), !file.commit())) {
+    if (!writeAtomically(path, content.toUtf8()).isEmpty()) {
         warn(QStringLiteral("could not create %1").arg(path));
         return false;
     }
@@ -1854,10 +1843,9 @@ bool Theme::saveTheme(const QString &rawName, bool replace)
         return false;
 
     const QString path = userThemePath(name);
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)
-        || (file.write(QStringLiteral("colors = %1\nstyle = %2\n").arg(tomlQuote(m_activeColors), tomlQuote(m_activeStyle)).toUtf8()),
-            !file.commit())) {
+    const QString content =
+        QStringLiteral("colors = %1\nstyle = %2\n").arg(tomlQuote(m_activeColors), tomlQuote(m_activeStyle));
+    if (!writeAtomically(path, content.toUtf8()).isEmpty()) {
         warn(QStringLiteral("could not create %1").arg(path));
         return false;
     }

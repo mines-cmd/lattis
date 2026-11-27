@@ -1,5 +1,6 @@
 #include "windowstate.h"
 
+#include "atomicwrite.h"
 #include "launchcommand.h"
 
 #include <QDir>
@@ -11,7 +12,6 @@
 #include <QLoggingCategory>
 #include <QProcess>
 #include <QQmlEngine>
-#include <QSaveFile>
 #include <QScreen>
 
 #include <toml++/toml.hpp>
@@ -231,7 +231,6 @@ void WindowState::save()
         qCWarning(lcWindowState) << "can't create" << QFileInfo(m_file).absolutePath();
         return;
     }
-    QSaveFile file(m_file);
-    if (!file.open(QIODevice::WriteOnly) || file.write(text.data(), qint64(text.size())) < 0 || !file.commit())
-        qCWarning(lcWindowState) << "can't save" << m_file << file.errorString();
+    if (const QString error = writeAtomically(m_file, QByteArray::fromStdString(text)); !error.isEmpty())
+        qCWarning(lcWindowState) << "can't save" << m_file << error;
 }

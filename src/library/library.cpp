@@ -1,4 +1,5 @@
 #include "library.h"
+#include "atomicwrite.h"
 #include "romdbfetch.h"
 #include "apppaths.h"
 #include "dateformat.h"
@@ -35,7 +36,6 @@
 #include <QJSEngine>
 #include <QLocale>
 #include <QPointer>
-#include <QSaveFile>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QUrl>
@@ -6094,15 +6094,12 @@ void Library::saveViewState() const
     QJsonArray collapsed;
     for (const QString &key : keys)
         collapsed.append(key);
-    QSaveFile f(m_viewStateFile);
-    if (!f.open(QIODevice::WriteOnly))
-        return;
     // While a collection is open the platform kept is the normal view's: opening starts on All.
-    f.write(QJsonDocument(QJsonObject{{QStringLiteral("platform"), m_held ? m_held->platform : m_platformFilter},
-                                      {QStringLiteral("collapsed"), collapsed},
-                                      {QStringLiteral("collection"), m_collectionId},
-                                      {QStringLiteral("tagsOpen"), m_tagsOpen}}).toJson());
-    f.commit();
+    const QJsonObject state{{QStringLiteral("platform"), m_held ? m_held->platform : m_platformFilter},
+                            {QStringLiteral("collapsed"), collapsed},
+                            {QStringLiteral("collection"), m_collectionId},
+                            {QStringLiteral("tagsOpen"), m_tagsOpen}};
+    writeAtomically(m_viewStateFile, QJsonDocument(state).toJson());
 }
 
 quint64 Library::commitUndo(const QString &text)
@@ -6777,8 +6774,7 @@ void Library::saveHeroicPending() const
     for (auto it = m_heroicPending.cbegin(); it != m_heroicPending.cend(); ++it)
         all.insert(it.key(), HeroicGameConfig::editsToJson(it.value()));
     QDir().mkpath(QFileInfo(m_heroicPendingFile).absolutePath());
-    QSaveFile out(m_heroicPendingFile);
-    if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(all).toJson()) < 0 || !out.commit())
+    if (!writeAtomically(m_heroicPendingFile, QJsonDocument(all).toJson()).isEmpty())
         qCWarning(lcLibrary).noquote() << "could not save" << m_heroicPendingFile;
 }
 

@@ -1,4 +1,5 @@
 #include "movedaside.h"
+#include "atomicwrite.h"
 #include "backuparchive.h"
 
 #include <QCoreApplication>
@@ -6,7 +7,6 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QTimeZone>
 
 #include <toml++/toml.hpp>
@@ -115,11 +115,9 @@ bool write(const QString &file, const QList<Import> &imports, QString *error)
         text << toml::table{{"import", std::move(array)}} << '\n';
 
     QDir().mkpath(QFileInfo(file).absolutePath());
-    QSaveFile out(file);
-    const std::string s = text.str();
-    if (!out.open(QIODevice::WriteOnly) || out.write(s.data(), qint64(s.size())) < 0 || !out.commit()) {
+    if (const QString failure = writeAtomically(file, QByteArray::fromStdString(text.str())); !failure.isEmpty()) {
         if (error)
-            *error = out.errorString();
+            *error = failure;
         return false;
     }
     return true;

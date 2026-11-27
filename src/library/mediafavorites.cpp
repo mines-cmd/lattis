@@ -1,5 +1,6 @@
 #include "mediafavorites.h"
 
+#include "atomicwrite.h"
 #include "paths.h"
 
 #include <QDir>
@@ -62,17 +63,6 @@ bool write(const QString &path, const QSet<QString> &favorites, const QString &h
     text << root << '\n';
 
     QDir().mkpath(QFileInfo(path).absolutePath());
-    const QString partial = path + QStringLiteral(".partial");
-    QFile file(partial);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return false;
-    const std::string bytes = text.str();
-    const bool ok = file.write(bytes.data(), qint64(bytes.size())) == qint64(bytes.size());
-    file.close();
-    if (!ok || !(QFile::remove(path) || !QFileInfo::exists(path)) || !QFile::rename(partial, path)) {
-        QFile::remove(partial);
-        return false;
-    }
-    return true;
+    return writeAtomically(path, QByteArray::fromStdString(text.str())).isEmpty();
 }
 }

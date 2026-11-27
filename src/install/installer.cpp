@@ -1,5 +1,6 @@
 #include "installer.h"
 
+#include "atomicwrite.h"
 #include "appupdate.h"
 #include "desktopentry.h"
 
@@ -16,7 +17,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QSaveFile>
 #include <QtConcurrent>
 
 Q_LOGGING_CATEGORY(lcInstall, "launcher.install")
@@ -658,9 +658,7 @@ void Installer::gotRelease(const ReleaseTarget &emulator, quint64 serial, const 
     if (!fromCache) {
         const QString cached = cachedReleasePath(emulator.release);
         QDir().mkpath(QFileInfo(cached).absolutePath());
-        QSaveFile file(cached);
-        if (file.open(QIODevice::WriteOnly) && file.write(json) == json.size())
-            file.commit();
+        writeAtomically(cached, json);
     }
     const ReleaseAsset *asset = ReleaseSources::pickAsset(*release, emulator.assets);
     if (!asset) {

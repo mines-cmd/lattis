@@ -1,12 +1,12 @@
 #include "playhistory.h"
 
+#include "atomicwrite.h"
 #include "tomlpatch.h"
 #include "tomlsection.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QSet>
 
 #include <algorithm>
@@ -87,9 +87,8 @@ QByteArray sessionText(const Session &session)
 QString writeText(const QString &path, const QByteArray &text)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(text) < 0 || !file.commit())
-        return QStringLiteral("Could not save %1: %2").arg(QFileInfo(path).fileName(), file.errorString());
+    if (const QString error = writeAtomically(path, text); !error.isEmpty())
+        return QStringLiteral("Could not save %1: %2").arg(QFileInfo(path).fileName(), error);
     return {};
 }
 

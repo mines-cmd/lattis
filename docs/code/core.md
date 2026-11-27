@@ -111,6 +111,14 @@ When running as an AppImage, `Restart::command()` uses `$APPIMAGE` as the progra
 
 ---
 
+## Writing a file
+
+`writeAtomically(path, bytes)` replaces a file in one step, so a reader, or the next start after a crash, finds the old file or the new one and never a part of it. It is how the app saves its own files: the settings and library files, the caches and the records in the state dir. It is a `QSaveFile`, which writes beside the target and renames over it, so the new file keeps the permissions of the one it replaces, a symlink is written through, and a read-only file is refused.
+
+It returns an empty string, or why it failed in Qt's words. Each caller puts that in its own message, as the callers differ in what they name and whether they tell the user at all. It doesn't make folders; a caller that may be the first to write there makes the folder itself. A third argument sets the file's permissions before the first byte is written.
+
+Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `QSaveFile` of its own, because it asks whether Steam is running between the write and the rename. Writers that stream something large (archives, downloads, made images) and `RomDbFetch` write a `.partial` file and rename it.
+
 ## Reading a settings section
 
 Each part of `settings.toml` has its own parser (`[general]`, `[launch]`, `[metadata]`, `[list]`, `[steam]`), and they all start the same way, through `TomlSection`. It parses the file and finds the `[name]` table. A syntax error makes `ok` false, with the line in `warnings`. A missing section leaves `table` null with no warning, and a `name` that isn't a table leaves it null with the warning "`name` must be a [`name`] section". The parser then reads the keys it owns from `table` and words its warnings with `where(node)` (`settings.toml:<line>`). The object owns the parsed file, so it can't be copied, as `table` points into it.
@@ -166,6 +174,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `tomlpatch.*` | In-place TOML editing preserving comments and formatting |
 | `tomlstring.h` | `tomlQuote()`, the one way to write a string into a TOML file |
 | `tomlsection.*` | A settings section parsed: the table, its warnings, `where()`; `toQString()` |
+| `atomicwrite.h` | `writeAtomically(path, bytes, permissions)`: replacing a file in one step |
 | `uidriver.*` | `UiDriver`: replays a UI test script of clicks and keys in the running app |
 | `windowstate.*` | Window size, maximized state and the selected game across starts |
 

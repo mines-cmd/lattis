@@ -1,11 +1,11 @@
 #include "librarycache.h"
+#include "atomicwrite.h"
 #include "apppaths.h"
 
 #include <QCryptographicHash>
 #include <QDataStream>
 #include <QDir>
 #include <QFile>
-#include <QSaveFile>
 
 namespace {
 constexpr quint32 kMagic = 0x474c4c43;
@@ -462,16 +462,15 @@ bool save(const QString &cachePath, const QString &dataDir, const LibrarySnapsho
             return false;
     }
 
-    QSaveFile file(cachePath);
-    if (!file.open(QIODevice::WriteOnly))
-        return false;
-    QDataStream out(&file);
-    out << kMagic << kFormatVersion << qint32(kStreamVersion) << checksum(body);
-    if (out.status() != QDataStream::Ok || file.write(body) != body.size()) {
-        file.cancelWriting();
-        return false;
+    QByteArray bytes;
+    {
+        QDataStream out(&bytes, QIODevice::WriteOnly);
+        out << kMagic << kFormatVersion << qint32(kStreamVersion) << checksum(body);
+        if (out.status() != QDataStream::Ok)
+            return false;
     }
-    return file.commit();
+    bytes.append(body);
+    return writeAtomically(cachePath, bytes).isEmpty();
 }
 
 Changes diff(const QHash<QString, FileStamp> &onDisk, const QHash<QString, CachedFile> &cached)
