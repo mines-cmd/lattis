@@ -13,7 +13,8 @@ Rectangle {
     property string query: ""
     property Flickable flickable: null
 
-    signal failed(string text)
+    // Why a change to the list wasn't saved, or an empty string.
+    signal saved(string text)
 
     // Every choice, hidden ones included, in the page's order. Replaced only when the order changes, so
     // a switch doesn't rebuild the rows.
@@ -63,9 +64,7 @@ Rectangle {
         // The row settles first and the order is written after, as writing reloads the list at once.
         onDropped: drag.settle()
         onSettled: (id, from, to) => {
-            const err = General.setGamePageOrder(root.place, drag.movedIds(from, to))
-            if (err !== "")
-                root.failed(err)
+            root.saved(General.setGamePageOrder(root.place, drag.movedIds(from, to)))
         }
     }
 
@@ -174,18 +173,14 @@ Rectangle {
                         tip: iconShown ? qsTr("Icon shown on the chip: click to hide it")
                                        : qsTr("Icon hidden on the chip: click to show it")
                         onClicked: {
-                            const err = General.setChipIconShown(entry.modelData, !iconShown)
-                            if (err !== "")
-                                root.failed(err)
+                            root.saved(General.setChipIconShown(entry.modelData, !iconShown))
                         }
                     }
 
                     SettingsSwitch {
                         checked: entry.on
                         onToggled: {
-                            const err = General.setGamePageShown(root.place, entry.modelData, checked)
-                            if (err !== "")
-                                root.failed(err)
+                            root.saved(General.setGamePageShown(root.place, entry.modelData, checked))
                         }
                     }
                 }

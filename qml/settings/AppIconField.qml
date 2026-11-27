@@ -6,7 +6,8 @@ import QtQuick.Window
 SettingsComboBox {
     id: root
 
-    signal failed(string error)
+    // Why the picked icon wasn't saved, or an empty string.
+    signal saved(string error)
 
     readonly property string matchTheme: "theme"
     readonly property string current: Theme.availableColors.includes(General.appIcon) ? General.appIcon : matchTheme
@@ -38,9 +39,7 @@ SettingsComboBox {
         picker.close()
         if (name === current)
             return
-        const err = General.setAppIcon(name)
-        if (err !== "")
-            failed(err)
+        saved(General.setAppIcon(name))
     }
 
     implicitWidth: Math.max(Theme.settingsWindow.appIconFieldWidth, implicitContentWidth + leftPadding + rightPadding)

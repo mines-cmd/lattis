@@ -23,6 +23,7 @@ AppDialog {
         root.folder = path
         root.matches = path !== "" ? Library.matchRomFolders(path) : []
         root.unchecked = {}
+        error.text = ""
     }
     function toggle(path) {
         const u = Object.assign({}, root.unchecked)
@@ -36,12 +37,19 @@ AppDialog {
                 byPlatform[m.platformId] = []
             byPlatform[m.platformId].push(m.path)
         }
+        let failed = ""
         for (const id in byPlatform) {
             const platform = Library.platformSettings.find(p => p.id === id)
             if (platform)
-                Library.setPlatformValue(id, "rom_folders", platform.romFolders.concat(byPlatform[id]))
+                failed = Library.setPlatformValue(id, "rom_folders", platform.romFolders.concat(byPlatform[id])) || failed
         }
-        root.close()
+        if (failed === "") {
+            root.close()
+            return
+        }
+        // The folders that were added show as such; the rest stay ticked.
+        root.matches = Library.matchRomFolders(root.folder)
+        error.text = failed
     }
 
     Component.onCompleted: {
@@ -208,6 +216,15 @@ AppDialog {
         text: qsTr("Nothing found in this folder.")
         color: Theme.controls.descriptionColor
         font.pixelSize: Theme.controls.descriptionFontSize
+    }
+
+    PlainLabel {
+        id: error
+        visible: text !== ""
+        Layout.fillWidth: true
+        color: Theme.gameEditor.errorColor
+        font.pixelSize: Theme.controls.descriptionFontSize
+        wrapMode: Text.Wrap
     }
 
     footer: [

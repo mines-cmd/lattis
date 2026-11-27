@@ -13,13 +13,15 @@ Item {
     function jumpBy(step) {}
     function focusSearch() {}
     function clearSearch() { return false }
-    // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon).
+    // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder).
     function reveal(item) {
-        if (item !== "app_icon")
+        const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField : null
+        if (target === null)
             return
-        const y = appIconField.mapToItem(content, 0, 0).y
+        const y = target.mapToItem(content, 0, 0).y
         flick.contentY = Math.max(0, Math.min(y - flick.height / 2, flick.contentHeight - flick.height))
-        appIconField.popup.open()
+        if (target === appIconField)
+            appIconField.popup.open()
     }
 
     Component.onCompleted: General.reload()
@@ -99,7 +101,7 @@ Item {
                             checked: General.startFullscreen
                             onToggled: {
                                 const err = General.setStartFullscreen(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -110,7 +112,7 @@ Item {
                             checked: General.systemLocale
                             onToggled: {
                                 const err = General.setSystemLocale(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -123,7 +125,7 @@ Item {
                             checked: General.startAtLogin
                             onToggled: {
                                 const err = General.setStartAtLogin(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -142,7 +144,7 @@ Item {
                             current: General.view
                             onPicked: id => {
                                 const err = General.setView(id)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -153,7 +155,7 @@ Item {
                             checked: General.toolbar
                             onToggled: {
                                 const err = General.setToolbar(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -164,7 +166,7 @@ Item {
                             checked: !General.railHidden
                             onToggled: {
                                 const err = General.setRailHidden(!checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -175,7 +177,7 @@ Item {
                               : qsTr("The icon in your applications menu and on the window.")
                         AppIconField {
                             id: appIconField
-                            onFailed: err => error.text = err
+                            onSaved: err => error.text = err
                         }
                     }
                 }
@@ -190,7 +192,7 @@ Item {
                             checked: General.reduceMotion
                             onToggled: {
                                 const err = General.setReduceMotion(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -214,7 +216,7 @@ Item {
                             onActivated: {
                                 const value = currentIndex === 1 ? "minimize" : "stay"
                                 const err = GameRunner.setLaunchValue("while_running", value)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -262,6 +264,7 @@ Item {
                             font.pixelSize: Theme.controls.labelFontSize
                         }
                         PathField {
+                            id: dataFolderField
                             Layout.fillWidth: true
                             path: General.dataDir
                             onCopied: root.message(qsTr("Copied"))
@@ -269,7 +272,7 @@ Item {
                             SettingsButton {
                                 text: qsTr("Open")
                                 tip: qsTr("Open the data folder in the file manager")
-                                onClicked: GameRunner.openDataFolder()
+                                onClicked: error.text = GameRunner.openDataFolder()
                             }
                         }
                         SettingsNote {
@@ -299,7 +302,7 @@ Item {
                             checked: General.appMenuEntry
                             onToggled: {
                                 const err = General.setAppMenuEntry(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -313,7 +316,7 @@ Item {
                             text: qsTr("Move")
                             onClicked: {
                                 const err = AppLocation.move()
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -331,7 +334,7 @@ Item {
                             checked: General.checkForUpdates
                             onToggled: {
                                 const err = General.setCheckForUpdates(checked)
-                                if (err !== "") error.text = err
+                                error.text = err
                             }
                         }
                     }
@@ -408,6 +411,6 @@ Item {
             return
         }
         const err = GameRunner.setLaunchValue("min_session_seconds", val.toString())
-        if (err !== "") error.text = err
+        error.text = err
     }
 }

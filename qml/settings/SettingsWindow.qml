@@ -242,7 +242,12 @@ ApplicationWindow {
         case "back_up_library": showCategory("library", "backup-library"); break
         case "back_up_saves": showCategory("library", "backup-saves"); break
         case "import_backup": showCategory("library", "import"); break
-        case "open_data_folder": GameRunner.openDataFolder(); break
+        case "open_data_folder": {
+            const error = GameRunner.openDataFolder()
+            if (error !== "")
+                showMessage(error)
+            break
+        }
         case "undo": settingsToast.undo(); break
         case "quit": Qt.quit(); break
         }

@@ -33,6 +33,11 @@ ColumnLayout {
             root.message(qsTr("Deleted %n unknown setting(s)", "", result.removed), undo)
     }
 
+    function open(file) {
+        const failed = GameRunner.openFile(file)
+        openError.text = failed === "" ? "" : qsTr("Could not open — path: %1").arg(failed)
+    }
+
     spacing: Theme.layout.spacingSmall
 
     // Above the list, so a long one can't push it off the window.
@@ -100,10 +105,19 @@ ColumnLayout {
                         iconColor: Theme.controls.problemsText
                         icon: Icons.openExternal
                         tip: qsTr("Open the file")
-                        onClicked: GameRunner.openFile(row.modelData.file)
+                        onClicked: root.open(row.modelData.file)
                     }
                 }
             }
         }
+    }
+
+    PlainLabel {
+        id: openError
+        visible: text !== ""
+        Layout.fillWidth: true
+        color: Theme.controls.problemsText
+        wrapMode: Text.Wrap
+        font.pixelSize: Theme.controls.descriptionFontSize
     }
 }

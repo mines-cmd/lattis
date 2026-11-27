@@ -140,8 +140,7 @@ Item {
     }
 
     function report(err) {
-        if (err !== "")
-            error.text = err
+        error.text = err
     }
 
     // `spec` is <place>.<name>, as chips.last_played.
@@ -255,7 +254,7 @@ Item {
                     entries: root.fieldEntries
                     query: root.query
                     flickable: flick
-                    onFailed: text => root.report(text)
+                    onSaved: text => root.report(text)
                 }
 
                 SectionHeader { visible: buttons.visible; text: qsTr("Buttons") }
@@ -267,7 +266,7 @@ Item {
                     entries: root.buttonEntries
                     query: root.query
                     flickable: flick
-                    onFailed: text => root.report(text)
+                    onSaved: text => root.report(text)
                 }
 
                 SectionHeader { visible: panels.visible; text: qsTr("Panels") }
@@ -283,7 +282,7 @@ Item {
                     entries: root.gridLists ? root.gridPanelEntries : root.panelEntries
                     query: root.query
                     flickable: flick
-                    onFailed: text => root.report(text)
+                    onSaved: text => root.report(text)
                 }
                 SectionHeader { visible: infoRows.visible; text: qsTr("Info panel") }
                 SectionNote {
@@ -296,7 +295,7 @@ Item {
                     entries: root.fieldEntries
                     query: root.query
                     flickable: flick
-                    onFailed: text => root.report(text)
+                    onSaved: text => root.report(text)
                 }
 
                 readonly property bool friendsPlayingShown: root.matches(qsTr("Friends playing now"))
@@ -380,7 +379,7 @@ Item {
                     entries: root.sectionEntries
                     query: root.query
                     flickable: flick
-                    onFailed: text => root.report(text)
+                    onSaved: text => root.report(text)
                 }
                 readonly property bool screenshotsShown: root.matches(qsTr("Show screenshots"))
                 readonly property bool videoShown: root.matches(qsTr("Show video"))

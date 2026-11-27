@@ -381,7 +381,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `components/Wordmark.qml` | Horizontal logo lockup (light or dark) |
 | `views/AboutDialog.qml` | About dialog (logo, version, credits); lazy |
 | `views/ProblemsDialog.qml` | Every problem, from the app menu's "%n problem(s)" entry: a `ProblemsList`; closes when none is left; lazy |
-| `components/ProblemsList.qml` | The rows of a list of problems: the message, an open-file button when it has a file, a delete button for an unknown theme setting (`Theme.unknownSetting`) and one for all when there are several, reported through `message(text, link)` with Undo; scrolls past `[settings_window] problems_max_height` |
+| `components/ProblemsList.qml` | The rows of a list of problems: the message, an open-file button when it has a file, a delete button for an unknown theme setting (`Theme.unknownSetting`) and one for all when there are several, reported through `message(text, link)` with Undo; why a file couldn't be opened shows under the list; scrolls past `[settings_window] problems_max_height` |
 | `views/UpdateRowsDialog.qml` | Shared base of the two update dialogs: notes, rows, progress |
 | `views/UpdateDialog.qml` | Update Lattis: notes, progress, restart; lazy |
 | `views/UpdatesDialog.qml` | Update emulators and AppImage games, one or several: notes, queue, progress; lazy |
