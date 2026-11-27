@@ -35,7 +35,7 @@ FocusScope {
     property int focusIndex: 0
     property bool keyboardFocus: false
     property int dragWidth: -1
-    // For screenshots: what to open once the items are in (see Main.qml's galleryForScreenshot()).
+    // For screenshots: what to open once the items are in (see TestHooks.qml's galleryForScreenshot()).
     property string autoOpen: ""
 
     // `all` sorted, before the filters.

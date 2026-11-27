@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Scenario, run_scenarios
 
-# LATTIS_DATE_FIELD puts a date field in the window (Main.qml's dateFieldForScreenshot); "picked ..." shows its value.
+# LATTIS_DATE_FIELD puts a date field in the window (TestHooks.qml's dateFieldForScreenshot); "picked ..." shows its value.
 # The limit is fixed so the tests don't depend on the day they run.
 
 

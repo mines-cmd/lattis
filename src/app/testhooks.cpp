@@ -41,19 +41,36 @@ struct Target {
     Services &services;
 };
 
-// Who carries a row out: a function of the window, or code here.
+// qml/TestHooks.qml in the window, which Main.qml makes the first time it is asked for.
+QObject *testHooks(QQuickWindow *window)
+{
+    QVariant hooks;
+    QMetaObject::invokeMethod(window, "testHooks", Q_RETURN_ARG(QVariant, hooks));
+    return hooks.value<QObject *>();
+}
+
+// Who carries a row out: a function of TestHooks.qml or of the window, or code here.
 using Call = void (*)(const Target &target, const char *method, const QVariantList &arguments);
+
+void invoke(QObject *object, const char *method, const QVariantList &a)
+{
+    switch (a.size()) {
+    case 0: QMetaObject::invokeMethod(object, method); break;
+    case 1: QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, a[0])); break;
+    case 2: QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, a[0]), Q_ARG(QVariant, a[1])); break;
+    default:
+        QMetaObject::invokeMethod(object, method, Q_ARG(QVariant, a[0]), Q_ARG(QVariant, a[1]), Q_ARG(QVariant, a[2]));
+    }
+}
+
+void onTestHooks(const Target &target, const char *method, const QVariantList &a)
+{
+    invoke(testHooks(target.window), method, a);
+}
 
 void onWindow(const Target &target, const char *method, const QVariantList &a)
 {
-    switch (a.size()) {
-    case 0: QMetaObject::invokeMethod(target.window, method); break;
-    case 1: QMetaObject::invokeMethod(target.window, method, Q_ARG(QVariant, a[0])); break;
-    case 2: QMetaObject::invokeMethod(target.window, method, Q_ARG(QVariant, a[0]), Q_ARG(QVariant, a[1])); break;
-    default:
-        QMetaObject::invokeMethod(target.window, method, Q_ARG(QVariant, a[0]), Q_ARG(QVariant, a[1]),
-                                  Q_ARG(QVariant, a[2]));
-    }
+    invoke(target.window, method, a);
 }
 
 void epicUpdate(const Target &target, const char *, const QVariantList &a)
@@ -138,7 +155,7 @@ struct Hook {
     Delay delay;
     const char *method; // the function called, and the name the log gives the hook
     Argument argument = Argument::Text;
-    Call call = onWindow;
+    Call call = onTestHooks;
     const char *only = nullptr;   // acts only when the value is this
     const char *passes = nullptr; // passed instead of the value
     // Arguments after the value, read from other variables. The log then names the hook alone.
@@ -177,7 +194,7 @@ const Hook kHooks[] = {
     // Selects the game and opens its editor.
     {"LATTIS_EDIT_GAME", {4}, "selectAndEdit"},
     // Opens the "+" editor for the file.
-    {"LATTIS_ADD_GAME", {4}, "addGameFile"},
+    {"LATTIS_ADD_GAME", {4}, "addGameFile", Argument::Text, onWindow},
     // Hands the games to the new-games lookup.
     {"LATTIS_SCAN_LOOKUP", {4}, "scanLookup", Argument::Text, scanLookup},
     // Makes a change that can be undone, for its toast.
@@ -190,7 +207,7 @@ const Hook kHooks[] = {
     // Starts updates of emulators and games.
     {"LATTIS_UPDATE", {6}, "update", Argument::Text, startUpdates},
     // Asks to undo what waits for Steam and Heroic.
-    {"LATTIS_STEAM_UNDO", {6}, "askSteamUndo", Argument::One},
+    {"LATTIS_STEAM_UNDO", {6}, "askSteamUndo", Argument::One, onWindow},
     // Clicks Uninstall in the editor.
     {"LATTIS_UNINSTALL", {6}, "uninstallInEditor", Argument::One},
     // Switches the editor to a tab.
@@ -205,7 +222,8 @@ const Hook kHooks[] = {
     // Looks the game up from the editor.
     {"LATTIS_LOOK_UP", {6}, "lookUpInEditor", Argument::One},
     // Opens "Look up missing info", with LATTIS_BULK_REPLACE and LATTIS_BULK_SIZE.
-    {"LATTIS_BULK_LOOKUP", {4}, "openBulkLookupForScreenshot", Argument::Switch, onWindow, nullptr, nullptr, bulkChoices},
+    {"LATTIS_BULK_LOOKUP", {4}, "openBulkLookupForScreenshot", Argument::Switch, onTestHooks, nullptr, nullptr,
+     bulkChoices},
     // Searches the review screen's tags list, and filters its results.
     {"LATTIS_BULK_TAG_SEARCH", {6}, "bulkTagsForScreenshot", Argument::IfSet},
     {"LATTIS_BULK_FILTER", {6}, "bulkFilterForScreenshot"},
@@ -239,7 +257,7 @@ const Hook kHooks[] = {
     {"LATTIS_RAIL_MENU", {6}, "railMenuForScreenshot"},
     {"LATTIS_TOOLBAR_MENU", {6}, "toolbarMenuForScreenshot", Argument::One},
     // Runs an action.
-    {"LATTIS_ACTION", {6}, "run"},
+    {"LATTIS_ACTION", {6}, "run", Argument::Text, onWindow},
     // Opens the setup guide at a step.
     {"LATTIS_SETUP_STEP", {4}, "openSetupAt"},
     // Opens "Find from one folder" on the guide's Emulators step.
@@ -322,6 +340,9 @@ void schedule(std::span<const Hook> hooks, const Target &target, int screenshotD
             if (hook.more)
                 arguments += hook.more();
             const auto act = [&hook, target, arguments, logged] {
+                // Made before the log line, so a frame log times the hook alone.
+                if (hook.call == onTestHooks)
+                    testHooks(target.window);
                 logHook(hook.method, logged);
                 hook.call(target, hook.method, arguments);
             };
@@ -400,8 +421,9 @@ void start(QQuickWindow *window, Services &services)
     // Runs on the first frame, before a UI script starts, so a script can use the field.
     if (const QString spec = qEnvironmentVariable("LATTIS_DATE_FIELD"); !spec.isEmpty()) {
         QObject::connect(window, &QQuickWindow::frameSwapped, window, [window, spec] {
+            QObject *hooks = testHooks(window);
             logHook("dateFieldForScreenshot", spec);
-            QMetaObject::invokeMethod(window, "dateFieldForScreenshot", Q_ARG(QVariant, spec));
+            QMetaObject::invokeMethod(hooks, "dateFieldForScreenshot", Q_ARG(QVariant, spec));
         }, Qt::SingleShotConnection);
     }
 

@@ -70,7 +70,7 @@ Startup must reach the first frame quickly (the target is 400 ms), so secondary 
 - one-off values go in `onLoaded` or `setSource(url, { … })`;
 - bindings that must stay live go in a `Binding { target: loader.item; … }`.
 
-Loading stays synchronous, so a function can use `loader.item` right after setting `active = true`. A view that only a hidden menu needs gets its own file for the same reason (`LogoMenu.qml`, which the hero's inline menu used to be). `Main.qml`'s `gridLoader` follows the rule (`Connections` for the grid's signals, `Binding`s for `coverFades` and `toolbarLeft`, `onLoaded` for the list's selection it starts from), and so does `dateFieldHost`, whose card is `components/DateFieldHost.qml`. Without them `GameGrid`, `GridPanel`, `DateTimeField` and `CalendarPopup` loaded before the first frame in List view. To check what loads, start the app with `QT_LOGGING_RULES=qt.qml.*=true` and look at the documents it opens.
+Loading stays synchronous, so a function can use `loader.item` right after setting `active = true`. A view that only a hidden menu needs gets its own file for the same reason (`LogoMenu.qml`, which the hero's inline menu used to be). `Main.qml`'s `gridLoader` follows the rule (`Connections` for the grid's signals, `Binding`s for `coverFades` and `toolbarLeft`, `onLoaded` for the list's selection it starts from). Without it `GameGrid` and `GridPanel` loaded before the first frame in List view. To check what loads, start the app with `QT_LOGGING_RULES=qt.qml.*=true` and look at the documents it opens.
 
 What is loaded immediately: Rail, GameList, Hero, and Backdrop, plus `GameDetails` in List view or `GameGrid` in Grid view — everything visible on the first frame. Each view creates the other only when it is needed: Main holds `GameDetails` in a `Component`, shown by a `Loader` beside the list (List view only) and by a second one inside the full-window game page that Open game page shows over the grid (created on first use and dropped when the view switches back to List).
 
@@ -554,13 +554,12 @@ Functions other parts of the app call on the main window (through `window`):
 | `openBulkLookup(from, forTags)` | Opens "Look up missing info"; `from` is returned-to window |
 | `editGame(id)` | Opens the game editor for `id` |
 | `addGame()` | Opens "+" file picker, then the editor |
-| `selectGame(id)` | Selects a game in the list |
 | `hideGame(game)` | Hides a game (`Library.removeGame`); the toast's Undo comes from `undoOffered` |
 | `uninstallGame(game)` | Uninstalls a game (hands to Steam, or dialog) |
 | `run(name)` | Handles a named action. While a page covers the library (`pageCovering`: the Gallery, Play statistics or the Library overview), it returns at once for every action of the schema's `game` group (`Actions.inGroup(name, "game")`: Launch, favorite, hide, Open folder, Properties…), since they act on the game selected in the list under the page, which nothing on screen shows; the list's keys (`coveredActions`) are dropped too |
 | `runOn(name, game)` | Handles a "selected game" named action on `game` |
 
-Screenshot hooks (`LATTIS_*` env vars) call private functions (`selectAndLaunch`, `selectAndEdit`, etc.) from `app/testhooks.cpp` ([app](app.md#test-hooks)).
+The `LATTIS_*` hooks ([app](app.md#test-hooks)) call functions of `TestHooks.qml`, which reach into the window from there (`selectAndLaunch`, `selectAndEdit`, the date field of `LATTIS_DATE_FIELD`…), so `Main.qml` holds none of them. `testHooks()` makes it for the first hook; a normal start never loads it.
 
 ### SettingsWindow.qml
 
@@ -593,7 +592,7 @@ Signals: `message(text)` (a toast), `shortcutFound(text)` (already a shortcut in
 |---|---|
 | `selectedGame` | The currently selected game map |
 | `selectGame(id)` | Selects a game by id |
-| `scrollThrough(pixelsPerSecond)` | Scrolls the list top to bottom at a steady speed (the `LATTIS_SCROLL` hook; Main.qml's `scrollList`) |
+| `scrollThrough(pixelsPerSecond)` | Scrolls the list top to bottom at a steady speed (the `LATTIS_SCROLL` hook; TestHooks.qml's `scrollList`) |
 | `focusList()` | Gives keyboard focus to the list |
 | `navigationActions` | Action names this view handles (passed to Main.qml) |
 | `coveredActions` | `navigationActions` and the selection keys (`extend_previous`, `extend_next`, `select_all`, `clear_selection`): the actions `Main.qml`'s `run()` drops while a page covers the library. `GameList` and `GameGrid` both have it, and `run()` reads it as `browser.coveredActions ?? []` |

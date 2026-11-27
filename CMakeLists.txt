@@ -87,6 +87,7 @@ qt_add_qml_module(lattis
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/TestHooks.qml
         # Generic building blocks
         qml/components/ActionShortcuts.qml
         qml/components/AppLogo.qml
