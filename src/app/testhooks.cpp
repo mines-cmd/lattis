@@ -93,15 +93,6 @@ void epicInstall(const Target &target, const char *, const QVariantList &a)
         qWarning().noquote() << "epicInstall:" << error;
 }
 
-void epicInstallDialog(const Target &target, const char *, const QVariantList &a)
-{
-    const QString arg = a[0].toString();
-    const QString game = arg.section(u'/', 0, 0);
-    QMetaObject::invokeMethod(target.window, "askEpicInstall",
-                              Q_ARG(QVariant, target.services.library().gameWithId(game)),
-                              Q_ARG(QVariant, arg.section(u'/', 1)));
-}
-
 void scanLookup(const Target &target, const char *, const QVariantList &a)
 {
     target.services.scanLookup().add(a[0].toString().split(u',', Qt::SkipEmptyParts));
@@ -190,7 +181,7 @@ const Hook kHooks[] = {
     {"LATTIS_EPIC_VERIFY", {4}, "epicVerify", Argument::Each, epicVerify},
     {"LATTIS_EPIC_INSTALL", {4}, "epicInstall", Argument::Each, epicInstall},
     // Opens the Epic game's Install dialog.
-    {"LATTIS_EPIC_INSTALL_DIALOG", {6}, "epicInstallDialog", Argument::Text, epicInstallDialog},
+    {"LATTIS_EPIC_INSTALL_DIALOG", {6}, "epicInstallDialog"},
     // Selects the game and opens its editor.
     {"LATTIS_EDIT_GAME", {4}, "selectAndEdit"},
     // Opens the "+" editor for the file.

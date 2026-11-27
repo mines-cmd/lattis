@@ -23,7 +23,6 @@ public:
 
     void startAfterFirstFrame();
 
-    Library &library() { return *m_library; }
     GameRunner &runner() { return *m_runner; }
     ScanLookup &scanLookup() { return *m_scanLookup; }
 

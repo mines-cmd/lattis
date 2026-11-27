@@ -1616,15 +1616,15 @@ ApplicationWindow {
 
     // The LATTIS_* hooks' functions, which src/app/testhooks.cpp asks for: a normal start doesn't load them.
     function testHooks() {
-        testHooksLoader.active = true
+        if (testHooksLoader.status === Loader.Null)
+            testHooksLoader.setSource("TestHooks.qml", { window, rail, toolbar, editorLoader, statsPage, overviewPage,
+                                                         galleryPage, setupGuide })
         return testHooksLoader.item
     }
 
     Loader {
         id: testHooksLoader
         anchors.fill: parent
-        active: false
-        source: "TestHooks.qml"
     }
 
     Toast {
