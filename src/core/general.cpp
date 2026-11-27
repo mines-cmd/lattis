@@ -1,6 +1,7 @@
 #include "general.h"
 #include "tomlstring.h"
 #include "autostart.h"
+#include "problems.h"
 #include "tomlpatch.h"
 
 #include <QDir>
@@ -44,9 +45,15 @@ QString General::setFlag(const QString &key, bool value)
     } else {
         TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("general"), key, &error);
     }
+    return finishSave(error);
+}
+
+// Every change to settings.toml ends here: one that was written is read back, one that wasn't goes to Problems.
+QString General::finishSave(const QString &error, const QString &source)
+{
     if (error.isEmpty())
         load();
-    return error;
+    return Problems::saved(source, settingsFile(), error);
 }
 
 QString General::setStartFullscreen(bool value)
@@ -68,9 +75,7 @@ QString General::setSystemLocale(bool value)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("system_locale"),
                                   QStringLiteral("false"), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setReduceMotion(bool value)
@@ -98,9 +103,7 @@ QString General::setView(const QString &view)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("view"),
                                   u'"' + view + u'"', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setGridCoverWidth(int width)
@@ -112,9 +115,7 @@ QString General::setGridCoverWidth(int width)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("grid_cover_width"),
                                   QString::number(width), &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setGridPanel(bool shown)
@@ -125,9 +126,7 @@ QString General::setGridPanel(bool shown)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("grid_panel"),
                                   QStringLiteral("false"), &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setGridShowTitles(bool shown)
@@ -144,9 +143,7 @@ QString General::setCheckForUpdates(bool value)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("check_for_updates"),
                                   QStringLiteral("false"), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setAppMenuEntry(bool value)
@@ -158,9 +155,7 @@ QString General::setAppMenuEntry(bool value)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("app_menu_entry"),
                                   QStringLiteral("false"), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setSkippedUpdate(const QString &version)
@@ -172,9 +167,7 @@ QString General::setSkippedUpdate(const QString &version)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("skipped_update"),
                                   tomlQuote(version), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setClipVolume(double value)
@@ -189,9 +182,7 @@ QString General::setClipVolume(double value)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("clip_volume"),
                                   QString::number(value, 'f', 2), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setRailButtonShown(const QString &name, bool shown)
@@ -210,9 +201,7 @@ QString General::setRailButtonShown(const QString &name, bool shown)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("rail_hidden_buttons"),
                                   u'[' + hidden.join(QLatin1String(", ")) + u']', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setRailButtonOrder(const QStringList &order)
@@ -233,9 +222,7 @@ QString General::setRailButtonOrder(const QStringList &order)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("rail_button_order"),
                                   u'[' + quoted.join(QLatin1String(", ")) + u']', &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setToolbarButtonShown(const QString &name, bool shown)
@@ -254,9 +241,7 @@ QString General::setToolbarButtonShown(const QString &name, bool shown)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("toolbar_hidden_buttons"),
                                   u'[' + hidden.join(QLatin1String(", ")) + u']', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setToolbarButtonOrder(const QStringList &order)
@@ -277,9 +262,7 @@ QString General::setToolbarButtonOrder(const QStringList &order)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("toolbar_button_order"),
                                   u'[' + quoted.join(QLatin1String(", ")) + u']', &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QStringList General::gamePageOrder(const QString &place) const
@@ -327,9 +310,7 @@ QString General::writeGamePage(const QString &place, const QStringList &order, c
                                      &error);
     write(place, list, list == defaultList);
     write(place + QStringLiteral("_order"), order, order == canonical);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setGamePageShown(const QString &place, const QString &name, bool shown)
@@ -367,9 +348,7 @@ QString General::setGamePageChoice(const QString &key, const QString &value, con
         TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("game_page"), key, &error);
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("game_page"), key, u'"' + value + u'"', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setRecentPeriod(const QString &period)
@@ -405,9 +384,7 @@ QString General::setMediaLimit(int limit)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("game_page"), QStringLiteral("media_limit"),
                                   QString::number(limit), &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setFriendsGroup(const QString &name, bool on)
@@ -429,9 +406,7 @@ QString General::setFriendsGroup(const QString &name, bool on)
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("game_page"), QStringLiteral("friends_groups"),
                                   u'[' + quoted.join(QStringLiteral(", ")) + u']', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setMediaFlag(const QString &key, bool on)
@@ -441,9 +416,7 @@ QString General::setMediaFlag(const QString &key, bool on)
         TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("game_page"), key, &error);
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("game_page"), key, QStringLiteral("false"), &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setGamePageFlag(const QString &key, const QString &place, const QStringList &current,
@@ -461,9 +434,7 @@ QString General::setGamePageFlag(const QString &key, const QString &place, const
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("game_page"), key,
                                   u'[' + names.join(QLatin1String(", ")) + u']', &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error, QStringLiteral("game_page"));
 }
 
 QString General::setChipIconShown(const QString &name, bool shown)
@@ -485,9 +456,7 @@ QString General::setGalleryValue(const QString &key, const QString &value, bool 
         TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("gallery"), key, &error);
     else
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("gallery"), key, value, &error);
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 QString General::setGalleryGroup(const QString &group)
@@ -548,7 +517,7 @@ QString General::setOverviewLists(const QList<std::pair<QString, QStringList>> &
             break;
     }
     load();
-    return error;
+    return Problems::saved(QStringLiteral("general"), settingsFile(), error);
 }
 
 QString General::setOverviewHidden(const QStringList &names)
@@ -594,6 +563,7 @@ QString General::setStartAtLogin(bool on)
     }
     if (error.isEmpty())
         loadAutostart();
+    Problems::report(QStringLiteral("general"), Autostart::entryFile(folder), error);
     return error;
 }
 
@@ -620,7 +590,9 @@ void General::refreshAutostart()
     if (execRight && iconRight)
         return;
     qCInfo(lcGeneral) << "rewriting stale autostart entry";
-    Autostart::writeEntry(Autostart::autostartFolder(), Autostart::currentProgram(), named, m_appIconPath);
+    const QString folder = Autostart::autostartFolder();
+    Problems::report(QStringLiteral("general"), Autostart::entryFile(folder),
+                     Autostart::writeEntry(folder, Autostart::currentProgram(), named, m_appIconPath));
     loadAutostart();
 }
 
@@ -633,9 +605,7 @@ QString General::setAppIcon(const QString &choice)
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("app_icon"),
                                   tomlQuote(choice), &error);
     }
-    if (error.isEmpty())
-        load();
-    return error;
+    return finishSave(error);
 }
 
 void General::setAppIconApplied(const QString &icon, const QString &managedBy)
@@ -676,6 +646,8 @@ void General::load()
     m_overviewLayout = resolveOverview(overview.value);
     m_overviewProblems = overview.ok ? overview.warnings : QStringList();
     m_problems = parsed.warnings + m_gamePageProblems + m_galleryProblems + m_overviewProblems;
+    Problems::setLoaded(QStringLiteral("general"), parsed.warnings + m_galleryProblems + m_overviewProblems, m_dataDir);
+    Problems::setLoaded(QStringLiteral("game_page"), m_gamePageProblems, m_dataDir);
 
     // The main window's visibility bindings listen to settingsChanged; re-evaluating them makes Qt
     // show the window again, which on some compositors (Hyprland) unmaps the settings window above it.

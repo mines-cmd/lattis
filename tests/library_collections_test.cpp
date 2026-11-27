@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "librarytestbase.h"
 
 #include "librarycache.h"
@@ -1134,6 +1135,7 @@ void LibraryCollectionsTest::steamAccounts()
     // A file with nothing readable is an error to show, not a crash; an account that isn't a number is refused.
     writeFile(second, "garbage");
     QVERIFY(!library->readSteamCollections(QStringLiteral("39734274")).value("error").toString().isEmpty());
+    QCOMPARE(problemsFrom(QStringLiteral("steam_collections"), second).size(), 1);
     QVERIFY(!library->readSteamCollections(QStringLiteral("39734275")).value("error").toString().isEmpty());
     QVERIFY(!library->readSteamCollections(QStringLiteral("../x")).value("error").toString().isEmpty());
     QVERIFY(!library->importSteamCollections(QStringLiteral("../x"), {"uc-AbCdEf1"}).value("error").toString().isEmpty());

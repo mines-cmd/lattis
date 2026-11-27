@@ -6,6 +6,7 @@
 #include "savesmanifest.h"
 #include "suggestion.h"
 #include "tomlpatch.h"
+#include "problems.h"
 
 #include <QDir>
 #include <QFile>
@@ -153,36 +154,36 @@ Parsed<Settings> parseSettings(const QByteArray &bytes, const QString &displayPa
     return out;
 }
 
-bool saveSetting(const QString &settingsFile, const QString &key, bool value, QString *error)
-{
-    if (!QFile::exists(settingsFile)) {
-        if (value)
-            return true;
-        if (QFile file(settingsFile); !file.open(QIODevice::WriteOnly)) {
-            if (error)
-                *error = file.errorString();
-            return false;
-        }
-    }
-    return value ? TomlPatch::removeValueInFile(settingsFile, kSection, key, error)
-                 : TomlPatch::setValueInFile(settingsFile, kSection, key, QStringLiteral("false"), error);
-}
-
 namespace {
-bool saveValue(const QString &settingsFile, const QString &key, const QString &text, QString *error)
+bool patch(const QString &settingsFile, const QString &key, const QString &text, QString *error)
 {
     if (!QFile::exists(settingsFile)) {
         if (text.isEmpty())
             return true;
         if (QFile file(settingsFile); !file.open(QIODevice::WriteOnly)) {
-            if (error)
-                *error = file.errorString();
+            *error = file.errorString();
             return false;
         }
     }
     return text.isEmpty() ? TomlPatch::removeValueInFile(settingsFile, kSection, key, error)
                           : TomlPatch::setValueInFile(settingsFile, kSection, key, text, error);
 }
+
+// Sets a key of the section, or removes it for an empty `text`; how it went goes to Problems.
+bool saveValue(const QString &settingsFile, const QString &key, const QString &text, QString *error)
+{
+    QString failure;
+    const bool ok = patch(settingsFile, key, text, &failure);
+    Problems::saved(QStringLiteral("backup"), settingsFile, ok ? QString() : failure);
+    if (error)
+        *error = failure;
+    return ok;
+}
+}
+
+bool saveSetting(const QString &settingsFile, const QString &key, bool value, QString *error)
+{
+    return saveValue(settingsFile, key, value ? QString() : QStringLiteral("false"), error);
 }
 
 bool saveAutoFolder(const QString &settingsFile, const QString &folder, QString *error)
@@ -198,18 +199,7 @@ bool saveAutoKeep(const QString &settingsFile, int keep, QString *error)
 
 bool saveIgnored(const QString &settingsFile, const QStringList &ignored, QString *error)
 {
-    if (ignored.isEmpty() && !QFile::exists(settingsFile))
-        return true;
-    if (ignored.isEmpty())
-        return TomlPatch::removeValueInFile(settingsFile, kSection, QStringLiteral("ignored"), error);
-    if (!QFile::exists(settingsFile)) {
-        if (QFile file(settingsFile); !file.open(QIODevice::WriteOnly)) {
-            if (error)
-                *error = file.errorString();
-            return false;
-        }
-    }
-    return TomlPatch::setValueInFile(settingsFile, kSection, QStringLiteral("ignored"), list(ignored), error);
+    return saveValue(settingsFile, QStringLiteral("ignored"), ignored.isEmpty() ? QString() : list(ignored), error);
 }
 
 QString fileName(const QString &kind, const QDate &date)

@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "appicon.h"
 #include "appiconsync.h"
 #include "desktopentry.h"
@@ -24,6 +25,7 @@ private slots:
     void managedEntryLeftAlone();
     void userCopyFollowsTheChoice();
     void deletedThemeFallsBack();
+    void failureGoesToProblems();
 
 private:
     static AppIcon::Colors other()
@@ -320,6 +322,29 @@ void AppIconTest::deletedThemeFallsBack()
     // Deleted or renamed: Match theme.
     QCOMPARE(AppIconSync::chosenColors(QStringLiteral("Gone"), QStringLiteral("Nord"), available), QStringLiteral("Nord"));
     QCOMPARE(AppIconSync::chosenColors(QStringLiteral("mine"), QStringLiteral("Ember"), available), QStringLiteral("Ember"));
+}
+
+// Nobody waits for the icon: a failure to write it is only in Problems.
+void AppIconTest::failureGoesToProblems()
+{
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    QFile inTheWay(dir.filePath("data"));
+    QVERIFY(inTheWay.open(QIODevice::WriteOnly));
+    inTheWay.close();
+
+    AppIconUpdater::Setup setup;
+    setup.choice = [] { return QString("theme"); };
+    setup.menuEntry = [] { return false; };
+    setup.activeColors = [] { return QString("Ember"); };
+    setup.availableColors = [] { return QStringList{"Ember"}; };
+    setup.dogColors = [](const QString &) { return QVariantMap(); };
+    setup.applied = [](const QString &, const QString &) {};
+    setup.dataHome = inTheWay.fileName();
+    setup.entries = false;
+    AppIconUpdater updater(setup);
+    updater.begin();
+    QTRY_COMPARE(problemsFrom("general", dir.filePath("data/icons/lattis")).size(), 1);
 }
 
 QTEST_MAIN(AppIconTest)

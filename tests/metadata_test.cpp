@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "bulklookup.h"
 #include "credentials.h"
 #include "fakehttpserver.h"
@@ -21,6 +22,7 @@
 #include <QImageReader>
 #include <QTemporaryDir>
 #include <QTest>
+#include <unistd.h>
 
 namespace {
 
@@ -56,6 +58,7 @@ private slots:
     void credentialsMissingFile();
     void credentialsCreateOwnerOnly();
     void credentialsKeepCommentsAndOrder();
+    void failedSavesGoToProblems();
     void credentialsEmptyRemovesKey();
     void credentialsReadableByOthersWarns();
 
@@ -3061,6 +3064,34 @@ void MetadataTest::metadataSettings()
     QCOMPARE(bad.warnings,
              (QStringList{"settings.toml:3: unknown key look_up_new_game — did you mean \"look_up_new_games\"?",
                           "settings.toml:2: look_up_new_games must be true or false"}));
+}
+
+void MetadataTest::failedSavesGoToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir data;
+    const QString keys = data.filePath("credentials.toml");
+    const QString settings = data.filePath("settings.toml");
+    QVERIFY(CredentialsFile::setValue(data.path(), "igdb", "client_id", "abcd1234"));
+    QFile file(settings);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    ScanLookup scan({}, {}, {}, settings, nullptr);
+
+    LockedFolder lock(data.path());
+    QString error;
+    QVERIFY(!CredentialsFile::setValue(data.path(), "igdb", "client_secret", "efgh5678", &error));
+    QCOMPARE(problemsFrom("metadata", keys), QStringList{"Couldn't save credentials.toml: " + error});
+    const QString scanError = scan.setEnabled(false);
+    QVERIFY(!scanError.isEmpty());
+    QCOMPARE(problemsFrom("metadata", settings), QStringList{scanError});
+
+    lock.unlock();
+    QVERIFY(CredentialsFile::setValue(data.path(), "igdb", "client_secret", "efgh5678"));
+    QCOMPARE(scan.setEnabled(false), QString());
+    QCOMPARE(problemsFrom("metadata"), QStringList());
 }
 
 QTEST_GUILESS_MAIN(MetadataTest)

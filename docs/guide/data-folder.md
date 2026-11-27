@@ -41,7 +41,11 @@ A game you've never changed has no file of its own: it comes from `library/roms/
 
 ## Problems
 
-When a file has a mistake (a typo in a setting, a value out of range), Lattis uses the default for that value and lists the problem, with the file and line, under **Problems** on Settings → Library (for theme files, on Appearance and Customize, where [unknown settings](themes.md#unknown-settings) can also be deleted). A file with a syntax error keeps its last good version until it's fixed.
+Lattis tells you when something is wrong with your files: a mistake in one of them (a typo in a setting, a value out of range), or a change it couldn't save (a read-only folder, a full disk). While there is anything to tell, the logo has a red dot and the app menu starts with **1 problem** (or however many there are), which lists them all. A trash button deletes an [unknown theme setting](themes.md#unknown-settings), and the arrow beside a problem about a `.toml` or `.json` file opens it.
+
+Settings shows each page its own part, under a **problems** button: Library, Platforms, Emulators and Mod managers for the library's files, Appearance and Customize for themes, General, Game page and Keyboard for theirs. Settings → Library also lists the library's under **Problems**.
+
+For a mistake in a file, Lattis uses the default for that value and names the file and line; a file with a syntax error keeps its last good version until it's fixed. Either line goes once the file is right. A line about a change that wasn't saved stays until Lattis manages to write that file, or until you quit: make the change again once you've fixed the cause.
 
 ## A read-only library
 

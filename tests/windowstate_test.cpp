@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "windowstate.h"
 
 #include <QFile>
@@ -5,6 +6,7 @@
 #include <QScreen>
 #include <QTemporaryDir>
 #include <QTest>
+#include <unistd.h>
 
 // Window sizes remembered between starts, on the offscreen platform.
 class WindowStateTest : public QObject
@@ -15,6 +17,7 @@ private slots:
     void initTestCase();
     void defaultsWithoutAFile();
     void sizeRemembered();
+    void failedSaveGoesToProblems();
     void maximizedKeepsTheNormalSize();
     void minimizedChangesNothing();
     void damagedFileIgnored();
@@ -128,6 +131,25 @@ void WindowStateTest::damagedFileIgnored()
 void WindowStateTest::tilingDesktopsCantMinimize()
 {
     QVERIFY(!WindowState::canMinimize());
+}
+
+void WindowStateTest::failedSaveGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    WindowState state(dir.path(), QStringLiteral("key"));
+    QWindow window;
+    window.resize(500, 400);
+    window.show();
+    state.track(&window, QStringLiteral("settings"));
+    LockedFolder lock(dir.path());
+    window.resize(520, 410);
+    QTRY_COMPARE(problemsFrom("window", stateFile(dir)).size(), 1);
+    lock.unlock();
+    window.resize(530, 420);
+    QTRY_COMPARE(problemsFrom("window"), QStringList());
 }
 
 QTEST_MAIN(WindowStateTest)

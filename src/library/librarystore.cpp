@@ -5,6 +5,7 @@
 #include "gameid.h"
 #include "metadatasettings.h"
 #include "offereddefaults.h"
+#include "problems.h"
 #include "romdbfetch.h"
 #include "romscan.h"
 #include "steamart.h"
@@ -29,6 +30,14 @@
 Q_LOGGING_CATEGORY(lcLibrary, "launcher.library")
 
 namespace {
+// A change to the library's files: `problem` is the sentence its caller gets, empty when it worked, and it
+// goes to Problems too.
+QString noted(const QString &path, const QString &problem)
+{
+    Problems::report(QStringLiteral("library"), path, problem);
+    return problem;
+}
+
 const QString kLibraryInfo = QStringLiteral("library/library.toml");
 const QString kPlatforms = QStringLiteral("library/platforms.toml");
 
@@ -407,8 +416,10 @@ QStringList copySteamArt(const QString &dataDir, LibrarySnapshot &s, const std::
                 || !QFile::rename(temp, target)) {
                 QFile::remove(temp);
                 qCWarning(lcSteam).noquote() << "could not copy" << it.value() << "to" << target << error;
+                noted(target, LibraryStore::tr("Could not copy %1 to %2: %3").arg(it.value(), target, error));
                 continue;
             }
+            noted(target, {});
             copied.append(id + u'/' + it.key());
         }
         if (const ArtSet art = scanArtFolder(folder); art != ArtSet{})
@@ -456,8 +467,10 @@ QStringList copyHeroicArt(const QString &dataDir, LibrarySnapshot &s, const QStr
                 || !QFile::rename(temp, target)) {
                 QFile::remove(temp);
                 qCWarning(lcLibrary).noquote() << "could not copy" << source << "to" << target << error;
+                noted(target, LibraryStore::tr("Could not copy %1 to %2: %3").arg(source, target, error));
                 continue;
             }
+            noted(target, {});
             copied.append(entry.id + u'/' + kind);
         }
         if (const ArtSet art = scanArtFolder(folder); art != ArtSet{})
@@ -1060,6 +1073,7 @@ QString LibraryStore::finishSetup()
     QString error;
     if (!TomlPatch::removeValueInFile(m_dataDir + u'/' + kLibraryInfo, {}, QStringLiteral("setup"), &error))
         qCWarning(lcLibrary).noquote() << QStringLiteral("could not end the setup in %1: %2").arg(kLibraryInfo, error);
+    Problems::saved(QStringLiteral("library"), m_dataDir + u'/' + kLibraryInfo, error);
     scanRoms();
     return error;
 }
@@ -1152,9 +1166,13 @@ void LibraryStore::onScanFinished()
         applySteamHistory(result);
         if (!m_snapshot.steamQueued.isEmpty())
             m_steamApplyTimer.start();
-        if (result.romsScanned && !m_versionStatus.readOnly
-            && !Emulators::writeReference(m_dataDir, result.emulators))
-            qCWarning(lcLibrary) << "could not write library/emulators.reference.toml";
+        if (result.romsScanned && !m_versionStatus.readOnly) {
+            const bool written = Emulators::writeReference(m_dataDir, result.emulators);
+            if (!written)
+                qCWarning(lcLibrary) << "could not write library/emulators.reference.toml";
+            noted(m_dataDir + QStringLiteral("/library/emulators.reference.toml"),
+                  written ? QString() : tr("Could not write library/emulators.reference.toml"));
+        }
     }
     qCInfo(lcLibrary).noquote() << QStringLiteral("checked the library in %1 ms: %2 file(s) parsed%3")
                                        .arg(result.elapsedMs)
@@ -1311,7 +1329,8 @@ QString LibraryStore::writeRomIndex(const QString &platform, const QList<RomEntr
     const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
     const QString path = m_dataDir + u'/' + relative;
     if (const QString error = writeAtomically(path, formatRomIndex(name, entries).toUtf8()); !error.isEmpty())
-        return tr("Could not save %1: %2").arg(relative, error);
+        return noted(path, tr("Could not save %1: %2").arg(relative, error));
+    noted(path, {});
     // Record the new stamp, so the watcher's scan sees the file as already up to date.
     m_snapshot.files[relative] = {stampOf(QFileInfo(path)), {}, true};
     qCInfo(lcLibrary).noquote() << "wrote" << relative;
@@ -1592,13 +1611,17 @@ QString LibraryStore::applySteamQueue()
     }
     if (!r.stale.isEmpty() || !r.shortcutsStale.isEmpty())
         refresh();
+    const QString problem = r.error.isEmpty() ? QString() : tr("Not applied to Steam: %1").arg(r.error);
+    // The timer and Steam closing drop what this returns. A Steam that started meanwhile isn't a failure: the
+    // edits wait for it to close.
+    if (steamPid() <= 0)
+        Problems::report(QStringLiteral("steam"), steam.install.root, problem);
     if (!r.error.isEmpty()) {
         qCWarning(lcSteam).noquote() << QStringLiteral("not applied to Steam: %1").arg(r.error);
         if (const qint64 pid = steamPid(); pid > 0 && !m_steamExit.watching())
             m_steamExit.watch(pid);
-        return tr("Not applied to Steam: %1").arg(r.error);
     }
-    return {};
+    return problem;
 }
 
 void LibraryStore::applySteamSync(const ScanResult &result)
@@ -1863,14 +1886,14 @@ QString LibraryStore::editFile(const QString &relative, const QString &header,
     if (QFile file(path); file.open(QIODevice::ReadOnly))
         original = QString::fromUtf8(file.readAll());
     else if (exists)
-        return tr("Could not read %1: %2").arg(relative, file.errorString());
+        return noted(path, tr("Could not read %1: %2").arg(relative, file.errorString()));
 
     const QString before = exists ? original : header;
     const TomlPatch::Result r = patch(before);
     if (!r.ok) {
         const QString problem = tr("%1 has an error, so the change wasn't saved: %2").arg(relative, r.error);
         qCWarning(lcLibrary).noquote() << problem;
-        return problem;
+        return noted(path, problem);
     }
     if (r.text == before)
         return {};
@@ -1879,8 +1902,9 @@ QString LibraryStore::editFile(const QString &relative, const QString &header,
     if (const QString error = writeAtomically(path, r.text.toUtf8()); !error.isEmpty()) {
         const QString problem = tr("Could not save %1: %2").arg(relative, error);
         qCWarning(lcLibrary).noquote() << problem;
-        return problem;
+        return noted(path, problem);
     }
+    noted(path, {});
     qCInfo(lcLibrary).noquote() << "wrote" << relative;
     refresh();
     return {};
@@ -2163,8 +2187,11 @@ QString LibraryStore::fileToOpen(const QString &relative, const QString &header)
     const QString path = m_dataDir + u'/' + relative;
     if (!QFileInfo::exists(path) && !m_versionStatus.readOnly) {
         QDir().mkpath(QFileInfo(path).absolutePath());
-        if (const QString error = writeAtomically(path, header.toUtf8()); !error.isEmpty())
-            qCWarning(lcLibrary).noquote() << QStringLiteral("Could not create %1: %2").arg(relative, error);
+        const QString error = writeAtomically(path, header.toUtf8());
+        const QString problem = error.isEmpty() ? QString() : tr("Could not create %1: %2").arg(relative, error);
+        if (!problem.isEmpty())
+            qCWarning(lcLibrary).noquote() << problem;
+        noted(path, problem);
     }
     return path;
 }
@@ -2204,7 +2231,7 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
     if (QFile file(path); file.open(QIODevice::ReadOnly))
         text = QString::fromUtf8(file.readAll());
     else if (QFileInfo::exists(path))
-        return tr("Could not read %1: %2").arg(relative, file.errorString());
+        return noted(path, tr("Could not read %1: %2").arg(relative, file.errorString()));
     const QString original = text;
     for (const auto &[key, value] : std::as_const(checked)) {
         const TomlPatch::Result r = value.isValid() ? TomlPatch::setValue(text, {}, key, GameFields::format(key, value))
@@ -2212,7 +2239,7 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         if (!r.ok) {
             const QString problem = tr("%1 has an error, so the change wasn't saved: %2").arg(relative, r.error);
             qCWarning(lcLibrary).noquote() << problem;
-            return problem;
+            return noted(path, problem);
         }
         text = r.text;
     }
@@ -2225,15 +2252,17 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         if (!QFile::remove(path)) {
             const QString problem = tr("Could not remove %1").arg(relative);
             qCWarning(lcLibrary).noquote() << problem;
-            return problem;
+            return noted(path, problem);
         }
+        noted(path, {});
         forget(m_snapshot, relative);
     } else {
         if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty()) {
             const QString problem = tr("Could not save %1: %2").arg(relative, error);
             qCWarning(lcLibrary).noquote() << problem;
-            return problem;
+            return noted(path, problem);
         }
+        noted(path, {});
         // Record the new stamp, so the watcher's scan sees the file as already up to date.
         CachedFile &entry = m_snapshot.files[relative];
         entry.stamp = stampOf(QFileInfo(path));
@@ -2427,8 +2456,11 @@ QString LibraryStore::relocateRom(const QString &id, const QString &romPath)
             if (theirPaths[i].isEmpty() || !ourPaths[i].isEmpty())
                 continue;
             QDir().mkpath(to);
-            if (!QFile::rename(theirPaths[i], to + u'/' + QFileInfo(theirPaths[i]).fileName()))
+            const QString target = to + u'/' + QFileInfo(theirPaths[i]).fileName();
+            const bool moved = QFile::rename(theirPaths[i], target);
+            if (!moved)
                 qCWarning(lcLibrary).noquote() << "could not move" << theirPaths[i] << "to" << to;
+            noted(target, moved ? QString() : tr("Could not move %1 to %2").arg(theirPaths[i], to));
         }
         if (const ArtSet art = scanArtFolder(to); art != ArtSet{})
             m_snapshot.art.insert(id, art);
@@ -2571,7 +2603,8 @@ QString LibraryStore::writeNewGameFile(const QString &id, const QList<std::pair<
         return tr("%1 already exists, so it wasn't replaced").arg(relative);
     QDir().mkpath(QFileInfo(filePath).absolutePath());
     if (const QString error = writeAtomically(filePath, text.toUtf8()); !error.isEmpty())
-        return tr("Could not save %1: %2").arg(relative, error);
+        return noted(filePath, tr("Could not save %1: %2").arg(relative, error));
+    noted(filePath, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(filePath));
     entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
@@ -2926,14 +2959,18 @@ QString LibraryStore::removeGameFile(const QString &id, bool withArt)
     const QString relative = kGamesPrefix + id + QStringLiteral(".toml");
     const QString path = m_dataDir + u'/' + relative;
     if (QFileInfo::exists(path) && !QFile::remove(path))
-        return tr("Could not remove %1").arg(relative);
+        return noted(path, tr("Could not remove %1").arg(relative));
+    noted(path, {});
     forget(m_snapshot, relative);
     m_snapshot.romGameFiles.remove(id);
     if (const QString error = PlayHistory::removeFile(m_dataDir, id); !error.isEmpty())
         qCWarning(lcLibrary).noquote() << error;
     if (withArt) {
-        if (QDir art(m_dataDir + QStringLiteral("/art/") + id); art.exists() && !art.removeRecursively())
+        QDir art(m_dataDir + QStringLiteral("/art/") + id);
+        const bool removed = !art.exists() || art.removeRecursively();
+        if (!removed)
             qCWarning(lcLibrary).noquote() << "could not remove all of" << QStringLiteral("art/%1").arg(id);
+        noted(art.path(), removed ? QString() : tr("Could not remove all of art/%1").arg(id));
         m_snapshot.art.remove(id);
     }
     qCInfo(lcLibrary).noquote() << "removed" << relative;
@@ -2978,9 +3015,10 @@ LibraryStore::AddedModManager LibraryStore::addModManager(const ModManager &mana
     const QString text = ModManagers::formatNew(manager);
     QDir().mkpath(QFileInfo(path).absolutePath());
     if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty()) {
-        out.error = tr("Could not save %1: %2").arg(relative, error);
+        out.error = noted(path, tr("Could not save %1: %2").arg(relative, error));
         return out;
     }
+    noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
     entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
@@ -3055,7 +3093,8 @@ QString LibraryStore::removeModManager(const QString &id, bool fromSteam)
     }
     const QString relative = kModManagersPrefix + id + QStringLiteral(".toml");
     if (QFileInfo::exists(m_dataDir + u'/' + relative) && !QFile::remove(m_dataDir + u'/' + relative))
-        return tr("Could not remove %1").arg(relative);
+        return noted(m_dataDir + u'/' + relative, tr("Could not remove %1").arg(relative));
+    noted(m_dataDir + u'/' + relative, {});
     forget(m_snapshot, relative);
     updateSteamQueue();
     changedHere();
@@ -3288,6 +3327,7 @@ void LibraryStore::onShrinkFinished()
         if (!m_shrinkFailureLogged) {
             m_shrinkFailureLogged = true;
             qCWarning(lcLibrary).noquote() << "could not shrink art (others may follow):" << job.path << error;
+            noted(job.path, tr("Could not shrink %1 (others may follow): %2").arg(job.path, error));
         }
         emit artShrunk();
         return;
@@ -3339,8 +3379,9 @@ QString LibraryStore::setArt(const QString &id, const QString &kind, const QStri
         QFile::remove(folder + u'/' + kind + u'.' + ext);
     if (!QFile::rename(temporary, target)) {
         QFile::remove(temporary);
-        return tr("Could not save art/%1/%2.%3").arg(id, kind, extension);
+        return noted(target, tr("Could not save art/%1/%2.%3").arg(id, kind, extension));
     }
+    noted(target, {});
     // A copy keeps the source's permissions, which may be read-only; and a fresh time,
     // so the new image loads even if the source is older than the old one.
     QFile::setPermissions(target, QFile::permissions(target) | QFile::WriteOwner);
@@ -3364,21 +3405,22 @@ QString LibraryStore::patchAndLoad(const QString &relative, const QString &heade
     if (QFile file(path); file.open(QIODevice::ReadOnly))
         before = QString::fromUtf8(file.readAll());
     else if (exists)
-        return tr("Could not read %1: %2").arg(relative, file.errorString());
+        return noted(path, tr("Could not read %1: %2").arg(relative, file.errorString()));
 
     const TomlPatch::Result r = patch(before);
     if (!r.ok) {
         const QString problem = tr("%1 has an error, so the change wasn't saved: %2").arg(relative, r.error);
         qCWarning(lcLibrary).noquote() << problem;
-        return problem;
+        return noted(path, problem);
     }
     if (r.text == before)
         return {};
     if (const QString error = writeAtomically(path, r.text.toUtf8()); !error.isEmpty()) {
         const QString problem = tr("Could not save %1: %2").arg(relative, error);
         qCWarning(lcLibrary).noquote() << problem;
-        return problem;
+        return noted(path, problem);
     }
+    noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
     entry.ok = parseInto(m_snapshot, relative, r.text.toUtf8(), &entry.warnings);
@@ -3634,7 +3676,8 @@ QString LibraryStore::removeArt(const QString &id, const QString &kind)
     for (const QString &ext : kArtExtensions) {
         const QString path = folder + u'/' + kind + u'.' + ext;
         if (QFileInfo::exists(path) && !QFile::remove(path))
-            return tr("Could not remove art/%1/%2.%3").arg(id, kind, ext);
+            return noted(path, tr("Could not remove art/%1/%2.%3").arg(id, kind, ext));
+        noted(path, {});
     }
     QDir().rmdir(folder);
     const ArtSet art = scanArtFolder(folder);

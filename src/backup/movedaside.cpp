@@ -1,5 +1,6 @@
 #include "movedaside.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "backuparchive.h"
 
 #include <QCoreApplication>
@@ -115,7 +116,9 @@ bool write(const QString &file, const QList<Import> &imports, QString *error)
         text << toml::table{{"import", std::move(array)}} << '\n';
 
     QDir().mkpath(QFileInfo(file).absolutePath());
-    if (const QString failure = writeAtomically(file, QByteArray::fromStdString(text.str())); !failure.isEmpty()) {
+    if (const QString failure = Problems::saved(QStringLiteral("backup"), file,
+                                                writeAtomically(file, QByteArray::fromStdString(text.str())));
+        !failure.isEmpty()) {
         if (error)
             *error = failure;
         return false;

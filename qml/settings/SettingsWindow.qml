@@ -827,6 +827,19 @@ ApplicationWindow {
         customizePage.item?.dialogForScreenshot(kind)
     }
 
+    function openProblemsForScreenshot() {
+        const stack = [currentPage]
+        while (stack.length > 0) {
+            const item = stack.pop()
+            if (item.objectName === "problemsButton") {
+                item.open()
+                return
+            }
+            for (let i = 0; i < item.children.length; ++i)
+                stack.push(item.children[i])
+        }
+    }
+
     function showMessage(text, link) { settingsToast.show(text, link) }
 
     Connections {

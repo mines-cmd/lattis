@@ -277,6 +277,7 @@ qt_add_qml_module(lattis
         qml/views/LogoAdjuster.qml
         qml/views/LogoMenu.qml
         qml/views/AboutDialog.qml
+        qml/views/ProblemsDialog.qml
         qml/views/UpdateRowsDialog.qml
         qml/views/UpdatesDialog.qml
         qml/views/UpdateDialog.qml
@@ -413,6 +414,7 @@ qt_add_qml_module(lattis
         src/core/tomlsection.h src/core/tomlsection.cpp
         src/core/atomicwrite.h
         src/core/http.h src/core/http.cpp
+        src/core/problems.h src/core/problems.cpp
         src/core/tomlpatch.h src/core/tomlpatch.cpp
         src/core/uidriver.h src/core/uidriver.cpp
         src/core/windowstate.h src/core/windowstate.cpp

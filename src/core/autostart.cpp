@@ -109,10 +109,15 @@ QString execDataDir(const QString &exec)
     return args[1].startsWith(prefix) ? args[1].mid(prefix.size()) : QString();
 }
 
+QString entryFile(const QString &folder)
+{
+    return folder + u'/' + kFileName;
+}
+
 Entry readEntry(const QString &folder)
 {
     Entry out;
-    QFile file(folder + u'/' + kFileName);
+    QFile file(entryFile(folder));
     if (!file.open(QIODevice::ReadOnly))
         return out;
     out.exists = true;
@@ -148,7 +153,7 @@ QString writeEntry(const QString &folder, const QString &program, const QString 
     out << "Exec=" << entryExec(program, dataDir) << "\n";
     out << "X-Lattis-Autostart=true\n";
 
-    const QString path = folder + u'/' + kFileName;
+    const QString path = entryFile(folder);
     if (const QString error = writeAtomically(path, text.toUtf8()); !error.isEmpty())
         return QStringLiteral("Could not write %1: %2").arg(path, error);
     return {};
@@ -156,7 +161,7 @@ QString writeEntry(const QString &folder, const QString &program, const QString 
 
 QString removeEntry(const QString &folder)
 {
-    const QString path = folder + u'/' + kFileName;
+    const QString path = entryFile(folder);
     if (!QFile::exists(path))
         return {};
     if (!QFile::remove(path))

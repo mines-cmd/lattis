@@ -10,6 +10,7 @@ Item {
     signal addGame()
     signal action(string name)
     signal editTheme()
+    signal showProblems()
     signal message(string text)
     signal undoable(string text, var link)
     signal editPlatform(string id)
@@ -433,6 +434,7 @@ Item {
         function onClosed() { appMenu.closedAt = Date.now() }
         function onChosen(name) { root.action(name) }
         function onEditTheme() { root.editTheme() }
+        function onShowProblems() { root.showProblems() }
     }
 
     readonly property int inset: Theme.rail.container ? Theme.rail.containerMargin : 0
@@ -494,6 +496,7 @@ Item {
             Layout.leftMargin: Theme.list.padding * (1 - root.shown)
             highlighted: logoMouse.containsMouse || (appMenu.item?.visible ?? false)
             updateWaiting: root.updateTip !== ""
+            problemWaiting: Problems.count > 0
 
             MouseArea {
                 id: logoMouse
@@ -516,7 +519,9 @@ Item {
 
             ToolTip.visible: logoMouse.containsMouse && !(appMenu.item?.visible ?? false)
             ToolTip.delay: Theme.tooltip.delay
-            ToolTip.text: root.updateTip !== "" ? qsTr("Menu · %1").arg(root.updateTip)
+            readonly property var waiting: [root.updateTip,
+                Problems.count > 0 ? qsTr("%n problem(s)", "", Problems.count) : ""].filter(t => t !== "")
+            ToolTip.text: waiting.length > 0 ? qsTr("Menu · %1").arg(waiting.join(" · "))
                           : Actions.tip(qsTr("Menu"), Actions.keys.app_menu)
         }
 

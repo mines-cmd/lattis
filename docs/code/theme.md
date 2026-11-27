@@ -118,7 +118,7 @@ typeName(type)          → "Color", "Int", …
 | `activeTheme` | The theme naming exactly that pair; empty if none |
 | `availableColors`, `availableStyles`, `availableThemes` | Built-ins, then the user's files |
 | `builtInColors`, `builtInStyles`, `builtInThemes` | Built-in names (constant) |
-| `problems` | Validation warnings from the last load |
+| `problems` | Validation warnings from the last load, and failed writes since; in [`Problems`](core.md#problems) as `theme`, where a failed write also stays across loads |
 | `unknownSetting(problem)` | `{setting, file}` when that problem is an unknown setting in a user's theme file, else empty |
 | `removeUnknownSettings(problems)` | Delete those settings from their files and reload; `{removed, error}`, the error naming the first that failed |
 | `undoRemoveUnknownSettings()` | Put back the files the last removal changed, skipping any changed since; the error, or empty |

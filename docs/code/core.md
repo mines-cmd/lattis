@@ -1,6 +1,6 @@
 # src/core
 
-`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, network requests, reading and editing TOML) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
+`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, network requests, reading and editing TOML, the list of what went wrong with a file) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
 
 Nothing here includes from `src/library`, and the build fails if something does (`tools/check-layers.cmake`, which holds `theme`, `steam` and `heroic` to the same, and keeps the last two apart). The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
 
@@ -119,6 +119,30 @@ It returns an empty string, or why it failed in Qt's words. Each caller puts tha
 
 Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `QSaveFile` of its own, because it asks whether Steam is running between the write and the rename. Writers that stream something large (archives, downloads, made images) and `RomDbFetch` write a `.partial` file and rename it.
 
+## Problems
+
+A write that fails, or a file that doesn't parse, is told in one place: `Problems` (`problems.*`), a list of problems that each have a source, a message and a file. The app menu shows a dot and a count while it isn't empty, its entry lists them all, and each Settings page that has a problems button shows the ones of its sources.
+
+It holds two kinds, because they end differently.
+
+- **What a source found when it read its files** (`setLoaded`). Each read replaces what that source said before, so fixing the file takes the line off. This is where the `problems` lists of `General`, `Actions`, `Theme`, `GameRunner` and `Library` go, each class handing its list over when it changes; `LibraryVersion`'s are part of `Library`'s, and `SteamCollections`' are handed over by the import that reads the file. A message that starts `file.toml:3:` names that file, which the list can then open.
+- **A write that failed** (`report`, or `saved` where the writer has only the reason). It is keyed by the source and the file, and stays whatever is read in the meantime, until the same source writes that file successfully. So every writer reports both outcomes: an empty message takes the failure off. A list that a `reload()` starts over can't hold these, which is why a failed shortcut save once reached only the log.
+
+A writer reports even when its caller shows the error too, as a dialog that closes or a page that is left would otherwise take the only trace with it. A refusal that wrote nothing on purpose (a bad value, a read-only library) is not a failed write and isn't reported. The writers of files in the cache dir don't report either: those are rebuilt when they're missing.
+
+| Source | Whose |
+|---|---|
+| `general`, `game_page` | `General` (settings.toml, the login entry), the game page lists moved out of a style, the app icon |
+| `shortcuts` | `Actions` |
+| `theme` | `Theme` |
+| `launch` | `GameRunner`'s `[launch]` settings |
+| `library` | `Library` and `LibraryStore` (game files and indexes, art, tags, platforms, mod managers, `[list]`), play history, media favorites, the view state, `library.toml` |
+| `steam`, `heroic` | The Steam sync record, the whole-library sync's state and `[steam]`; Heroic's game configs, the edits waiting for it and `[heroic]` |
+| `steam_collections` | What the collections import couldn't read |
+| `metadata`, `backup`, `install`, `window` | The API keys and lookup switch; backup choices and records; install records, menu entries and update markers; window sizes |
+
+`Problems` is a QML singleton made on first use, from C++ or QML, and never destroyed, since destructors write files too. `report` and `setLoaded` may be called from any thread. A new writer calls one of them with the outcome; a new source needs a row here and, if a Settings page should show it, a place in that page's `ProblemsButton.sources`.
+
 ## Network requests
 
 Every request the app makes goes through `Http` (`http.*`), so a rule is written once and each caller says which rules it wants in an `Http::Policy`. `get()` and `post()` send through one `QNetworkAccessManager`, `manager()`, made on first use on the main thread, and give back the `QNetworkReply`; the caller connects to it as usual. A reply is deleted with the `owner` it was sent for. `fetch()` is for the two callers that block a worker thread (the name databases and the saves manifest): it runs a GET to its end with a manager of its own and hands the finished reply to a function. QML's thumbnails keep their own manager ([metadata](metadata.md)).
@@ -198,6 +222,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `qrcode.*` | `QrCode`: a QR encoder (byte mode, level M, versions 1–10); `encode()`, `toSvgPath()`, `selfCheck()` |
 | `secretstore.*` | `SecretStore`, `SecretServiceStore`, `MemorySecretStore`: one secret in the Secret Service or in memory |
 | `autostart.*` | XDG autostart entry: read, write, remove, the Exec line |
+| `problems.*` | `Problems`: what went wrong with the user's files, from every class that reads or writes them |
 | `general.*` | General QML singleton: `[general]` settings, autostart state |
 | `generalsettings.*` | `[general]` struct and parser |
 | `localtime.h` | `localDateTime(date, time)`: a local `QDateTime` that doesn't ask libc for the zone each time |
@@ -217,6 +242,18 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 ---
 
 ## Reference
+
+### Problems (QML singleton)
+
+| Property / method | Description |
+|---|---|
+| `entries` | One `{message, file, sources}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it |
+| `count` | The number of entries |
+| `setLoaded(source, messages, dataDir, file)` | C++: what `source` found in its files, in place of what it found before |
+| `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
+| `saved(source, file, error)` | C++: `report` with "Couldn't save <name>: <error>"; returns `error` |
+| `fileNamed(dataDir, message)` | C++: the existing file a `file.toml:3:` message names |
+| `all()`, `clear()` | C++: every problem, unmerged; empties the list (tests) |
 
 ### UiDriver
 
@@ -287,7 +324,7 @@ Items are found in the main window and in any other visible window (Settings); t
 | `overviewAutomatic`, `overviewLeft`, `overviewRight`, `overviewHidden`, `overviewAbove`, `overviewBelow` | `[overview]`, above, as resolved; they notify with `overviewChanged`, not `settingsChanged` |
 | `startAtLogin` | An autostart entry exists and is enabled |
 | `startAtLoginOurs` | That entry was written by Lattis |
-| `problems` | Parse warnings from `[general]`, `[game_page]`, `[gallery]` and `[overview]` |
+| `problems` | Parse warnings from `[general]`, `[game_page]`, `[gallery]` and `[overview]`; in `Problems` as `general` and `game_page` |
 | `gamePageProblems` | Those from `[game_page]` alone, for the Game page; notifies with `gamePageChanged` |
 | `dataDir` | The app's data directory |
 | `dataDirFromEnv` | The data dir comes from `$LATTIS_DATA` |

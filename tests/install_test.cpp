@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "applocation.h"
 #include "appupdate.h"
 #include "appimageinstall.h"
@@ -199,6 +200,7 @@ private slots:
     void appUpdateRestart();
     void appUpdateWhatsNew();
     void appUpdateDailyCheck();
+    void failedWritesGoToProblems();
 
     void menuEntryRefusals();
     void menuEntryFromAnAppImage();
@@ -3436,6 +3438,39 @@ void InstallTest::ffmpegCancelWhileVerifying()
     QCOMPARE(fileText(tool.path()), kGoodFfmpeg);
     QTest::qWait(100);
     QCOMPARE(tool.state(), QStringLiteral("idle"));
+}
+
+// The installer's records and the app update's markers: written with nobody to show an error to.
+void InstallTest::failedWritesGoToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString records = InstallRecords::path(dir.path());
+    const QString games = GameUpdateRecords::path(dir.path());
+    QString error;
+    {
+        LockedFolder lock(dir.path());
+        QVERIFY(!InstallRecords::write(records, {}, &error));
+        QCOMPARE(problemsFrom("install", records), QStringList{error});
+        QVERIFY(!GameUpdateRecords::write(games, {}, &error));
+        QCOMPARE(problemsFrom("install", games), QStringList{error});
+    }
+    QVERIFY(InstallRecords::write(records, {}, &error));
+    QVERIFY(GameUpdateRecords::write(games, {}, &error));
+    QCOMPARE(problemsFrom("install"), QStringList());
+
+    UpdateHome h;
+    h.release("new image");
+    AppUpdate update(h.setup());
+    h.use(update);
+    QVERIFY(QDir().mkpath(h.state));
+    const QString lastCheck = h.state + "/app-update.toml";
+    LockedFolder lock(h.state);
+    update.startDailyCheck(10);
+    QTRY_VERIFY_WITH_TIMEOUT(update.hasUpdate(), 10000);
+    QCOMPARE(problemsFrom("install", lastCheck).size(), 1);
 }
 
 QTEST_GUILESS_MAIN(InstallTest)

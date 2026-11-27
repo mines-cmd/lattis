@@ -4,6 +4,7 @@
 #include "actionschema.h"
 #include "suggestion.h"
 #include "tomlpatch.h"
+#include "problems.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -215,6 +216,8 @@ Actions::Actions(QString dataDir, QObject *parent)
 
     if (qGuiApp)
         connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &Actions::focusWindowChanged);
+    connect(this, &Actions::problemsChanged, this,
+            [this] { Problems::setLoaded(QStringLiteral("shortcuts"), m_problems, m_dataDir); });
 
     migrateRenamedActions();
     reload();
@@ -259,12 +262,16 @@ void Actions::migrateRenamedActions()
             }
             QString error;
             if (!TomlPatch::setValueInFile(settingsFile(), QStringLiteral("shortcuts"), QString::fromLatin1(newName), value, &error)) {
-                warn(QStringLiteral("could not move shortcut %1 to %2: %3").arg(QString::fromLatin1(oldName), QString::fromLatin1(newName), error));
+                const QString problem = QStringLiteral("could not move shortcut %1 to %2: %3")
+                                            .arg(QString::fromLatin1(oldName), QString::fromLatin1(newName), error);
+                qCWarning(lcActions).noquote() << problem;
+                Problems::report(QStringLiteral("shortcuts"), settingsFile(), problem);
                 continue;
             }
         }
         QString error;
         TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("shortcuts"), QString::fromLatin1(oldName), &error);
+        Problems::saved(QStringLiteral("shortcuts"), settingsFile(), error);
     }
 }
 
@@ -521,7 +528,7 @@ QString Actions::setKeys(const QString &name, const QStringList &keys)
     if (!TomlPatch::setValueInFile(settingsFile(), QStringLiteral("shortcuts"), name, value, &error))
         qCWarning(lcActions).noquote() << "could not save shortcut" << name << error;
     reload();
-    return error;
+    return Problems::saved(QStringLiteral("shortcuts"), settingsFile(), error);
 }
 
 QString Actions::resetKeys(const QString &name)
@@ -530,5 +537,5 @@ QString Actions::resetKeys(const QString &name)
     if (!TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("shortcuts"), name, &error) && !error.isEmpty())
         qCWarning(lcActions).noquote() << "could not reset shortcut" << name << error;
     reload();
-    return error;
+    return Problems::saved(QStringLiteral("shortcuts"), settingsFile(), error);
 }

@@ -1,8 +1,10 @@
+#include "problemsread.h"
 #include "appicon.h"
 #include "schemamodel.h"
 #include "theme.h"
 #include "themeschema.h"
 
+#include <unistd.h>
 #include <QColor>
 #include <QDir>
 #include <QElapsedTimer>
@@ -38,6 +40,8 @@ private slots:
     void migrationIdempotent();
     void migrationSkipsExistingNewKey();
     void createColorsAndStyleSwitchTheActiveOnes();
+    void failedWritesStayInProblems();
+    void brokenSettingsGoToProblems();
     void newNamesAreChecked();
     void aLongChainOfColorsLoads();
     void nanIsRefused();
@@ -2598,6 +2602,70 @@ void ThemeTest::aFailedDeletionIsReportedAndLeavesTheFile()
              qPrintable(result.value("error").toString()));
     QCOMPARE(read(stylePath), QString::fromUtf8(style));
     QCOMPARE(theme.problems().size(), 1);
+}
+
+void ThemeTest::failedWritesStayInProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString data = writeDataDir(dir);
+    Theme theme(data);
+    const QString colors = data + "/themes/colors";
+    const QString night = colors + "/Night.toml";
+
+    // A new theme file the folder refuses (Create in New colors, Save theme).
+    LockedFolder locked(colors);
+    QVERIFY(locked.locked());
+    QVERIFY(!theme.createColors("Night", "Ember"));
+    QCOMPARE(problemsFrom("theme", night), QStringList{"could not create " + night});
+    locked.unlock();
+    LockedFolder lockedThemes(data + "/themes");
+    QVERIFY(!theme.saveTheme("Evening"));
+    QCOMPARE(problemsFrom("theme", data + "/themes/Evening.toml").size(), 1);
+    lockedThemes.unlock();
+
+    QVERIFY(theme.createColors("Night", "Ember"));
+    QCOMPARE(problemsFrom("theme", night), QStringList());
+
+    // Renaming it, and an edit of it that can't be saved.
+    LockedFolder again(colors);
+    QVERIFY(!theme.renameColors("Night", "Dusk"));
+    QCOMPARE(problemsFrom("theme", night).filter("could not rename").size(), 1);
+    theme.setValue("palette", "accent", "#ff0000");
+    QTRY_COMPARE(problemsFrom("theme", night).filter("could not save palette.accent").size(), 1);
+    // A reload starts the theme's own warnings over; the failure stays until the file is written.
+    theme.setColors("Ember");
+    QVERIFY(theme.problems().isEmpty());
+    QCOMPARE(problemsFrom("theme", night).size(), 1);
+    again.unlock();
+    QVERIFY(theme.renameColors("Night", "Dusk"));
+    QCOMPARE(problemsFrom("theme", night), QStringList());
+}
+
+// A settings.toml that doesn't parse (as a theme name with a line break once left it) is listed, and so is
+// the switch it then refuses.
+void ThemeTest::brokenSettingsGoToProblems()
+{
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString data = writeDataDir(dir);
+    const QString settings = data + "/settings.toml";
+    write(settings, "[appearance]\ncolors = \"a\nb\"\n");
+    Theme theme(data);
+    QCOMPARE(problemsFrom("theme", settings), QStringList());
+
+    theme.setColors("Nord");
+    QCOMPARE(problemsFrom("theme", settings).filter("could not switch theme").size(), 1);
+    write(settings, "[appearance]\ncolors = \"Ember\"\n");
+    theme.setColors("Nord");
+    QCOMPARE(problemsFrom("theme", settings), QStringList());
+
+    write(data + "/themes/colors/Loose.toml", "accent = \"#ff0000\"\n");
+    theme.setColors("Loose");
+    QCOMPARE(problemsFrom("theme", data + "/themes/colors/Loose.toml"),
+             QStringList{"themes/colors/Loose.toml:1: \"accent\" must be inside a [section]"});
 }
 
 QTEST_MAIN(ThemeTest)

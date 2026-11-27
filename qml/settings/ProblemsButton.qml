@@ -2,14 +2,22 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
+// See docs/code/qml.md.
 Rectangle {
     id: root
 
-    property var problems: []
+    // Whose problems this page's button counts (Problems' sources).
+    property var sources: []
+    // Only those whose message names this, such as one of the library's files.
+    property string about: ""
+    readonly property var problems: Problems.entries.filter(
+        p => p.sources.some(s => sources.includes(s)) && p.message.includes(about))
 
     signal message(string text, var link)
 
     function open() { problemsPopup.open() }
+
+    objectName: "problemsButton"
 
     onProblemsChanged: if (problems.length === 0) problemsPopup.close()
 
@@ -36,7 +44,7 @@ Rectangle {
         id: problemsPopup
         y: parent.height + 4
         x: parent.width - width
-        width: 420
+        width: Theme.settingsWindow.problemsWidth
         padding: Theme.layout.spacing
         background: PopoverBackground { fill: Theme.controls.problemsBackground }
         contentItem: ProblemsList {

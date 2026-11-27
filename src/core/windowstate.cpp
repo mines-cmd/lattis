@@ -1,6 +1,7 @@
 #include "windowstate.h"
 
 #include "atomicwrite.h"
+#include "problems.h"
 #include "launchcommand.h"
 
 #include <QDir>
@@ -229,8 +230,12 @@ void WindowState::save()
 
     if (!QDir().mkpath(QFileInfo(m_file).absolutePath())) {
         qCWarning(lcWindowState) << "can't create" << QFileInfo(m_file).absolutePath();
+        Problems::saved(QStringLiteral("window"), m_file,
+                        tr("can't create %1").arg(QFileInfo(m_file).absolutePath()));
         return;
     }
-    if (const QString error = writeAtomically(m_file, QByteArray::fromStdString(text)); !error.isEmpty())
+    if (const QString error = Problems::saved(QStringLiteral("window"), m_file,
+                                              writeAtomically(m_file, QByteArray::fromStdString(text)));
+        !error.isEmpty())
         qCWarning(lcWindowState) << "can't save" << m_file << error;
 }

@@ -1,4 +1,5 @@
 #include "library.h"
+#include "problems.h"
 #include "atomicwrite.h"
 #include "romdbfetch.h"
 #include "apppaths.h"
@@ -388,6 +389,8 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     m_heroicPendingTimer.setInterval(2000);
     connect(&m_heroicPendingTimer, &QTimer::timeout, this, &Library::applyHeroicPending);
     connect(&m_heroCopy, &QFutureWatcher<HeroCache::Result>::finished, this, &Library::heroCopyFinished);
+    connect(this, &Library::problemsChanged, this,
+            [this] { Problems::setLoaded(QStringLiteral("library"), m_problems, m_store.dataDir()); });
     connect(&m_store, &LibraryStore::changed, this, &Library::reloadFromStore);
     connect(&m_store, &LibraryStore::artShrunk, this, &Library::makeNextHeroCopy);
     // changed() comes while the store still counts as loading or scanning, which holds a shrink back.
@@ -638,17 +641,23 @@ void Library::saveListSettings()
         return;
     const QString path = settingsFile();
     if (!ensureSettingsFile()) {
-        qCWarning(lcLibrary).noquote() << QStringLiteral("could not create %1 to save the list's sort and filters").arg(path);
+        const QString problem = QStringLiteral("could not create %1 to save the list's sort and filters").arg(path);
+        qCWarning(lcLibrary).noquote() << problem;
+        Problems::report(QStringLiteral("library"), path, problem);
         return;
     }
+    QString problem;
     for (const auto &[key, value] : changes) {
         QString error;
         const bool ok = value.isEmpty()
             ? TomlPatch::removeValueInFile(path, QStringLiteral("list"), key, &error)
             : TomlPatch::setValueInFile(path, QStringLiteral("list"), key, value, &error);
-        if (!ok && !error.isEmpty())
-            qCWarning(lcLibrary).noquote() << QStringLiteral("could not save %1 in settings.toml: %2").arg(key, error);
+        if (!ok && !error.isEmpty()) {
+            problem = QStringLiteral("could not save %1 in settings.toml: %2").arg(key, error);
+            qCWarning(lcLibrary).noquote() << problem;
+        }
     }
+    Problems::report(QStringLiteral("library"), path, problem);
     m_savedList = now;
 }
 
@@ -1267,12 +1276,16 @@ QString Library::setHeroicValue(const QString &key, const QVariant &value)
 
 QString Library::saveSettingsValue(const QString &section, const QString &key, const QString &formatted)
 {
-    if (!ensureSettingsFile())
-        return tr("Couldn't create %1").arg(settingsFile());
+    if (!ensureSettingsFile()) {
+        const QString problem = tr("Couldn't create %1").arg(settingsFile());
+        Problems::report(section, settingsFile(), problem);
+        return problem;
+    }
     QString error;
     const bool ok = formatted.isEmpty()
         ? TomlPatch::removeValueInFile(settingsFile(), section, key, &error)
         : TomlPatch::setValueInFile(settingsFile(), section, key, formatted, &error);
+    Problems::saved(section, settingsFile(), ok ? QString() : error);
     if (!ok)
         return tr("Couldn't save %1 in settings.toml: %2").arg(key, error);
     // Shows the change now, and runs the import with it, not when the watchers catch it.
@@ -2728,6 +2741,17 @@ bool onlyDigits(const QString &text)
 {
     return !text.isEmpty() && std::all_of(text.cbegin(), text.cend(), [](QChar c) { return c.isDigit() && c.unicode() < 128; });
 }
+
+// An account's collections, with what couldn't be read of them in Problems.
+SteamCollections collectionsIn(QFile &file, const QString &dataDir)
+{
+    const SteamCollections parsed = parseSteamCollections(file.readAll());
+    QStringList problems;
+    for (const QString &problem : parsed.problems)
+        problems.append(QStringLiteral("Steam collections: %1").arg(problem));
+    Problems::setLoaded(QStringLiteral("steam_collections"), problems, dataDir, file.fileName());
+    return parsed;
+}
 }
 
 QVariantList Library::steamCollectionAccounts() const
@@ -2765,7 +2789,7 @@ QVariantMap Library::readSteamCollections(const QString &accountId) const
     QFile file(steamCollectionsPath(install.root, accountId));
     if (!file.open(QIODevice::ReadOnly))
         return failed(tr("Steam has no collections for this account"));
-    const SteamCollections parsed = parseSteamCollections(file.readAll());
+    const SteamCollections parsed = collectionsIn(file, m_store.dataDir());
     if (!parsed.ok)
         return failed(tr("Steam's collections couldn't be read"));
 
@@ -2804,7 +2828,7 @@ QVariantMap Library::importSteamCollections(const QString &accountId, const QStr
     QFile file(steamCollectionsPath(install.root, accountId));
     if (!file.open(QIODevice::ReadOnly))
         return failed(tr("Steam has no collections for this account"));
-    const SteamCollections parsed = parseSteamCollections(file.readAll());
+    const SteamCollections parsed = collectionsIn(file, m_store.dataDir());
     if (!parsed.ok)
         return failed(tr("Steam's collections couldn't be read"));
 
@@ -4045,8 +4069,12 @@ QString Library::setMediaFavorite(const QString &path, bool on)
     // Each write takes the set as it is then, so writes that run out of order still end on the latest one.
     QThreadPool::globalInstance()->start([state] {
         const QMutexLocker lock(&state->mutex);
-        if (!MediaFavorites::write(state->file, state->set, state->home))
-            qCWarning(lcLibrary).noquote() << QStringLiteral("could not write %1").arg(state->file);
+        const QString problem = MediaFavorites::write(state->file, state->set, state->home)
+            ? QString()
+            : QStringLiteral("could not write %1").arg(state->file);
+        if (!problem.isEmpty())
+            qCWarning(lcLibrary).noquote() << problem;
+        Problems::report(QStringLiteral("library"), state->file, problem);
     });
     return {};
 }
@@ -6099,7 +6127,9 @@ void Library::saveViewState() const
                             {QStringLiteral("collapsed"), collapsed},
                             {QStringLiteral("collection"), m_collectionId},
                             {QStringLiteral("tagsOpen"), m_tagsOpen}};
-    writeAtomically(m_viewStateFile, QJsonDocument(state).toJson());
+    QDir().mkpath(QFileInfo(m_viewStateFile).absolutePath());
+    Problems::saved(QStringLiteral("library"), m_viewStateFile,
+                    writeAtomically(m_viewStateFile, QJsonDocument(state).toJson()));
 }
 
 quint64 Library::commitUndo(const QString &text)
@@ -6705,8 +6735,14 @@ QString Library::saveHeroicSettings(const QString &id, const QVariantMap &settin
 
 QString Library::applyHeroicEdits(const QString &root, const QString &appName, const HeroicGameEdits &edits)
 {
+    if (HeroicGameConfig::isEmpty(edits))
+        return {};
     QString error;
-    return HeroicGameConfig::isEmpty(edits) || HeroicGameConfig::write(root, appName, edits, &error) ? QString() : error;
+    const bool ok = HeroicGameConfig::write(root, appName, edits, &error);
+    if (ok)
+        error.clear();
+    Problems::report(QStringLiteral("heroic"), HeroicGameConfig::path(root, appName), error);
+    return error;
 }
 
 QString Library::undoWaitingEdits(const QStringList &steamIds, const QStringList &heroicIds)
@@ -6767,14 +6803,18 @@ void Library::saveHeroicPending() const
     if (m_heroicPendingFile.isEmpty())
         return;
     if (m_heroicPending.isEmpty()) {
-        QFile::remove(m_heroicPendingFile);
+        const bool removed = QFile::remove(m_heroicPendingFile) || !QFile::exists(m_heroicPendingFile);
+        Problems::report(QStringLiteral("heroic"), m_heroicPendingFile,
+                         removed ? QString() : tr("Could not remove %1").arg(m_heroicPendingFile));
         return;
     }
     QJsonObject all;
     for (auto it = m_heroicPending.cbegin(); it != m_heroicPending.cend(); ++it)
         all.insert(it.key(), HeroicGameConfig::editsToJson(it.value()));
     QDir().mkpath(QFileInfo(m_heroicPendingFile).absolutePath());
-    if (!writeAtomically(m_heroicPendingFile, QJsonDocument(all).toJson()).isEmpty())
+    if (!Problems::saved(QStringLiteral("heroic"), m_heroicPendingFile,
+                         writeAtomically(m_heroicPendingFile, QJsonDocument(all).toJson()))
+             .isEmpty())
         qCWarning(lcLibrary).noquote() << "could not save" << m_heroicPendingFile;
 }
 

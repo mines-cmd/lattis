@@ -34,7 +34,7 @@ launch = ["Return", "Enter"]   # a list for several keys
 toggle_favorite = []            # empty list = unbound
 ```
 
-`Actions.setKeys(name, keys)` writes the binding into the file (or removes it for an empty list); `resetKeys(name)` removes the entry so the default applies again. Both return the error text when the file couldn't be written (and leave the bindings as they were), or `""`; the Keyboard page shows it above the list, as the General page shows `General`'s. The error is not put in `problems`, because the `reload()` that follows every write clears that list. `Actions.keys` is a `QQmlPropertyMap` (`ActionKeys`) that exposes each name as a property: `Actions.keys.launch` is a `QStringList` of portable sequences. QML uses this to build tooltips (`Actions.tip(text, Actions.keys.launch)`) and menu labels (`Actions.label(Actions.keys.launch)`).
+`Actions.setKeys(name, keys)` writes the binding into the file (or removes it for an empty list); `resetKeys(name)` removes the entry so the default applies again. Both return the error text when the file couldn't be written (and leave the bindings as they were), or `""`; the Keyboard page shows it above the list, as the General page shows `General`'s. The failure also goes to [`Problems`](core.md#problems) under `shortcuts`, not into `problems`, because the `reload()` that follows every write clears that list. `Actions.keys` is a `QQmlPropertyMap` (`ActionKeys`) that exposes each name as a property: `Actions.keys.launch` is a `QStringList` of portable sequences. QML uses this to build tooltips (`Actions.tip(text, Actions.keys.launch)`) and menu labels (`Actions.label(Actions.keys.launch)`).
 
 `sequenceFor(key, modifiers)` converts a raw Qt key event into a portable sequence string — the Keyboard settings page calls it while recording a new binding. Backtab is stored as `Shift+Tab`, since that's what users write.
 
@@ -67,7 +67,7 @@ groupOf(action)       → the group that owns an action
 |---|---|
 | `keys` | `ActionKeys` — `Actions.keys.<name>` → `QStringList` of portable sequences |
 | `model` | `ActionListModel` for the Keyboard settings page |
-| `problems` | Validation warnings: unknown action names, duplicate keys, conflicts |
+| `problems` | Validation warnings: unknown action names, duplicate keys, conflicts; in `Problems` as `shortcuts` |
 | `recording` | True while the Keyboard page listens for a new binding; shortcuts are off |
 | `focusWindow` | The window with keyboard focus |
 | `names(scope)` | Action names handled by that scope (`"main"`, `"settings"`) plus app-wide ones |

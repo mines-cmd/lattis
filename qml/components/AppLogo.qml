@@ -8,6 +8,7 @@ Item {
     property real size: Theme.rail.logoSize
     property bool highlighted: false
     property bool updateWaiting: false
+    property bool problemWaiting: false
 
     readonly property real radius: Theme.rail.logoRadius * size / Theme.rail.logoSize
 
@@ -16,7 +17,13 @@ Item {
                                  ? Theme.rail.updateDotMargin : width - dotSize - Theme.rail.updateDotMargin
     readonly property real dotY: Theme.rail.updateDotCorner.startsWith("top")
                                  ? Theme.rail.updateDotMargin : height - dotSize - Theme.rail.updateDotMargin
-    readonly property bool cut: updateWaiting && Theme.rail.updateDotGap > 0
+    readonly property real problemSize: Theme.rail.problemDotSize
+    readonly property real problemX: Theme.rail.problemDotCorner.endsWith("left")
+                                     ? Theme.rail.problemDotMargin : width - problemSize - Theme.rail.problemDotMargin
+    readonly property real problemY: Theme.rail.problemDotCorner.startsWith("top")
+                                     ? Theme.rail.problemDotMargin : height - problemSize - Theme.rail.problemDotMargin
+    readonly property bool cut: (updateWaiting && Theme.rail.updateDotGap > 0)
+                                || (problemWaiting && Theme.rail.problemDotGap > 0)
     property real lift: highlighted ? 1 : 0
     Behavior on lift { enabled: Motion.on; MotionNumber {} }
 
@@ -63,9 +70,18 @@ Item {
         layer.enabled: root.cut
 
         Rectangle {
+            visible: root.updateWaiting && Theme.rail.updateDotGap > 0
             x: root.dotX + 2 - Theme.rail.updateDotGap
             y: root.dotY + 2 - Theme.rail.updateDotGap
             width: root.dotSize + 2 * Theme.rail.updateDotGap
+            height: width
+            radius: width / 2
+        }
+        Rectangle {
+            visible: root.problemWaiting && Theme.rail.problemDotGap > 0
+            x: root.problemX + 2 - Theme.rail.problemDotGap
+            y: root.problemY + 2 - Theme.rail.problemDotGap
+            width: root.problemSize + 2 * Theme.rail.problemDotGap
             height: width
             radius: width / 2
         }
@@ -79,5 +95,15 @@ Item {
         height: width
         radius: width / 2
         color: Theme.rail.updateDot
+    }
+
+    Rectangle {
+        visible: root.problemWaiting
+        x: root.problemX
+        y: root.problemY
+        width: root.problemSize
+        height: width
+        radius: width / 2
+        color: Theme.rail.problemDot
     }
 }

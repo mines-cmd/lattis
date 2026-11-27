@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "autostart.h"
 #include "general.h"
 #include "gamepagemigration.h"
@@ -31,6 +32,7 @@ private slots:
     void clipVolumeSetting();
     void updateSettings();
     void appIconSetting();
+    void failedSavesGoToProblems();
     void railHiddenSetting();
     void systemLocaleSetting();
     void reduceMotionSetting();
@@ -1509,6 +1511,64 @@ void GeneralTest::overviewSetters()
     const QByteArray cleared = settings.readAll();
     QVERIFY(!cleared.contains("left"));
     QVERIFY(!cleared.contains("hidden"));
+}
+
+void GeneralTest::failedSavesGoToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir data;
+    const QString settings = data.filePath("settings.toml");
+    QFile file(settings);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("[general]\nview = 3\n[game_page]\nchips = 3\n");
+    file.close();
+
+    // What doesn't parse is listed under the section's own source.
+    General general(data.path());
+    QCOMPARE(problemsFrom("general", settings), QStringList{"settings.toml:2: view must be \"list\" or \"grid\""});
+    QCOMPARE(problemsFrom("game_page", settings), general.gamePageProblems());
+
+    LockedFolder locked(data.path());
+    QVERIFY(locked.locked());
+    QVERIFY(!general.setToolbar(true).isEmpty());
+    QVERIFY(!general.setShowVideo(false).isEmpty());
+    QVERIFY(!general.setOverviewHidden({"storage"}).isEmpty());
+    QCOMPARE(problemsFrom("general", settings).filter("Couldn't save settings.toml").size(), 1);
+    QCOMPARE(problemsFrom("game_page", settings).filter("Couldn't save settings.toml").size(), 1);
+
+    // A read says nothing about a write; the next one that works takes the failure off.
+    general.reload();
+    QCOMPARE(problemsFrom("general", settings).filter("Couldn't save").size(), 1);
+    locked.unlock();
+    QCOMPARE(general.setToolbar(true), QString());
+    QCOMPARE(general.setShowVideo(false), QString());
+    QCOMPARE(problemsFrom("general", settings).filter("Couldn't save"), QStringList());
+    QCOMPARE(problemsFrom("game_page", settings).filter("Couldn't save"), QStringList());
+
+    // The login entry: a folder in its place can't be written over.
+    const QString entry = Autostart::entryFile(Autostart::autostartFolder());
+    QVERIFY(QDir().mkpath(entry));
+    QVERIFY(!general.setStartAtLogin(true).isEmpty());
+    QCOMPARE(problemsFrom("general", entry).size(), 1);
+    QVERIFY(QDir().rmdir(entry));
+    QCOMPARE(general.setStartAtLogin(true), QString());
+    QCOMPARE(problemsFrom("general", entry), QStringList());
+    QCOMPARE(general.setStartAtLogin(false), QString());
+
+    // The game page lists moving out of a style.
+    QTemporaryDir other;
+    const QString legacySettings = other.filePath("settings.toml");
+    QFile legacy(legacySettings);
+    QVERIFY(legacy.open(QIODevice::WriteOnly));
+    legacy.close();
+    LockedFolder lockedOther(other.path());
+    QString error;
+    QVERIFY(!GamePageMigration::run(legacySettings, data.filePath("marker"), {{"show_tags", false}}, &error));
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(problemsFrom("general", legacySettings).filter("can't move the game page settings").size(), 1);
+    Problems::instance()->clear();
 }
 
 QTEST_MAIN(GeneralTest)

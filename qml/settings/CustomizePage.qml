@@ -525,7 +525,7 @@ Item {
 
             ProblemsButton {
                 id: problemsButton
-                problems: Theme.problems
+                sources: ["theme"]
                 onMessage: (text, link) => root.message(text, link)
             }
         }

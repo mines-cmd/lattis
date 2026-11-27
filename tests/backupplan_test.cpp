@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "backupplan.h"
 #include "libraryfiles.h"
 #include "savesindex.h"
@@ -10,6 +11,7 @@
 #include <QTest>
 
 #include <memory>
+#include <unistd.h>
 
 using BackupPlan::EmulatorPart;
 
@@ -74,6 +76,7 @@ private slots:
     void autoBackupSettingsParsed();
     void autoBackupSettingsSaved();
     void saveSetting();
+    void failedSaveGoesToProblems();
     void ignoredRows();
 
     void libraryExclusions();
@@ -784,6 +787,24 @@ void BackupPlanTest::aSaveFolderThatIsALinkIsFollowed()
     plan.maxBytes = 6;
     BackupPlan::measure(plan);
     QVERIFY(plan.savedGames.at(0).tooBig);
+}
+
+void BackupPlanTest::failedSaveGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString file = dir.filePath("settings.toml");
+    LockedFolder lock(dir.path());
+    QString error;
+    QVERIFY(!BackupPlan::saveSetting(file, "keys", false, &error));
+    QCOMPARE(problemsFrom("backup", file), QStringList{"Couldn't save settings.toml: " + error});
+    QVERIFY(!BackupPlan::saveAutoKeep(file, 3, nullptr));
+    QCOMPARE(problemsFrom("backup", file).size(), 1);
+    lock.unlock();
+    QVERIFY(BackupPlan::saveIgnored(file, {"keys:ryujinx"}, nullptr));
+    QCOMPARE(problemsFrom("backup"), QStringList());
 }
 
 QTEST_GUILESS_MAIN(BackupPlanTest)

@@ -1,0 +1,67 @@
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantList>
+#include <QtQml/qqmlregistration.h>
+
+#include <utility>
+
+class QJSEngine;
+class QQmlEngine;
+
+// See docs/code/core.md.
+class Problems : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
+    Q_PROPERTY(int count READ count NOTIFY changed)
+
+public:
+    struct Problem
+    {
+        QString source;
+        QString message;
+        QString file;
+
+        bool operator==(const Problem &) const = default;
+    };
+
+    // report() and setLoaded() may be called from any thread.
+    static Problems *instance();
+    static Problems *create(QQmlEngine *, QJSEngine *);
+
+    // What `source` found the last time it read its files, in place of what it found before. A message that
+    // starts "file.toml:3:" names that file under `dataDir`; the others are about `file`.
+    static void setLoaded(const QString &source, const QStringList &messages, const QString &dataDir,
+                          const QString &file = {});
+    // How a write of `file` went. An empty `message` means it worked, and takes off what `source` said about
+    // that file before; a message stays until then, whatever is read in the meantime.
+    static void report(const QString &source, const QString &file, const QString &message);
+    // report() for a writer whose `error` is only the reason; gives `error` back.
+    static QString saved(const QString &source, const QString &file, const QString &error);
+    // The existing file a "file.toml:3: ..." message names, relative to `dataDir`, or an empty string.
+    static QString fileNamed(const QString &dataDir, const QString &message);
+
+    // Failed writes first, the newest of them first, then what each source loaded.
+    QList<Problem> all() const;
+    // all() with one entry per message ({message, file, sources}): several readers of one broken file say the
+    // same thing. `file` is empty unless it is an existing .toml or .json file, the kinds safe to open.
+    QVariantList entries() const;
+    int count() const;
+    void clear();
+
+signals:
+    void changed();
+
+private:
+    Problems() = default;
+
+    QList<Problem> m_failed;
+    QList<std::pair<QString, QList<Problem>>> m_loaded;
+};

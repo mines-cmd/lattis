@@ -1,3 +1,5 @@
+#include "problemsread.h"
+#include <unistd.h>
 #include "heroicmerge.h"
 #include "heroicsettings.h"
 #include "librarytestbase.h"
@@ -93,6 +95,7 @@ private slots:
     void aGameSaysWhoRunsIt();
     void anEpicGamesLaunchSettings();
     void editsWaitForHeroicToClose();
+    void failedHeroicWritesGoToProblems();
     void settingsShowWhatWasFound();
     void updateJobsSetTheGamesState();
     void installJobsSetTheGamesState();
@@ -1087,6 +1090,47 @@ void LibraryHeroicTest::finishAddsWhatSetupCounted()
     QCOMPARE(after.value(u"installed"_s).toInt(), scanInstalled);
     QCOMPARE(library->store().snapshot().content.heroic.size(), expected);
     QCOMPARE(added.filter(QRegularExpression(u"^epic-"_s)).size(), expected);
+}
+
+void LibraryHeroicTest::failedHeroicWritesGoToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({u"HikeApp"_s}));
+    writeFile(heroicRoot() + u"/config.json"_s, R"({"defaultSettings": {}})");
+    auto library = openLibrary();
+    Problems::instance()->clear();
+    const QString config = HeroicGameConfig::path(heroicRoot(), u"HikeApp"_s);
+    const QString folder = QFileInfo(config).absolutePath();
+    QVERIFY(QDir().mkpath(folder));
+    const QString pendingDir = heroicRoot() + u"-state"_s;
+    const QString pendingFile = pendingDir + u"/pending.json"_s;
+    QVERIFY(QDir().mkpath(pendingDir));
+    library->setHeroicPendingFile(pendingFile);
+    bool running = true;
+    library->setHeroicRunningCheck([&running] { return running; });
+
+    // Edits that wait for Heroic to close are kept in a file.
+    QVariantMap settings =
+        library->gameForEditing(u"epic-a-short-hike"_s).value(u"heroic"_s).toMap().value(u"settings"_s).toMap();
+    settings.insert(u"launcherArgs"_s, u"-windowed"_s);
+    {
+        LockedFolder lock(pendingDir);
+        QVERIFY(library->saveHeroicSettings(u"epic-a-short-hike"_s, settings).isEmpty());
+        QCOMPARE(problemsFrom(u"heroic"_s, pendingFile).size(), 1);
+    }
+
+    // Writing them into the game's config fails with nobody asking: only Problems says so.
+    {
+        LockedFolder lock(folder);
+        running = false;
+        library->applyHeroicPending();
+        QCOMPARE(problemsFrom(u"heroic"_s, config).size(), 1);
+        QCOMPARE(problemsFrom(u"heroic"_s, pendingFile), QStringList());
+    }
+    library->applyHeroicPending();
+    QCOMPARE(problemsFrom(u"heroic"_s, config), QStringList());
 }
 
 QTEST_GUILESS_MAIN(LibraryHeroicTest)

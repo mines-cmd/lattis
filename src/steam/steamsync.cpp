@@ -1,5 +1,6 @@
 #include "steamsync.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "tomlsection.h"
 
 #include "binaryvdf.h"
@@ -428,8 +429,10 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
     if (const QString failure = writeAtomically(path, header.toUtf8() + QByteArray::fromStdString(text.str()));
         !failure.isEmpty()) {
         *error = QStringLiteral("could not write %1: %2").arg(path, failure);
+        Problems::report(QStringLiteral("steam"), path, *error);
         return false;
     }
+    Problems::report(QStringLiteral("steam"), path, {});
     return true;
 }
 

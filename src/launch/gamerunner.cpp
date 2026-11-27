@@ -7,6 +7,7 @@
 #include "launchcommand.h"
 #include "library.h"
 #include "paths.h"
+#include "problems.h"
 #include "steamshortcuts.h"
 #include "tomlpatch.h"
 
@@ -1002,7 +1003,7 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       u'"' + value + u'"', &error);
-        return error;
+        return Problems::saved(QStringLiteral("launch"), settingsFile(), error);
     }
     if (key == kMinSession) {
         bool ok = false;
@@ -1015,7 +1016,7 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       QString::number(seconds), &error);
-        return error;
+        return Problems::saved(QStringLiteral("launch"), settingsFile(), error);
     }
     return QStringLiteral("unknown key %1").arg(key);
 }
@@ -1041,6 +1042,7 @@ void GameRunner::loadSettings()
         return;
     m_settings = settings;
     m_problems = parsed.warnings;
+    Problems::setLoaded(QStringLiteral("launch"), m_problems, m_dataDir);
     emit settingsChanged();
 }
 
@@ -1591,12 +1593,7 @@ bool GameRunner::folderExists(const QString &path) const
 
 QString GameRunner::problemFile(const QString &message) const
 {
-    static const QRegularExpression pattern(QStringLiteral("^(\\S+\\.toml):\\d+:"));
-    const QRegularExpressionMatch match = pattern.match(message);
-    if (!match.hasMatch())
-        return {};
-    const QString path = QDir(m_dataDir).absoluteFilePath(match.captured(1));
-    return QFileInfo::exists(path) ? path : QString();
+    return Problems::fileNamed(m_dataDir, message);
 }
 
 QString GameRunner::openFile(const QString &path)

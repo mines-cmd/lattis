@@ -9,6 +9,7 @@ SettingsMenu {
 
     signal chosen(string name)
     signal editTheme()
+    signal showProblems()
 
     readonly property int steamWaiting: Library.steamWaiting.length
     readonly property bool hasRomFolders: Library.platformSettings.some(p => (p.romFolders ?? []).length > 0)
@@ -32,6 +33,13 @@ SettingsMenu {
         onTriggered: Qt.callLater(() => root.chosen(actionName))
     }
 
+    SettingsMenuItem {
+        iconPath: Icons.alertTriangleLine
+        visible: Problems.count > 0
+        text: qsTr("%n problem(s)", "", Problems.count)
+        onTriggered: Qt.callLater(root.showProblems)
+    }
+    SettingsMenuSeparator { visible: Problems.count > 0 }
     Entry {
         actionName: "apply_steam_changes"
         iconPath: Icons.steamLine

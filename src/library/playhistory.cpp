@@ -1,6 +1,7 @@
 #include "playhistory.h"
 
 #include "atomicwrite.h"
+#include "problems.h"
 #include "tomlpatch.h"
 #include "tomlsection.h"
 
@@ -79,12 +80,24 @@ QByteArray sessionText(const Session &session)
     return text;
 }
 
+QString noted(const QString &path, const QString &problem)
+{
+    Problems::report(QStringLiteral("library"), path, problem);
+    return problem;
+}
+
 QString writeText(const QString &path, const QByteArray &text)
 {
     QDir().mkpath(QFileInfo(path).absolutePath());
     if (const QString error = writeAtomically(path, text); !error.isEmpty())
-        return QStringLiteral("Could not save %1: %2").arg(QFileInfo(path).fileName(), error);
-    return {};
+        return noted(path, QStringLiteral("Could not save %1: %2").arg(QFileInfo(path).fileName(), error));
+    return noted(path, {});
+}
+
+QString removeText(const QString &path)
+{
+    return noted(path, QFile::remove(path) ? QString()
+                                           : QStringLiteral("Could not remove %1").arg(QFileInfo(path).fileName()));
 }
 
 bool readText(const QString &path, QByteArray *text, QString *error)
@@ -280,9 +293,7 @@ QString remove(const QString &dataDir, const QString &id, const QDateTime &end, 
         for (const Session &s : std::as_const(parsed.value.sessions))
             rewritten += (rewritten.isEmpty() ? QByteArray() : QByteArray("\n")) + sessionText(s);
         if (rewritten.isEmpty()) {
-            if (!QFile::remove(file))
-                return QStringLiteral("Could not remove %1").arg(QFileInfo(file).fileName());
-            return {};
+            return removeText(file);
         }
         return writeText(file, rewritten);
     }
@@ -318,9 +329,7 @@ QString remove(const QString &dataDir, const QString &id, const QDateTime &end, 
     }
 
     if (QByteArray(out.data(), qsizetype(out.size())).trimmed().isEmpty()) {
-        if (!QFile::remove(file))
-            return QStringLiteral("Could not remove %1").arg(QFileInfo(file).fileName());
-        return {};
+        return removeText(file);
     }
     return writeText(file, QByteArray(out.data(), qsizetype(out.size())));
 }
@@ -339,20 +348,15 @@ QString setDeletedMinutes(const QString &dataDir, const QString &id, int minutes
     if (!r.ok)
         return QStringLiteral("%1 has an error, so play history wasn't saved: %2")
             .arg(QFileInfo(file).fileName(), r.error);
-    if (r.text.trimmed().isEmpty()) {
-        if (QFileInfo::exists(file) && !QFile::remove(file))
-            return QStringLiteral("Could not remove %1").arg(QFileInfo(file).fileName());
-        return {};
-    }
+    if (r.text.trimmed().isEmpty())
+        return QFileInfo::exists(file) ? removeText(file) : QString();
     return writeText(file, r.text.toUtf8());
 }
 
 QString removeFile(const QString &dataDir, const QString &id)
 {
     const QString file = path(dataDir, id);
-    if (QFileInfo::exists(file) && !QFile::remove(file))
-        return QStringLiteral("Could not remove %1").arg(QFileInfo(file).fileName());
-    return {};
+    return QFileInfo::exists(file) ? removeText(file) : QString();
 }
 
 Parsed<SeenTotals> readSeen(const QString &dataDir)

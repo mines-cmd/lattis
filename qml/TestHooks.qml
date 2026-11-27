@@ -36,6 +36,10 @@ Item {
         window.settingsWindow.themeDialogForScreenshot(kind)
     }
 
+    function problemsInSettings() {
+        window.settingsWindow.openProblemsForScreenshot()
+    }
+
     function makeUndoableChange(kind) {
         const game = window.browser.currentGame
         switch (kind) {

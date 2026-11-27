@@ -1,6 +1,7 @@
 #include "appupdate.h"
 
 #include "atomicwrite.h"
+#include "problems.h"
 #include "releasesource.h"
 #include "tomlsection.h"
 #include "versions.h"
@@ -391,7 +392,8 @@ void AppUpdate::saveUpdated()
     QDir().mkpath(m_setup.stateDir);
     QDir().mkpath(m_setup.cacheDir);
     writeAtomically(notesPath(), m_release.notes.toUtf8());
-    writeAtomically(updatedPath(), QStringLiteral("version = \"%1\"\n").arg(m_version).toUtf8());
+    Problems::saved(QStringLiteral("install"), updatedPath(),
+                    writeAtomically(updatedPath(), QStringLiteral("version = \"%1\"\n").arg(m_version).toUtf8()));
 }
 
 void AppUpdate::loadWhatsNew()
@@ -474,7 +476,8 @@ void AppUpdate::saveLastCheck()
 {
     QDir().mkpath(m_setup.stateDir);
     const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
-    writeAtomically(lastCheckPath(), QStringLiteral("last_check = \"%1\"\n").arg(now).toUtf8());
+    Problems::saved(QStringLiteral("install"), lastCheckPath(),
+                    writeAtomically(lastCheckPath(), QStringLiteral("last_check = \"%1\"\n").arg(now).toUtf8()));
 }
 
 void AppUpdate::startDailyCheck(int delayMs)

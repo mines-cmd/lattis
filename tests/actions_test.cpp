@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "actions.h"
 #include "actionschema.h"
 
@@ -62,6 +63,7 @@ private slots:
     void setKeysSavesAndResetRemoves();
     void setKeysIntoCommentedTemplate();
     void saveFailuresAreReturned();
+    void failedSavesStayInProblems();
     void inGroupNamesTheSchemaGroup();
     void sequenceForNormalizes();
     void namesAndTrigger();
@@ -424,6 +426,30 @@ void ActionsTest::listModelFilter()
     QCOMPARE(model->rowCount(), 0);
     QVERIFY(model->sections().isEmpty());
     QCOMPARE(model->data(model->index(0), ActionListModel::NameRole), QVariant());
+}
+
+void ActionsTest::failedSavesStayInProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    Actions actions(writeSettings(dir, "[shortcuts]\nquit = \"Ctrl+Alt+Q\"\n"));
+    const QString settings = dir.filePath("settings.toml");
+
+    LockedFolder locked(dir.path());
+    QVERIFY(locked.locked());
+    QVERIFY(!actions.setKeys("quit", {"Ctrl+Q"}).isEmpty());
+    // The reload after the save starts the warnings over; the failure stays.
+    actions.reload();
+    QVERIFY(actions.problems().isEmpty());
+    QCOMPARE(problemsFrom("shortcuts", settings).filter("Couldn't save settings.toml").size(), 1);
+    QVERIFY(!actions.resetKeys("quit").isEmpty());
+    QCOMPARE(problemsFrom("shortcuts", settings).size(), 1);
+
+    locked.unlock();
+    QCOMPARE(actions.setKeys("quit", {"Ctrl+Q"}), QString());
+    QCOMPARE(problemsFrom("shortcuts"), QStringList());
 }
 
 QTEST_MAIN(ActionsTest)

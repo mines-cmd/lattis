@@ -129,7 +129,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `runningManagers` | `QStringList` | IDs of the mod managers running now (`running` has them as `mod-manager:<id>`) |
 | `minimizeWhileRunning` | `bool` | `while_running = "minimize"` is set |
 | `minSessionSeconds` | `int` | Minimum session length that counts |
-| `problems` | `QStringList` | Settings parse errors |
+| `problems` | `QStringList` | Settings parse errors; in `Problems` as `launch` |
 | `closingSteam` | `bool` | `closeSteamAndApply()` is waiting for Steam to close |
 | `closingHeroic` | `bool` | `closeHeroicAndApply()` is waiting for Heroic to close |
 | `legendary` | `LegendaryJobs` | The Epic job queue ([heroic.md](heroic.md#legendary-jobs)), constant |

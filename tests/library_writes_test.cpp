@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "librarytestbase.h"
 
 namespace {
@@ -68,6 +69,8 @@ private slots:
     void romIndexThatCantBeWritten();
     void brokenRomIndexAddsNothing();
     void modManagerThatCantBeWritten();
+    void failedWritesGoToProblems();
+    void whatTheFilesSayGoesToProblems();
 
 private:
     QString games() const { return m_data + QStringLiteral("/library/games"); }
@@ -273,6 +276,129 @@ void LibraryWritesTest::modManagerThatCantBeWritten()
     QVERIFY(added.value("id").toString().isEmpty());
     QVERIFY(!QFileInfo::exists(folder + QStringLiteral("/tool.toml")));
     QVERIFY(library->modManagers().isEmpty());
+}
+
+// Each of the library's writers: what fails is listed in Problems until the same file is written.
+void LibraryWritesTest::failedWritesGoToProblems()
+{
+    auto library = openLibrary();
+    const QString id = QStringLiteral("switch-metroid-dread");
+    const QString libraryDir = m_data + QStringLiteral("/library");
+    const auto failures = [](const QString &file) { return problemsFrom(QStringLiteral("library"), file); };
+    QImage picture(8, 4, QImage::Format_RGB32);
+    picture.fill(Qt::darkCyan);
+    const QString png = m_installs.home + QStringLiteral("/hero.png");
+    QVERIFY(QDir().mkpath(m_installs.home));
+    QVERIFY(picture.save(png));
+    QCOMPARE(library->setArt(id, QStringLiteral("hero"), png), QString());
+    const QString rom = m_installs.home + QStringLiteral("/Downloads/SUPER MARIO ODYSSEY.nsp");
+    writeFile(rom, {});
+    Problems::instance()->clear();
+
+    {
+        ReadOnlyFolder lock(games());
+        REQUIRE_LOCKED(lock);
+        QVERIFY(!library->setGameValue(id, QStringLiteral("favorite"), true).isEmpty());
+        library->addGame(rom, QStringLiteral("switch"), QStringLiteral("Super Mario Odyssey"), {}, {});
+    }
+    QCOMPARE(failures(gamePath(id)).filter(QStringLiteral("Could not save library/games/")).size(), 1);
+    QCOMPARE(failures(gamePath(QStringLiteral("switch-super-mario-odyssey"))).size(), 1);
+    // A scan says nothing about a write.
+    library->store().refresh();
+    library->store().waitForIdle();
+    QCOMPARE(failures(gamePath(id)).size(), 1);
+    QCOMPARE(library->setGameValue(id, QStringLiteral("favorite"), true), QString());
+    QCOMPARE(failures(gamePath(id)), QStringList());
+
+    const QString art = m_data + QStringLiteral("/art/") + id;
+    {
+        ReadOnlyFolder lock(art);
+        QVERIFY(!library->removeArt(id, QStringLiteral("hero")).isEmpty());
+    }
+    QCOMPARE(failures(art + QStringLiteral("/hero.png")).size(), 1);
+    QCOMPARE(library->removeArt(id, QStringLiteral("hero")), QString());
+    QCOMPARE(failures(art + QStringLiteral("/hero.png")), QStringList());
+
+    // Play history: the game file takes the play time, the history file is refused.
+    const QString history = libraryDir + QStringLiteral("/history");
+    const QString session = history + u'/' + id + QStringLiteral(".toml");
+    {
+        ReadOnlyFolder lock(history);
+        QVERIFY(!library->recordPlaySession(id, 5, QDateTime::currentDateTime()).isEmpty());
+    }
+    QCOMPARE(failures(session).size(), 1);
+    QCOMPARE(library->recordPlaySession(id, 5, QDateTime::currentDateTime()), QString());
+    QCOMPARE(failures(session), QStringList());
+
+    const QString tags = libraryDir + QStringLiteral("/tags.toml");
+    const QString platforms = libraryDir + QStringLiteral("/platforms.toml");
+    const QString manager = libraryDir + QStringLiteral("/mod-managers/tool.toml");
+    const QString media = libraryDir + QStringLiteral("/media.toml");
+    {
+        ReadOnlyFolder lock(libraryDir);
+        QVERIFY(!library->addTag(QStringLiteral("Couch co-op"), 1).isEmpty());
+        QVERIFY(!library->setPlatformValue(QStringLiteral("switch"), QStringLiteral("name"), QStringLiteral("S")).isEmpty());
+        library->addModManager({{"name", "Tool"}, {"exe", "/opt/tool.sh"}, {"games", QVariantList{}}});
+        // Written on a thread of its own.
+        QCOMPARE(library->setMediaFavorite(QStringLiteral("/shots/one.png"), true), QString());
+        QTRY_COMPARE(failures(media).size(), 1);
+    }
+    QCOMPARE(failures(tags).size(), 1);
+    QCOMPARE(failures(platforms).size(), 1);
+    QCOMPARE(failures(manager).size(), 1);
+    QCOMPARE(library->addTag(QStringLiteral("Couch co-op"), 1), QString());
+    QCOMPARE(library->setMediaFavorite(QStringLiteral("/shots/two.png"), true), QString());
+    QCOMPARE(failures(tags), QStringList());
+    QTRY_COMPARE(failures(media), QStringList());
+
+    // settings.toml: the list's sort, which nothing else would tell, and the Steam page's switches.
+    const QString settings = m_data + QStringLiteral("/settings.toml");
+    {
+        ReadOnlyFolder lock(m_data);
+        library->setSortDescending(!library->sortDescending());
+        QVERIFY(!library->setSteamValue(QStringLiteral("friends_activity"), false).isEmpty());
+    }
+    QCOMPARE(failures(settings).filter(QStringLiteral("could not save")).size(), 1);
+    QCOMPARE(problemsFrom(QStringLiteral("steam"), settings).size(), 1);
+    library->setSortDescending(!library->sortDescending());
+    QCOMPARE(library->setSteamValue(QStringLiteral("friends_activity"), false), QString());
+    QCOMPARE(failures(settings), QStringList());
+    QCOMPARE(problemsFrom(QStringLiteral("steam"), settings), QStringList());
+
+    // The list's folded sections, saved half a second after a change.
+    const QString state = m_installs.home + QStringLiteral("/state");
+    const QString view = state + QStringLiteral("/view.json");
+    library->setViewStateFile(view);
+    ReadOnlyFolder lockState(state);
+    library->setPlatformFilter(QStringLiteral("switch"));
+    QTRY_COMPARE_WITH_TIMEOUT(failures(view).size(), 1, 5000);
+    lockState.open();
+    library->setPlatformFilter({});
+    QTRY_COMPARE_WITH_TIMEOUT(failures(view), QStringList(), 5000);
+
+    // Steam's sync record, the launcher's own file.
+    const QString record = state + QStringLiteral("/steam-sync.toml");
+    QString error;
+    {
+        ReadOnlyFolder lock(state);
+        QVERIFY(!SteamSync::writeRecord(record, {}, m_data, &error));
+    }
+    QCOMPARE(problemsFrom(QStringLiteral("steam"), record), QStringList{error});
+    QVERIFY(SteamSync::writeRecord(record, {}, m_data, &error));
+    QCOMPARE(problemsFrom(QStringLiteral("steam"), record), QStringList());
+}
+
+void LibraryWritesTest::whatTheFilesSayGoesToProblems()
+{
+    auto library = openLibrary();
+    Problems::instance()->clear();
+    const QString file = gamePath(QStringLiteral("switch-metroid-dread"));
+    const QByteArray before = readFile(file);
+    writeFile(file, "title = \n");
+    QTRY_VERIFY_WITH_TIMEOUT(!problemsFrom(QStringLiteral("library"), file).isEmpty(), 5000);
+    QCOMPARE(problemsFrom(QStringLiteral("library")), library->problems());
+    writeFile(file, before);
+    QTRY_COMPARE_WITH_TIMEOUT(problemsFrom(QStringLiteral("library"), file), QStringList(), 5000);
 }
 
 QTEST_GUILESS_MAIN(LibraryWritesTest)

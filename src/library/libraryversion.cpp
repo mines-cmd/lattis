@@ -1,5 +1,6 @@
 #include "libraryversion.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "libraryfiles.h"
 #include "librarystore.h"
 #include "tomlpatch.h"
@@ -102,6 +103,8 @@ Status prepare(const QString &dataDir, int appVersion, const QList<Upgrade> &ste
             status.id = newId;
         else
             qCWarning(lcLibrary).noquote() << QStringLiteral("could not add an id to %1: %2").arg(infoPath, error);
+        Problems::report(QStringLiteral("library"), infoPath,
+                         status.id.isEmpty() ? tr("could not add an id to %1: %2").arg(infoPath, error) : QString());
         return status;
     };
     if (status.version == appVersion)

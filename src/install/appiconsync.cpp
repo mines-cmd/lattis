@@ -1,4 +1,5 @@
 #include "appiconsync.h"
+#include "problems.h"
 
 #include "desktopentry.h"
 
@@ -109,6 +110,8 @@ void AppIconUpdater::finished()
     const AppIconSync::Result result = m_watcher.result();
     if (!result.error.isEmpty())
         qCWarning(lcAppIconSync).noquote() << "can't apply the app icon:" << result.error;
+    Problems::report(QStringLiteral("general"), result.folder,
+                     result.error.isEmpty() ? QString() : tr("Can't apply the app icon: %1").arg(result.error));
     if (!result.icon.isEmpty()) {
         m_setup.applied(result.icon, result.managedBy);
         if (result.key != m_windowKey) {

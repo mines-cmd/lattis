@@ -3,6 +3,7 @@
 #include "gamefile.h"
 #include "suggestion.h"
 #include "tomlpatch.h"
+#include "problems.h"
 
 #include <QDir>
 #include <QFile>
@@ -104,10 +105,10 @@ Parsed<Credentials> load(const QString &dataDir)
     return out;
 }
 
-bool setValue(const QString &dataDir, const QString &section, const QString &key, const QString &value,
-              QString *error)
+namespace {
+bool patch(const QString &file, const QString &section, const QString &key, const QString &value,
+           QString *error)
 {
-    const QString file = path(dataDir);
     if (!QFile::exists(file)) {
         if (value.trimmed().isEmpty())
             return true;
@@ -125,5 +126,18 @@ bool setValue(const QString &dataDir, const QString &section, const QString &key
     return value.trimmed().isEmpty()
         ? TomlPatch::removeValueInFile(file, section, key, error)
         : TomlPatch::setValueInFile(file, section, key, tomlString(value.trimmed()), error);
+}
+}
+
+bool setValue(const QString &dataDir, const QString &section, const QString &key, const QString &value,
+              QString *error)
+{
+    const QString file = path(dataDir);
+    QString failure;
+    const bool ok = patch(file, section, key, value, &failure);
+    Problems::saved(QStringLiteral("metadata"), file, ok ? QString() : failure);
+    if (error)
+        *error = failure;
+    return ok;
 }
 }

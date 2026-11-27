@@ -262,7 +262,7 @@ Item {
             ProblemsButton {
                 Layout.topMargin: Theme.layout.spacing
                 Layout.alignment: Qt.AlignRight
-                problems: Theme.problems
+                sources: ["theme"]
                 onMessage: (text, link) => root.message(text, link)
             }
         }

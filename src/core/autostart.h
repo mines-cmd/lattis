@@ -13,6 +13,7 @@ struct Entry
     QString icon;
 };
 
+QString entryFile(const QString &folder);
 QString entryExec(const QString &program, const QString &dataDir = {});
 // The LATTIS_DATA an entry's Exec line sets ("env LATTIS_DATA=<dir> <program>"), or empty.
 QString execDataDir(const QString &exec);

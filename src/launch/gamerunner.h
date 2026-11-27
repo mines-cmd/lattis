@@ -68,7 +68,7 @@ public:
     Q_INVOKABLE QString openPath(const QString &path);
     Q_INVOKABLE bool folderExists(const QString &path) const;
     Q_INVOKABLE QString openFile(const QString &path);
-    Q_INVOKABLE QString problemFile(const QString &message) const;
+    QString problemFile(const QString &message) const;
     Q_INVOKABLE QString uninstall(const QString &gameId);
     // Steam: opens what updates it. Epic: queues `legendary update` (a problem comes as `message`).
     Q_INVOKABLE QString update(const QString &gameId);

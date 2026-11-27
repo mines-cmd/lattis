@@ -17,7 +17,8 @@ Item {
     }
     readonly property var tags: Library.tags.filter(t => matches(t.name))
     readonly property var hiddenGames: Library.hiddenGames.filter(g => matches(g.title, g.platformName))
-    readonly property var problems: Library.problems.filter(p => matches(p))
+    readonly property var libraryProblems: Problems.entries.filter(p => p.sources.includes("library")).map(p => p.message)
+    readonly property var problems: libraryProblems.filter(p => matches(p))
 
     signal showColors(string section)
     signal suggestTagsFromIgdb()
@@ -269,7 +270,7 @@ Item {
                 placeholderText: qsTr("Search tags, hidden games and problems")
             }
             ProblemsButton {
-                problems: Library.problems
+                sources: ["library"]
             }
         }
 
@@ -828,7 +829,7 @@ Item {
 
                 SectionHeader { id: problemsHeader; visible: !root.searching || root.problems.length > 0; text: qsTr("Problems") }
                 Muted {
-                    visible: !root.searching && Library.problems.length === 0
+                    visible: !root.searching && root.libraryProblems.length === 0
                     Layout.fillWidth: true
                     text: qsTr("Nothing wrong in the library's files.")
                 }

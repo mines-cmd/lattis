@@ -217,6 +217,7 @@ private:
     QString setOverviewLists(const QList<std::pair<QString, QStringList>> &lists);
     QString setMediaFlag(const QString &key, bool on);
     QString setFlag(const QString &key, bool value);
+    QString finishSave(const QString &error, const QString &source = QStringLiteral("general"));
     QString writeGamePage(const QString &place, const QStringList &order, const QStringList &shown);
     QString setGamePageChoice(const QString &key, const QString &value, const QString &defaultValue);
     QString setGamePageFlag(const QString &key, const QString &place, const QStringList &current, const QString &name,

@@ -1,5 +1,6 @@
 #include "backup.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "gamefile.h"
 
 #include <QCoreApplication>
@@ -253,7 +254,8 @@ bool writeLast(const QString &file, const QString &kind, const Last &last, QStri
         text += QStringLiteral("\n[%1]\npath = %2\ntime = %3\n").arg(k, tomlString(l.path), time.toString(Qt::ISODate));
     }
     QDir().mkpath(QFileInfo(file).absolutePath());
-    if (const QString failure = writeAtomically(file, text.toUtf8()); !failure.isEmpty()) {
+    if (const QString failure = Problems::saved(QStringLiteral("backup"), file, writeAtomically(file, text.toUtf8()));
+        !failure.isEmpty()) {
         if (error)
             *error = failure;
         return false;

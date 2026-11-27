@@ -105,7 +105,7 @@ Item {
             }
 
             ProblemsButton {
-                problems: Actions.problems
+                sources: ["shortcuts"]
             }
         }
 

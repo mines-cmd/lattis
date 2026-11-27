@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "backup.h"
 #include "libraryfiles.h"
 #include "testfiles.h"
@@ -14,6 +15,7 @@
 #include <toml++/toml.hpp>
 
 #include <memory>
+#include <unistd.h>
 
 namespace {
 
@@ -81,6 +83,7 @@ private slots:
     void init();
 
     void library();
+    void failedLastBackupGoesToProblems();
     void libraryWithoutCredentials();
     void libraryInsideDataDir();
     void saves();
@@ -481,6 +484,22 @@ void BackupTest::jobRefusedWhileGameRuns()
     QVERIFY(finished.wait());
     QCOMPARE(finished.last().at(2).toString(), QString());
     QVERIFY(QFile::exists(archive));
+}
+
+void BackupTest::failedLastBackupGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString file = dir.filePath("backups.toml");
+    LockedFolder lock(dir.path());
+    QString error;
+    QVERIFY(!Backup::writeLast(file, Backup::kLibrary, {"/tmp/a.tar.zst", QDateTime::currentDateTime()}, &error));
+    QCOMPARE(problemsFrom("backup", file), QStringList{"Couldn't save backups.toml: " + error});
+    lock.unlock();
+    QVERIFY(Backup::writeLast(file, Backup::kLibrary, {"/tmp/a.tar.zst", QDateTime::currentDateTime()}));
+    QCOMPARE(problemsFrom("backup"), QStringList());
 }
 
 QTEST_GUILESS_MAIN(BackupTest)

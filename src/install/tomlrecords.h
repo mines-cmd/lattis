@@ -1,6 +1,7 @@
 #pragma once
 
 #include "atomicwrite.h"
+#include "problems.h"
 #include "parsed.h"
 #include "tomlsection.h"
 
@@ -100,12 +101,15 @@ struct TomlRecords
 
         if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
             *error = QStringLiteral("Couldn't make the folder for %1").arg(path);
+            Problems::report(QStringLiteral("install"), path, *error);
             return false;
         }
         if (const QString failure = writeAtomically(path, QByteArray::fromStdString(out.str())); !failure.isEmpty()) {
             *error = QStringLiteral("Couldn't write %1: %2").arg(path, failure);
+            Problems::report(QStringLiteral("install"), path, *error);
             return false;
         }
+        Problems::report(QStringLiteral("install"), path, {});
         return true;
     }
 };

@@ -325,7 +325,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `Main.qml` | Main window; launch logic; lazy-loaded views; window-level actions |
 | `components/AboutContent.qml` | About content: logo, description, credits, footer with the version link |
 | `components/ActionShortcuts.qml` | One `Shortcut` per action for a window |
-| `components/AppLogo.qml` | Rail logo: the dog, with its hover wash and update dot |
+| `components/AppLogo.qml` | Rail logo: the dog, with its hover wash, update dot and problem dot |
 | `components/DogLogo.qml` | The barking dog on its tile, drawn from paths so every color comes from the theme |
 | `components/ArtPlaceholder.qml` | Hue gradient for a game without hero art |
 | `components/Args.js` | Split/join program argument strings |
@@ -379,13 +379,14 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `components/WindowControls.qml` | Minimize/maximize/close for frameless windows |
 | `components/WindowFrame.qml` | Resize edges for frameless windows |
 | `components/Wordmark.qml` | Horizontal logo lockup (light or dark) |
-| `components/ProblemsList.qml` | The rows of a list of problems: one that names a `.toml` file (`GameRunner.problemFile`) gets an open-file button, and an unknown theme setting (`Theme.unknownSetting`) a delete button, plus one button for all when there are several; it reports through `message(text, link)`, with Undo |
 | `views/AboutDialog.qml` | About dialog (logo, version, credits); lazy |
+| `views/ProblemsDialog.qml` | Every problem, from the app menu's "%n problem(s)" entry: a `ProblemsList`; closes when none is left; lazy |
+| `components/ProblemsList.qml` | The rows of a list of problems: the message, an open-file button when it has a file, a delete button for an unknown theme setting (`Theme.unknownSetting`) and one for all when there are several, reported through `message(text, link)` with Undo; scrolls past `[settings_window] problems_max_height` |
 | `views/UpdateRowsDialog.qml` | Shared base of the two update dialogs: notes, rows, progress |
 | `views/UpdateDialog.qml` | Update Lattis: notes, progress, restart; lazy |
 | `views/UpdatesDialog.qml` | Update emulators and AppImage games, one or several: notes, queue, progress; lazy |
 | `views/WhatsNewDialog.qml` | Release notes after an in-app update; lazy |
-| `views/AppMenu.qml` | Rail logo menu (app-wide actions, theme picker; Sync Steam library shows only when `SteamLibrary.configured`; Check for updates only when Lattis installed an AppImage emulator or a game has a release source (`Installer.checkableGames()`), and `Main.qml` shows "Checking for updates…" in the toast's `status` until `Installer.updatesChecked`, then the result with a Review link to `UpdatesDialog`); lazy |
+| `views/AppMenu.qml` | Rail logo menu (app-wide actions, theme picker; "%n problem(s)" first while `Problems` isn't empty; Sync Steam library shows only when `SteamLibrary.configured`; Check for updates only when Lattis installed an AppImage emulator or a game has a release source (`Installer.checkableGames()`), and `Main.qml` shows "Checking for updates…" in the toast's `status` until `Installer.updatesChecked`, then the result with a Review link to `UpdatesDialog`); lazy |
 | `views/PlatformMenu.qml` | Rail platform button right-click menu (Edit platform, Hide from the rail); lazy |
 | `views/RailMenu.qml` | The rail's empty-space right-click menu: which platforms and bottom buttons it shows; lazy |
 | `views/GamePageMenu.qml` | The game page's right-click menu for its chips, buttons or info rows; lazy |
@@ -504,7 +505,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/PathField.qml` | A path shown read-only with `~` for the home folder, elided in the middle, with a copy button (`copyable: false` drops it where copying isn't what you'd want, as in the Epic Install dialog) |
 | `settings/PlatformRow.qml` | One platform row in the Platforms page |
 | `settings/PlatformsPage.qml` | Platforms: order, name, icon |
-| `settings/ProblemsButton.qml` | Problems indicator button, whose popup holds a `ProblemsList` |
+| `settings/ProblemsButton.qml` | A Settings page's "%n problem(s)" button: the `Problems.entries` of its `sources`, narrowed to those naming `about` when set, in a popup holding a `ProblemsList` |
 | `settings/ProgramDialog.qml` | Program/exe file picker dialog |
 | `settings/RomFolderDialog.qml` | ROM folder picker dialog |
 | `settings/Section.qml` | Titled list in an expanded platform or emulator row, with its actions and a note |

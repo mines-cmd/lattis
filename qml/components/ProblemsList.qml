@@ -6,8 +6,10 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
 
+    // Entries of Problems.entries.
     property var problems: []
-    readonly property var removable: problems.filter(p => Theme.unknownSetting(p).setting !== undefined)
+    readonly property var removable: problems.map(p => p.message)
+                                             .filter(m => Theme.unknownSetting(m).setting !== undefined)
 
     signal message(string text, var link)
 
@@ -37,51 +39,70 @@ ColumnLayout {
     SettingsButton {
         visible: root.removable.length > 1
         Layout.alignment: Qt.AlignRight
+        // In line with the rows' buttons, which leave the scroll bar its room.
+        Layout.rightMargin: scrollBar.reserve
         danger: true
         text: qsTr("Delete %n unknown setting(s)", "", root.removable.length)
         onClicked: root.removeUnknown(root.removable)
     }
 
-    Repeater {
-        model: root.problems
-        RowLayout {
-            id: row
-            required property string modelData
-            readonly property string file: GameRunner.problemFile(modelData)
-            readonly property var unknown: Theme.unknownSetting(modelData)
-            Layout.fillWidth: true
-            spacing: Theme.layout.spacing
+    Flickable {
+        id: flick
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(contentHeight, Theme.settingsWindow.problemsMaxHeight)
+        clip: true
+        contentHeight: rows.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
 
-            Label {
-                Layout.fillWidth: true
-                text: row.modelData
-                color: Theme.controls.problemsText
-                wrapMode: Text.WordWrap
-                font.pixelSize: Theme.controls.descriptionFontSize
-            }
-            IconButton {
-                visible: row.unknown.setting !== undefined
-                Layout.alignment: Qt.AlignVCenter
-                plain: true
-                implicitWidth: Theme.settingsWindow.problemsButtonSize
-                implicitHeight: Theme.settingsWindow.problemsButtonSize
-                iconSize: Theme.settingsWindow.problemsIconSize
-                iconColor: Theme.controls.problemsText
-                icon: Icons.deleteBin6Line
-                tip: qsTr("Delete %1 from %2").arg(row.unknown.setting ?? "").arg(row.unknown.file ?? "")
-                onClicked: root.removeUnknown([row.modelData])
-            }
-            IconButton {
-                visible: row.file !== ""
-                Layout.alignment: Qt.AlignVCenter
-                plain: true
-                implicitWidth: Theme.settingsWindow.problemsButtonSize
-                implicitHeight: Theme.settingsWindow.problemsButtonSize
-                iconSize: Theme.settingsWindow.problemsIconSize
-                iconColor: Theme.controls.problemsText
-                icon: Icons.openExternal
-                tip: qsTr("Open the file")
-                onClicked: GameRunner.openFile(row.file)
+        ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+
+        ColumnLayout {
+            id: rows
+            width: flick.width - scrollBar.reserve
+            spacing: Theme.layout.spacingSmall
+
+            Repeater {
+                model: root.problems
+
+                RowLayout {
+                    id: row
+                    required property var modelData
+                    readonly property var unknown: Theme.unknownSetting(modelData.message)
+                    Layout.fillWidth: true
+                    spacing: Theme.layout.spacing
+
+                    PlainLabel {
+                        Layout.fillWidth: true
+                        text: row.modelData.message
+                        color: Theme.controls.problemsText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.controls.descriptionFontSize
+                    }
+                    IconButton {
+                        visible: row.unknown.setting !== undefined
+                        Layout.alignment: Qt.AlignVCenter
+                        plain: true
+                        implicitWidth: Theme.settingsWindow.problemsButtonSize
+                        implicitHeight: Theme.settingsWindow.problemsButtonSize
+                        iconSize: Theme.settingsWindow.problemsIconSize
+                        iconColor: Theme.controls.problemsText
+                        icon: Icons.deleteBin6Line
+                        tip: qsTr("Delete %1 from %2").arg(row.unknown.setting ?? "").arg(row.unknown.file ?? "")
+                        onClicked: root.removeUnknown([row.modelData.message])
+                    }
+                    IconButton {
+                        visible: row.modelData.file !== ""
+                        Layout.alignment: Qt.AlignVCenter
+                        plain: true
+                        implicitWidth: Theme.settingsWindow.problemsButtonSize
+                        implicitHeight: Theme.settingsWindow.problemsButtonSize
+                        iconSize: Theme.settingsWindow.problemsIconSize
+                        iconColor: Theme.controls.problemsText
+                        icon: Icons.openExternal
+                        tip: qsTr("Open the file")
+                        onClicked: GameRunner.openFile(row.modelData.file)
+                    }
+                }
             }
         }
     }

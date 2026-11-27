@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "fakehttpserver.h"
 #include "credentials.h"
 #include "metadatahttp.h"
@@ -10,6 +11,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <unistd.h>
 
 namespace {
 const QString kMe = QStringLiteral("76561198000000001");
@@ -361,6 +363,25 @@ private slots:
         m_sync->syncNow();
         QTRY_COMPARE(m_sync->state(), SteamLibrarySync::State::Idle);
         QCOMPARE(m_sync->outcome(), SteamLibrarySync::Outcome::Synced);
+    }
+
+    void aStateThatCantBeSavedGoesToProblems()
+    {
+        if (geteuid() == 0)
+            QSKIP("root writes into a read-only folder");
+        Problems::instance()->clear();
+        withKey();
+        answerEverything();
+        QVERIFY(QDir().mkpath(QFileInfo(stateFile()).absolutePath()));
+        LockedFolder lock(QFileInfo(stateFile()).absolutePath());
+        makeSync();
+        m_sync->syncNow();
+        QTRY_COMPARE(m_sync->state(), SteamLibrarySync::State::Idle);
+        QCOMPARE(problemsFrom("steam", stateFile()).size(), 1);
+        lock.unlock();
+        m_sync->syncNow();
+        QTRY_COMPARE(m_sync->state(), SteamLibrarySync::State::Idle);
+        QCOMPARE(problemsFrom("steam"), QStringList());
     }
 
     void theDailyCheckWaitsADay()

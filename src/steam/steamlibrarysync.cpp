@@ -1,5 +1,6 @@
 #include "steamlibrarysync.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "credentials.h"
 #include "http.h"
 #include "metadatahttp.h"
@@ -429,5 +430,5 @@ void SteamLibrarySync::writeState()
         text += QStringLiteral("last_fetch = \"%1\"\n").arg(m_lastFetch.toUTC().toString(Qt::ISODate));
     if (!m_signedInAs.isEmpty())
         text += QStringLiteral("signed_in = \"%1\"\n").arg(m_signedInAs);
-    writeAtomically(m_setup.stateFile, text.toUtf8());
+    Problems::saved(QStringLiteral("steam"), m_setup.stateFile, writeAtomically(m_setup.stateFile, text.toUtf8()));
 }

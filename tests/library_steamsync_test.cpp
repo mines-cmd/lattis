@@ -1,4 +1,5 @@
 #include "librarytestbase.h"
+#include "problemsread.h"
 
 // The library tests on launch options and Proton versions synced with Steam, and undoing them.
 class LibrarySteamSyncTest : public LibraryTestBase
@@ -13,6 +14,7 @@ private slots:
     void steamDefaultPresetsForNewGames();
     void steamApplyWhenSteamCloses();
     void steamApplyRestore();
+    void aFailedApplyGoesToProblems();
     void steamPresetForAllAndQueue();
     void steamUndo();
 };
@@ -276,6 +278,30 @@ void LibrarySteamSyncTest::steamApplyWhenSteamCloses()
     QVERIFY(!pending(*library, pizza));
     // The backups are still the files as they first were.
     QCOMPARE(readFile(backups + QStringLiteral("/userdata/39734273/config/localconfig.vdf")), localBefore);
+}
+
+// What the timer writes into Steam's files has nobody to tell when it fails.
+void LibrarySteamSyncTest::aFailedApplyGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    const QString root = installFakeSteam();
+    const QString userConfig = root + QStringLiteral("/userdata/39734273/config");
+    const QString localConfig = userConfig + QStringLiteral("/localconfig.vdf");
+    const QString pizza = QStringLiteral("steam-2231450");
+    auto library = openLibrary();
+    Problems::instance()->clear();
+    const QString steamRoot = library->store().snapshot().steam.install.root;
+
+    LockedFolder lock(userConfig);
+    QCOMPARE(library->setGameValue(pizza, QStringLiteral("launch_options"), QStringLiteral("mangohud %command%")),
+             QString());
+    QTRY_COMPARE_WITH_TIMEOUT(problemsFrom(QStringLiteral("steam"), steamRoot).size(), 1, 5000);
+    QVERIFY(problemsFrom(QStringLiteral("steam"), steamRoot).first().startsWith(QStringLiteral("Not applied to Steam: ")));
+    lock.unlock();
+    QCOMPARE(library->store().applySteamQueue(), QString());
+    QVERIFY(readFile(localConfig).contains("mangohud %command%"));
+    QCOMPARE(problemsFrom(QStringLiteral("steam"), steamRoot), QStringList());
 }
 
 void LibrarySteamSyncTest::steamApplyRestore()

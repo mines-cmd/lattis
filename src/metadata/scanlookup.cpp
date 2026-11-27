@@ -2,6 +2,7 @@
 #include "metadataclient.h"
 #include "metadatasettings.h"
 #include "tomlpatch.h"
+#include "problems.h"
 
 #include <QFile>
 #include <QJSEngine>
@@ -47,13 +48,18 @@ QString ScanLookup::setEnabled(bool enabled)
     if (!QFile::exists(m_settingsFile)) {
         if (enabled)
             return {};
-        if (QFile file(m_settingsFile); !file.open(QIODevice::WriteOnly))
-            return tr("Couldn't create %1: %2").arg(m_settingsFile, file.errorString());
+        if (QFile file(m_settingsFile); !file.open(QIODevice::WriteOnly)) {
+            const QString problem = tr("Couldn't create %1: %2").arg(m_settingsFile, file.errorString());
+            Problems::report(QStringLiteral("metadata"), m_settingsFile, problem);
+            return problem;
+        }
     }
     const bool ok = enabled ? TomlPatch::removeValueInFile(m_settingsFile, section, key, &error)
                             : TomlPatch::setValueInFile(m_settingsFile, section, key, QStringLiteral("false"), &error);
+    const QString problem = ok ? QString() : tr("Couldn't save %1 in settings.toml: %2").arg(key, error);
+    Problems::report(QStringLiteral("metadata"), m_settingsFile, problem);
     if (!ok)
-        return tr("Couldn't save %1 in settings.toml: %2").arg(key, error);
+        return problem;
     if (!enabled && !m_waiting.isEmpty()) {
         m_waiting.clear();
         if (!m_bulk)

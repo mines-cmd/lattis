@@ -1,4 +1,5 @@
 #include "emulatorinstaller.h"
+#include "problems.h"
 #include "desktopentry.h"
 
 #include <QDate>
@@ -143,6 +144,8 @@ void EmulatorInstaller::installed(const QString &id, const InstallJobs::Job &job
         &menuProblem);
     if (!menuProblem.isEmpty())
         qCWarning(lcInstall).noquote() << "no menu entry for" << result.path << menuProblem;
+    Problems::report(QStringLiteral("install"), result.path,
+                     menuProblem.isEmpty() ? QString() : tr("No menu entry for %1: %2").arg(result.path, menuProblem));
     record.desktop = menu.desktop;
     record.icon = menu.icon;
     if (const auto previous = m_jobs.records.constFind(id);

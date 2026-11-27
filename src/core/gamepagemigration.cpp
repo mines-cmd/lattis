@@ -1,5 +1,6 @@
 #include "gamepagemigration.h"
 #include "atomicwrite.h"
+#include "problems.h"
 #include "gamepagesettings.h"
 #include "tomlpatch.h"
 #include "tomlsection.h"
@@ -36,9 +37,8 @@ QString tomlValue(const QVariant &value, const QString &key)
     }
     return u'[' + quoted.join(QLatin1String(", ")) + u']';
 }
-}
 
-bool run(const QString &settingsFile, const QString &markerFile, const QVariantMap &legacy, QString *error)
+bool migrate(const QString &settingsFile, const QString &markerFile, const QVariantMap &legacy, QString *error)
 {
     if (QFileInfo::exists(markerFile))
         return false;
@@ -60,15 +60,13 @@ bool run(const QString &settingsFile, const QString &markerFile, const QVariantM
         if (!isList && value.typeId() != QMetaType::Bool)
             continue;
         if (!file.exists()) {
-            if (error)
-                *error = QStringLiteral("could not read %1").arg(settingsFile);
+            *error = QStringLiteral("could not read %1").arg(settingsFile);
             return false;
         }
         const TomlPatch::Result result = TomlPatch::setValue(text, QStringLiteral("game_page"), it.value(),
                                                              tomlValue(value, it.value()));
         if (!result.ok) {
-            if (error)
-                *error = result.error;
+            *error = result.error;
             return false;
         }
         text = result.text;
@@ -78,14 +76,12 @@ bool run(const QString &settingsFile, const QString &markerFile, const QVariantM
         try {
             (void)toml::parse(text.toStdString());
         } catch (const toml::parse_error &e) {
-            if (error)
-                *error = QStringLiteral("the game page lists from the style don't make a valid settings.toml: %1")
-                             .arg(toQString(e.description()));
+            *error = QStringLiteral("the game page lists from the style don't make a valid settings.toml: %1")
+                         .arg(toQString(e.description()));
             return false;
         }
         if (const QString failure = writeAtomically(settingsFile, text.toUtf8()); !failure.isEmpty()) {
-            if (error)
-                *error = failure;
+            *error = failure;
             return false;
         }
     }
@@ -93,10 +89,23 @@ bool run(const QString &settingsFile, const QString &markerFile, const QVariantM
     QDir().mkpath(QFileInfo(markerFile).absolutePath());
     QFile marker(markerFile);
     if (!marker.open(QIODevice::WriteOnly)) {
-        if (error)
-            *error = marker.errorString();
+        *error = marker.errorString();
         return false;
     }
     return true;
+}
+}
+
+bool run(const QString &settingsFile, const QString &markerFile, const QVariantMap &legacy, QString *error)
+{
+    QString failure;
+    const bool done = migrate(settingsFile, markerFile, legacy, &failure);
+    Problems::report(QStringLiteral("general"), settingsFile,
+                     failure.isEmpty()
+                         ? QString()
+                         : QStringLiteral("can't move the game page settings out of the style: %1").arg(failure));
+    if (error)
+        *error = failure;
+    return done;
 }
 }

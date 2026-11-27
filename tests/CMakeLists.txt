@@ -7,14 +7,15 @@ find_package(Qt6 REQUIRED COMPONENTS Test Qml Gui Concurrent Network DBus)
 set(TEST_INCLUDES ../src/core ../src/input ../src/launch ../src/library ../src/metadata ../src/steam ../src/heroic ../src/theme
     ../src/backup ../src/install ../src/saves)
 
-# A test <name> from <name>.cpp and SOURCES, linked to Qt Test and LIBS. PRESETS embeds the default
+# A test <name> from <name>.cpp and SOURCES (and core/problems.cpp, which every writer reports to), linked to
+# Qt Test, Qt Qml and LIBS. PRESETS embeds the default
 # platforms.toml and the emulator presets under the app's resource path; OFFSCREEN runs it without a
 # display; BENCH builds it without adding it to ctest.
 function(lattis_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "PRESETS;OFFSCREEN;BENCH" "" "SOURCES;LIBS;DEFINES")
-    qt_add_executable(${name} ${name}.cpp ${ARG_SOURCES})
+    qt_add_executable(${name} ${name}.cpp ${ARG_SOURCES} ../src/core/problems.h ../src/core/problems.cpp)
     target_include_directories(${name} PRIVATE ${TEST_INCLUDES})
-    target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS})
+    target_link_libraries(${name} PRIVATE Qt6::Test Qt6::Qml ${ARG_LIBS})
     if(ARG_DEFINES)
         target_compile_definitions(${name} PRIVATE ${ARG_DEFINES})
     endif()
@@ -158,6 +159,7 @@ set(HISTORY_DATA "HISTORY_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/history\""
 
 # Core
 lattis_test(atomicwrite_test SOURCES ../src/core/atomicwrite.h)
+lattis_test(problems_test)
 lattis_test(tomlstring_test
     SOURCES ../src/core/tomlstring.h
     LIBS tomlplusplus::tomlplusplus)

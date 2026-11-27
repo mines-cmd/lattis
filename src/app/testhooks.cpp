@@ -250,6 +250,8 @@ const Hook kHooks[] = {
     {"LATTIS_TOOLBAR_MENU", {6}, "toolbarMenuForScreenshot", Argument::One},
     // Runs an action.
     {"LATTIS_ACTION", {6}, "run", Argument::Text, onWindow},
+    // Opens the app menu's list of problems.
+    {"LATTIS_PROBLEMS", {6}, "openProblems", Argument::Presence, onWindow},
     // Opens the setup guide at a step.
     {"LATTIS_SETUP_STEP", {4}, "openSetupAt"},
     // Opens "Find from one folder" on the guide's Emulators step.
@@ -272,6 +274,8 @@ const Hook kSettingsHooks[] = {
     {"LATTIS_DRAG_PLATFORM", {4}, "dragPlatformInSettings"},
     // Opens a Customize dialog.
     {"LATTIS_THEME_DIALOG", {4}, "themeDialogInSettings"},
+    // Opens the shown page's problems button.
+    {"LATTIS_SETTINGS_PROBLEMS", {4}, "problemsInSettings", Argument::Presence},
 };
 
 // The arguments of each call a row's variable asks for.

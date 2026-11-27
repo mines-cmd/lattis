@@ -1,4 +1,7 @@
+#include "problemsread.h"
 #include "librarytestbase.h"
+
+#include <unistd.h>
 
 // The library tests on the library format's version: read-only, upgrades; the setup key.
 class LibraryVersionTest : public LibraryTestBase
@@ -8,6 +11,7 @@ class LibraryVersionTest : public LibraryTestBase
 private slots:
     void newerVersionIsReadOnly();
     void missingLibraryTomlIsCreated();
+    void failedIdGoesToProblems();
     void upgradeFrameBacksUpAndUpgrades();
     void failedUpgradeOpensReadOnly();
     void brokenLibraryTomlIsReadOnly();
@@ -299,6 +303,21 @@ void LibraryVersionTest::setupHoldsGamesBack()
     library = open();
     QVERIFY(!library->setupPending());
     QVERIFY(library->rowOfGame(QStringLiteral("switch-pikmin-4")) >= 0);
+}
+
+void LibraryVersionTest::failedIdGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    const QString info = m_data + QStringLiteral("/library/library.toml");
+    writeFile(info, "version = 1\n");
+    Problems::instance()->clear();
+    LockedFolder lock(m_data + QStringLiteral("/library"));
+    QVERIFY(LibraryVersion::prepare(m_data).id.isEmpty());
+    QCOMPARE(problemsFrom("library", info).filter("could not add an id").size(), 1);
+    lock.unlock();
+    QVERIFY(!LibraryVersion::prepare(m_data).id.isEmpty());
+    QCOMPARE(problemsFrom("library", info), QStringList());
 }
 
 QTEST_GUILESS_MAIN(LibraryVersionTest)

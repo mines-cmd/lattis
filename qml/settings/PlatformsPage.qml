@@ -10,7 +10,6 @@ Item {
 
     readonly property var platforms: Library.platformSettings
     readonly property var defined: platforms.filter(p => p.defined)
-    readonly property var problems: Library.problems.filter(p => p.includes("platforms.toml"))
     property string expandedId: ""
     property string movedId: ""
     property bool movedTo: false
@@ -250,7 +249,8 @@ Item {
             }
 
             ProblemsButton {
-                problems: root.problems
+                sources: ["library"]
+                about: "platforms.toml"
             }
         }
 

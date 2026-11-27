@@ -214,7 +214,7 @@ Item {
             }
 
             ProblemsButton {
-                problems: General.gamePageProblems
+                sources: ["game_page"]
             }
         }
 

@@ -549,7 +549,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `readOnly`, `readOnlyNotice` | The library is never written, and why |
 | `setupPending` | The first-start setup is open |
 | `gameCount` | Games in the library, hidden ones aside |
-| `problems` | Warnings to show on Settings → Library |
+| `problems` | Warnings from reading the library, shown on Settings → Library; in [`Problems`](core.md#problems) as `library`, beside the writes that failed |
 | `platforms` | `{id, name, icon}` for each platform with games, in rail order |
 | `gameCounts` | `{id, name, count}` per platform, hidden games aside (the setup's Done step) |
 | `statuses` | `{id, name, games}` per status, `"none"` last |

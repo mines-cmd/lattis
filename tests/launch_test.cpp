@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "detachedprocess.h"
 #include "gamerunner.h"
 #include "heroicgameconfig.h"
@@ -252,6 +253,7 @@ private slots:
     void gameOutlivesTheLauncher();
     void setLaunchValue_data();
     void setLaunchValue();
+    void failedLaunchSettingsGoToProblems();
 
 private:
     void openLibrary(const QByteArray &settings = {});
@@ -2647,6 +2649,25 @@ void LaunchTest::openSaveFolderAfterTheSearch()
     QTRY_COMPARE(messages.count(), 1);
     QCOMPARE(messages.takeFirst().first().toString(), "Could not open " + saves);
     QCOMPARE(readFile(opened).count('\n'), 1);
+}
+
+void LaunchTest::failedLaunchSettingsGoToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    openLibrary("[launch]\nmin_session_seconds = \"long\"\n");
+    const QString settings = m_data + "/settings.toml";
+    m_runner->start();
+    QCOMPARE(problemsFrom("launch", settings), m_runner->problems());
+    QVERIFY(!m_runner->problems().isEmpty());
+
+    Problems::instance()->clear();
+    LockedFolder lock(m_data);
+    QVERIFY(!m_runner->setLaunchValue("while_running", "minimize").isEmpty());
+    QCOMPARE(problemsFrom("launch", settings).filter("Couldn't save settings.toml").size(), 1);
+    lock.unlock();
+    QCOMPARE(m_runner->setLaunchValue("while_running", "minimize"), QString());
+    QCOMPARE(problemsFrom("launch", settings).filter("Couldn't save"), QStringList());
 }
 
 QTEST_GUILESS_MAIN(LaunchTest)

@@ -192,6 +192,11 @@ private:
     bool deleteUserFile(const QString &kind, const QString &name, bool permanent);
     bool renameUserFile(const QString &kind, const QString &name, const QString &newName);
     void warn(const QString &message);
+    // How a write of a theme file or settings.toml went: a failure is a warning here, and stays in Problems,
+    // which a reload doesn't clear. An empty `failure` means it worked.
+    bool wrote(const QString &path, const QString &failure);
+    bool createFile(const QString &path, const QByteArray &content);
+    void updated(const QString &path, const QString &error);
 
     QString readAppearance(Half half) const;
     QString readActiveThemeName() const;

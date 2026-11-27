@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "movedaside.h"
 
 #include <QDir>
@@ -5,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimeZone>
+#include <unistd.h>
 
 class MovedAsideTest : public QObject
 {
@@ -13,6 +15,7 @@ class MovedAsideTest : public QObject
 private slots:
     void init();
     void recordedAndRead();
+    void failedWriteGoesToProblems();
     void unreadableFileIsNone();
     void foundWhileThere();
     void measured();
@@ -190,6 +193,22 @@ void MovedAsideTest::trashFailureKeepsIt()
     QVERIFY(!QFileInfo::exists(save));
     QVERIFY(QFileInfo::exists(keys + QStringLiteral("/prod.keys")));
     QCOMPARE(MovedAside::present({MovedAside::Import{{}, {}, {}, {save, keys}, false}}).value(0).paths, QStringList{keys});
+}
+
+void MovedAsideTest::failedWriteGoesToProblems()
+{
+    if (geteuid() == 0)
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString file = dir.filePath("imports.toml");
+    LockedFolder lock(dir.path());
+    QString error;
+    QVERIFY(!MovedAside::write(file, {}, &error));
+    QCOMPARE(problemsFrom("backup", file), QStringList{"Couldn't save imports.toml: " + error});
+    lock.unlock();
+    QVERIFY(MovedAside::write(file, {}));
+    QCOMPARE(problemsFrom("backup"), QStringList());
 }
 
 QTEST_GUILESS_MAIN(MovedAsideTest)

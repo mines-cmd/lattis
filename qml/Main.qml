@@ -1012,6 +1012,22 @@ ApplicationWindow {
         function onUpdateRequested() { window.openUpdate() }
     }
 
+    function openProblems() {
+        problemsDialog.active = true
+        problemsDialog.item.open()
+    }
+
+    Loader {
+        id: problemsDialog
+        active: false
+        source: "views/ProblemsDialog.qml"
+    }
+    Connections {
+        target: problemsDialog.item
+        function onClosed() { browser.focusList() }
+        function onMessage(text, link) { toast.show(text, link) }
+    }
+
     Loader {
         id: updateDialog
         active: false
@@ -1191,6 +1207,7 @@ ApplicationWindow {
                 onOpenSettings: window.openSettings()
                 onAction: name => window.run(name)
                 onEditTheme: window.openSettingsAt("appearance")
+                onShowProblems: window.openProblems()
                 onMessage: text => toast.show(text)
                 onUndoable: (text, link) => toast.show(text, link)
                 onEditPlatform: id => window.openSettingsAt("platforms", id)

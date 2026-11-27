@@ -6,6 +6,7 @@
 #include "schemamodel.h"
 #include "suggestion.h"
 #include "themeschema.h"
+#include "problems.h"
 #include "tomlpatch.h"
 
 #include <QColor>
@@ -336,6 +337,9 @@ Theme::Theme(QString dataDir, Uninstall::Trash trash, QObject *parent)
     if (QCoreApplication::instance())
         connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Theme::flushPendingSaves);
 
+    connect(this, &Theme::problemsChanged, this,
+            [this] { Problems::setLoaded(QStringLiteral("theme"), m_problems, m_dataDir); });
+
     ensureFiles();
     reload();
     watch();
@@ -378,6 +382,25 @@ void Theme::warn(const QString &message)
     m_problems.append(message);
 }
 
+bool Theme::wrote(const QString &path, const QString &failure)
+{
+    if (!failure.isEmpty())
+        warn(failure);
+    Problems::report(QStringLiteral("theme"), path, failure);
+    return failure.isEmpty();
+}
+
+bool Theme::createFile(const QString &path, const QByteArray &content)
+{
+    return wrote(path, writeAtomically(path, content).isEmpty() ? QString()
+                                                                : QStringLiteral("could not create %1").arg(path));
+}
+
+void Theme::updated(const QString &path, const QString &error)
+{
+    wrote(path, error.isEmpty() ? QString() : QStringLiteral("could not update %1: %2").arg(path, error));
+}
+
 void Theme::ensureFiles()
 {
     QDir().mkpath(m_dataDir + QStringLiteral("/themes/colors"));
@@ -386,10 +409,8 @@ void Theme::ensureFiles()
     const QString settings = m_dataDir + QStringLiteral("/settings.toml");
     if (!QFile::exists(settings)) {
         QFile file(settings);
-        if (file.open(QIODevice::WriteOnly))
-            file.write(kSettingsFile);
-        else
-            warn(QStringLiteral("could not create %1").arg(settings));
+        const bool created = file.open(QIODevice::WriteOnly) && file.write(kSettingsFile) >= 0;
+        wrote(settings, created ? QString() : QStringLiteral("could not create %1").arg(settings));
     }
     dropMaterialTheme();
     migrateRadiusTiers();
@@ -404,17 +425,21 @@ void Theme::dropMaterialTheme()
         const QString path = userThemePath(name);
         try {
             const toml::table tbl = toml::parse_file(path.toStdString());
-            if (tbl["extends"].value<std::string>() == "material")
-                TomlPatch::setValueInFile(path, QString(), QStringLiteral("extends"), tomlQuote(QStringLiteral("default")));
+            if (tbl["extends"].value<std::string>() == "material") {
+                QString error;
+                TomlPatch::setValueInFile(path, QString(), QStringLiteral("extends"), tomlQuote(QStringLiteral("default")),
+                                          &error);
+                updated(path, error);
+            }
         } catch (const toml::parse_error &) {
         }
     }
     if (readActiveThemeName() == QLatin1String("material")) {
         QString error;
         const QString settings = m_dataDir + QStringLiteral("/settings.toml");
-        if (!TomlPatch::setValueInFile(settings, QStringLiteral("appearance"), QStringLiteral("theme"),
-                                       tomlQuote(QStringLiteral("Mythos")), &error))
-            warn(QStringLiteral("could not update %1: %2").arg(settings, error));
+        TomlPatch::setValueInFile(settings, QStringLiteral("appearance"), QStringLiteral("theme"),
+                                  tomlQuote(QStringLiteral("Mythos")), &error);
+        updated(settings, error);
     }
 }
 
@@ -480,7 +505,7 @@ void Theme::migrateRadiusTiers()
         if (text == original)
             continue;
 
-        writeAtomically(path, text.toUtf8());
+        updated(path, writeAtomically(path, text.toUtf8()));
     }
 }
 
@@ -513,7 +538,7 @@ void Theme::writeReference(Half half)
         return;
     existing.close();
 
-    writeAtomically(path, content);
+    createFile(path, content);
 }
 
 QString Theme::readAppearance(Half half) const
@@ -1250,8 +1275,12 @@ bool Theme::setStyleDescription(const QString &name, const QString &text)
     if (!QFile::exists(path) || isBuiltInName(Half::Style, name))
         return false;
     const QString capped = text.simplified().left(kMaxDescription);
-    return capped.isEmpty() ? TomlPatch::removeValueInFile(path, QString(), QStringLiteral("description"))
-                            : TomlPatch::setValueInFile(path, QString(), QStringLiteral("description"), tomlQuote(capped));
+    QString error;
+    const bool ok = capped.isEmpty()
+        ? TomlPatch::removeValueInFile(path, QString(), QStringLiteral("description"), &error)
+        : TomlPatch::setValueInFile(path, QString(), QStringLiteral("description"), tomlQuote(capped), &error);
+    updated(path, error);
+    return ok;
 }
 
 std::optional<Theme::Half> Theme::halfNamed(const QString &word)
@@ -1282,8 +1311,7 @@ QString Theme::editFilePath(Half half)
                                  "# Every setting you can use is in themes/%3/reference.toml.\n")
                       .arg(name, word(half), folder(half));
     }
-    if (!writeAtomically(path, content.toUtf8()).isEmpty())
-        warn(QStringLiteral("could not create %1").arg(path));
+    createFile(path, content.toUtf8());
     return path;
 }
 
@@ -1325,8 +1353,7 @@ bool Theme::resetToBuiltIn(const QString &half)
     dropHalfState(h);
 
     const QString path = userHalfPath(h, activeName(h));
-    if (!QFile::remove(path)) {
-        warn(QStringLiteral("could not delete %1").arg(path));
+    if (!wrote(path, QFile::remove(path) ? QString() : QStringLiteral("could not delete %1").arg(path))) {
         emit problemsChanged();
         return false;
     }
@@ -1432,8 +1459,8 @@ void Theme::resetValue(const QString &section, const QString &key)
     const QString path = userHalfPath(halfOf(full), activeName(halfOf(full)));
     if (QFile::exists(path)) {
         QString error;
-        if (!TomlPatch::removeValueInFile(path, section, key, &error) && !error.isEmpty())
-            warn(QStringLiteral("could not update %1: %2").arg(path, error));
+        TomlPatch::removeValueInFile(path, section, key, &error);
+        updated(path, error);
     }
     reload();
 }
@@ -1616,6 +1643,7 @@ QVariantMap Theme::removeUnknownSettings(const QStringList &problems)
         const std::optional<QByteArray> before = contentsOf(it->path);
         QString failure;
         const bool ok = TomlPatch::removeValueInFile(it->path, it->section, it->key, &failure);
+        Problems::saved(QStringLiteral("theme"), it->path, failure);
         const std::optional<QByteArray> after = contentsOf(it->path);
         if (!ok || !before || !after) {
             if (error.isEmpty()) {
@@ -1649,7 +1677,9 @@ QString Theme::undoRemoveUnknownSettings()
         if (contentsOf(removal.path) != removal.after) {
             failure = tr("%1 has changed since, so it was left as it is").arg(name);
         } else {
-            if (const QString error = writeAtomically(removal.path, removal.before); !error.isEmpty())
+            if (const QString error = Problems::saved(QStringLiteral("theme"), removal.path,
+                                                      writeAtomically(removal.path, removal.before));
+                !error.isEmpty())
                 failure = tr("%1: %2").arg(name, error);
         }
         if (error.isEmpty())
@@ -1716,8 +1746,9 @@ void Theme::flushPendingSaves()
         }
         if (error.isEmpty() && TomlPatch::setValueInFile(path, section, key, formatted, &error)) {
             m_overrides.remove(full);
+            wrote(path, {});
         } else {
-            warn(QStringLiteral("could not save %1: %2").arg(full, error));
+            wrote(path, QStringLiteral("could not save %1: %2").arg(full, error));
             m_pendingSaves.insert(full); // retry on the next edit
         }
     }
@@ -1740,10 +1771,11 @@ void Theme::setAppearance(const QString &colors, const QString &style)
     for (const auto &[key, value] : {std::pair(QStringLiteral("colors"), colors), std::pair(QStringLiteral("style"), style)}) {
         QString error;
         if (!TomlPatch::setValueInFile(path, QStringLiteral("appearance"), key, tomlQuote(value), &error)) {
-            warn(QStringLiteral("could not switch theme: %1").arg(error));
+            wrote(path, QStringLiteral("could not switch theme: %1").arg(error));
             return;
         }
     }
+    wrote(path, {});
     reload();
     watch();
 }
@@ -1780,10 +1812,8 @@ bool Theme::createHalf(Half half, const QString &rawName, const QString &basedOn
     const QString capped = description.simplified().left(kMaxDescription);
     if (half == Half::Style && !capped.isEmpty())
         content += QStringLiteral("description = %1\n").arg(tomlQuote(capped));
-    if (!writeAtomically(path, content.toUtf8()).isEmpty()) {
-        warn(QStringLiteral("could not create %1").arg(path));
+    if (!createFile(path, content.toUtf8()))
         return false;
-    }
     if (half == Half::Colors)
         setAppearance(name, m_activeStyle);
     else
@@ -1845,10 +1875,8 @@ bool Theme::saveTheme(const QString &rawName, bool replace)
     const QString path = userThemePath(name);
     const QString content =
         QStringLiteral("colors = %1\nstyle = %2\n").arg(tomlQuote(m_activeColors), tomlQuote(m_activeStyle));
-    if (!writeAtomically(path, content.toUtf8()).isEmpty()) {
-        warn(QStringLiteral("could not create %1").arg(path));
+    if (!createFile(path, content.toUtf8()))
         return false;
-    }
     reload();
     watch();
     return true;
@@ -1901,11 +1929,12 @@ bool Theme::deleteUserFile(const QString &kind, const QString &name, bool perman
     if (!removal.error.isEmpty()) {
         m_needsPermanent = removal.needsPermanent;
         if (!removal.needsPermanent) {
-            warn(QStringLiteral("could not delete %1: %2").arg(path, removal.error));
+            wrote(path, QStringLiteral("could not delete %1: %2").arg(path, removal.error));
             emit problemsChanged();
         }
         return false;
     }
+    wrote(path, {});
 
     // The file is gone before the switch, so a failed trash never leaves settings.toml changed.
     if (!theme && name == activeName(*half)) {
@@ -1937,8 +1966,8 @@ bool Theme::renameUserFile(const QString &kind, const QString &name, const QStri
 
     // Edits waiting for the timer belong in the file under its old name.
     flushPendingSaves();
-    if (!QFile::rename(from, to)) {
-        warn(QStringLiteral("could not rename %1 to %2").arg(from, to));
+    if (!wrote(from, QFile::rename(from, to) ? QString()
+                                             : QStringLiteral("could not rename %1 to %2").arg(from, to))) {
         emit problemsChanged();
         return false;
     }
@@ -1946,8 +1975,8 @@ bool Theme::renameUserFile(const QString &kind, const QString &name, const QStri
     if (!theme) {
         const auto repoint = [this, &newName](const QString &path, const QString &section, const QString &key) {
             QString error;
-            if (!TomlPatch::setValueInFile(path, section, key, tomlQuote(newName), &error))
-                warn(QStringLiteral("could not update %1: %2").arg(path, error));
+            TomlPatch::setValueInFile(path, section, key, tomlQuote(newName), &error);
+            updated(path, error);
         };
 
         const QDir halfDir(m_dataDir + QStringLiteral("/themes/") + folder(*half));

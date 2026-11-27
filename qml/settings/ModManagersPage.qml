@@ -9,7 +9,6 @@ Item {
 
     readonly property string description: qsTr("Mod managers (Mod Organizer 2, Vortex, …) you open from the games they mod. A Windows program runs through Proton as a Steam shortcut; anything else runs directly. They never count as games.")
 
-    readonly property var problems: Library.problems.filter(p => p.includes("mod-managers"))
     readonly property var managers: Library.modManagers
 
     readonly property string currentSection: ""
@@ -69,7 +68,8 @@ Item {
             }
 
             ProblemsButton {
-                problems: root.problems
+                sources: ["library"]
+                about: "mod-managers"
             }
         }
 

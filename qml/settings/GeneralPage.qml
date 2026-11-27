@@ -70,7 +70,7 @@ Item {
 
         ProblemsButton {
             Layout.alignment: Qt.AlignRight
-            problems: General.problems.concat(GameRunner.problems)
+            sources: ["general", "game_page", "launch"]
         }
 
         Flickable {

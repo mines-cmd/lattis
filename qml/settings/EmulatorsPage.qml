@@ -22,7 +22,6 @@ Item {
         })
     readonly property var presets: shown.filter(e => e.preset)
     readonly property var own: shown.filter(e => !e.preset)
-    readonly property var problems: Library.problems.filter(p => p.includes("emulators.toml"))
     property string expandedId: ""
 
     function lookAtInstalls() {
@@ -243,7 +242,8 @@ Item {
             }
 
             ProblemsButton {
-                problems: root.problems
+                sources: ["library"]
+                about: "emulators.toml"
             }
         }
 
