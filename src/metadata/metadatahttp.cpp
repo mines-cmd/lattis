@@ -141,7 +141,7 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
             QJsonParseError parseError;
             out.json = QJsonDocument::fromJson(body, &parseError);
             if (parseError.error != QJsonParseError::NoError)
-                out.error = tr("%1 sent an answer the launcher couldn't read").arg(name);
+                out.error = Http::unreadable(name);
         }
         // The path only: a URL's query could hold a key, and Qt's error text quotes the whole URL.
         // A normal 404: ProtonDB has no reports for the game, SteamGridDB doesn't know the app id and
@@ -301,10 +301,10 @@ void MetadataHttp::fetchToken()
              const QJsonObject o = reply.json.object();
              QString error = reply.error;
              if (reply.ok() && o.value(QLatin1String("access_token")).toString().isEmpty())
-                 error = tr("IGDB sent an answer the launcher couldn't read");
+                 error = Http::unreadable(QStringLiteral("IGDB"));
              const qint64 lifetime = o.value(QLatin1String("expires_in")).toInteger();
              if (error.isEmpty() && lifetime <= 0)
-                 error = tr("IGDB sent an answer the launcher couldn't read");
+                 error = Http::unreadable(QStringLiteral("IGDB"));
              if (!error.isEmpty()) {
                  const QList<Pending> failed = std::exchange(m_igdbQueue, {});
                  for (const Pending &p : failed) {
@@ -453,7 +453,7 @@ void MetadataHttp::protonDb(const QString &path, QObject *context, Callback done
             reply.status = 200;
             reply.json = QJsonDocument::fromJson(file.readAll());
             if (reply.json.isNull())
-                reply.error = tr("ProtonDB sent an answer the launcher couldn't read");
+                reply.error = Http::unreadable(QStringLiteral("ProtonDB"));
         } else {
             reply.status = 404;
             reply.error = tr("ProtonDB answered with an error (404)");
@@ -596,7 +596,7 @@ void MetadataHttp::testIgdb(QObject *context, std::function<void(const QString &
     m_tokenLoaded = true;
     igdb(QStringLiteral("games"), QByteArrayLiteral("fields id; limit 1;"), context,
          [done = std::move(done)](const MetadataReply &reply) {
-             done(reply.ok() && !reply.json.isArray() ? tr("IGDB sent an answer the launcher couldn't read")
+             done(reply.ok() && !reply.json.isArray() ? Http::unreadable(QStringLiteral("IGDB"))
                                                       : reply.error);
          });
 }
@@ -606,7 +606,7 @@ void MetadataHttp::testSteamGridDb(QObject *context, std::function<void(const QS
     steamGridDb(QStringLiteral("/search/autocomplete/portal"), {}, context,
                 [done = std::move(done)](const MetadataReply &reply) {
                     const bool success = reply.json.object().value(QLatin1String("success")).toBool();
-                    done(reply.ok() && !success ? tr("SteamGridDB sent an answer the launcher couldn't read")
+                    done(reply.ok() && !success ? Http::unreadable(QStringLiteral("SteamGridDB"))
                                                 : reply.error);
                 });
 }

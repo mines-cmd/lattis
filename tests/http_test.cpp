@@ -313,6 +313,7 @@ private slots:
     void aFixtureAnswersInstead();
     void aReplyGoesWithItsOwner();
     void theAppNamesItselfOnlyWhenAsked();
+    void unreadableNamesTheService();
 };
 
 void HttpTest::initTestCase()
@@ -479,6 +480,11 @@ void HttpTest::theAppNamesItselfOnlyWhenAsked()
     QCOMPARE(agent(true), (QCoreApplication::applicationName() + QStringLiteral("/4.5.6")).toUtf8());
     QVERIFY(!agent(false).contains("4.5.6"));
     QCoreApplication::setApplicationVersion(version);
+}
+
+void HttpTest::unreadableNamesTheService()
+{
+    QCOMPARE(Http::unreadable(QStringLiteral("IGDB")), QStringLiteral("IGDB sent an answer the launcher couldn't read"));
 }
 
 QTEST_GUILESS_MAIN(HttpTest)

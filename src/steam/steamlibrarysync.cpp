@@ -1,6 +1,7 @@
 #include "steamlibrarysync.h"
 #include "atomicwrite.h"
 #include "credentials.h"
+#include "http.h"
 #include "metadatahttp.h"
 #include "steampresets.h"
 
@@ -273,7 +274,7 @@ void SteamLibrarySync::fetch(const std::shared_ptr<Job> &job)
         const auto parsed = SteamWebApi::parseOwnedGames(json);
         if (!parsed.ok) {
             job->failed = true;
-            job->error = tr("Steam sent an answer the launcher couldn't read");
+            job->error = Http::unreadable(QStringLiteral("Steam"));
         } else if (parsed.items.isEmpty()) {
             job->ownedEmpty = true;
         } else {

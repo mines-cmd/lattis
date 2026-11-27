@@ -53,4 +53,7 @@ void fetch(const QNetworkRequest &request, const Policy &policy, const std::func
 // Why a finished reply was aborted by its policy.
 bool timedOut(const QNetworkReply *reply);
 bool tooLarge(const QNetworkReply *reply);
+
+// "<service> sent an answer the launcher couldn't read", for an answer that arrived and can't be understood.
+QString unreadable(const QString &service);
 }

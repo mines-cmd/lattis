@@ -1,5 +1,6 @@
 #include "steamstore.h"
 #include "namematch.h"
+#include "http.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -47,7 +48,7 @@ QList<SteamImage> parseArt(const QJsonDocument &json, qint64 appId, QString *err
     const QJsonValue response = json.object().value(QLatin1String("response"));
     if (!response.isObject()) {
         if (error)
-            *error = QStringLiteral("Steam sent an answer the launcher couldn't read");
+            *error = Http::unreadable(QStringLiteral("Steam"));
         return {};
     }
     QJsonObject assets;
@@ -93,7 +94,7 @@ QList<SteamStoreApp> parseSearch(const QJsonDocument &json, QString *error)
     const QJsonValue items = json.object().value(QLatin1String("items"));
     if (!items.isArray()) {
         if (error)
-            *error = QStringLiteral("Steam sent an answer the launcher couldn't read");
+            *error = Http::unreadable(QStringLiteral("Steam"));
         return {};
     }
     QList<SteamStoreApp> out;

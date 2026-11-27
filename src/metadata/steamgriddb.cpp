@@ -1,5 +1,6 @@
 #include "steamgriddb.h"
 #include "namematch.h"
+#include "http.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -12,17 +13,12 @@ namespace {
 // Covers are the tall Steam capsules; the wide ones would be cropped.
 const QStringList kCoverSizes = {QStringLiteral("600x900"), QStringLiteral("342x482"), QStringLiteral("660x930")};
 
-QString unreadable()
-{
-    return QStringLiteral("SteamGridDB sent an answer the launcher couldn't read");
-}
-
 QJsonValue data(const QJsonDocument &json, QString *error)
 {
     const QJsonObject o = json.object();
     if (!o.value(QLatin1String("success")).toBool() || !o.contains(QLatin1String("data"))) {
         if (error)
-            *error = unreadable();
+            *error = Http::unreadable(QStringLiteral("SteamGridDB"));
         return {};
     }
     return o.value(QLatin1String("data"));
@@ -158,7 +154,7 @@ QList<SgdbImage> parseImages(const QJsonDocument &json, const QString &kind, QSt
     const QJsonValue d = data(json, error);
     if (!d.isArray()) {
         if (error)
-            *error = unreadable();
+            *error = Http::unreadable(QStringLiteral("SteamGridDB"));
         return {};
     }
     QList<SgdbImage> out;

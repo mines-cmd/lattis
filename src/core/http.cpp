@@ -138,4 +138,9 @@ bool tooLarge(const QNetworkReply *reply)
 {
     return reply->property(kTooLarge).toBool();
 }
+
+QString unreadable(const QString &service)
+{
+    return QCoreApplication::translate("Http", "%1 sent an answer the launcher couldn't read").arg(service);
+}
 }

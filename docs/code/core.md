@@ -148,6 +148,8 @@ Who sets what:
 | Release check (`AppUpdate`) | | 15 s transfer | none | app user agent |
 | Downloads (`AppImageDownload`) | | 30 s transfer | none | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
 
+`unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read").
+
 `http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included.
 
 ---

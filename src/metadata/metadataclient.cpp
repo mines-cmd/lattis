@@ -1,5 +1,6 @@
 #include "metadataclient.h"
 #include "apppaths.h"
+#include "http.h"
 #include "igdb.h"
 #include "namematch.h"
 #include "steamgriddb.h"
@@ -321,7 +322,7 @@ int MetadataClient::lookupIds(const QHash<int, QList<int>> &platformsById)
                             return; // an earlier batch failed
                         QString error = reply.error;
                         if (error.isEmpty() && !reply.json.isArray())
-                            error = tr("IGDB sent an answer the launcher couldn't read");
+                            error = Http::unreadable(QStringLiteral("IGDB"));
                         if (!error.isEmpty())
                             return finish(request, failure(error));
                         for (const QJsonValue &v : reply.json.array()) {

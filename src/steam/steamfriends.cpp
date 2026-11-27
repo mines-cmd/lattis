@@ -1,5 +1,6 @@
 #include "steamfriends.h"
 #include "credentials.h"
+#include "http.h"
 #include "metadatahttp.h"
 #include "steampresets.h"
 
@@ -208,7 +209,7 @@ void SteamFriends::begin()
             const auto parsed = SteamWebApi::parseFriendList(json);
             if (!parsed.ok) {
                 job->failed = true;
-                job->error = tr("Steam sent an answer the launcher couldn't read");
+                job->error = Http::unreadable(QStringLiteral("Steam"));
                 return;
             }
             job->ids = parsed.items;
@@ -241,7 +242,7 @@ void SteamFriends::fetchSummaries(const std::shared_ptr<Job> &job, qsizetype fro
             const auto parsed = SteamWebApi::parseFriendSummaries(json);
             if (!parsed.ok) {
                 job->failed = true;
-                job->error = tr("Steam sent an answer the launcher couldn't read");
+                job->error = Http::unreadable(QStringLiteral("Steam"));
                 return;
             }
             job->summaries.append(parsed.items);
@@ -262,7 +263,7 @@ void SteamFriends::fetchGames(const std::shared_ptr<Job> &job, qsizetype index)
             const auto parsed = SteamWebApi::parseFriendGames(json);
             if (!parsed.ok) {
                 job->failed = true;
-                job->error = tr("Steam sent an answer the launcher couldn't read");
+                job->error = Http::unreadable(QStringLiteral("Steam"));
             } else if (!parsed.items.isEmpty()) {
                 // No games can't be told from a private profile: the last answer stays.
                 job->games.insert(id, parsed.items);

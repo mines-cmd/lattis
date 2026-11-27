@@ -1,5 +1,6 @@
 #include "igdb.h"
 #include "namematch.h"
+#include "http.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -216,7 +217,7 @@ QList<IgdbGame> parseGames(const QJsonDocument &json, const QList<int> &platform
 {
     if (!json.isArray()) {
         if (error)
-            *error = QStringLiteral("IGDB sent an answer the launcher couldn't read");
+            *error = Http::unreadable(QStringLiteral("IGDB"));
         return {};
     }
     QList<IgdbGame> out;
