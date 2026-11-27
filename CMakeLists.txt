@@ -356,6 +356,7 @@ qt_add_qml_module(lattis
         qml/settings/ListButton.qml
         qml/settings/RomFolderDialog.qml
         qml/settings/ProblemsButton.qml
+        qml/components/ProblemsList.qml
         qml/settings/SessionChangesPopup.qml
         qml/settings/SettingRow.qml
         qml/settings/SettingRowMenu.qml
