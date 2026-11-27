@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // What the LATTIS_* hooks call (src/app/testhooks.cpp). Main.qml makes it only for a run that has one.

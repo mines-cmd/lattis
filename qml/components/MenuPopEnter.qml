@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A menu opening beside what opened it: it springs out sideways from motion.menu_offset to its left

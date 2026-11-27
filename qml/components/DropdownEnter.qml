@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A dropdown or menu opening: it drops down from its top edge to its full height while it fades in.

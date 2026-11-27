@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Stand-ins for licensed/LicensedIcons.qml, which builds instead when present.

@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Tabler Icons 3.50.0 (https://tabler.io/icons), MIT; the name of each icon is in the comment

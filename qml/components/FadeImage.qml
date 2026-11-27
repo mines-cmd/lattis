@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // An Image that fades in when an asynchronous load finishes. Only a picture that had to load

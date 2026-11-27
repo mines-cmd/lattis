@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // An emulator install's bar: filled to `progress` (0 to 1), or a part sliding across while it's unknown (-1).
