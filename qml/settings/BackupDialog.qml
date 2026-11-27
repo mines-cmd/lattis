@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
@@ -328,6 +329,7 @@ AppDialog {
                 Repeater {
                     model: root.library ? [] : savesCard.shown
                     PartRow {
+                        id: savesEntry
                         required property var modelData
                         readonly property bool nothing: modelData.saves.length === 0 && modelData.besideRoms === 0
                         name: modelData.name
@@ -341,15 +343,15 @@ AppDialog {
                               : root.size(modelData.savesBytes < 0 || modelData.besideBytes < 0 ? -1
                                           : modelData.savesBytes + modelData.besideBytes)
                         Repeater {
-                            model: modelData.saves
+                            model: savesEntry.modelData.saves
                             PathHint { required property string modelData; text: modelData }
                         }
                         Hint {
-                            visible: modelData.besideRoms > 0
-                            text: qsTr("Saves next to %n ROM(s)", "", modelData.besideRoms)
+                            visible: savesEntry.modelData.besideRoms > 0
+                            text: qsTr("Saves next to %n ROM(s)", "", savesEntry.modelData.besideRoms)
                         }
                         Hint {
-                            visible: modelData.skipped === "noSaves"
+                            visible: savesEntry.modelData.skipped === "noSaves"
                             text: qsTr("Set its saves in emulators.toml to back them up.")
                         }
                     }
@@ -380,6 +382,7 @@ AppDialog {
                 Repeater {
                     model: keysCard.withKeys
                     PartRow {
+                        id: keysEntry
                         required property var modelData
                         name: modelData.name
                         toggleable: true
@@ -387,7 +390,7 @@ AppDialog {
                         onToggled: taken => root.setRows([{ id: "keys:" + modelData.id }], taken)
                         detail: root.size(modelData.keysBytes)
                         Repeater {
-                            model: modelData.keys
+                            model: keysEntry.modelData.keys
                             PathHint { required property string modelData; text: modelData }
                         }
                     }
@@ -430,6 +433,7 @@ AppDialog {
                 Repeater {
                     model: root.library ? [] : (root.plan.games ?? [])
                     PartRow {
+                        id: gameEntry
                         required property var modelData
                         name: modelData.title
                         skipped: modelData.tooBig
@@ -440,7 +444,7 @@ AppDialog {
                         detail: modelData.tooBig ? qsTr("Too big, skipped (%1)").arg(root.size(modelData.bytes))
                                                  : root.size(modelData.bytes)
                         Repeater {
-                            model: modelData.paths
+                            model: gameEntry.modelData.paths
                             PathHint { required property string modelData; text: modelData }
                         }
                     }

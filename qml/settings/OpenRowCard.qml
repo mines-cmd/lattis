@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Behind the header (z below its parent) and the details, which are the row's later items. It

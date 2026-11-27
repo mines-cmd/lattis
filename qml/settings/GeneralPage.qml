@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -406,7 +407,7 @@ Item {
     Timer {
         id: saveTimer
         interval: 500
-        onTriggered: saveSession()
+        onTriggered: root.saveSession()
     }
 
     function saveSession() {

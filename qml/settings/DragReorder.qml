@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // See docs/code/qml.md. Placed beside `column` in the card, it draws the line where the row will land.

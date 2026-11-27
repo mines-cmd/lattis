@@ -236,6 +236,8 @@ The General, Game page, Library, Steam, Mod managers, Platforms, Emulators, Meta
 
 `qml/components/` holds building blocks used across the app.
 
+In a file with `pragma ComponentBehavior: Bound`, a delegate's bindings still run once its parent is gone (a `Repeater` taking it out, or the item holding it being destroyed), so a binding on the delegate's own item that reads `parent` writes `parent?.width`, not `parent.width`. It builds and lints either way; the `TypeError` only shows when the delegate goes.
+
 **Surface** is the universal colored panel, card, button and dialog background. When `fill` and `fillEnd` differ it draws a two-stop gradient in `direction` (`"down"` / `"up"` / `"right"` / `"left"`); when they're equal it's flat, with no `Gradient` object active.
 
 **Icon** renders a vector icon from `Icons.qml`'s SVG path data on a 24×24 grid, scaled to `size`. `Icons.qml` holds the path strings (mostly Tabler Icons; a path starting with `stroke:` is a line icon that `Icon` strokes with `layout.icon_stroke`, round caps and joins, any other is a filled shape; the Steam, Switch and Proton platform icons are redrawn from Remix Icon) as a static QML type. The icons traced from Icons8 come from `LicensedIcons`, which has stand-ins in the public repo (`qml/components/LicensedIcons.qml`, built when `licensed/` is missing).

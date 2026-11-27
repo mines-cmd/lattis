@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -58,7 +59,7 @@ ColumnLayout {
     spacing: Theme.settingsWindow.rowPadding * 1.5
 
     Rectangle {
-        visible: row.installing
+        visible: head.row.installing
         Layout.fillWidth: true
         implicitHeight: jobColumn.implicitHeight + Theme.settingsWindow.installTilePadding * 2
         radius: Theme.settingsWindow.installTileRadius
@@ -101,13 +102,13 @@ ColumnLayout {
             SettingsButton {
                 enabled: head.info?.canCancel ?? false
                 text: qsTr("Cancel")
-                onClicked: Installer.cancel(row.emulator.id)
+                onClicked: Installer.cancel(head.row.emulator.id)
             }
         }
     }
 
     Rectangle {
-        visible: row.installFailed
+        visible: head.row.installFailed
         Layout.fillWidth: true
         implicitHeight: failedRow.implicitHeight + Theme.settingsWindow.installTilePadding * 2
         radius: Theme.settingsWindow.installTileRadius
@@ -130,17 +131,17 @@ ColumnLayout {
             SettingsButton {
                 visible: !(head.info?.unchecked ?? false)
                 text: qsTr("Try again")
-                onClicked: Installer.retry(row.emulator.id)
+                onClicked: Installer.retry(head.row.emulator.id)
             }
             SettingsButton {
                 text: qsTr("Dismiss")
-                onClicked: Installer.cancel(row.emulator.id)
+                onClicked: Installer.cancel(head.row.emulator.id)
             }
         }
     }
 
     ColumnLayout {
-        visible: row.canInstall && !row.installing
+        visible: head.row.canInstall && !head.row.installing
         Layout.fillWidth: true
         spacing: Theme.layout.spacingSmall
 
@@ -244,8 +245,8 @@ ColumnLayout {
                             text: qsTr("Install %1").arg(head.routeName(tile.modelData))
                             // After the no-checksum notice, choosing the AppImage again is the choice to go on.
                             onClicked: head.info?.unchecked && tile.modelData === "appimage"
-                                       ? Installer.installAnyway(row.emulator.id)
-                                       : Installer.install(row.emulator.id, tile.modelData)
+                                       ? Installer.installAnyway(head.row.emulator.id)
+                                       : Installer.install(head.row.emulator.id, tile.modelData)
                         }
                     }
                 }
@@ -253,7 +254,7 @@ ColumnLayout {
         }
         Label {
             readonly property bool noFlatpak: head.info?.noFlatpak ?? false
-            visible: row.emulator.preset && (noFlatpak || !head.routes.includes("appimage"))
+            visible: head.row.emulator.preset && (noFlatpak || !head.routes.includes("appimage"))
             Layout.fillWidth: true
             text: noFlatpak ? qsTr("Flatpak isn't installed on this system") : qsTr("No AppImage to install from here")
             color: Theme.controls.descriptionColor
@@ -262,7 +263,7 @@ ColumnLayout {
     }
 
     Rectangle {
-        visible: row.byApp && !row.installing
+        visible: head.row.byApp && !head.row.installing
         Layout.fillWidth: true
         implicitHeight: sourceRow.implicitHeight + Theme.settingsWindow.installTilePadding * 2
         radius: Theme.settingsWindow.installTileRadius
@@ -289,26 +290,27 @@ ColumnLayout {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: row.byApp ? qsTr("Installed by Lattis on %1 from %2.")
-                                          .arg(new Date(info.installed + "T00:00").toLocaleDateString(Qt.locale(), General.shortDateFormat))
-                                          .arg(info.route === "flatpak" ? qsTr("Flathub") : info.project)
-                                    : ""
+                    text: head.row.byApp ? qsTr("Installed by Lattis on %1 from %2.")
+                                               .arg(new Date(head.info.installed + "T00:00")
+                                                        .toLocaleDateString(Qt.locale(), General.shortDateFormat))
+                                               .arg(head.info.route === "flatpak" ? qsTr("Flathub") : head.info.project)
+                                         : ""
                     color: Theme.controls.descriptionColor
                     font.pixelSize: Theme.controls.descriptionFontSize
                     wrapMode: Text.WordWrap
                 }
             }
             SettingsButton {
-                visible: row.hasUpdate
+                visible: head.row.hasUpdate
                 primary: true
                 text: qsTr("Update to %1").arg(head.info?.updateVersion ?? "")
                 tip: qsTr("Download it and move the current AppImage to the trash")
-                onClicked: Installer.update(row.emulator.id)
+                onClicked: Installer.update(head.row.emulator.id)
             }
             SettingsButton {
-                visible: !row.hasUpdate && head.info?.route === "appimage"
+                visible: !head.row.hasUpdate && head.info?.route === "appimage"
                 text: qsTr("Check for updates")
-                onClicked: Installer.checkUpdates(row.emulator.id)
+                onClicked: Installer.checkUpdates(head.row.emulator.id)
             }
         }
     }

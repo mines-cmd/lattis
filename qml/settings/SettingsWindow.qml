@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -641,6 +642,8 @@ ApplicationWindow {
         }
 
         ColumnLayout {
+            id: pageColumn
+
             readonly property int inset: Theme.settingsWindow.sidebarContainer
                                          ? Theme.settingsWindow.sidebarContainerMargin : 0
 
@@ -672,10 +675,11 @@ ApplicationWindow {
                         PlainLabel {
                             required property var modelData
 
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.topMargin: Theme.settingsWindow.pageDescriptionTopMargin - parent.parent.parent.inset
+                            // A bound delegate's bindings still run once the Repeater has taken it out.
+                            anchors.left: parent?.left
+                            anchors.right: parent?.right
+                            anchors.top: parent?.top
+                            anchors.topMargin: Theme.settingsWindow.pageDescriptionTopMargin - pageColumn.inset
                             opacity: modelData.page.opacity
                             visible: opacity > 0
                             text: modelData.page.item?.description ?? ""

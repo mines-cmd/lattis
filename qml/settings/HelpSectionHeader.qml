@@ -1,8 +1,11 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 ColumnLayout {
+    id: root
+
     property alias text: title.text
     property alias description: descriptionLabel.text
     property string helpText
@@ -30,13 +33,13 @@ ColumnLayout {
         }
         AbstractButton {
             id: helpLink
-            visible: helpText !== ""
+            visible: root.helpText !== ""
             hoverEnabled: true
             focusPolicy: Qt.StrongFocus
             ToolTip.visible: hovered
             ToolTip.delay: Theme.tooltip.delay
-            ToolTip.text: helpTip !== "" ? helpTip : helpUrl
-            onClicked: GameRunner.openUrl(helpUrl)
+            ToolTip.text: root.helpTip !== "" ? root.helpTip : root.helpUrl
+            onClicked: GameRunner.openUrl(root.helpUrl)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             background: null
             contentItem: Row {
@@ -51,7 +54,7 @@ ColumnLayout {
                 Label {
                     id: helpLabel
                     anchors.verticalCenter: parent.verticalCenter
-                    text: helpText
+                    text: root.helpText
                     color: helpLink.hovered || helpLink.visualFocus ? Theme.controls.labelColor
                                                                     : Theme.controls.descriptionColor
                 }

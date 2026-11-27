@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -100,7 +101,7 @@ Item {
                 onClicked: {
                     const err = GameRunner.openFile(Actions.settingsFile())
                     if (err !== "")
-                        message(qsTr("Could not open — path: %1").arg(err))
+                        root.message(qsTr("Could not open — path: %1").arg(err))
                 }
             }
 
@@ -141,16 +142,19 @@ Item {
             onCountChanged: root.updateCurrentSection()
 
             delegate: ColumnLayout {
+                id: entry
+                required property var model
+                required property int index
                 readonly property string section: model.group
 
                 width: list.width - scrollBar.width - 8
                 spacing: 0
 
                 Label {
-                    visible: model.firstInGroup
-                    Layout.topMargin: index === 0 ? 0 : Theme.settingsWindow.sectionSpacing
+                    visible: entry.model.firstInGroup
+                    Layout.topMargin: entry.index === 0 ? 0 : Theme.settingsWindow.sectionSpacing
                     Layout.bottomMargin: Theme.layout.spacing
-                    text: model.groupTitle
+                    text: entry.model.groupTitle
                     color: Theme.settingsWindow.sectionHeaderColor
                     font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
                     font.weight: Theme.font.strongWeight
@@ -160,8 +164,8 @@ Item {
                     id: slice
 
                     readonly property real padding: Theme.settingsWindow.cardPadding
-                    readonly property real topPadding: model.firstInGroup ? padding : 0
-                    readonly property real bottomPadding: model.lastInGroup ? padding : 0
+                    readonly property real topPadding: entry.model.firstInGroup ? padding : 0
+                    readonly property real bottomPadding: entry.model.lastInGroup ? padding : 0
 
                     Layout.fillWidth: true
                     implicitHeight: shortcutRow.implicitHeight + topPadding + bottomPadding
@@ -170,9 +174,10 @@ Item {
                     Rectangle {
                         readonly property real overhang: radius + border.width + 1
 
-                        y: model.firstInGroup ? 0 : -overhang
+                        y: entry.model.firstInGroup ? 0 : -overhang
                         width: parent.width
-                        height: parent.height + (model.firstInGroup ? 0 : overhang) + (model.lastInGroup ? 0 : overhang)
+                        height: parent.height + (entry.model.firstInGroup ? 0 : overhang)
+                                + (entry.model.lastInGroup ? 0 : overhang)
                         radius: Theme.settingsWindow.cardRadius
                         color: Theme.settingsWindow.cardBackground
                         border.color: Theme.settingsWindow.cardBorder
@@ -180,7 +185,7 @@ Item {
                     }
 
                     Rectangle {
-                        visible: Theme.settingsWindow.rowDividers && !model.firstInGroup
+                        visible: Theme.settingsWindow.rowDividers && !entry.model.firstInGroup
                         x: slice.padding + Theme.settingsWindow.rowPadding
                         width: parent.width - x * 2
                         height: 1
@@ -189,20 +194,20 @@ Item {
 
                     ShortcutRow {
                         id: shortcutRow
-                        firstInCard: model.firstInGroup
-                        lastInCard: model.lastInGroup
+                        firstInCard: entry.model.firstInGroup
+                        lastInCard: entry.model.lastInGroup
                         x: slice.padding
                         y: slice.topPadding
                         width: parent.width - slice.padding * 2
-                        name: model.name
-                        title: model.title
-                        keyLabels: model.keyLabels
-                        defaultLabels: model.defaultLabels
-                        isCustom: model.isCustom
-                        conflict: model.conflict
-                        recording: root.recordingName === model.name
-                        onRecordRequested: root.recordingName = model.name
-                        onRecordFinished: if (root.recordingName === model.name) root.recordingName = ""
+                        name: entry.model.name
+                        title: entry.model.title
+                        keyLabels: entry.model.keyLabels
+                        defaultLabels: entry.model.defaultLabels
+                        isCustom: entry.model.isCustom
+                        conflict: entry.model.conflict
+                        recording: root.recordingName === entry.model.name
+                        onRecordRequested: root.recordingName = entry.model.name
+                        onRecordFinished: if (root.recordingName === entry.model.name) root.recordingName = ""
                         onSaved: error => root.showSaved(error)
                     }
                 }

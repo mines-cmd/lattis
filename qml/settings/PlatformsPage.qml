@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -244,7 +245,7 @@ Item {
                 onClicked: {
                     const err = GameRunner.openFile(Library.platformsFile())
                     if (err !== "")
-                        message(qsTr("Could not open — path: %1").arg(err))
+                        root.message(qsTr("Could not open — path: %1").arg(err))
                 }
             }
 

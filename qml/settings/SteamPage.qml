@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -334,13 +335,14 @@ Item {
                     Repeater {
                         model: root.steam.queue
                         ColumnLayout {
+                            id: queued
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
                             spacing: 2
 
                             Divider {
-                                visible: index > 0 && Theme.settingsWindow.rowDividers
+                                visible: queued.index > 0 && Theme.settingsWindow.rowDividers
                                 Layout.leftMargin: -Theme.settingsWindow.rowPadding
                                 Layout.rightMargin: -Theme.settingsWindow.rowPadding
                                 Layout.bottomMargin: Theme.layout.spacing
@@ -351,7 +353,7 @@ Item {
                                 spacing: Theme.layout.spacing
                                 PlainLabel {
                                     Layout.fillWidth: true
-                                    text: modelData.title
+                                    text: queued.modelData.title
                                     color: Theme.controls.labelColor
                                     font.pixelSize: Theme.controls.labelFontSize
                                     font.weight: Theme.font.strongWeight
@@ -359,26 +361,28 @@ Item {
                                 }
                                 SettingsButton {
                                     implicitHeight: Theme.controls.footerButtonHeight
-                                    text: (modelData.adds ?? false) ? qsTr("Undo and remove the game") : qsTr("Undo")
+                                    text: (queued.modelData.adds ?? false) ? qsTr("Undo and remove the game") : qsTr("Undo")
                                     enabled: !GameRunner.closingSteam
-                                    onClicked: error.text = Library.undoSteamEdits(modelData.id)
+                                    onClicked: error.text = Library.undoSteamEdits(queued.modelData.id)
                                 }
                             }
                             Repeater {
-                                model: modelData.changes
+                                model: queued.modelData.changes
                                 RowLayout {
+                                    id: change
                                     required property var modelData
                                     Layout.fillWidth: true
                                     spacing: Theme.layout.spacing
                                     SettingsNote {
                                         Layout.alignment: Qt.AlignTop
-                                        text: modelData.name
+                                        text: change.modelData.name
                                         wrapMode: Text.NoWrap
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("%1  →  %2").arg(modelData.from !== "" ? modelData.from : qsTr("none"))
-                                                               .arg(modelData.to !== "" ? modelData.to : qsTr("none"))
+                                        text: qsTr("%1  →  %2")
+                                            .arg(change.modelData.from !== "" ? change.modelData.from : qsTr("none"))
+                                            .arg(change.modelData.to !== "" ? change.modelData.to : qsTr("none"))
                                         color: Theme.controls.inputText
                                         font.family: Theme.font.monoFamily
                                         font.pixelSize: Theme.controls.descriptionFontSize
@@ -432,34 +436,38 @@ Item {
                     Repeater {
                         model: root.steam.presets
                         RowLayout {
+                            id: defaultRow
                             required property var modelData
                             Layout.fillWidth: true
                             spacing: Theme.layout.spacing
 
                             SettingsCheckBox {
-                                text: modelData.name
-                                checked: root.steam.defaultPresets.includes(modelData.id)
-                                onToggled: root.setDefault(modelData.id, checked)
+                                text: defaultRow.modelData.name
+                                checked: root.steam.defaultPresets.includes(defaultRow.modelData.id)
+                                onToggled: root.setDefault(defaultRow.modelData.id, checked)
                             }
                             SettingsNote {
                                 Layout.fillWidth: true
                                 text: root.steam.games === 0 ? ""
-                                      : qsTr("on in %1 of %2 Steam games").arg(modelData.games).arg(root.steam.games)
+                                      : qsTr("on in %1 of %2 Steam games")
+                                            .arg(defaultRow.modelData.games).arg(root.steam.games)
                                 wrapMode: Text.NoWrap
                                 elide: Text.ElideRight
                             }
                             SettingsButton {
                                 text: qsTr("Apply to all")
-                                enabled: modelData.games < root.steam.games
-                                tip: qsTr("Turn %1 on in every Steam game's launch options").arg(modelData.name)
-                                onClicked: error.text = Library.setSteamPresetForAll(modelData.id, true)
+                                enabled: defaultRow.modelData.games < root.steam.games
+                                tip: qsTr("Turn %1 on in every Steam game's launch options")
+                                        .arg(defaultRow.modelData.name)
+                                onClicked: error.text = Library.setSteamPresetForAll(defaultRow.modelData.id, true)
                             }
                             SettingsButton {
                                 text: qsTr("Remove from all")
                                 danger: enabled
-                                enabled: modelData.games > 0
-                                tip: qsTr("Turn %1 off in every Steam game's launch options").arg(modelData.name)
-                                onClicked: error.text = Library.setSteamPresetForAll(modelData.id, false)
+                                enabled: defaultRow.modelData.games > 0
+                                tip: qsTr("Turn %1 off in every Steam game's launch options")
+                                        .arg(defaultRow.modelData.name)
+                                onClicked: error.text = Library.setSteamPresetForAll(defaultRow.modelData.id, false)
                             }
                         }
                     }
@@ -475,6 +483,7 @@ Item {
                     Repeater {
                         model: root.steam.presets
                         ColumnLayout {
+                            id: preset
                             required property var modelData
                             required property int index
                             Layout.fillWidth: true
@@ -485,29 +494,30 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: Theme.layout.spacing
                                 PlainLabel {
-                                    text: modelData.name
+                                    text: preset.modelData.name
                                     color: Theme.controls.labelColor
                                     font.pixelSize: Theme.controls.labelFontSize
                                     font.weight: Theme.font.strongWeight
                                 }
                                 SettingsNote {
-                                    text: modelData.builtIn ? qsTr("built in, [presets.%1]").arg(modelData.id)
-                                                            : qsTr("[presets.%1]").arg(modelData.id)
+                                    text: preset.modelData.builtIn
+                                          ? qsTr("built in, [presets.%1]").arg(preset.modelData.id)
+                                          : qsTr("[presets.%1]").arg(preset.modelData.id)
                                 }
                                 Item { Layout.fillWidth: true }
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: modelData.adds
+                                text: preset.modelData.adds
                                 color: Theme.controls.inputText
                                 font.family: Theme.font.monoFamily
                                 font.pixelSize: Theme.controls.descriptionFontSize
                                 wrapMode: Text.WrapAnywhere
                             }
                             SettingsNote {
-                                visible: modelData.note !== ""
+                                visible: preset.modelData.note !== ""
                                 Layout.fillWidth: true
-                                text: modelData.note
+                                text: preset.modelData.note
                             }
                         }
                     }
@@ -528,7 +538,7 @@ Item {
                         onClicked: {
                             const err = GameRunner.openFile(Actions.settingsFile())
                             if (err !== "")
-                                message(qsTr("Could not open — path: %1").arg(err))
+                                root.message(qsTr("Could not open — path: %1").arg(err))
                         }
                     }
                 }

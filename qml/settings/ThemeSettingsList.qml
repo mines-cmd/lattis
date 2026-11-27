@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -148,6 +149,9 @@ ListView {
     onCountChanged: updateCurrentSection()
 
     delegate: ColumnLayout {
+        id: entry
+        required property var model
+        required property int index
         readonly property string section: model.section
         readonly property string subsection: model.subsection
         readonly property Item rowItem: settingRow
@@ -156,22 +160,22 @@ ListView {
         spacing: 0
 
         ColumnLayout {
-            visible: model.firstInSection
+            visible: entry.model.firstInSection
             Layout.fillWidth: true
-            Layout.topMargin: index === 0 ? 0 : Theme.settingsWindow.sectionSpacing
+            Layout.topMargin: entry.index === 0 ? 0 : Theme.settingsWindow.sectionSpacing
             Layout.bottomMargin: Theme.layout.spacing
             spacing: Theme.layout.spacingSmall
 
             Label {
-                text: model.sectionTitle
+                text: entry.model.sectionTitle
                 color: Theme.settingsWindow.sectionHeaderColor
                 font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
                 font.weight: Theme.font.strongWeight
             }
             Label {
-                visible: model.sectionDoc !== ""
+                visible: entry.model.sectionDoc !== ""
                 Layout.fillWidth: true
-                text: model.sectionDoc
+                text: entry.model.sectionDoc
                 color: Theme.controls.descriptionColor
                 font.pixelSize: Theme.controls.descriptionFontSize
                 wrapMode: Text.WordWrap
@@ -179,19 +183,19 @@ ListView {
         }
 
         RowLayout {
-            visible: model.firstInCard && model.subsection !== ""
+            visible: entry.model.firstInCard && entry.model.subsection !== ""
             Layout.fillWidth: true
-            Layout.topMargin: model.firstInSection ? 0 : Theme.settingsWindow.subsectionSpacing
+            Layout.topMargin: entry.model.firstInSection ? 0 : Theme.settingsWindow.subsectionSpacing
             Layout.bottomMargin: Theme.layout.spacing
             spacing: Theme.layout.spacing
 
             Label {
-                text: model.subsection
+                text: entry.model.subsection
                 color: Theme.settingsWindow.subsectionColor
                 font.pixelSize: Theme.settingsWindow.subsectionFontSize
             }
             Label {
-                text: model.subsectionCount
+                text: entry.model.subsectionCount
                 color: Theme.controls.descriptionColor
                 // Digits are cap height and semibold, so at the same size they read larger than the lowercase title.
                 font.pixelSize: Math.round(Theme.settingsWindow.subsectionFontSize * 0.9)
@@ -204,8 +208,8 @@ ListView {
             id: slice
 
             readonly property real padding: Theme.settingsWindow.cardPadding
-            readonly property real topPadding: model.firstInCard ? padding : 0
-            readonly property real bottomPadding: model.lastInCard ? padding : 0
+            readonly property real topPadding: entry.model.firstInCard ? padding : 0
+            readonly property real bottomPadding: entry.model.lastInCard ? padding : 0
 
             Layout.fillWidth: true
             implicitHeight: settingRow.implicitHeight + topPadding + bottomPadding
@@ -216,9 +220,10 @@ ListView {
             Rectangle {
                 readonly property real overhang: radius + border.width + 1
 
-                y: model.firstInCard ? 0 : -overhang
+                y: entry.model.firstInCard ? 0 : -overhang
                 width: parent.width
-                height: parent.height + (model.firstInCard ? 0 : overhang) + (model.lastInCard ? 0 : overhang)
+                height: parent.height + (entry.model.firstInCard ? 0 : overhang)
+                        + (entry.model.lastInCard ? 0 : overhang)
                 radius: Theme.settingsWindow.cardRadius
                 color: Theme.settingsWindow.cardBackground
                 border.color: Theme.settingsWindow.cardBorder
@@ -226,7 +231,7 @@ ListView {
             }
 
             Rectangle {
-                visible: Theme.settingsWindow.rowDividers && !model.firstInCard
+                visible: Theme.settingsWindow.rowDividers && !entry.model.firstInCard
                 x: slice.padding + Theme.settingsWindow.rowPadding
                 width: parent.width - x * 2
                 height: 1
@@ -235,32 +240,32 @@ ListView {
 
             SettingRow {
                 id: settingRow
-                firstInCard: model.firstInCard
-                lastInCard: model.lastInCard
+                firstInCard: entry.model.firstInCard
+                lastInCard: entry.model.lastInCard
                 x: slice.padding
                 y: slice.topPadding
                 width: parent.width - slice.padding * 2
-                section: model.section
-                key: model.key
-                title: model.title
-                type: model.type
-                doc: model.doc
-                min: model.min
-                max: model.max
-                choices: model.choices
-                onRelease: model.onRelease
-                defaultText: model.defaultText
-                value: model.value
-                raw: model.raw
-                sourceLabel: model.sourceLabel
-                isCustom: model.isCustom
-                revertText: model.revertText
-                linkTarget: model.linkTarget
-                linkTitle: model.linkTitle
-                followers: model.followers
-                ownValue: model.ownValue
+                section: entry.model.section
+                key: entry.model.key
+                title: entry.model.title
+                type: entry.model.type
+                doc: entry.model.doc
+                min: entry.model.min
+                max: entry.model.max
+                choices: entry.model.choices
+                onRelease: entry.model.onRelease
+                defaultText: entry.model.defaultText
+                value: entry.model.value
+                raw: entry.model.raw
+                sourceLabel: entry.model.sourceLabel
+                isCustom: entry.model.isCustom
+                revertText: entry.model.revertText
+                linkTarget: entry.model.linkTarget
+                linkTitle: entry.model.linkTitle
+                followers: entry.model.followers
+                ownValue: entry.model.ownValue
 
-                onFollowersClicked: root.followersRequested(model.section, model.key)
+                onFollowersClicked: root.followersRequested(entry.model.section, entry.model.key)
                 onGoToRequested: target => {
                     const dot = target.indexOf(".")
                     root.goToRequested(target.slice(0, dot), target.slice(dot + 1))
