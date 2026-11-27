@@ -159,7 +159,8 @@ QVariantList bulkChoices()
 }
 
 // What a screenshot run does before its screenshot (LATTIS_SCREENSHOT), each row when its variable asks for it.
-// Rows due at the same time act in the table's order.
+// Rows due at the same time act in the table's order, but a precise timer (LATTIS_SELECT_GAME's) can fall on either
+// side of a coarse one, which is what Qt makes of a delay of 2 s or more.
 //
 // The other LATTIS_ variables are not rows:
 //   the run itself, below: LATTIS_SCREENSHOT, _DELAY, _BULK and _SETTINGS, LATTIS_OPEN_SETTINGS,
