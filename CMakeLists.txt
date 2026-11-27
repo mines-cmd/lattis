@@ -587,6 +587,14 @@ target_link_libraries(lattis PRIVATE
     yaml-cpp::yaml-cpp
 )
 
+# Runs on every build: a header moved to another folder changes no file the check reads, so a stamp
+# file would miss it.
+add_custom_target(layer_check
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/check-layers.cmake
+    COMMENT "Checking includes between source folders"
+    VERBATIM)
+add_dependencies(lattis layer_check)
+
 enable_testing()
 add_subdirectory(tests)
 

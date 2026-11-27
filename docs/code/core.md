@@ -2,7 +2,7 @@
 
 `src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, reading and editing TOML) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
 
-Nothing here includes from `src/library`. The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
+Nothing here includes from `src/library`, and the build fails if something does (`tools/check-layers.cmake`, which holds `theme`, `steam` and `heroic` to the same, and keeps the last two apart). The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
 
 ---
 
