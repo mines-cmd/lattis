@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -229,18 +230,19 @@ ColumnLayout {
             Repeater {
                 model: root.tools
                 RowLayout {
+                    id: presetRow
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: Theme.layout.spacing
 
                     SettingsCheckBox {
-                        text: modelData.name
-                        checked: root.steam.defaultPresets.includes(modelData.id)
-                        onToggled: root.setDefault(modelData.id, checked)
+                        text: presetRow.modelData.name
+                        checked: root.steam.defaultPresets.includes(presetRow.modelData.id)
+                        onToggled: root.setDefault(presetRow.modelData.id, checked)
                     }
                     SettingsNote {
                         Layout.fillWidth: true
-                        text: modelData.note
+                        text: presetRow.modelData.note
                     }
                 }
             }

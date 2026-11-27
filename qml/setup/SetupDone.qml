@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -136,6 +137,7 @@ ColumnLayout {
                     model: Library.gameCounts
 
                     Surface {
+                        id: countTile
                         required property var modelData
                         width: (tiles.width - (tiles.columns - 1) * tiles.spacing) / tiles.columns
                         height: tile.implicitHeight + 2 * Theme.settingsWindow.rowPadding
@@ -153,14 +155,14 @@ ColumnLayout {
                             spacing: 2
 
                             Label {
-                                text: modelData.count
+                                text: countTile.modelData.count
                                 color: Theme.palette.text
                                 font.pixelSize: Theme.onboarding.tileCountSize
                                 font.weight: Theme.font.strongWeight
                             }
                             PlainLabel {
                                 Layout.fillWidth: true
-                                text: modelData.name
+                                text: countTile.modelData.name
                                 color: Theme.onboarding.descriptionColor
                                 elide: Text.ElideRight
                             }

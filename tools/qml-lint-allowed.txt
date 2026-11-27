@@ -57,7 +57,7 @@ missing-property qml/settings/editors/StringListEditor.qml 1
 missing-property qml/setup/SetupDone.qml 5
 missing-property qml/setup/SetupLook.qml 3
 missing-property qml/setup/SetupSteam.qml 2
-missing-property qml/setup/SetupWelcome.qml 2
+missing-property qml/setup/SetupWelcome.qml 3
 missing-property qml/views/AchievementsPanel.qml 3
 missing-property qml/views/AppMenu.qml 2
 missing-property qml/views/Backdrop.qml 5
@@ -124,14 +124,6 @@ unqualified qml/settings/ThemeSettingsList.qml 46
 unqualified qml/settings/editors/ColorListEditor.qml 13
 unqualified qml/settings/editors/ColorPickerPopup.qml 7
 unqualified qml/settings/editors/StringListEditor.qml 10
-unqualified qml/setup/FindRomFoldersDialog.qml 5
-unqualified qml/setup/SetupDone.qml 7
-unqualified qml/setup/SetupHeroic.qml 2
-unqualified qml/setup/SetupLook.qml 16
-unqualified qml/setup/SetupMetadata.qml 6
-unqualified qml/setup/SetupPlatformRow.qml 8
-unqualified qml/setup/SetupSteam.qml 10
-unqualified qml/setup/SetupWelcome.qml 2
 unqualified qml/views/AchievementsPanel.qml 13
 unqualified qml/views/AchievementsViewer.qml 12
 unqualified qml/views/AppMenu.qml 1

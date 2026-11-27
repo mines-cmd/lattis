@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -177,7 +178,8 @@ ColumnLayout {
                             model: [0.9, 0.7]
                             Rectangle {
                                 required property real modelData
-                                Layout.preferredWidth: parent.width * modelData
+                                // A bound delegate's bindings still run once its parent is gone.
+                                Layout.preferredWidth: (parent?.width ?? 0) * modelData
                                 implicitHeight: 6 * preview.u
                                 radius: preview.tiny * 0.75
                                 color: preview.c.selectedOverlay ?? "transparent"

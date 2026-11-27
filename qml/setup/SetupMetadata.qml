@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -88,8 +89,8 @@ ColumnLayout {
         }
 
         function flush() {
-            const keys = [["igdb", "client_id", igdbId], ["igdb", "client_secret", igdbSecret],
-                          ["steamgriddb", "api_key", gridKey]]
+            const keys = [["igdb", "client_id", root.igdbId], ["igdb", "client_secret", root.igdbSecret],
+                          ["steamgriddb", "api_key", root.gridKey]]
             const todo = dirty
             dirty = []
             for (let i = 0; i < todo.length; ++i) {
@@ -143,7 +144,7 @@ ColumnLayout {
             busy: root.testing.igdb !== undefined
             result: root.tested.igdb
             onTest: root.test("igdb")
-            ready: igdbId.text.trim() !== "" && igdbSecret.text.trim() !== ""
+            ready: root.igdbId.text.trim() !== "" && root.igdbSecret.text.trim() !== ""
         }
     }
 
@@ -169,7 +170,7 @@ ColumnLayout {
             busy: root.testing.steamgriddb !== undefined
             result: root.tested.steamgriddb
             onTest: root.test("steamgriddb")
-            ready: gridKey.text.trim() !== ""
+            ready: root.gridKey.text.trim() !== ""
         }
     }
 
