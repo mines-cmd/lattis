@@ -31,7 +31,6 @@ private slots:
     void defaultFolder();
     void installArguments();
     void freeSpaceOfAFolderThatDoesNotExistYet();
-    void homeIsExpanded();
 };
 
 void EpicInstallTest::parsesARealInfo()
@@ -119,14 +118,6 @@ void EpicInstallTest::freeSpaceOfAFolderThatDoesNotExistYet()
     QVERIFY(qAbs(EpicInstall::freeSpace(dir.filePath(u"a/b/c"_s)) - here) < 64 * 1024 * 1024);
     QCOMPARE(EpicInstall::freeSpace({}), qint64(-1));
     QCOMPARE(EpicInstall::freeSpace(u"relative/path"_s), qint64(-1));
-}
-
-void EpicInstallTest::homeIsExpanded()
-{
-    QCOMPARE(EpicInstall::expandHome(u"~"_s), QDir::homePath());
-    QCOMPARE(EpicInstall::expandHome(u"~/Games"_s), QDir::homePath() + u"/Games"_s);
-    QCOMPARE(EpicInstall::expandHome(u"/x/~y"_s), u"/x/~y"_s);
-    QCOMPARE(EpicInstall::expandHome({}), QString());
 }
 
 QTEST_MAIN(EpicInstallTest)

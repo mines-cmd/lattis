@@ -13,6 +13,7 @@
 #include "managericon.h"
 #include "mediafavorites.h"
 #include "mediafolders.h"
+#include "paths.h"
 #include "romfoldermatch.h"
 #include "romscan.h"
 #include "savesbackup.h"
@@ -664,9 +665,7 @@ QVariantMap Library::buildSteam() const
     const SteamState &state = m_store.snapshot().steam;
     const SteamInstall &install = state.install;
     const QString home = QDir::homePath();
-    const auto tilde = [&](const QString &path) {
-        return path == home || path.startsWith(home + u'/') ? u'~' + path.sliced(home.size()) : path;
-    };
+    const auto tilde = [&](const QString &path) { return Paths::tilde(path, home); };
 
     QVariantList users;
     for (const SteamUser &u : install.users) {
@@ -1299,9 +1298,7 @@ QVariantList Library::steamShortcuts() const
     for (const CompatTool &t : state.tools())
         toolNames.insert(t.name, t.displayName);
     const QString home = QDir::homePath();
-    const auto tilde = [&](const QString &path) {
-        return path == home || path.startsWith(home + u'/') ? u'~' + path.sliced(home.size()) : path;
-    };
+    const auto tilde = [&](const QString &path) { return Paths::tilde(path, home); };
 
     QVariantList out;
     for (const SteamShortcut &s : state.shortcuts) {
@@ -4880,7 +4877,7 @@ QVariantList Library::buildModManagers() const
             games.append(QVariantMap{{QStringLiteral("id"), g.id}, {QStringLiteral("title"), g.title},
                                      {QStringLiteral("missing"), g.missing}});
         }
-        const QString icon = ManagerIcon::cached(m_cacheDir, m.id, Emulators::expandHome(m.exe, QDir::homePath()),
+        const QString icon = ManagerIcon::cached(m_cacheDir, m.id, Paths::expandHome(m.exe, QDir::homePath()),
                                               m.isProton());
         out.append(QVariantMap{
             {QStringLiteral("id"), m.id},
@@ -5012,7 +5009,7 @@ QVariantList Library::buildEmulatorList() const
         // ~/…: a quoted ~ wouldn't work if the command were pasted into a shell.
         EmulatorInstall shown = install;
         if (!install.found()) {
-            shown.program = !e.path.isEmpty()        ? Emulators::expandHome(e.path, home)
+            shown.program = !e.path.isEmpty()        ? Paths::expandHome(e.path, home)
                           : !e.executables.isEmpty() ? e.executables.first()
                                                      : e.name;
         }
@@ -5094,11 +5091,9 @@ QVariantList Library::buildPlatformSettings() const
 QVariantList Library::matchRomFolders(const QString &parentPath) const
 {
     const QString home = QDir::homePath();
-    const auto tilde = [&](const QString &path) {
-        return path == home || path.startsWith(home + u'/') ? u'~' + path.sliced(home.size()) : path;
-    };
+    const auto tilde = [&](const QString &path) { return Paths::tilde(path, home); };
 
-    QDir dir(Emulators::expandHome(parentPath, home));
+    QDir dir(Paths::expandHome(parentPath, home));
     QVariantList out;
     if (!dir.exists())
         return out;

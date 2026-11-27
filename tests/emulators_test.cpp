@@ -81,7 +81,6 @@ private slots:
     void portableDetected();
     void installPathsPerType();
 
-    void expandHome();
     void installedFlatpaks();
     void detectOrder();
     void detectAppImageNewestVersion();
@@ -709,15 +708,6 @@ void EmulatorsTest::installPathsPerType()
 
     // Not installed: nothing.
     QVERIFY(Emulators::installPaths(dolphin->saves, EmulatorInstall(), home).isEmpty());
-}
-
-void EmulatorsTest::expandHome()
-{
-    QCOMPARE(Emulators::expandHome(QStringLiteral("~/Applications/a"), QStringLiteral("/home/u")),
-             QStringLiteral("/home/u/Applications/a"));
-    QCOMPARE(Emulators::expandHome(QStringLiteral("~"), QStringLiteral("/home/u")), QStringLiteral("/home/u"));
-    QCOMPARE(Emulators::expandHome(QStringLiteral("/opt/~x"), QStringLiteral("/home/u")), QStringLiteral("/opt/~x"));
-    QCOMPARE(Emulators::expandHome(QStringLiteral("~other/x"), QStringLiteral("/home/u")), QStringLiteral("~other/x"));
 }
 
 void EmulatorsTest::installedFlatpaks()

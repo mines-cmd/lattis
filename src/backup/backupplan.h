@@ -190,6 +190,4 @@ QByteArray manifest(const LibraryPlan &plan, const QDateTime &created, const QSt
 QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QString &appVersion);
 
 QString fileName(const QString &kind, const QDate &date);
-
-QString tilde(const QString &path, const QString &home);
 }

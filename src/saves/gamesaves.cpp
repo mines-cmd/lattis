@@ -2,6 +2,7 @@
 #include "backupplan.h"
 #include "dateformat.h"
 #include "movedaside.h"
+#include "paths.h"
 #include "savesmanifest.h"
 #include "searchtext.h"
 
@@ -90,10 +91,10 @@ GameSaves::Loaded GameSaves::read(const SavesBackup::Input &input, std::shared_p
     const QString home = input.env.home;
     QVariantList paths;
     for (const QString &path : found.paths)
-        paths.append(BackupPlan::tilde(path, home));
+        paths.append(Paths::tilde(path, home));
     const bool fallback = found.paths.isEmpty() && !input.protonPrefix.isEmpty();
     if (fallback)
-        paths.append(BackupPlan::tilde(input.protonPrefix, home));
+        paths.append(Paths::tilde(input.protonPrefix, home));
 
     const QString id = SavesBackup::backupKey(input);
     QVariantList backups;
@@ -115,7 +116,7 @@ GameSaves::Loaded GameSaves::read(const SavesBackup::Input &input, std::shared_p
         {QStringLiteral("cloudSync"), found.cloudSync},
         {QStringLiteral("fallback"), fallback},
         {QStringLiteral("backups"), backups},
-        {QStringLiteral("folder"), BackupPlan::tilde(input.options.folder + u'/' + id, home)},
+        {QStringLiteral("folder"), Paths::tilde(input.options.folder + u'/' + id, home)},
         {QStringLiteral("keep"), input.options.keep},
     };
     return out;

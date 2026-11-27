@@ -1,6 +1,7 @@
 #include "savesbackup.h"
 #include "backuparchive.h"
 #include "movedaside.h"
+#include "paths.h"
 #include "protonsaves.h"
 #include "savesmanifest.h"
 
@@ -101,15 +102,6 @@ QString quote(const QString &text)
     return out + u'"';
 }
 
-QString tilde(const QString &path, const QString &home)
-{
-    if (!home.isEmpty() && path == home)
-        return QStringLiteral("~");
-    if (!home.isEmpty() && path.startsWith(home + u'/'))
-        return u'~' + path.mid(home.size());
-    return path;
-}
-
 QByteArray manifest(const Input &input, const QString &matched, const QList<Source> &sources,
                     const QList<Entry> &entries, qint64 bytes, const QString &sig)
 {
@@ -133,7 +125,7 @@ QByteArray manifest(const Input &input, const QString &matched, const QList<Sour
         const Source &source = sources.at(n);
         out += QStringLiteral("\n[[path]]\nn = %1\nfrom = %2\ntype = %3\n")
                    .arg(n)
-                   .arg(quote(tilde(source.path, input.env.home)),
+                   .arg(quote(Paths::tilde(source.path, input.env.home)),
                         quote(isSourceFolder(QFileInfo(source.path)) ? QStringLiteral("folder") : QStringLiteral("file")));
         if (source.wholePrefix)
             out += QStringLiteral("prefix = true   # a Proton prefix without Proton's own files\n");

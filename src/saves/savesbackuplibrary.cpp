@@ -5,6 +5,7 @@
 #include "gameid.h"
 #include "library.h"
 #include "libraryfiles.h"
+#include "paths.h"
 #include "protonsaves.h"
 #include "savesmanifest.h"
 
@@ -26,9 +27,7 @@ QString resolvedFolder(const BackupPlan::Settings &settings, const QString &home
     QString folder = settings.autoFolder;
     if (folder.isEmpty())
         folder = QStringLiteral("~/.local/share/lattis-saves");
-    if (folder == QLatin1String("~") || folder.startsWith(QLatin1String("~/")))
-        folder = home + folder.mid(1);
-    return QDir::cleanPath(folder);
+    return QDir::cleanPath(Paths::expandHome(folder, home));
 }
 
 bool autoBackupOn(const LibrarySnapshot &snapshot, const Game &game)

@@ -4,6 +4,7 @@
 #include "gamefile.h"
 #include "appimageupdateinfo.h"
 #include "romscan.h"
+#include "paths.h"
 #include "suggestion.h"
 
 #include <QCollator>
@@ -630,7 +631,7 @@ QString formatRomIndex(const QString &platformName, QList<RomEntry> entries)
 
 QString resolveRomFolder(const QString &folder, const QString &dataDir, const QString &home)
 {
-    const QString expanded = Emulators::expandHome(folder, home);
+    const QString expanded = Paths::expandHome(folder, home);
     return QDir::cleanPath(QDir(dataDir).absoluteFilePath(expanded));
 }
 

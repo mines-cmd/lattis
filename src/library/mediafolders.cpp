@@ -1,6 +1,7 @@
 #include "mediafolders.h"
 
 #include "emulators.h"
+#include "paths.h"
 
 #include <QDirIterator>
 #include <QFileInfo>
@@ -28,7 +29,7 @@ Listing list(const QStringList &folders, const QString &home)
     Listing out;
     QSet<QString> seen;
     for (const QString &folder : folders) {
-        const QString root = Emulators::expandHome(folder, home);
+        const QString root = Paths::expandHome(folder, home);
         if (root.isEmpty() || !QFileInfo(root).isDir())
             continue;
         // Not following symlinked folders keeps a link back up the tree from looping.

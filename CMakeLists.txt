@@ -391,6 +391,7 @@ qt_add_qml_module(lattis
         src/core/gameid.h src/core/gameid.cpp
         src/core/gameupdate.h
         src/core/parsed.h
+        src/core/paths.h
         src/core/searchtext.h src/core/searchtext.cpp
         src/core/uninstall.h src/core/uninstall.cpp
         src/core/autostart.h src/core/autostart.cpp

@@ -1,4 +1,5 @@
 #include "heroicsaves.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFile>
@@ -8,14 +9,6 @@
 
 namespace HeroicSaves {
 namespace {
-// Heroic writes absolute paths, but a hand-edited file may use "~".
-QString absolute(const QString &path)
-{
-    if (path == QLatin1String("~") || path.startsWith(QLatin1String("~/")))
-        return QDir::homePath() + path.mid(1);
-    return path;
-}
-
 QJsonObject readObject(const QString &path, QStringList &warnings)
 {
     QFile file(path);
@@ -52,7 +45,7 @@ HeroicSavesInfo read(const QString &root, const QString &appName, const QString 
     if (prefix.isEmpty())
         prefix = defaults.value(QLatin1String("winePrefix")).toString();
     if (!prefix.isEmpty())
-        info.prefix = QDir::cleanPath(absolute(prefix));
+        info.prefix = QDir::cleanPath(Paths::expandHome(prefix, QDir::homePath()));
 
     QString type = wineType(own);
     if (type.isEmpty())
@@ -89,7 +82,7 @@ QString ownPrefix(const QString &root, const QString &appName)
     QStringList warnings;
     const auto prefixOf = [&](const QJsonObject &settings) {
         const QString prefix = settings.value(QLatin1String("winePrefix")).toString();
-        return prefix.isEmpty() ? QString() : QDir::cleanPath(absolute(prefix));
+        return prefix.isEmpty() ? QString() : QDir::cleanPath(Paths::expandHome(prefix, QDir::homePath()));
     };
     const QString own = prefixOf(readObject(root + QStringLiteral("/GamesConfig/") + appName + QStringLiteral(".json"),
                                             warnings)

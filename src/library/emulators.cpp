@@ -2,6 +2,7 @@
 #include "tomlsection.h"
 #include "gamefile.h"
 #include "gameid.h"
+#include "paths.h"
 #include "releasesource.h"
 #include "suggestion.h"
 
@@ -729,30 +730,18 @@ bool writeReference(const QString &dataDir, const QList<EmulatorDef> &emulators)
     QSaveFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(content) == content.size() && file.commit();
 }
-
-QString expandHome(const QString &path, const QString &home)
-{
-    if (path == u'~')
-        return home;
-    if (path.startsWith(QLatin1String("~/")))
-        return home + path.mid(1);
-    return path;
-}
 }
 
 QString EmulatorInstall::describe(const QString &home) const
 {
-    const auto tilde = [&](const QString &path) {
-        if (!home.isEmpty() && path.startsWith(home + u'/'))
-            return u'~' + path.mid(home.size());
-        return path;
-    };
+    // A program that is the home folder itself keeps its full path.
+    const QString shown = program == home ? program : Paths::tilde(program, home);
     switch (kind) {
     case Kind::None: return QStringLiteral("Not found");
     case Kind::Flatpak: return QStringLiteral("Flatpak %1").arg(program);
     case Kind::Path:
     case Kind::Executable:
-    case Kind::AppImage: return portable ? QStringLiteral("%1 (portable)").arg(tilde(program)) : tilde(program);
+    case Kind::AppImage: return portable ? QStringLiteral("%1 (portable)").arg(shown) : shown;
     }
     return {};
 }
@@ -824,7 +813,7 @@ EmulatorInstall detect(const EmulatorDef &emulator, const InstallLocations &wher
     EmulatorInstall install;
 
     if (!emulator.path.isEmpty()) {
-        const QFileInfo info(expandHome(emulator.path, where.home));
+        const QFileInfo info(Paths::expandHome(emulator.path, where.home));
         if (info.isFile()) {
             install.kind = Kind::Path;
             install.program = info.absoluteFilePath();
@@ -876,7 +865,7 @@ QStringList installPaths(const QMap<QString, QStringList> &table, const Emulator
     const QDir programDir = QFileInfo(install.program).dir();
     for (const QString &path : table.value(type)) {
         out.append(type == QLatin1String("portable") ? QDir::cleanPath(programDir.filePath(path))
-                                                     : expandHome(path, home));
+                                                     : Paths::expandHome(path, home));
     }
     return out;
 }
@@ -959,7 +948,7 @@ bool flatpakCanRead(const QStringList &filesystems, const QString &folder, const
             if (under(where.home))
                 return true;
         } else if (grant == QLatin1String("~") || grant.startsWith(QLatin1String("~/"))) {
-            if (under(expandHome(grant, where.home)))
+            if (under(Paths::expandHome(grant, where.home)))
                 return true;
         } else if (grant.startsWith(u'/')) {
             if (under(grant))

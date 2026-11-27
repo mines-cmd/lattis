@@ -1,4 +1,5 @@
 #include "steamlocate.h"
+#include "paths.h"
 
 #include "vdf.h"
 
@@ -21,15 +22,6 @@ QString canonical(const QString &path)
 bool isSteamFolder(const QString &path)
 {
     return !path.isEmpty() && QFileInfo::exists(path + QStringLiteral("/steamapps/libraryfolders.vdf"));
-}
-
-QString expandHome(const QString &path, const QString &home)
-{
-    if (path == u'~')
-        return home;
-    if (path.startsWith(QStringLiteral("~/")))
-        return home + path.mid(1);
-    return path;
 }
 
 QString processExe(qint64 pid)
@@ -118,7 +110,7 @@ SteamInstall find(const SteamLocations &where, const QString &configuredPath,
     SteamInstall install;
     const QString flatpak = canonical(where.flatpakRoot());
     if (!configuredPath.isEmpty()) {
-        const QString root = canonical(expandHome(configuredPath, where.home));
+        const QString root = canonical(Paths::expandHome(configuredPath, where.home));
         if (!isSteamFolder(root)) {
             install.pathMissing = true;
             return install;

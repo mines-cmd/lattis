@@ -87,4 +87,4 @@ A game's row has `pendingEdits` (`"heroic"` while the app name has an entry, `"s
 | `heroicsaves.*` | `HeroicSavesInfo`; `HeroicSaves::read()`, `ownPrefix()`, `expandCloudSaveFolder()` |
 | `heroicsettings.*` | `HeroicSettings` and its parser: `[heroic]` in `settings.toml` (`enabled`, `path`, `whole_library`, `check_updates`, `epic_install_folder`, `epic_install_wine`) |
 | `legendaryjobs.*` | `LegendaryJobs`, `LegendaryOutput::progress()`, `failureLine()`: the Legendary job runner |
-| `epicinstall.*` | `EpicInstallInfo`; `EpicInstall::parseInfo()`, `cachedInfo()`, `defaultFolder()`, `platformFor()`, `installArgs()`, `freeSpace()`, `expandHome()`: what the Install dialog reads |
+| `epicinstall.*` | `EpicInstallInfo`; `EpicInstall::parseInfo()`, `cachedInfo()`, `defaultFolder()`, `platformFor()`, `installArgs()`, `freeSpace()`: what the Install dialog reads |

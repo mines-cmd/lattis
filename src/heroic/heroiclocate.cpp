@@ -1,6 +1,7 @@
 #include "heroiclocate.h"
 
 #include "heroicscan.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFile>
@@ -24,15 +25,6 @@ bool isHeroicFolder(const QString &path)
 {
     return !path.isEmpty()
            && (QFileInfo::exists(HeroicScan::libraryPath(path)) || QFileInfo::exists(HeroicScan::installedPath(path)));
-}
-
-QString expandHome(const QString &path, const QString &home)
-{
-    if (path == u'~')
-        return home;
-    if (path.startsWith(QStringLiteral("~/")))
-        return home + path.mid(1);
-    return path;
 }
 
 HeroicProgram nativeProgram(const HeroicLocations &where)
@@ -99,7 +91,7 @@ HeroicInstall find(const HeroicLocations &where, const QString &configuredPath)
     HeroicInstall install;
     const QString flatpak = canonical(where.flatpakRoot());
     if (!configuredPath.isEmpty()) {
-        const QString root = canonical(expandHome(configuredPath, where.home));
+        const QString root = canonical(Paths::expandHome(configuredPath, where.home));
         if (!isHeroicFolder(root)) {
             install.pathMissing = true;
             return install;

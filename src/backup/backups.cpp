@@ -1,5 +1,6 @@
 #include "backups.h"
 #include "dateformat.h"
+#include "paths.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -41,7 +42,7 @@ std::pair<QStringList, qint64> found(const QList<BackupPlan::Place> &places, con
     for (const BackupPlan::Place &p : places) {
         if (!p.exists)
             continue;
-        paths.append(BackupPlan::tilde(p.path, home));
+        paths.append(Paths::tilde(p.path, home));
         bytes = p.bytes < 0 || bytes < 0 ? -1 : bytes + p.bytes;
     }
     return {paths, bytes};
@@ -222,7 +223,7 @@ void Backups::updateLibraryMap()
     }
     m_libraryMap = {
         {QStringLiteral("measured"), m_library.dataBytes >= 0},
-        {QStringLiteral("dataDir"), BackupPlan::tilde(m_library.dataDir, home)},
+        {QStringLiteral("dataDir"), Paths::tilde(m_library.dataDir, home)},
         {QStringLiteral("games"), m_library.games},
         {QStringLiteral("credentials"),
          QVariantMap{{QStringLiteral("exists"), m_library.credentialsFile.exists},
@@ -308,7 +309,7 @@ QVariantMap Backups::last() const
             : days == 1                ? tr("yesterday")
             : days < 7                 ? tr("%1 days ago").arg(days)
                                        : tr("on %1").arg(DateFormat::shortDate(date));
-        const QString path = BackupPlan::tilde(it->path, home);
+        const QString path = Paths::tilde(it->path, home);
         out.insert(it.key(), QVariantMap{
             {QStringLiteral("path"), path},
             {QStringLiteral("folder"), QUrl::fromLocalFile(QFileInfo(it->path).absolutePath())},
@@ -535,7 +536,7 @@ void Backups::updateImportMap()
         {QStringLiteral("sameLibrary"), plan.sameLibrary},
         {QStringLiteral("games"), m.games},
         {QStringLiteral("gamesNow"), plan.games},
-        {QStringLiteral("dataDir"), BackupPlan::tilde(plan.dataDir, home)},
+        {QStringLiteral("dataDir"), Paths::tilde(plan.dataDir, home)},
         {QStringLiteral("aside"), aside},
         {QStringLiteral("carriedOver"), plan.carriedOver},
         {QStringLiteral("bytes"), plan.bytes()},
@@ -735,7 +736,7 @@ QVariantList Backups::movedAside() const
             continue;
         QStringList paths;
         for (const QString &path : import.paths.first(qMin<qsizetype>(kShown, import.paths.size())))
-            paths.append(BackupPlan::tilde(path, home));
+            paths.append(Paths::tilde(path, home));
         const QString when = DateFormat::shortDate(import.time.toLocalTime().date());
         const QString file = QFileInfo(import.archive).fileName();
         const qint64 bytes = m_importBytes.value(i, -1);

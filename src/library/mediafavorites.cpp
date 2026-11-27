@@ -1,6 +1,6 @@
 #include "mediafavorites.h"
 
-#include "emulators.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFile>
@@ -40,7 +40,7 @@ Parsed<QSet<QString>> read(const QString &path, const QString &home)
         return out;
     for (const toml::node &entry : *list) {
         if (const auto value = entry.value<std::string>(); value && !value->empty())
-            out.value.insert(Emulators::expandHome(QString::fromStdString(*value), home));
+            out.value.insert(Paths::expandHome(QString::fromStdString(*value), home));
     }
     return out;
 }

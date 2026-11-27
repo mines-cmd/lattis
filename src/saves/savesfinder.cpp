@@ -1,6 +1,7 @@
 #include "savesfinder.h"
 
 #include "heroicsaves.h"
+#include "paths.h"
 #include "searchtext.h"
 
 #include <QDir>
@@ -23,15 +24,6 @@ bool exists(const QString &path)
 {
     const QFileInfo info(path);
     return info.isSymLink() || info.exists();
-}
-
-QString expandHome(const QString &path, const QString &home)
-{
-    if (path == QLatin1String("~"))
-        return home;
-    if (path.startsWith(QLatin1String("~/")))
-        return home + path.mid(1);
-    return path;
 }
 
 struct Context
@@ -353,7 +345,7 @@ Found find(const Matcher &matcher, const QList<Query> &copies, const Env &env)
             }
         }
         for (const QString &path : query.savePaths) {
-            const QString expanded = expandHome(path, env.home);
+            const QString expanded = Paths::expandHome(path, env.home);
             if (!tooBroad(expanded, env, ctx))
                 addPaths(paths, expanded, false);
         }

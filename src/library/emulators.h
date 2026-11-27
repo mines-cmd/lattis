@@ -94,8 +94,6 @@ QString referenceText(const QList<EmulatorDef> &emulators);
 
 // Callers skip this while the library is read-only.
 bool writeReference(const QString &dataDir, const QList<EmulatorDef> &emulators);
-
-QString expandHome(const QString &path, const QString &home);
 }
 
 struct EmulatorInstall

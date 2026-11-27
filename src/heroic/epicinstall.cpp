@@ -1,4 +1,5 @@
 #include "epicinstall.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFile>
@@ -67,7 +68,7 @@ QString EpicInstall::defaultFolder(const QString &heroicRoot)
     const QString configured = readObject(heroicRoot + QStringLiteral("/config.json"))
                                    .value(QLatin1String("defaultSettings")).toObject()
                                    .value(QLatin1String("defaultInstallPath")).toString().trimmed();
-    return configured.isEmpty() ? QDir::homePath() + QStringLiteral("/Games/Heroic") : expandHome(configured);
+    return configured.isEmpty() ? QDir::homePath() + QStringLiteral("/Games/Heroic") : Paths::expandHome(configured, QDir::homePath());
 }
 
 QString EpicInstall::platformFor(const EpicInstallInfo &info)
@@ -83,7 +84,7 @@ QStringList EpicInstall::installArgs(const QString &folder, const QString &platf
 
 qint64 EpicInstall::freeSpace(const QString &folder)
 {
-    QString path = QDir::cleanPath(expandHome(folder));
+    QString path = QDir::cleanPath(Paths::expandHome(folder, QDir::homePath()));
     if (path.isEmpty() || !QDir::isAbsolutePath(path))
         return -1;
     while (!QFileInfo::exists(path)) {
@@ -94,13 +95,4 @@ qint64 EpicInstall::freeSpace(const QString &folder)
     }
     const QStorageInfo storage(path);
     return storage.isValid() && storage.isReady() ? storage.bytesAvailable() : -1;
-}
-
-QString EpicInstall::expandHome(const QString &folder)
-{
-    if (folder == u"~")
-        return QDir::homePath();
-    if (folder.startsWith(u"~/"))
-        return QDir::homePath() + folder.mid(1);
-    return folder;
 }

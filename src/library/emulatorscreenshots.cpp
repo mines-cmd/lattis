@@ -1,6 +1,7 @@
 #include "emulatorscreenshots.h"
 
 #include "localtime.h"
+#include "paths.h"
 #include "romscan.h"
 
 #include <QDir>
@@ -189,7 +190,7 @@ QStringList builtInPatterns(const EmulatorDef &emulator, const EmulatorInstall &
         patterns.append(Emulators::installPaths(others, install, home));
     } else {
         for (const QString &p : others.value(type))
-            patterns.append(Emulators::expandHome(p, home));
+            patterns.append(Paths::expandHome(p, home));
     }
     return patterns;
 }
@@ -209,7 +210,7 @@ QStringList searchPatterns(const EmulatorDef &emulator, const EmulatorInstall &i
         names.append(QStringLiteral("*"));
     QStringList out;
     for (const QString &folder : emulator.screenshotFolders) {
-        const QString base = folder.startsWith(kRomDir.chopped(1)) ? folder : Emulators::expandHome(folder, home);
+        const QString base = folder.startsWith(kRomDir.chopped(1)) ? folder : Paths::expandHome(folder, home);
         for (const QString &name : std::as_const(names))
             out.append(QDir::cleanPath(base) + u'/' + name);
     }

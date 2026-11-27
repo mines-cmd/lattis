@@ -4,6 +4,7 @@
 #include "credentials.h"
 #include "gameid.h"
 #include "libraryversion.h"
+#include "paths.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -380,7 +381,7 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
     p.dataDir = QDir::cleanPath(QFileInfo(now.dataDir).absoluteFilePath());
     p.games = int(now.games.size());
     p.compatdata = now.compatdata;
-    const auto tilde = [&](const QString &path) { return BackupPlan::tilde(path, now.home); };
+    const auto tilde = [&](const QString &path) { return Paths::tilde(path, now.home); };
     const auto findGame = [&](const QString &id) -> const Game * {
         const auto it = std::find_if(now.games.cbegin(), now.games.cend(), [&](const Game &g) { return g.id == id; });
         return it == now.games.cend() ? nullptr : &*it;

@@ -147,6 +147,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 |---|---|
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
 | `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
+| `paths.h` | `Paths::expandHome(path, home)` (`~` and `~/…`; `~name` stays as written) and `Paths::tilde(path, home)`, the reverse, for a path as shown (unchanged without a home) |
 | `gameid.*` | `GameId`: ids (slugs, validation, `steam-<appid>`) |
 | `searchtext.*` | `SearchText`: folding titles and searches for matching |
 | `gameupdate.h` | `GameUpdate` (`None`, `Waiting`, `Downloading`, `Paused`, `Queued`): a game's update state, shared by Steam and Epic games |

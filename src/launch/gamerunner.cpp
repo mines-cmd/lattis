@@ -6,6 +6,7 @@
 #include "apppaths.h"
 #include "launchcommand.h"
 #include "library.h"
+#include "paths.h"
 #include "steamshortcuts.h"
 #include "tomlpatch.h"
 
@@ -444,7 +445,7 @@ QString GameRunner::installEpic(const QString &gameId, const QString &folder, co
             return error;
     }
 
-    const QString expanded = EpicInstall::expandHome(folder.trimmed());
+    const QString expanded = Paths::expandHome(folder.trimmed(), QDir::homePath());
     qCInfo(lcLaunch).noquote() << QStringLiteral("installing %1 into %2").arg(game->id, expanded);
     if (const QString error = m_legendaryJobs.enqueue(LegendaryJobs::Kind::Install, appName,
                                                       EpicInstall::installArgs(expanded, platform));
@@ -1575,7 +1576,7 @@ QString GameRunner::openDataFolder()
 
 QString GameRunner::openPath(const QString &path)
 {
-    const QString expanded = Emulators::expandHome(path, QDir::homePath());
+    const QString expanded = Paths::expandHome(path, QDir::homePath());
     if (!QFileInfo::exists(expanded))
         return tr("%1 doesn't exist yet").arg(path);
     if (!::openUrl(QUrl::fromLocalFile(expanded)))
@@ -1585,7 +1586,7 @@ QString GameRunner::openPath(const QString &path)
 
 bool GameRunner::folderExists(const QString &path) const
 {
-    return QFileInfo(Emulators::expandHome(path, QDir::homePath())).isDir();
+    return QFileInfo(Paths::expandHome(path, QDir::homePath())).isDir();
 }
 
 QString GameRunner::problemFile(const QString &message) const

@@ -2,6 +2,7 @@
 #include "tomlsection.h"
 #include "credentials.h"
 #include "gamefile.h"
+#include "paths.h"
 #include "savesmanifest.h"
 #include "suggestion.h"
 #include "tomlpatch.h"
@@ -214,15 +215,6 @@ bool saveIgnored(const QString &settingsFile, const QStringList &ignored, QStrin
         }
     }
     return TomlPatch::setValueInFile(settingsFile, kSection, QStringLiteral("ignored"), list(ignored), error);
-}
-
-QString tilde(const QString &path, const QString &home)
-{
-    if (home.isEmpty())
-        return path;
-    if (path == home)
-        return QStringLiteral("~");
-    return inside(path, home) ? u'~' + path.mid(home.size()) : path;
 }
 
 QString fileName(const QString &kind, const QDate &date)
@@ -539,7 +531,7 @@ QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QStri
     const auto paths = [&](const QList<Place> &places) {
         QStringList out;
         for (const Place &p : places)
-            out.append(tilde(p.path, plan.home));
+            out.append(Paths::tilde(p.path, plan.home));
         return out;
     };
 
@@ -605,7 +597,7 @@ QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QStri
             const QFileInfo info(p.path);
             out += QStringLiteral("\n[[saved.path]]\nn = %1\nfrom = %2\ntype = %3\n")
                        .arg(n)
-                       .arg(tomlString(tilde(p.path, plan.home)),
+                       .arg(tomlString(Paths::tilde(p.path, plan.home)),
                             tomlString(info.isDir() ? QStringLiteral("folder") : QStringLiteral("file")));
         }
     }

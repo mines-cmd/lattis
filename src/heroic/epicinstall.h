@@ -37,7 +37,4 @@ QStringList installArgs(const QString &folder, const QString &platform);
 
 // Bytes free on the drive that holds the folder, or its nearest existing parent; -1 when that can't be read.
 qint64 freeSpace(const QString &folder);
-
-// "~" and "~/..." expanded; an empty folder stays empty.
-QString expandHome(const QString &folder);
 }
