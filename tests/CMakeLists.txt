@@ -138,6 +138,13 @@ set(INSTALL_SOURCES
     ../src/install/installrecord.h ../src/install/installrecord.cpp
     ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
     ../src/install/installer.h ../src/install/installer.cpp
+    ../src/install/installjobs.h
+    ../src/install/installjobs.cpp
+    ../src/install/releaselookup.cpp
+    ../src/install/emulatorinstaller.cpp
+    ../src/install/gameupdater.cpp
+    ../src/install/flatpakroute.cpp
+    ../src/install/installerrows.cpp
     ../src/install/ffmpegtool.h ../src/install/ffmpegtool.cpp
     ../src/install/versions.h ../src/install/versions.cpp
     ../src/install/appupdate.h ../src/install/appupdate.cpp
