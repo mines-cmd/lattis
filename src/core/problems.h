@@ -45,6 +45,8 @@ public:
     static void report(const QString &source, const QString &file, const QString &message);
     // report() for a writer whose `error` is only the reason; gives `error` back.
     static QString saved(const QString &source, const QString &file, const QString &error);
+    // saved() for a writer whose caller shows the result as it is: gives back the message, which names the file.
+    static QString savedMessage(const QString &source, const QString &file, const QString &error);
     // The existing file a "file.toml:3: ..." message names, relative to `dataDir`, or an empty string.
     static QString fileNamed(const QString &dataDir, const QString &message);
 

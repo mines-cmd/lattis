@@ -39,7 +39,7 @@ Item {
     signal message(string text)
 
     function showSaved(error) {
-        saveError.text = error === "" ? "" : qsTr("Couldn't save the shortcut: %1").arg(error)
+        saveError.text = error
     }
 
     // The screenshot hook LATTIS_OPEN_SETTINGS=keyboard/set:<action>:<key>: binds the key as recording it would.

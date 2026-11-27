@@ -1532,9 +1532,11 @@ void GeneralTest::failedSavesGoToProblems()
 
     LockedFolder locked(data.path());
     QVERIFY(locked.locked());
-    QVERIFY(!general.setToolbar(true).isEmpty());
-    QVERIFY(!general.setShowVideo(false).isEmpty());
-    QVERIFY(!general.setOverviewHidden({"storage"}).isEmpty());
+    // What a page shows names the file.
+    const QString named = QStringLiteral("Couldn't save settings.toml: ");
+    for (const QString &error : {general.setToolbar(true), general.setShowVideo(false),
+                                 general.setOverviewHidden({"storage"})})
+        QVERIFY2(error.startsWith(named), qPrintable(error));
     QCOMPARE(problemsFrom("general", settings).filter("Couldn't save settings.toml").size(), 1);
     QCOMPARE(problemsFrom("game_page", settings).filter("Couldn't save settings.toml").size(), 1);
 

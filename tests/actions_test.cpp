@@ -221,8 +221,8 @@ void ActionsTest::saveFailuresAreReturned()
     const QString resetError = actions.resetKeys("quit");
     QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
 
-    QVERIFY(!setError.isEmpty());
-    QVERIFY(!resetError.isEmpty());
+    for (const QString &error : {setError, resetError})
+        QVERIFY2(error.startsWith("Couldn't save settings.toml: "), qPrintable(error));
     QCOMPARE(actions.keysOf("quit"), QStringList{"Ctrl+Alt+Q"});
     QVERIFY2(readSettings(dir).contains("Ctrl+Alt+Q"), qPrintable(readSettings(dir)));
 

@@ -528,7 +528,7 @@ QString Actions::setKeys(const QString &name, const QStringList &keys)
     if (!TomlPatch::setValueInFile(settingsFile(), QStringLiteral("shortcuts"), name, value, &error))
         qCWarning(lcActions).noquote() << "could not save shortcut" << name << error;
     reload();
-    return Problems::saved(QStringLiteral("shortcuts"), settingsFile(), error);
+    return Problems::savedMessage(QStringLiteral("shortcuts"), settingsFile(), error);
 }
 
 QString Actions::resetKeys(const QString &name)
@@ -537,5 +537,5 @@ QString Actions::resetKeys(const QString &name)
     if (!TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("shortcuts"), name, &error) && !error.isEmpty())
         qCWarning(lcActions).noquote() << "could not reset shortcut" << name << error;
     reload();
-    return Problems::saved(QStringLiteral("shortcuts"), settingsFile(), error);
+    return Problems::savedMessage(QStringLiteral("shortcuts"), settingsFile(), error);
 }

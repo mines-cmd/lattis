@@ -2663,7 +2663,8 @@ void LaunchTest::failedLaunchSettingsGoToProblems()
 
     Problems::instance()->clear();
     LockedFolder lock(m_data);
-    QVERIFY(!m_runner->setLaunchValue("while_running", "minimize").isEmpty());
+    const QString error = m_runner->setLaunchValue("while_running", "minimize");
+    QVERIFY2(error.startsWith("Couldn't save settings.toml: "), qPrintable(error));
     QCOMPARE(problemsFrom("launch", settings).filter("Couldn't save settings.toml").size(), 1);
     lock.unlock();
     QCOMPARE(m_runner->setLaunchValue("while_running", "minimize"), QString());

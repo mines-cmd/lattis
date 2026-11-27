@@ -1003,7 +1003,7 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       u'"' + value + u'"', &error);
-        return Problems::saved(QStringLiteral("launch"), settingsFile(), error);
+        return Problems::savedMessage(QStringLiteral("launch"), settingsFile(), error);
     }
     if (key == kMinSession) {
         bool ok = false;
@@ -1016,7 +1016,7 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       QString::number(seconds), &error);
-        return Problems::saved(QStringLiteral("launch"), settingsFile(), error);
+        return Problems::savedMessage(QStringLiteral("launch"), settingsFile(), error);
     }
     return QStringLiteral("unknown key %1").arg(key);
 }

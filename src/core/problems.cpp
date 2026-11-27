@@ -95,9 +95,16 @@ void Problems::report(const QString &source, const QString &file, const QString 
 
 QString Problems::saved(const QString &source, const QString &file, const QString &error)
 {
-    report(source, file,
-           error.isEmpty() ? QString() : tr("Couldn't save %1: %2").arg(QFileInfo(file).fileName(), error));
+    savedMessage(source, file, error);
     return error;
+}
+
+QString Problems::savedMessage(const QString &source, const QString &file, const QString &error)
+{
+    const QString message =
+        error.isEmpty() ? QString() : tr("Couldn't save %1: %2").arg(QFileInfo(file).fileName(), error);
+    report(source, file, message);
+    return message;
 }
 
 QList<Problems::Problem> Problems::all() const

@@ -53,7 +53,7 @@ QString General::finishSave(const QString &error, const QString &source)
 {
     if (error.isEmpty())
         load();
-    return Problems::saved(source, settingsFile(), error);
+    return Problems::savedMessage(source, settingsFile(), error);
 }
 
 QString General::setStartFullscreen(bool value)
@@ -517,7 +517,7 @@ QString General::setOverviewLists(const QList<std::pair<QString, QStringList>> &
             break;
     }
     load();
-    return Problems::saved(QStringLiteral("general"), settingsFile(), error);
+    return Problems::savedMessage(QStringLiteral("general"), settingsFile(), error);
 }
 
 QString General::setOverviewHidden(const QStringList &names)
