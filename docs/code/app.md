@@ -24,4 +24,12 @@ The objects it owns are members declared in the order they are made, so they are
 
 ## Test hooks
 
-`TestHooks::start(window, services)` does nothing in a normal run. `LATTIS_UI_SCRIPT=<file>` starts a [`UiDriver`](core.md#uidriver) on the first frame, `LATTIS_DATE_FIELD` puts a date field in the window on that frame, before a script starts, and `LATTIS_SCREENSHOT=<file.png>` runs the hooks whose variables are set, saves the window after `LATTIS_SCREENSHOT_DELAY` ms (1500) and quits.
+`TestHooks::start(window, services)` does nothing in a normal run. It acts on three kinds of variables:
+
+- `LATTIS_UI_SCRIPT=<file>` starts a [`UiDriver`](core.md#uidriver) on the first frame.
+- `LATTIS_DATE_FIELD` puts a date field in the window on the first frame, before a script starts.
+- `LATTIS_SCREENSHOT=<file.png>` runs every hook of the table whose variable asks for it, saves the window after `LATTIS_SCREENSHOT_DELAY` ms (1500), saves the bulk lookup's window and the Settings window when asked, logs the memory in use and quits.
+
+A hook is one row of `kHooks` in `testhooks.cpp`: the variable, when it acts (eighths of the screenshot delay, plus milliseconds), the function, and how the variable is read into its argument (`Argument`). One loop sets a timer for each row that asks; when it fires, the loop logs `hook: <function> <argument>` and calls the function. Most rows name a function of the main window (`onWindow`); the others name code in `testhooks.cpp`. Rows due at the same moment act in the table's order, and a variable with several rows (`LATTIS_UPDATE`) is read once. `kSettingsHooks` is a second table, run once the Settings window is open. The final screenshot is not a row, as it ends the run.
+
+The variables that aren't rows (fixtures, programs stood in for, fakes of a check) are read where they take effect; the comment above `kHooks` lists them.
