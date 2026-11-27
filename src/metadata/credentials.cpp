@@ -49,17 +49,12 @@ Parsed<Credentials> parse(const QByteArray &bytes, const QString &displayPath)
 {
     Parsed<Credentials> out;
     toml::table root;
-    try {
-        root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(
-            QStringLiteral("%1:%2: %3").arg(displayPath).arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, displayPath, &root, &out.warnings))
         return out;
-    }
     out.ok = true;
 
     const auto where = [&](const toml::node &node) {
-        return QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
+        return tomlWhere(displayPath, node);
     };
     QStringList sectionNames;
     for (const auto &[name, keys] : sections())

@@ -351,7 +351,7 @@ void Actions::reload()
     if (const toml::table *table = section.as_table()) {
         for (const auto &[key, node] : *table) {
             const QString name = toQString(key.str());
-            const QString where = QStringLiteral("settings.toml:%1").arg(node.source().begin.line);
+            const QString where = tomlWhere(QStringLiteral("settings.toml"), node);
             if (!bindings.contains(name)) {
                 warn(QStringLiteral("%1: unknown action \"%2\"%3").arg(where, name, suggestion(name, names)));
                 continue;

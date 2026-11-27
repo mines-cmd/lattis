@@ -123,7 +123,7 @@ Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `Q
 
 Each part of `settings.toml` has its own parser (`[general]`, `[launch]`, `[metadata]`, `[list]`, `[steam]`), and they all start the same way, through `TomlSection`. It parses the file and finds the `[name]` table. A syntax error makes `ok` false, with the line in `warnings`. A missing section leaves `table` null with no warning, and a `name` that isn't a table leaves it null with the warning "`name` must be a [`name`] section". The parser then reads the keys it owns from `table` and words its warnings with `where(node)` (`settings.toml:<line>`). The object owns the parsed file, so it can't be copied, as `table` points into it.
 
-The header also has `toQString(std::string_view)`, which every file that reads TOML uses.
+The header also has what the other TOML files are read with. `parseToml(bytes, displayPath, &table, &warnings)` parses a whole file; on a syntax error it gives false and adds `<displayPath>:<line>: <reason>` to the warnings, and the caller returns without reading further. `tomlWhere(displayPath, node)` gives `<displayPath>:<line>` to start a warning about one value. `toQString(std::string_view)` turns `toml++`'s text into a `QString`. A reader that does something else with a syntax error (the theme and the shortcuts warn through their own object, the Steam sync record adds what happens next, the offered defaults give back an error) catches it itself.
 
 ## Ids
 
@@ -173,7 +173,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `suggestion.*` | "did you mean" hint for unknown names in user files |
 | `tomlpatch.*` | In-place TOML editing preserving comments and formatting |
 | `tomlstring.h` | `tomlQuote()`, the one way to write a string into a TOML file |
-| `tomlsection.*` | A settings section parsed: the table, its warnings, `where()`; `toQString()` |
+| `tomlsection.*` | A settings section parsed: the table, its warnings, `where()`; `parseToml()`, `tomlWhere()` and `toQString()` for every TOML reader |
 | `atomicwrite.h` | `writeAtomically(path, bytes, permissions)`: replacing a file in one step |
 | `uidriver.*` | `UiDriver`: replays a UI test script of clicks and keys in the running app |
 | `windowstate.*` | Window size, maximized state and the selected game across starts |

@@ -691,7 +691,7 @@ bool Theme::applyHalfFile(Half half, const QString &name, bool builtInOnly, QHas
 
     for (const auto &[sectionKey, sectionNode] : tbl) {
         const QString section = toQString(sectionKey.str());
-        const QString where = QStringLiteral("%1:%2").arg(display).arg(sectionNode.source().begin.line);
+        const QString where = tomlWhere(display, sectionNode);
         if (section == QLatin1String("extends") || (half == Half::Style && section == QLatin1String("description")))
             continue;
         const toml::table *table = sectionNode.as_table();
@@ -712,7 +712,7 @@ bool Theme::applyHalfFile(Half half, const QString &name, bool builtInOnly, QHas
 
         for (const auto &[key, node] : *table) {
             const QString keyName = toQString(key.str());
-            const QString line = QStringLiteral("%1:%2").arg(display).arg(node.source().begin.line);
+            const QString line = tomlWhere(display, node);
             QString base = keyName;
             if (base.endsWith(QLatin1String("_fallback")))
                 base.chop(9);

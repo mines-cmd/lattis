@@ -2,6 +2,7 @@
 
 #include "atomicwrite.h"
 #include "paths.h"
+#include "tomlsection.h"
 
 #include <QDir>
 #include <QFile>
@@ -26,15 +27,8 @@ Parsed<QSet<QString>> read(const QString &path, const QString &home)
         return out;
     }
     toml::table root;
-    try {
-        root = toml::parse(file.readAll().toStdString());
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(QStringLiteral("%1:%2: %3")
-                                .arg(QFileInfo(path).fileName())
-                                .arg(e.source().begin.line)
-                                .arg(QString::fromUtf8(e.description().data(), qsizetype(e.description().size()))));
+    if (!parseToml(file.readAll(), QFileInfo(path).fileName(), &root, &out.warnings))
         return out;
-    }
     out.ok = true;
     const toml::array *list = root["favorites"].as_array();
     if (!list)

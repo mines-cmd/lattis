@@ -123,20 +123,13 @@ Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath)
 {
     Parsed<ModManager> out;
     toml::table table;
-    try {
-        table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(QStringLiteral("%1:%2: %3")
-                                .arg(displayPath)
-                                .arg(e.source().begin.line)
-                                .arg(toQString(e.description())));
+    if (!parseToml(bytes, displayPath, &table, &out.warnings))
         return out;
-    }
     out.ok = true;
 
     for (auto &&[k, node] : table) {
         const QString key = toQString(k.str());
-        const QString where = QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
+        const QString where = tomlWhere(displayPath, node);
         const Key *known = find(key);
         if (!known) {
             out.warnings.append(QStringLiteral("%1: unknown key %2%3").arg(where, key, suggestion(key, keys())));

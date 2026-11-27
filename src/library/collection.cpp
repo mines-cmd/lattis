@@ -22,11 +22,6 @@ const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("
                                 QStringLiteral("achievements"), QStringLiteral("sort"),
                                 QStringLiteral("sort_descending"), QStringLiteral("group_by")};
 
-QString where(const QString &displayPath, const toml::node &node)
-{
-    return QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
-}
-
 bool readString(const toml::node &node, const QString &key, const QString &displayPath, QString *out,
                 QStringList *warnings)
 {
@@ -34,7 +29,7 @@ bool readString(const toml::node &node, const QString &key, const QString &displ
         *out = toQString(s->get());
         return true;
     }
-    warnings->append(QStringLiteral("%1: %2 must be text in quotes").arg(where(displayPath, node), key));
+    warnings->append(QStringLiteral("%1: %2 must be text in quotes").arg(tomlWhere(displayPath, node), key));
     return false;
 }
 
@@ -45,7 +40,7 @@ bool readBool(const toml::node &node, const QString &key, const QString &display
         *out = b->get();
         return true;
     }
-    warnings->append(QStringLiteral("%1: %2 must be true or false").arg(where(displayPath, node), key));
+    warnings->append(QStringLiteral("%1: %2 must be true or false").arg(tomlWhere(displayPath, node), key));
     return false;
 }
 
@@ -57,7 +52,7 @@ bool readChoice(const toml::node &node, const QString &key, const QString &displ
         return false;
     if (!choices.contains(value)) {
         warnings->append(QStringLiteral("%1: %2 must be one of %3%4")
-                             .arg(where(displayPath, node), key, choices.join(QLatin1String(", ")),
+                             .arg(tomlWhere(displayPath, node), key, choices.join(QLatin1String(", ")),
                                   suggestion(value, choices)));
         return false;
     }
@@ -70,7 +65,8 @@ bool readList(const toml::node &node, const QString &key, const QString &display
 {
     const toml::array *array = node.as_array();
     if (!array) {
-        warnings->append(QStringLiteral("%1: %2 must be a list like [\"a\", \"b\"]").arg(where(displayPath, node), key));
+        warnings->append(QStringLiteral("%1: %2 must be a list like [\"a\", \"b\"]")
+                             .arg(tomlWhere(displayPath, node), key));
         return false;
     }
     out->clear();
@@ -78,7 +74,7 @@ bool readList(const toml::node &node, const QString &key, const QString &display
         const auto *s = item.as_string();
         if (!s) {
             warnings->append(QStringLiteral("%1: %2 holds only text in quotes; skipping a value")
-                                 .arg(where(displayPath, item), key));
+                                 .arg(tomlWhere(displayPath, item), key));
             continue;
         }
         const QString value = toQString(s->get());
@@ -95,7 +91,7 @@ bool readYear(const toml::node &node, const QString &key, const QString &display
         *out = int(n->get());
         return true;
     }
-    warnings->append(QStringLiteral("%1: %2 must be a year, like 2015").arg(where(displayPath, node), key));
+    warnings->append(QStringLiteral("%1: %2 must be a year, like 2015").arg(tomlWhere(displayPath, node), key));
     return false;
 }
 
@@ -109,7 +105,8 @@ bool readRating(const toml::node &node, const QString &key, const QString &displ
         *out = std::round(rating * 2) / 2;
         return true;
     }
-    warnings->append(QStringLiteral("%1: %2 must be a number from 0 to 5, like 3.5").arg(where(displayPath, node), key));
+    warnings->append(QStringLiteral("%1: %2 must be a number from 0 to 5, like 3.5")
+                         .arg(tomlWhere(displayPath, node), key));
     return false;
 }
 
@@ -126,7 +123,7 @@ bool readChoices(const toml::node &node, const QString &key, const QString &disp
             out->append(value);
         else
             warnings->append(QStringLiteral("%1: unknown value \"%2\" in %3; skipping it")
-                                 .arg(where(displayPath, node), value, key));
+                                 .arg(tomlWhere(displayPath, node), value, key));
     }
     return true;
 }
@@ -149,15 +146,8 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
 {
     Parsed<QList<Collection>> out;
     toml::table root;
-    try {
-        root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(QStringLiteral("%1:%2: %3")
-                                .arg(displayPath)
-                                .arg(e.source().begin.line)
-                                .arg(toQString(e.description())));
+    if (!parseToml(bytes, displayPath, &root, &out.warnings))
         return out;
-    }
     out.ok = true;
 
     QSet<QString> ids;
@@ -165,12 +155,14 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
         const QString key = toQString(k.str());
         if (key != QLatin1String("collection")) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; collections go in [[collection]] blocks%3")
-                                    .arg(where(displayPath, node), key, suggestion(key, {QStringLiteral("collection")})));
+                                    .arg(tomlWhere(displayPath, node),
+                                         key, suggestion(key, {QStringLiteral("collection")})));
             continue;
         }
         const toml::array *array = node.as_array();
         if (!array || !array->is_array_of_tables()) {
-            out.warnings.append(QStringLiteral("%1: collection must be [[collection]] blocks").arg(where(displayPath, node)));
+            out.warnings.append(QStringLiteral("%1: collection must be [[collection]] blocks")
+                                    .arg(tomlWhere(displayPath, node)));
             continue;
         }
         for (const toml::node &item : *array) {
@@ -232,21 +224,23 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                             ruleKeySeen = true;
                         } else {
                             out.warnings.append(QStringLiteral("%1: last_played must be one of %2%3")
-                                                    .arg(where(displayPath, value), listLastPlayed().join(QLatin1String(", ")),
+                                                    .arg(tomlWhere(displayPath, value),
+                                                         listLastPlayed().join(QLatin1String(", ")),
                                                          suggestion(period, listLastPlayed())));
                         }
                     }
                 } else
                     out.warnings.append(QStringLiteral("%1: unknown key %2%3")
-                                            .arg(where(displayPath, value), name, suggestion(name, kKnownKeys)));
+                                            .arg(tomlWhere(displayPath, value), name, suggestion(name, kKnownKeys)));
             }
             if (collection.id.isEmpty()) {
-                out.warnings.append(QStringLiteral("%1: a collection needs an id; skipping it").arg(where(displayPath, item)));
+                out.warnings.append(QStringLiteral("%1: a collection needs an id; skipping it")
+                                        .arg(tomlWhere(displayPath, item)));
                 continue;
             }
             if (ids.contains(collection.id)) {
                 out.warnings.append(QStringLiteral("%1: there's already a collection with id %2; skipping this one")
-                                        .arg(where(displayPath, item), collection.id));
+                                        .arg(tomlWhere(displayPath, item), collection.id));
                 continue;
             }
             ids.insert(collection.id);
@@ -258,7 +252,7 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                 collection.rules = rules;
             else if (ruleKeySeen)
                 out.warnings.append(QStringLiteral("%1: %2 has rule keys without rules = true; ignoring them")
-                                        .arg(where(displayPath, item), collection.id));
+                                        .arg(tomlWhere(displayPath, item), collection.id));
             out.value.append(collection);
         }
     }

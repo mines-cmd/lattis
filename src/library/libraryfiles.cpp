@@ -22,25 +22,6 @@
 #include <algorithm>
 
 namespace {
-bool parseToml(const QByteArray &bytes, const QString &displayPath, toml::table *table, QStringList *warnings)
-{
-    try {
-        *table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-        return true;
-    } catch (const toml::parse_error &e) {
-        warnings->append(QStringLiteral("%1:%2: %3")
-                             .arg(displayPath)
-                             .arg(e.source().begin.line)
-                             .arg(toQString(e.description())));
-        return false;
-    }
-}
-
-QString where(const QString &displayPath, const toml::node &node)
-{
-    return QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
-}
-
 void warnUnknownKey(QStringList *warnings, const QString &at, const QString &key, const QStringList &known)
 {
     warnings->append(QStringLiteral("%1: unknown key %2%3").arg(at, key, suggestion(key, known)));
@@ -57,12 +38,13 @@ QList<const toml::table *> arrayOfTables(const toml::table &root, const char *na
             continue;
         if (key != arrayName) {
             warnings->append(QStringLiteral("%1: unknown key %2; entries go in [[%3]] blocks%4")
-                                 .arg(where(displayPath, node), key, arrayName, suggestion(key, {arrayName})));
+                                 .arg(tomlWhere(displayPath, node), key, arrayName, suggestion(key, {arrayName})));
             continue;
         }
         const toml::array *array = node.as_array();
         if (!array || !array->is_array_of_tables()) {
-            warnings->append(QStringLiteral("%1: %2 must be [[%2]] blocks").arg(where(displayPath, node), arrayName));
+            warnings->append(QStringLiteral("%1: %2 must be [[%2]] blocks")
+                                 .arg(tomlWhere(displayPath, node), arrayName));
             continue;
         }
         for (const toml::node &item : *array)
@@ -88,7 +70,7 @@ Parsed<LibraryInfo> parseLibraryInfo(const QByteArray &bytes, const QString &dis
                 out.value.id = toQString(id->get());
             else
                 out.warnings.append(QStringLiteral("%1: id must be text; the app makes a new one")
-                                        .arg(where(displayPath, node)));
+                                        .arg(tomlWhere(displayPath, node)));
             continue;
         }
         if (key == QLatin1String("setup")) {
@@ -96,11 +78,11 @@ Parsed<LibraryInfo> parseLibraryInfo(const QByteArray &bytes, const QString &dis
                 out.value.setupPending = true;
             else
                 out.warnings.append(QStringLiteral("%1: setup can only be \"pending\"; ignored")
-                                        .arg(where(displayPath, node)));
+                                        .arg(tomlWhere(displayPath, node)));
             continue;
         }
         if (key != QLatin1String("version")) {
-            warnUnknownKey(&out.warnings, where(displayPath, node), key,
+            warnUnknownKey(&out.warnings, tomlWhere(displayPath, node), key,
                            {QStringLiteral("version"), QStringLiteral("id"), QStringLiteral("setup")});
             continue;
         }
@@ -108,7 +90,7 @@ Parsed<LibraryInfo> parseLibraryInfo(const QByteArray &bytes, const QString &dis
         const auto *version = node.as_integer();
         if (!version || version->get() < 1 || version->get() > 1'000'000) {
             out.warnings.append(QStringLiteral("%1: version must be a whole number, 1 or more; reading it as 1")
-                                    .arg(where(displayPath, node)));
+                                    .arg(tomlWhere(displayPath, node)));
             continue;
         }
         out.value.version = int(version->get());
@@ -149,24 +131,26 @@ Parsed<QList<Platform>> parsePlatforms(const QByteArray &bytes, const QString &d
                                QStringLiteral("auto_backup"), QStringLiteral("color")};
     QSet<QString> ids;
     for (const toml::table *entry : arrayOfTables(root, "platform", displayPath, &out.warnings, "offered")) {
-        const QString at = where(displayPath, *entry);
+        const QString at = tomlWhere(displayPath, *entry);
         Platform p;
         p.line = int(entry->source().begin.line);
         for (auto &&[k, node] : *entry) {
             const QString key = toQString(k.str());
             const auto *s = node.as_string();
             if (!known.contains(key)) {
-                warnUnknownKey(&out.warnings, where(displayPath, node), key, known);
+                warnUnknownKey(&out.warnings, tomlWhere(displayPath, node), key, known);
             } else if (key == QLatin1String("in_rail")) {
                 if (const auto *b = node.as_boolean())
                     p.inRail = b->get();
                 else
-                    out.warnings.append(QStringLiteral("%1: in_rail must be true or false").arg(where(displayPath, node)));
+                    out.warnings.append(QStringLiteral("%1: in_rail must be true or false")
+                                            .arg(tomlWhere(displayPath, node)));
             } else if (key == QLatin1String("auto_backup")) {
                 if (const auto *b = node.as_boolean())
                     p.autoBackup = b->get();
                 else
-                    out.warnings.append(QStringLiteral("%1: auto_backup must be true or false").arg(where(displayPath, node)));
+                    out.warnings.append(QStringLiteral("%1: auto_backup must be true or false")
+                                            .arg(tomlWhere(displayPath, node)));
             } else if (key == QLatin1String("igdb_platforms")) {
                 QList<int> list;
                 bool ok = node.is_array();
@@ -182,7 +166,7 @@ Parsed<QList<Platform>> parsePlatforms(const QByteArray &bytes, const QString &d
                     p.igdbPlatforms = list;
                 else
                     out.warnings.append(QStringLiteral("%1: igdb_platforms must be a list of IGDB platform ids, like [130]")
-                                            .arg(where(displayPath, node)));
+                                            .arg(tomlWhere(displayPath, node)));
             } else if (key == QLatin1String("emulators") || key == QLatin1String("rom_folders")) {
                 QStringList list;
                 bool ok = node.is_array();
@@ -196,13 +180,14 @@ Parsed<QList<Platform>> parsePlatforms(const QByteArray &bytes, const QString &d
                 }
                 if (!ok)
                     out.warnings.append(QStringLiteral("%1: %2 must be a list of text in quotes, like [\"a\", \"b\"]")
-                                            .arg(where(displayPath, node), key));
+                                            .arg(tomlWhere(displayPath, node), key));
                 else if (key == QLatin1String("emulators"))
                     p.emulators = list;
                 else
                     p.romFolders = list;
             } else if (!s) {
-                out.warnings.append(QStringLiteral("%1: %2 must be text in quotes").arg(where(displayPath, node), key));
+                out.warnings.append(QStringLiteral("%1: %2 must be text in quotes")
+                                        .arg(tomlWhere(displayPath, node), key));
             } else if (key == QLatin1String("id")) {
                 p.id = toQString(s->get());
             } else if (key == QLatin1String("name")) {
@@ -213,7 +198,8 @@ Parsed<QList<Platform>> parsePlatforms(const QByteArray &bytes, const QString &d
                 if (hex.match(color).hasMatch())
                     p.color = color;
                 else
-                    out.warnings.append(QStringLiteral("%1: color must be a color like \"#3c94d0\"").arg(where(displayPath, node)));
+                    out.warnings.append(QStringLiteral("%1: color must be a color like \"#3c94d0\"")
+                                            .arg(tomlWhere(displayPath, node)));
             } else {
                 p.icon = toQString(s->get());
             }
@@ -300,7 +286,8 @@ Parsed<QList<TagDef>> parseTags(const QByteArray &bytes, const QString &displayP
                 if (const auto *s = node.as_string())
                     tag.name = toQString(s->get());
                 else
-                    out.warnings.append(QStringLiteral("%1: name must be text in quotes").arg(where(displayPath, node)));
+                    out.warnings.append(QStringLiteral("%1: name must be text in quotes")
+                                            .arg(tomlWhere(displayPath, node)));
             } else if (key == QLatin1String("color")) {
                 const auto *i = node.as_integer();
                 if (i && i->get() >= 0 && i->get() < 1000)
@@ -309,12 +296,12 @@ Parsed<QList<TagDef>> parseTags(const QByteArray &bytes, const QString &displayP
                     out.warnings.append(
                         QStringLiteral("%1: color must be a whole number, 0 or more (an index into the theme's "
                                        "tags.palette); using 0")
-                            .arg(where(displayPath, node)));
+                            .arg(tomlWhere(displayPath, node)));
             } else if (key == QLatin1String("igdb")) {
                 const toml::array *array = node.as_array();
                 if (!array) {
                     out.warnings.append(QStringLiteral("%1: igdb must be a list like [\"genre:8\", \"keyword:roguelike\"]")
-                                            .arg(where(displayPath, node)));
+                                            .arg(tomlWhere(displayPath, node)));
                     continue;
                 }
                 tag.igdbGiven = true;
@@ -325,21 +312,22 @@ Parsed<QList<TagDef>> parseTags(const QByteArray &bytes, const QString &displayP
                         out.warnings.append(
                             QStringLiteral("%1: igdb entries are \"genre:<id>\", \"theme:<id>\", \"mode:<id>\" or "
                                            "\"keyword:<slug>\"; skipping %2")
-                                .arg(where(displayPath, item), s ? tomlString(entry) : QStringLiteral("a value")));
+                                .arg(tomlWhere(displayPath, item), s ? tomlString(entry) : QStringLiteral("a value")));
                     else if (!tag.igdb.contains(entry))
                         tag.igdb.append(entry);
                 }
             } else {
-                warnUnknownKey(&out.warnings, where(displayPath, node), key, known);
+                warnUnknownKey(&out.warnings, tomlWhere(displayPath, node), key, known);
             }
         }
         if (tag.name.isEmpty()) {
-            out.warnings.append(QStringLiteral("%1: tag without a name; skipped").arg(where(displayPath, *entry)));
+            out.warnings.append(QStringLiteral("%1: tag without a name; skipped").arg(tomlWhere(displayPath, *entry)));
             continue;
         }
         if (names.contains(tag.name)) {
             out.warnings.append(
-                QStringLiteral("%1: tag \"%2\" is listed twice; skipped").arg(where(displayPath, *entry), tag.name));
+                QStringLiteral("%1: tag \"%2\" is listed twice; skipped")
+                    .arg(tomlWhere(displayPath, *entry), tag.name));
             continue;
         }
         names.insert(tag.name);
@@ -361,11 +349,12 @@ Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString
         const toml::table *games = node.as_table();
         if (key != QLatin1String("games") || !games) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; games go in the [games] section%3")
-                                    .arg(where(displayPath, node), key, suggestion(key, {QStringLiteral("games")})));
+                                    .arg(tomlWhere(displayPath, node),
+                                         key, suggestion(key, {QStringLiteral("games")})));
             continue;
         }
         for (auto &&[appKey, title] : *games) {
-            const QString at = where(displayPath, title);
+            const QString at = tomlWhere(displayPath, title);
             bool isNumber = false;
             const qint64 appId = toQString(appKey.str()).toLongLong(&isNumber);
             if (!isNumber || appId <= 0) {
@@ -386,17 +375,19 @@ Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString
                         if (const auto *t = value.as_string())
                             entry.title = toQString(t->get());
                         else
-                            out.warnings.append(QStringLiteral("%1: title must be text in quotes").arg(where(displayPath, value)));
+                            out.warnings.append(QStringLiteral("%1: title must be text in quotes")
+                                                    .arg(tomlWhere(displayPath, value)));
                     } else if (name == u"owned" || name == u"from_api") {
                         if (const auto *b = value.as_boolean())
                             (name == u"owned" ? entry.owned : entry.fromApi) = b->get();
                         else
-                            out.warnings.append(QStringLiteral("%1: %2 must be true or false").arg(where(displayPath, value), name));
+                            out.warnings.append(QStringLiteral("%1: %2 must be true or false")
+                                                    .arg(tomlWhere(displayPath, value), name));
                     } else if (name == u"shared_by") {
                         const auto *list = value.as_array();
                         if (!list || !list->is_homogeneous(toml::node_type::string)) {
                             out.warnings.append(QStringLiteral("%1: shared_by must be a list of account IDs in quotes")
-                                                    .arg(where(displayPath, value)));
+                                                    .arg(tomlWhere(displayPath, value)));
                             continue;
                         }
                         for (const toml::node &id : *list)
@@ -405,9 +396,10 @@ Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString
                         if (const auto *i = value.as_integer())
                             entry.storeType = int(i->get());
                         else
-                            out.warnings.append(QStringLiteral("%1: type must be a whole number").arg(where(displayPath, value)));
+                            out.warnings.append(QStringLiteral("%1: type must be a whole number")
+                                                    .arg(tomlWhere(displayPath, value)));
                     } else {
-                        warnUnknownKey(&out.warnings, where(displayPath, value), name, known);
+                        warnUnknownKey(&out.warnings, tomlWhere(displayPath, value), name, known);
                     }
                 }
             } else {
@@ -436,11 +428,12 @@ Parsed<QList<HeroicEntry>> parseHeroicIndex(const QByteArray &bytes, const QStri
         const toml::table *games = node.as_table();
         if (key != QLatin1String("games") || !games) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; games go in the [games] section%3")
-                                    .arg(where(displayPath, node), key, suggestion(key, {QStringLiteral("games")})));
+                                    .arg(tomlWhere(displayPath, node),
+                                         key, suggestion(key, {QStringLiteral("games")})));
             continue;
         }
         for (auto &&[idKey, value] : *games) {
-            const QString at = where(displayPath, value);
+            const QString at = tomlWhere(displayPath, value);
             HeroicEntry entry;
             entry.id = toQString(idKey.str());
             const toml::table *fields = value.as_table();
@@ -553,11 +546,12 @@ Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &di
         const toml::table *games = node.as_table();
         if (key != QLatin1String("games") || !games) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; games go in the [games] section%3")
-                                    .arg(where(displayPath, node), key, suggestion(key, {QStringLiteral("games")})));
+                                    .arg(tomlWhere(displayPath, node),
+                                         key, suggestion(key, {QStringLiteral("games")})));
             continue;
         }
         for (auto &&[pathKey, value] : *games) {
-            const QString at = where(displayPath, value);
+            const QString at = tomlWhere(displayPath, value);
             RomEntry entry;
             entry.path = toQString(pathKey.str());
             const toml::table *fields = value.as_table();

@@ -3,13 +3,8 @@
 TomlSection::TomlSection(const QByteArray &bytes, const QString &displayPath, std::string_view name)
     : m_displayPath(displayPath)
 {
-    try {
-        m_root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        warnings.append(
-            QStringLiteral("%1:%2: %3").arg(displayPath).arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, displayPath, &m_root, &warnings))
         return;
-    }
     ok = true;
 
     const toml::node *section = m_root.get(name);
@@ -22,5 +17,5 @@ TomlSection::TomlSection(const QByteArray &bytes, const QString &displayPath, st
 
 QString TomlSection::where(const toml::node &node) const
 {
-    return QStringLiteral("%1:%2").arg(m_displayPath).arg(node.source().begin.line);
+    return tomlWhere(m_displayPath, node);
 }

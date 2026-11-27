@@ -17,11 +17,6 @@ namespace PlayHistory {
 namespace {
 const QString kFolder = QStringLiteral("/library/history/");
 
-QString where(const QString &displayPath, const toml::node &node)
-{
-    return QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
-}
-
 QDateTime toDateTime(const toml::date_time &v)
 {
     // Without an offset, a hand-written time is this machine's local time.
@@ -46,7 +41,7 @@ bool readSession(const toml::table &entry, const QString &displayPath, QStringLi
     if (!end || !minutes || minutes->get() < 0 || minutes->get() > INT_MAX) {
         warnings->append(QStringLiteral("%1: skipped; a session needs end = <date and time with its offset> and "
                                         "minutes = <a number>")
-                             .arg(where(displayPath, entry)));
+                             .arg(tomlWhere(displayPath, entry)));
         return false;
     }
     out->end = toDateTime(*end);
@@ -63,12 +58,12 @@ bool readSession(const toml::table &entry, const QString &displayPath, QStringLi
             out->manual = node.as_boolean()->get();
         else
             warnings->append(QStringLiteral("%1: %2 is not a session key (or has the wrong type)")
-                                 .arg(where(displayPath, node), key));
+                                 .arg(tomlWhere(displayPath, node), key));
     }
     if (out->merged && out->manual) {
         out->manual = false;
         warnings->append(QStringLiteral("%1: a session can't be both merged and manual; keeping merged")
-                             .arg(where(displayPath, entry)));
+                             .arg(tomlWhere(displayPath, entry)));
     }
     return true;
 }
@@ -148,13 +143,8 @@ Parsed<File> parse(const QByteArray &bytes, const QString &displayPath)
 {
     Parsed<File> out;
     toml::table table;
-    try {
-        table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(
-            QStringLiteral("%1:%2: %3").arg(displayPath).arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, displayPath, &table, &out.warnings))
         return out;
-    }
     out.ok = true;
 
     for (auto &&[k, node] : table) {
@@ -165,11 +155,12 @@ Parsed<File> parse(const QByteArray &bytes, const QString &displayPath)
                 out.value.deletedMinutes = int(n->get());
             else
                 out.warnings.append(QStringLiteral("%1: deleted_minutes must be a whole number of minutes")
-                                        .arg(where(displayPath, node)));
+                                        .arg(tomlWhere(displayPath, node)));
         } else if (key == QLatin1String("session")) {
             const toml::array *entries = node.as_array();
             if (!entries || !node.is_array_of_tables()) {
-                out.warnings.append(QStringLiteral("%1: session must be [[session]] blocks").arg(where(displayPath, node)));
+                out.warnings.append(QStringLiteral("%1: session must be [[session]] blocks")
+                                        .arg(tomlWhere(displayPath, node)));
                 continue;
             }
             for (const toml::node &entry : *entries) {
@@ -178,7 +169,7 @@ Parsed<File> parse(const QByteArray &bytes, const QString &displayPath)
                     out.value.sessions.append(session);
             }
         } else {
-            out.warnings.append(QStringLiteral("%1: unknown key %2").arg(where(displayPath, node), key));
+            out.warnings.append(QStringLiteral("%1: unknown key %2").arg(tomlWhere(displayPath, node), key));
         }
     }
     std::stable_sort(out.value.sessions.begin(), out.value.sessions.end(),
@@ -376,18 +367,14 @@ Parsed<SeenTotals> readSeen(const QString &dataDir)
     }
     const QString display = QStringLiteral("library/history/steam-seen.toml");
     toml::table table;
-    try {
-        table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(
-            QStringLiteral("%1:%2: %3").arg(display).arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, display, &table, &out.warnings))
         return out;
-    }
     out.ok = true;
     for (auto &&[user, node] : table) {
         const toml::table *games = node.as_table();
         if (!games) {
-            out.warnings.append(QStringLiteral("%1: %2 must be a [user] section").arg(where(display, node), toQString(user.str())));
+            out.warnings.append(QStringLiteral("%1: %2 must be a [user] section")
+                                    .arg(tomlWhere(display, node), toQString(user.str())));
             continue;
         }
         QMap<QString, int> &totals = out.value[toQString(user.str())];
@@ -396,7 +383,8 @@ Parsed<SeenTotals> readSeen(const QString &dataDir)
             if (n && n->get() >= 0 && n->get() <= INT_MAX)
                 totals.insert(toQString(id.str()), int(n->get()));
             else
-                out.warnings.append(QStringLiteral("%1: %2 must be a number of minutes").arg(where(display, total), toQString(id.str())));
+                out.warnings.append(QStringLiteral("%1: %2 must be a number of minutes")
+                                        .arg(tomlWhere(display, total), toQString(id.str())));
         }
     }
     return out;

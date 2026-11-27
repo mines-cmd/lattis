@@ -117,25 +117,6 @@ const QString kId = QStringLiteral("id");
 const QStringList kPlaceholders = {QStringLiteral("{exe}"), QStringLiteral("{args}"), QStringLiteral("{rom}"),
                                    QStringLiteral("{romdir}")};
 
-QString where(const QString &displayPath, const toml::node &node)
-{
-    return QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
-}
-
-bool parseToml(const QByteArray &bytes, const QString &displayPath, toml::table *table, QStringList *warnings)
-{
-    try {
-        *table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-        return true;
-    } catch (const toml::parse_error &e) {
-        warnings->append(QStringLiteral("%1:%2: %3")
-                             .arg(displayPath)
-                             .arg(e.source().begin.line)
-                             .arg(toQString(e.description())));
-        return false;
-    }
-}
-
 // A relative path that stays below its folder: no /, ~ or .. at the start.
 bool relativeInside(const QString &path)
 {
@@ -198,7 +179,7 @@ QString commandError(const QStringList &command)
 QVariant readValue(const toml::node &node, const Field &field, const QString &displayPath, QStringList *warnings)
 {
     const QString key = QLatin1String(field.key);
-    const QString at = where(displayPath, node);
+    const QString at = tomlWhere(displayPath, node);
     const auto fail = [&](const QString &message) {
         warnings->append(QStringLiteral("%1: %2").arg(at, message));
         return QVariant();
@@ -269,7 +250,7 @@ QVariant readValue(const toml::node &node, const Field &field, const QString &di
         QVariantMap out;
         for (auto &&[k, value] : *table) {
             const QString platform = toQString(k.str());
-            const QString valueAt = where(displayPath, value);
+            const QString valueAt = tomlWhere(displayPath, value);
             bool ok = false;
             QStringList list = stringList(value, &ok);
             if (!ok) {
@@ -293,7 +274,7 @@ QVariant readValue(const toml::node &node, const Field &field, const QString &di
         QVariantMap out;
         for (auto &&[k, value] : *table) {
             const QString type = toQString(k.str());
-            const QString valueAt = where(displayPath, value);
+            const QString valueAt = tomlWhere(displayPath, value);
             if (!types.contains(type)) {
                 warnings->append(QStringLiteral("%1: unknown install type %2 in %3; use native, flatpak or "
                                                 "portable%4")
@@ -342,7 +323,7 @@ EmulatorEntry readEntry(const toml::table &table, const QString &at, const QStri
     known.prepend(kId);
     for (auto &&[k, node] : table) {
         const QString key = toQString(k.str());
-        const QString keyAt = where(displayPath, node);
+        const QString keyAt = tomlWhere(displayPath, node);
         if (key == kId) {
             if (const auto *s = node.as_string())
                 entry.id = toQString(s->get());
@@ -553,16 +534,17 @@ Parsed<QList<EmulatorEntry>> parseFile(const QByteArray &bytes, const QString &d
         const toml::array *array = node.as_array();
         if (key != arrayName) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; emulators go in [[emulator]] blocks%3")
-                                    .arg(where(displayPath, node), key, suggestion(key, {arrayName})));
+                                    .arg(tomlWhere(displayPath, node), key, suggestion(key, {arrayName})));
             continue;
         }
         if (!array || !array->is_array_of_tables()) {
-            out.warnings.append(QStringLiteral("%1: emulator must be [[emulator]] blocks").arg(where(displayPath, node)));
+            out.warnings.append(QStringLiteral("%1: emulator must be [[emulator]] blocks")
+                                    .arg(tomlWhere(displayPath, node)));
             continue;
         }
         for (const toml::node &item : *array) {
             const toml::table &table = *item.as_table();
-            EmulatorEntry entry = readEntry(table, where(displayPath, table), displayPath, &out.warnings);
+            EmulatorEntry entry = readEntry(table, tomlWhere(displayPath, table), displayPath, &out.warnings);
             if (!checkId(entry, &out.warnings))
                 continue;
             if (ids.contains(entry.id)) {

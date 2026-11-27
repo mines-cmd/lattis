@@ -447,20 +447,13 @@ ParsedGameFile parseGameFile(const QByteArray &bytes, const QString &displayPath
 {
     ParsedGameFile out;
     toml::table table;
-    try {
-        table = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(QStringLiteral("%1:%2: %3")
-                                .arg(displayPath)
-                                .arg(e.source().begin.line)
-                                .arg(QString::fromUtf8(e.description().data(), qsizetype(e.description().size()))));
+    if (!parseToml(bytes, displayPath, &table, &out.warnings))
         return out;
-    }
     out.ok = true;
 
     for (auto &&[k, node] : table) {
         const QString key = toQString(k.str());
-        const QString where = QStringLiteral("%1:%2").arg(displayPath).arg(node.source().begin.line);
+        const QString where = tomlWhere(displayPath, node);
         const GameFields::Field *field = GameFields::find(key);
         if (!field) {
             const QString what = node.is_table() && !node.as_table()->is_inline()

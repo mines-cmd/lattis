@@ -26,12 +26,8 @@ Parsed<Records> parse(const QByteArray &bytes)
 {
     Parsed<Records> out;
     toml::table root;
-    try {
-        root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(QStringLiteral("installs.toml:%1: %2").arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, QStringLiteral("installs.toml"), &root, &out.warnings))
         return out;
-    }
     out.ok = true;
     for (auto &&[key, node] : root) {
         const toml::table *table = node.as_table();
@@ -131,13 +127,8 @@ Parsed<Records> parse(const QByteArray &bytes)
 {
     Parsed<Records> out;
     toml::table root;
-    try {
-        root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
-    } catch (const toml::parse_error &e) {
-        out.warnings.append(
-            QStringLiteral("game-updates.toml:%1: %2").arg(e.source().begin.line).arg(toQString(e.description())));
+    if (!parseToml(bytes, QStringLiteral("game-updates.toml"), &root, &out.warnings))
         return out;
-    }
     out.ok = true;
     for (auto &&[key, node] : root) {
         const toml::table *table = node.as_table();
