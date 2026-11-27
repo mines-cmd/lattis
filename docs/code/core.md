@@ -220,7 +220,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 
 ### UiDriver
 
-Only created when `LATTIS_UI_SCRIPT=<file>` is set (main.cpp); it starts after the first frame. The script is one command per line, `#` for comments:
+Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it starts after the first frame. The script is one command per line, `#` for comments:
 
 | Command | Does |
 |---|---|

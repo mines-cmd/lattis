@@ -5,6 +5,7 @@ What starts the app and puts it together. `main()` (`src/main.cpp`) sets up the 
 | Files | What they hold |
 |---|---|
 | `services.*` | `Services`: the objects the app is built from, and what connects them |
+| `testhooks.*` | what the `LATTIS_*` variables ask of a run: a UI script, screenshots, and the hooks that put the app in a state first |
 
 ## Services
 
@@ -20,3 +21,7 @@ Its constructor makes the objects in an order that matters:
 The objects it owns are members declared in the order they are made, so they are destroyed from the last to the first. A new one goes below everything it uses. It must outlive the QML engine, which holds the singletons.
 
 `startAfterFirstFrame()` is what waits until the window shows: the library's refresh, the game runner, the autostart entry, the app icon and the daily checks.
+
+## Test hooks
+
+`TestHooks::start(window, services)` does nothing in a normal run. `LATTIS_UI_SCRIPT=<file>` starts a [`UiDriver`](core.md#uidriver) on the first frame, `LATTIS_DATE_FIELD` puts a date field in the window on that frame, before a script starts, and `LATTIS_SCREENSHOT=<file.png>` runs the hooks whose variables are set, saves the window after `LATTIS_SCREENSHOT_DELAY` ms (1500) and quits.

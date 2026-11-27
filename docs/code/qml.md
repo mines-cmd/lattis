@@ -560,7 +560,7 @@ Functions other parts of the app call on the main window (through `window`):
 | `run(name)` | Handles a named action. While a page covers the library (`pageCovering`: the Gallery, Play statistics or the Library overview), it returns at once for every action of the schema's `game` group (`Actions.inGroup(name, "game")`: Launch, favorite, hide, Open folder, Properties…), since they act on the game selected in the list under the page, which nothing on screen shows; the list's keys (`coveredActions`) are dropped too |
 | `runOn(name, game)` | Handles a "selected game" named action on `game` |
 
-Screenshot hooks (`LATTIS_*` env vars) call private functions (`selectAndLaunch`, `selectAndEdit`, etc.) from `main.cpp`; each hook is described in the comment above them in `main.cpp`.
+Screenshot hooks (`LATTIS_*` env vars) call private functions (`selectAndLaunch`, `selectAndEdit`, etc.) from `app/testhooks.cpp` ([app](app.md#test-hooks)).
 
 ### SettingsWindow.qml
 
