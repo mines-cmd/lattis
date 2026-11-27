@@ -121,9 +121,6 @@ unqualified qml/settings/SteamPage.qml 38
 unqualified qml/settings/StyleScene.qml 6
 unqualified qml/settings/ThemePickColumn.qml 13
 unqualified qml/settings/ThemeSettingsList.qml 46
-unqualified qml/settings/editors/ColorListEditor.qml 13
-unqualified qml/settings/editors/ColorPickerPopup.qml 7
-unqualified qml/settings/editors/StringListEditor.qml 10
 unqualified qml/views/AchievementsPanel.qml 13
 unqualified qml/views/AchievementsViewer.qml 12
 unqualified qml/views/AppMenu.qml 1

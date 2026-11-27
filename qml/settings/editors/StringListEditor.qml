@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -38,6 +39,7 @@ ColumnLayout {
         model: root.value
 
         RowLayout {
+            id: entry
             required property string modelData
             required property int index
             Layout.fillWidth: true
@@ -45,7 +47,7 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
-                text: modelData
+                text: entry.modelData
                 color: Theme.controls.inputText
             }
             IconButton {
@@ -53,24 +55,24 @@ ColumnLayout {
                 iconSize: Theme.settingsWindow.listIconSize
                 icon: Icons.chevronRight
                 rotation: -90
-                enabled: index > 0
+                enabled: entry.index > 0
                 opacity: enabled ? 1 : 0.3
-                onClicked: root.move(index, -1)
+                onClicked: root.move(entry.index, -1)
             }
             IconButton {
                 implicitWidth: Theme.settingsWindow.listButtonSize; implicitHeight: Theme.settingsWindow.listButtonSize
                 iconSize: Theme.settingsWindow.listIconSize
                 icon: Icons.chevronRight
                 rotation: 90
-                enabled: index < root.value.length - 1
+                enabled: entry.index < root.value.length - 1
                 opacity: enabled ? 1 : 0.3
-                onClicked: root.move(index, 1)
+                onClicked: root.move(entry.index, 1)
             }
             IconButton {
                 implicitWidth: Theme.settingsWindow.listButtonSize; implicitHeight: Theme.settingsWindow.listButtonSize
                 iconSize: Theme.settingsWindow.listIconSize
                 icon: Icons.close
-                onClicked: root.removeAt(index)
+                onClicked: root.removeAt(entry.index)
             }
         }
     }
