@@ -70,9 +70,23 @@ Item {
         anchors.margins: Theme.settingsWindow.contentPadding
         spacing: Theme.layout.spacing
 
-        ProblemsButton {
-            Layout.alignment: Qt.AlignRight
-            sources: ["general", "game_page", "launch"]
+        RowLayout {
+            // Asked of the button's list: its own `visible` is false whenever this row's is.
+            visible: error.text !== "" || problemsButton.problems.length > 0
+            spacing: Theme.layout.spacing
+
+            // Stays in the row while empty, to hold the button at the right.
+            PlainLabel {
+                id: error
+                Layout.fillWidth: true
+                color: Theme.controls.problemsText
+                font.pixelSize: Theme.controls.descriptionFontSize
+                wrapMode: Text.Wrap
+            }
+            ProblemsButton {
+                id: problemsButton
+                sources: ["general", "game_page", "launch"]
+            }
         }
 
         Flickable {
@@ -386,15 +400,6 @@ Item {
 
                 Item { Layout.preferredHeight: Theme.settingsWindow.sectionSpacing / 2 }
             }
-        }
-
-        Label {
-            id: error
-            visible: text !== ""
-            Layout.fillWidth: true
-            color: Theme.controls.problemsText
-            font.pixelSize: Theme.controls.descriptionFontSize
-            wrapMode: Text.WordWrap
         }
     }
 
