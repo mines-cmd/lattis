@@ -165,12 +165,6 @@ SettingsPage {
         }
     }
 
-    component Muted: Label {
-        color: Theme.controls.descriptionColor
-        font.pixelSize: Theme.controls.descriptionFontSize
-        wrapMode: Text.WordWrap
-    }
-
     AppDialog {
         id: deleteDialog
 
@@ -179,7 +173,7 @@ SettingsPage {
 
         property var tag: ({ name: "", games: 0 })
 
-        Muted {
+        SettingsNote {
             Layout.fillWidth: true
             text: deleteDialog.tag.games > 0
                   ? (deleteDialog.tag.games === 1 ? qsTr("1 game loses it. The game itself stays.")
@@ -208,7 +202,7 @@ SettingsPage {
 
         property var entry: ({ index: -1, places: "" })
 
-        Muted {
+        SettingsNote {
             Layout.fillWidth: true
             text: qsTr("What you had before the import. What was restored stays.")
         }
@@ -248,7 +242,7 @@ SettingsPage {
         }
     ]
 
-    Muted {
+    SettingsNote {
         visible: root.searching && root.tags.length + root.hiddenGames.length + root.problems.length === 0 && !root.backupShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
@@ -288,11 +282,11 @@ SettingsPage {
                             color: Theme.controls.labelColor
                             font.pixelSize: Theme.controls.labelFontSize
                         }
-                        Muted {
+                        SettingsNote {
                             Layout.fillWidth: true
                             text: backupRow.modelData.what
                         }
-                        Muted {
+                        SettingsNote {
                             Layout.fillWidth: true
                             text: root.lastBackups[backupRow.modelData.kind]?.text ?? qsTr("Not backed up yet.")
                         }
@@ -320,7 +314,7 @@ SettingsPage {
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: qsTr("Restores either backup. What it replaces is moved aside, not deleted.")
                 }
@@ -358,13 +352,13 @@ SettingsPage {
                             font.pixelSize: Theme.controls.labelFontSize
                             elide: Text.ElideMiddle
                         }
-                        Muted {
+                        SettingsNote {
                             Layout.fillWidth: true
                             text: asideRow.modelData.text
                         }
                         Repeater {
                             model: asideRow.modelData.paths
-                            Muted {
+                            SettingsNote {
                                 required property string modelData
                                 Layout.fillWidth: true
                                 text: modelData
@@ -372,7 +366,7 @@ SettingsPage {
                                 elide: Text.ElideMiddle
                             }
                         }
-                        Muted {
+                        SettingsNote {
                             visible: asideRow.modelData.more > 0
                             text: qsTr("and %1 more").arg(asideRow.modelData.more)
                         }
@@ -412,13 +406,13 @@ SettingsPage {
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: qsTr("Where games keep their saves, from the Ludusavi project (data from PCGamingWiki). "
                                + "Downloaded the first time automatic backup is turned on, then checked once a day "
                                + "while it is on.")
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: root.savesStatus
                 }
@@ -445,11 +439,11 @@ SettingsPage {
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: qsTr("Each game gets a folder here. Point it at a synced folder to share saves between computers.")
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: root.savesFolder
                     wrapMode: Text.NoWrap
@@ -482,7 +476,7 @@ SettingsPage {
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: qsTr("Older ones go to the trash.")
                 }
@@ -504,7 +498,7 @@ SettingsPage {
     }
 
     SettingsSectionHeader { id: hiddenHeader; visible: !root.searching || root.hiddenGames.length > 0; text: qsTr("Hidden games") }
-    Muted {
+    SettingsNote {
         visible: !root.searching && Library.hiddenGames.length === 0
         Layout.fillWidth: true
         text: qsTr("No hidden games. \"Remove from library\" in a game's settings hides it.")
@@ -535,7 +529,7 @@ SettingsPage {
                         color: Theme.controls.labelColor
                         elide: Text.ElideRight
                     }
-                    Muted { text: hiddenRow.modelData.platformName }
+                    SettingsNote { text: hiddenRow.modelData.platformName }
                     SettingsButton {
                         text: qsTr("Unhide")
                         onClicked: root.errorText = Library.unhideGame(hiddenRow.modelData.id)
@@ -591,7 +585,7 @@ SettingsPage {
         wrapMode: Text.WordWrap
     }
 
-    Muted {
+    SettingsNote {
         visible: !root.searching && Library.tags.length === 0
         Layout.fillWidth: true
         text: qsTr("No tags yet. Add one here, or to a game in its settings.")
@@ -656,11 +650,11 @@ SettingsPage {
                             onActiveFocusChanged: if (!activeFocus && visible) root.renaming = ""
                         }
 
-                        Muted {
+                        SettingsNote {
                             visible: !tagRow.modelData.listed
                             text: qsTr("not in tags.toml")
                         }
-                        Muted {
+                        SettingsNote {
                             text: tagRow.modelData.games === 1 ? qsTr("1 game")
                                                                : qsTr("%1 games").arg(tagRow.modelData.games)
                         }
@@ -701,7 +695,7 @@ SettingsPage {
         Layout.topMargin: Theme.layout.spacing
         spacing: Theme.layout.spacing
 
-        Muted {
+        SettingsNote {
             Layout.fillWidth: true
             text: Library.missingDefaultTags.length > 0
                   ? qsTr("Not in your tags: %1.").arg(Library.missingDefaultTags.join(", "))
@@ -746,7 +740,7 @@ SettingsPage {
                         color: Theme.controls.labelColor
                         font.pixelSize: Theme.controls.labelFontSize
                     }
-                    Muted {
+                    SettingsNote {
                         Layout.fillWidth: true
                         text: qsTr("Saved to your colors, %1, so each set of colors can have its own. A tag remembers its place in this list, so changing a color here recolors every tag that uses it. Click a color to change or remove it; right-click to move it.")
                               .arg(Theme.activeFile("tags", "palette"))
@@ -778,7 +772,7 @@ SettingsPage {
     }
 
     SettingsSectionHeader { id: problemsHeader; visible: !root.searching || root.problems.length > 0; text: qsTr("Problems") }
-    Muted {
+    SettingsNote {
         visible: !root.searching && root.libraryProblems.length === 0
         Layout.fillWidth: true
         text: qsTr("Nothing wrong in the library's files.")

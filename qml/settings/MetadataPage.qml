@@ -128,12 +128,6 @@ SettingsPage {
         }
     }
 
-    component Muted: Label {
-        color: Theme.controls.descriptionColor
-        font.pixelSize: Theme.controls.descriptionFontSize
-        wrapMode: Text.WordWrap
-    }
-
     readonly property real smallButtonWidth: Math.max(showMetric.implicitWidth, hideMetric.implicitWidth,
                                                       testMetric.implicitWidth)
     extras: [
@@ -305,12 +299,12 @@ SettingsPage {
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                Muted {
+                SettingsNote {
                     Layout.fillWidth: true
                     text: qsTr("New ROMs, Steam games and Steam shortcuts are filled in when IGDB has a clear match, with "
                                + "SteamGridDB's first image of each kind of art.")
                 }
-                Muted {
+                SettingsNote {
                     id: scanError
                     Layout.fillWidth: true
                     visible: text !== ""
@@ -325,7 +319,7 @@ SettingsPage {
         }
     }
 
-    Muted {
+    SettingsNote {
         Layout.fillWidth: true
         Layout.topMargin: Theme.settingsWindow.sectionSpacing
         text: qsTr("Only game titles, platforms and the services' game ids are sent, and only when you click "

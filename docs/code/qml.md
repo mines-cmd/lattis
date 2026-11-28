@@ -533,7 +533,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SettingsMenuSeparator.qml` | A divider in a settings menu, taking no room while hidden |
 | `settings/SettingsMenu.qml` | Pop-up menu in settings style |
 | `settings/TextContextMenu.qml` | Right-click menu of a text field (Undo, Cut, Copy, Paste…), set as its `ContextMenu.menu` |
-| `settings/SettingsNote.qml` | Explanatory note under a setting |
+| `settings/SettingsNote.qml` | Explanatory note under a setting: muted, wrapping, with a pointer over its links. The Settings pages' and the setup guide's secondary text (`components/Muted.qml` is the Statistics page's) |
 | `settings/SettingsRadioButton.qml` | Radio button in settings style |
 | `settings/SectionJump.qml` | Jumps a sectioned `ListView` to a section with the category switch's slide and crossfade, for `jumpTo` and the Changed toggle |
 | `settings/SettingsScrollBar.qml` | Scroll bar in settings style |
