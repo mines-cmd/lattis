@@ -633,16 +633,12 @@ ColumnLayout {
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: folderDialog
-        active: false
-        sourceComponent: RomFolderDialog {
-            title: qsTr("Add a ROM folder to %1").arg(root.platform.name)
-            onPicked: path => {
-                if (!root.platform.romFolders.includes(path))
-                    root.save("rom_folders", root.platform.romFolders.concat([path]))
-            }
-            onClosed: folderDialog.active = false
+        title: qsTr("Add a ROM folder to %1").arg(root.platform.name)
+        onPicked: path => {
+            if (!root.platform.romFolders.includes(path))
+                root.save("rom_folders", root.platform.romFolders.concat([path]))
         }
     }
 }

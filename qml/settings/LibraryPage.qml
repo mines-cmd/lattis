@@ -54,14 +54,10 @@ SettingsPage {
     readonly property int savesKeep: visible ? SavesSettings.keep : 5
 
     extras: [
-        Loader {
+        LazyFolderDialog {
             id: savesFolderDialog
-            active: false
-            sourceComponent: RomFolderDialog {
-                title: qsTr("Choose the folder for game save backups")
-                onPicked: path => root.errorText = SavesSettings.setFolder(path)
-                onClosed: savesFolderDialog.active = false
-            }
+            title: qsTr("Choose the folder for game save backups")
+            onPicked: path => root.errorText = SavesSettings.setFolder(path)
         },
         Loader {
             id: backupDialog

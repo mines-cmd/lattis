@@ -76,15 +76,11 @@ AppDialog {
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: folderDialog
-        active: false
-        sourceComponent: RomFolderDialog {
-            onPicked: path => {
-                root.folder = path
-                root.refreshFree()
-            }
-            onClosed: folderDialog.active = false
+        onPicked: path => {
+            root.folder = path
+            root.refreshFree()
         }
     }
 

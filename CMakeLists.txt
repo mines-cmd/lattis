@@ -137,6 +137,7 @@ qt_add_qml_module(lattis
         qml/components/SettingsLabeledRow.qml
         qml/components/SettingsDivider.qml
         qml/components/KeyFields.qml
+        qml/components/LazyFolderDialog.qml
         qml/components/Scrim.qml
         qml/components/PopoverBackground.qml
         qml/components/ScreenSwap.qml

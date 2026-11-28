@@ -1530,35 +1530,31 @@ Item {
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: folderPicker
         property string target
         function pickFor(what) {
             target = what
             active = true
         }
-        active: false
-        sourceComponent: RomFolderDialog {
-            title: folderPicker.target === "install" ? qsTr("The install folder of %1").arg(root.game.title ?? "")
-                 : folderPicker.target === "saves" ? qsTr("A save location of %1").arg(root.game.title ?? "")
-                 : folderPicker.target === "media" ? qsTr("A media folder of %1").arg(root.game.title ?? "")
-                 : qsTr("The folder %1 starts in").arg(root.game.title ?? "")
-            onPicked: path => {
-                if (folderPicker.target === "install") {
-                    root.newInstallDir = path
-                } else if (folderPicker.target === "saves") {
-                    const own = root.homeTilde(path)
-                    if (!root.savePathsShown.includes(own))
-                        root.newSavePaths = root.savePathsShown.concat([own])
-                } else if (folderPicker.target === "media") {
-                    if (!root.mediaFoldersShown.includes(path))
-                        root.newMediaFolders = root.mediaFoldersShown.concat([path])
-                } else {
-                    root.newStartDir = path
-                    root.startDirCleared = false
-                }
+        title: folderPicker.target === "install" ? qsTr("The install folder of %1").arg(root.game.title ?? "")
+             : folderPicker.target === "saves" ? qsTr("A save location of %1").arg(root.game.title ?? "")
+             : folderPicker.target === "media" ? qsTr("A media folder of %1").arg(root.game.title ?? "")
+             : qsTr("The folder %1 starts in").arg(root.game.title ?? "")
+        onPicked: path => {
+            if (folderPicker.target === "install") {
+                root.newInstallDir = path
+            } else if (folderPicker.target === "saves") {
+                const own = root.homeTilde(path)
+                if (!root.savePathsShown.includes(own))
+                    root.newSavePaths = root.savePathsShown.concat([own])
+            } else if (folderPicker.target === "media") {
+                if (!root.mediaFoldersShown.includes(path))
+                    root.newMediaFolders = root.mediaFoldersShown.concat([path])
+            } else {
+                root.newStartDir = path
+                root.startDirCleared = false
             }
-            onClosed: folderPicker.active = false
         }
     }
 }

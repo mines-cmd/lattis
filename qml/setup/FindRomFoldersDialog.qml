@@ -86,13 +86,9 @@ AppDialog {
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: pickerLoader
-        active: false
-        sourceComponent: RomFolderDialog {
-            onPicked: path => { root.refresh(path); field.text = path }
-            onClosed: pickerLoader.active = false
-        }
+        onPicked: path => { root.refresh(path); field.text = path }
     }
 
     ColumnLayout {

@@ -707,27 +707,19 @@ ColumnLayout {
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: saveFolderDialog
-        active: false
-        sourceComponent: RomFolderDialog {
-            onPicked: path => {
-                if (!root.emulator.saveFolders.includes(path))
-                    root.save("saves", root.emulator.saveFolders.concat([path]))
-            }
-            onClosed: saveFolderDialog.active = false
+        onPicked: path => {
+            if (!root.emulator.saveFolders.includes(path))
+                root.save("saves", root.emulator.saveFolders.concat([path]))
         }
     }
 
-    Loader {
+    LazyFolderDialog {
         id: screenshotFolderDialog
-        active: false
-        sourceComponent: RomFolderDialog {
-            onPicked: path => {
-                if (!root.emulator.screenshotFolders.includes(path))
-                    root.save("screenshot_folders", root.emulator.screenshotFolders.concat([path]))
-            }
-            onClosed: screenshotFolderDialog.active = false
+        onPicked: path => {
+            if (!root.emulator.screenshotFolders.includes(path))
+                root.save("screenshot_folders", root.emulator.screenshotFolders.concat([path]))
         }
     }
 

@@ -200,13 +200,9 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
 
-        Loader {
+        LazyFolderDialog {
             id: folderDialog
-            active: false
-            sourceComponent: RomFolderDialog {
-                onPicked: path => root.set("path", path)
-                onClosed: folderDialog.active = false
-            }
+            onPicked: path => root.set("path", path)
         }
     }
 }
