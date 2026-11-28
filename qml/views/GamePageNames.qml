@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // What each game page choice is called, for the settings page and the right-click menus.

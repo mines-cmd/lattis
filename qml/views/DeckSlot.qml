@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // One place in TopNotices' deck: where a notice sits for its depth, folded or fanned out, and the

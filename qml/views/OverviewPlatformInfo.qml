@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A platform keeps its color however rows are sorted: its own from platforms.toml, or else its place in the
