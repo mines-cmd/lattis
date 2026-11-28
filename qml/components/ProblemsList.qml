@@ -9,6 +9,8 @@ ColumnLayout {
 
     // Entries of Problems.entries.
     property var problems: []
+    // In a dialog the list sits on a card.
+    property bool inDialog: false
     readonly property var removable: problems.map(p => p.message)
                                              .filter(m => Theme.unknownSetting(m).setting !== undefined)
 
@@ -41,72 +43,148 @@ ColumnLayout {
 
     spacing: Theme.layout.spacingSmall
 
-    // Above the list, so a long one can't push it off the window.
-    SettingsButton {
-        visible: root.removable.length > 1
-        Layout.alignment: Qt.AlignRight
-        // In line with the rows' buttons, which leave the scroll bar its room.
-        Layout.rightMargin: scrollBar.reserve
-        danger: true
-        text: qsTr("Delete %n unknown setting(s)", "", root.removable.length)
-        onClicked: root.removeUnknown(root.removable)
-    }
+    DialogCard {
+        id: card
 
-    Flickable {
-        id: flick
+        readonly property real inset: root.inDialog ? Theme.settingsWindow.cardPadding : 0
+
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, Theme.settingsWindow.problemsMaxHeight)
-        clip: true
-        contentHeight: rows.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-
-        ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+        Layout.preferredHeight: content.implicitHeight + 2 * inset
+        fill: root.inDialog ? Theme.gameEditor.cardBackground : "transparent"
+        fillEnd: root.inDialog ? Theme.gameEditor.cardBackgroundEnd : "transparent"
+        border.width: root.inDialog ? Theme.gameEditor.cardBorderWidth : 0
 
         ColumnLayout {
-            id: rows
-            width: flick.width - scrollBar.reserve
-            spacing: Theme.layout.spacingSmall
+            id: content
 
-            Repeater {
-                model: root.problems
+            anchors.fill: parent
+            anchors.margins: card.inset
+            spacing: 0
 
-                RowLayout {
-                    id: row
-                    required property var modelData
-                    readonly property var unknown: Theme.unknownSetting(modelData.message)
+            // Above the list, so a long one can't push it off the window.
+            RowLayout {
+                id: deleteAll
+                visible: root.removable.length > 1
+                Layout.fillWidth: true
+                Layout.margins: Theme.settingsWindow.rowPadding
+                // In line with the rows' buttons.
+                Layout.rightMargin: flick.endPadding
+                spacing: Theme.layout.spacing
+
+                PlainLabel {
                     Layout.fillWidth: true
-                    spacing: Theme.layout.spacing
+                    text: qsTr("Delete %n unknown setting(s)?", "", root.removable.length)
+                    color: Theme.controls.labelColor
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.controls.labelFontSize
+                }
+                SettingsButton {
+                    danger: true
+                    text: qsTr("Delete")
+                    onClicked: root.removeUnknown(root.removable)
+                }
+            }
 
-                    PlainLabel {
-                        Layout.fillWidth: true
-                        text: row.modelData.message
-                        color: Theme.controls.problemsText
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.controls.descriptionFontSize
-                    }
-                    IconButton {
-                        visible: row.unknown.setting !== undefined
-                        Layout.alignment: Qt.AlignVCenter
-                        plain: true
-                        implicitWidth: Theme.settingsWindow.problemsButtonSize
-                        implicitHeight: Theme.settingsWindow.problemsButtonSize
-                        iconSize: Theme.settingsWindow.problemsIconSize
-                        iconColor: Theme.controls.problemsText
-                        icon: Icons.deleteBin6Line
-                        tip: qsTr("Delete %1 from %2").arg(row.unknown.setting ?? "").arg(row.unknown.file ?? "")
-                        onClicked: root.removeUnknown([row.modelData.message])
-                    }
-                    IconButton {
-                        visible: row.modelData.file !== ""
-                        Layout.alignment: Qt.AlignVCenter
-                        plain: true
-                        implicitWidth: Theme.settingsWindow.problemsButtonSize
-                        implicitHeight: Theme.settingsWindow.problemsButtonSize
-                        iconSize: Theme.settingsWindow.problemsIconSize
-                        iconColor: Theme.controls.problemsText
-                        icon: Icons.openExternal
-                        tip: qsTr("Open the file")
-                        onClicked: root.open(row.modelData.file)
+            SettingsDivider {
+                visible: Theme.settingsWindow.rowDividers && deleteAll.visible
+                Layout.leftMargin: Theme.settingsWindow.rowPadding
+                Layout.rightMargin: flick.endPadding
+            }
+
+            Flickable {
+                id: flick
+
+                // The scroll bar is drawn over this padding.
+                readonly property real endPadding: Math.max(Theme.settingsWindow.rowPadding, scrollBar.reserve)
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: Math.min(rows.implicitHeight, Theme.settingsWindow.problemsMaxHeight)
+                clip: true
+                contentHeight: rows.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+
+                ColumnLayout {
+                    id: rows
+                    width: flick.width
+                    spacing: 0
+
+                    Repeater {
+                        model: root.problems
+
+                        ColumnLayout {
+                            id: entry
+                            required property var modelData
+                            required property int index
+                            readonly property var unknown: Theme.unknownSetting(modelData.message)
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            SettingsDivider {
+                                visible: Theme.settingsWindow.rowDividers && entry.index > 0
+                                Layout.leftMargin: Theme.settingsWindow.rowPadding
+                                Layout.rightMargin: flick.endPadding
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.margins: Theme.settingsWindow.rowPadding
+                                Layout.rightMargin: flick.endPadding
+                                spacing: Theme.layout.spacing
+
+                                Icon {
+                                    path: Icons.alertTriangleLine
+                                    size: Theme.settingsWindow.problemsIconSize
+                                    color: Theme.controls.problemsText
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+
+                                    PlainLabel {
+                                        Layout.fillWidth: true
+                                        text: entry.modelData.text
+                                        color: Theme.controls.labelColor
+                                        wrapMode: Text.Wrap
+                                        font.pixelSize: Theme.controls.labelFontSize
+                                    }
+                                    PlainLabel {
+                                        visible: entry.modelData.path !== ""
+                                        Layout.fillWidth: true
+                                        text: qsTr("%1 · line %2").arg(entry.modelData.path).arg(entry.modelData.line)
+                                        color: Theme.controls.descriptionColor
+                                        wrapMode: Text.Wrap
+                                        font.pixelSize: Theme.controls.descriptionFontSize
+                                    }
+                                }
+                                IconButton {
+                                    visible: entry.unknown.setting !== undefined
+                                    Layout.alignment: Qt.AlignVCenter
+                                    plain: true
+                                    implicitWidth: Theme.settingsWindow.problemsButtonSize
+                                    implicitHeight: Theme.settingsWindow.problemsButtonSize
+                                    iconSize: Theme.settingsWindow.problemsIconSize
+                                    iconColor: Theme.menu.dangerText
+                                    icon: Icons.deleteBin6Line
+                                    tip: qsTr("Delete %1 from %2").arg(entry.unknown.setting ?? "")
+                                                                  .arg(entry.unknown.file ?? "")
+                                    onClicked: root.removeUnknown([entry.modelData.message])
+                                }
+                                IconButton {
+                                    visible: entry.modelData.file !== ""
+                                    Layout.alignment: Qt.AlignVCenter
+                                    plain: true
+                                    implicitWidth: Theme.settingsWindow.problemsButtonSize
+                                    implicitHeight: Theme.settingsWindow.problemsButtonSize
+                                    iconSize: Theme.settingsWindow.problemsIconSize
+                                    icon: Icons.openExternal
+                                    tip: qsTr("Open the file")
+                                    onClicked: root.open(entry.modelData.file)
+                                }
+                            }
+                        }
                     }
                 }
             }

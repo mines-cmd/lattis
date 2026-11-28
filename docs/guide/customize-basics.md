@@ -127,7 +127,8 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `label_color`, `label_font_size`: the name of a setting in Settings and dialogs.
 - `description_color`, `description_font_size`: the grey explanation under a setting.
 - `path_font_size`: the size of folder paths (like Steam's), shown in the fixed-width font.
-- `problems_background`, `problems_text`: the problems button in Settings and the list it opens; `problems_text` is also the text of the app menu's list and of error lines.
+- `problems_background`: the background of the problems button in Settings.
+- `problems_text`: the warning color, used for that button's text, the triangle beside each listed problem, and error lines.
 
 ## Menus (`[menu]`)
 

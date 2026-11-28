@@ -17,6 +17,7 @@ private slots:
     void savedWordsTheReason();
     void namedFiles();
     void entriesMergeTheSameMessage();
+    void entriesSplitOffTheFileAndLine();
     void otherThreads();
 };
 
@@ -137,6 +138,30 @@ void ProblemsTest::entriesMergeTheSameMessage()
     Problems::report("install", image, "no menu entry");
     QCOMPARE(Problems::instance()->entries()[0].toMap().value("file").toString(), QString());
     QCOMPARE(problemsFrom("install", image), QStringList{"no menu entry"});
+}
+
+void ProblemsTest::entriesSplitOffTheFileAndLine()
+{
+    Problems::setLoaded("theme",
+                        {"themes/styles/My Style.toml:12: unknown setting grid.gap",
+                         "library/games/a.toml:1: expected value, saw ':3: '\nhere",
+                         "settings.toml: could not read: gone",
+                         "Couldn't save x.toml: disk full"},
+                        {});
+
+    const QVariantList entries = Problems::instance()->entries();
+    QCOMPARE(entries.size(), 4);
+    const auto field = [&](int row, const char *key) { return entries[row].toMap().value(key).toString(); };
+    QCOMPARE(field(0, "text"), QString("unknown setting grid.gap"));
+    QCOMPARE(field(0, "path"), QString("themes/styles/My Style.toml"));
+    QCOMPARE(entries[0].toMap().value("line").toInt(), 12);
+    QCOMPARE(field(0, "message"), QString("themes/styles/My Style.toml:12: unknown setting grid.gap"));
+    QCOMPARE(field(1, "text"), QString("expected value, saw ':3: '\nhere"));
+    QCOMPARE(field(1, "path"), QString("library/games/a.toml"));
+    for (int row : {2, 3}) {
+        QCOMPARE(field(row, "text"), field(row, "message"));
+        QCOMPARE(field(row, "path"), QString());
+    }
 }
 
 void ProblemsTest::otherThreads()

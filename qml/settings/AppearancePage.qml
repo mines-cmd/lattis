@@ -21,6 +21,17 @@ SettingsPage {
             deleteDialog.openFor("theme", theme)
     }
 
+    // Asked of the button's list: its own `visible` is false whenever this row's is.
+    toolbarShown: problemsButton.problems.length > 0
+    toolbar: [
+        Item { Layout.fillWidth: true },
+        ProblemsButton {
+            id: problemsButton
+            sources: ["theme"]
+            onMessage: (text, link) => root.message(text, link)
+        }
+    ]
+
     component ThemeCard: AbstractButton {
         id: card
 
@@ -204,13 +215,6 @@ SettingsPage {
                 onClicked: root.saveTheme()
             }
         }
-    }
-
-    ProblemsButton {
-        Layout.topMargin: Theme.layout.spacing
-        Layout.alignment: Qt.AlignRight
-        sources: ["theme"]
-        onMessage: (text, link) => root.message(text, link)
     }
 
     DeleteThemeDialog {

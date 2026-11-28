@@ -121,9 +121,16 @@ SCENARIOS = [
              [(CUSTOMIZE + "click 3 problems\nwait 500\n"
                + "click Delete rail.nope_one from themes/styles/Soft.toml\nwait 600\n"
                + "expect Deleted rail.nope_one from themes/styles/Soft.toml\nexpect 2 problems\n"
-               + "click Delete 2 unknown settings\nwait 600\nexpect Deleted 2 unknown settings\n"
+               + "expect Delete 2 unknown settings?\nclick Delete\nwait 600\nexpect Deleted 2 unknown settings\n"
                + "expect-not 2 problems\nclick Undo\nwait 600\nexpect 2 problems\n",
                style_lacks_only("nope_one", ("nope_two", "nope_three")))], unknown_settings),
+    Scenario("the app menu's Problems dialog shows each problem's file and line, and deletes every unknown theme "
+             "setting at once",
+             [(FIRST + "key F10\nwait 600\nclick 5 problems\nwait 600\n"
+               + "expect unknown setting rail.nope_one\nexpect themes/styles/Soft.toml · line 2\n"
+               + "expect Delete 3 unknown settings?\nclick Delete\nwait 800\nexpect Deleted 3 unknown settings\n"
+               + "expect-not unknown setting rail.nope_one\n",
+               style_lacks_only("nope_", ()))], unknown_settings),
     Scenario("the App icon picker lists every color theme, Escape leaves it unchanged, a pick persists, and Match theme "
              "removes it",
              [(OPEN + "expect The icon in your applications menu and on the window.\n"

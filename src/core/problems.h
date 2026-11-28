@@ -52,8 +52,10 @@ public:
 
     // Failed writes first, the newest of them first, then what each source loaded.
     QList<Problem> all() const;
-    // all() with one entry per message ({message, file, sources}): several readers of one broken file say the
-    // same thing. `file` is empty unless it is an existing .toml or .json file, the kinds safe to open.
+    // all() with one entry per message ({message, text, path, line, file, sources}): several readers of one broken
+    // file say the same thing. `file` is empty unless it is an existing .toml or .json file, the kinds safe to open.
+    // A message that starts "file.toml:3: " is split into `path`, `line` and the `text` after them; any other is all
+    // `text`.
     QVariantList entries() const;
     int count() const;
     void clear();

@@ -66,7 +66,7 @@ If your settings name colors or a style that no longer exists, Lattis uses Ember
 
 ### Unknown settings
 
-A theme file can name a setting Lattis doesn't have: a typo, or one an update removed. The **problems** button on Appearance and Customize lists each with its file and line, as does the list in the app menu. The trash button beside it deletes that line from the file, and with more than one, **Delete … unknown settings** at the top deletes them all. The rest of the file, comments included, stays as it was. A message offers **Undo** (or Ctrl+Z) for 15 seconds, which puts the lines back unless the file has changed since. Check a "did you mean" suggestion before deleting: you may want to correct the name in the file instead.
+A theme file can name a setting Lattis doesn't have: a typo, or one an update removed. The **problems** button on Appearance and Customize lists each with its file and line, as does the list in the app menu. The trash button beside it deletes that line from the file, and with more than one, either list starts with **Delete … unknown settings?** and a **Delete** button that deletes them all. The rest of the file, comments included, stays as it was. A message offers **Undo** (or Ctrl+Z) for 15 seconds, which puts the lines back unless the file has changed since. Check a "did you mean" suggestion before deleting: you may want to correct the name in the file instead.
 
 ## Editing the files
 

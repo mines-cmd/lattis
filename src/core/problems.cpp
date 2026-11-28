@@ -134,14 +134,21 @@ QVariantList Problems::entries() const
             merged[*row].file = problem.file;
     }
 
+    // Unlike fileNamed()'s, the path may hold spaces: this only moves it to a line of its own.
+    static const QRegularExpression located(QStringLiteral("^([^:]+\\.(?:toml|json)):(\\d+): (.+)$"),
+                                            QRegularExpression::DotMatchesEverythingOption);
     QVariantList out;
     out.reserve(merged.size());
     for (qsizetype i = 0; i < merged.size(); ++i) {
+        const QRegularExpressionMatch at = located.match(merged[i].message);
         const QString &file = merged[i].file;
         // Opening anything else (an AppImage, a .desktop file) could run it.
         const bool text = (file.endsWith(QLatin1String(".toml")) || file.endsWith(QLatin1String(".json")))
                           && QFileInfo(file).isFile();
         out.append(QVariantMap{{QStringLiteral("message"), merged[i].message},
+                               {QStringLiteral("text"), at.hasMatch() ? at.captured(3) : merged[i].message},
+                               {QStringLiteral("path"), at.captured(1)},
+                               {QStringLiteral("line"), at.captured(2).toInt()},
                                {QStringLiteral("file"), text ? file : QString()},
                                {QStringLiteral("sources"), sources[i]}});
     }

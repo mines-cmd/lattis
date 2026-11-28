@@ -47,7 +47,7 @@ Rectangle {
         x: parent.width - width
         width: Theme.settingsWindow.problemsWidth
         padding: Theme.layout.spacing
-        background: PopoverBackground { fill: Theme.controls.problemsBackground }
+        background: PopoverBackground {}
         contentItem: ProblemsList {
             problems: root.problems
             onMessage: (text, link) => root.message(text, link)

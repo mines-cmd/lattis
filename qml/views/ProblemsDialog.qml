@@ -8,7 +8,7 @@ AppDialog {
 
     signal message(string text, var link)
 
-    carded: false
+    carded: true
     size: "medium"
     title: qsTr("Problems")
 
@@ -17,6 +17,7 @@ AppDialog {
 
     ProblemsList {
         Layout.fillWidth: true
+        inDialog: true
         problems: root.problems
         onMessage: (text, link) => root.message(text, link)
     }
