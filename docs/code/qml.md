@@ -360,6 +360,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `components/SettingsSectionHeader.qml` | A `SettingsGroupHeading` with the margins that part a Settings page's sections (half `settings_window.section_spacing` above, `layout.spacing` below): General, Game page, Library, Steam and Appearance. `HelpSectionHeader` is the one with a description and a help link |
 | `components/SettingsLabeledRow.qml` | A setting's `label` and `note` (hidden while empty) with its children, the controls, on the right; `labelFormat` is the label's text format. General, Game page and Appearance |
 | `components/SettingsDivider.qml` | The line between a settings card's rows, following `settings_window.row_dividers` (a binding on `visible` repeats that test beside its own); `outset` makes it reach `row_padding` past its column on each side, as the Steam page's and its Whole library card's do. The setup guide's cards use `SetupDivider` |
+| `components/KeyFields.qml` | The IGDB and SteamGridDB keys form: both `HelpSectionHeader`s with their cards (`panel` takes the setup guide's colors), a column `spacing` apart (0 by default). It reloads the stored keys when made and when they change, leaving alone a field being typed in or not saved yet; writes only the typed fields, 500 ms after the last keystroke, when a field is left and before a test; and tests a service's keys. `saved(error)` follows every such write, also one with nothing to write: `""`, or why it failed. Settings → Metadata and the setup guide's Game info step |
 | `components/Scrim.qml` | The fading dim behind a modal popup |
 | `components/LogoScrim.qml` | What darkens a hero behind its logo (gradient or shadow); shared by `Hero` and the art preview in "Look up missing info" |
 | `components/PopoverBackground.qml` | The one popover look: shadow (`shadowSize`, `shadowColor`), a `Surface` with `radius`, `fill` (+ `fillEnd`, `direction`), `borderColor`, `borderWidth`, all defaulting to `[popover]`; a popup passes its own keys (`filters.*`, `calendar.*`, `color_picker.*`, the tag lists' shadow) when it has them. Used as the `background` of FilterPanel, CollectionsPopup, StatsPeriodPicker, TagAddPopup, BulkTagsPopup, CalendarPopup, TagPalettePopup, ColorPickerPopup and the Customize popups (those also dim the page with `dim: true` and `Overlay.modeless: Scrim { color: Theme.menu.popupScrim }`) |
@@ -472,7 +473,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `setup/SetupPlatformRow.qml` | A platform in the setup guide's Emulators step, shaped like `PlatformRow`'s header: chevron, icon, name, and a subtitle with the emulator (the found one, else the one to install, else the first) and its ROM folder count. On the right: the install-kind badge when found, `InstallStatus` while a job runs, "Install failed", "Looking for <emulator>" after an install, an "Install" tag (`settings_window.install_offer`) while closed when it can be installed, else "Not found". Open, it shows `EmulatorInstallTop` (it gives it the `row` properties it reads) and `EmulatorProgramField` until the emulator is found, then the ROM folders `Section` |
 | `setup/SetupHeroic.qml` | Setup guide: Heroic step. A card for Heroic itself (found, a program with no library, not found, or not looked for while the import is off), the Epic Games card with `HeroicPage`'s two switches, and a `StoreCard` per store Lattis doesn't read yet (the header alone, disabled). It has no "looking" state like Steam's, since Heroic's `problem` stays false when nothing is found and the page would wait forever. It reads a `held` copy of `Library.heroic`, because turning the import off empties the map, and `settling` keeps that copy until the scan ends after turning it back on, when the map says enabled but not found |
 | `setup/SetupLook.qml` | Setup guide: colors cards and a Style row; each picks only its half, and the cards wear the chosen style's corners. The cards scroll in their own list (`onboarding.theme_rows` rows tall) while the Style row stays in view |
-| `setup/SetupMetadata.qml` | Setup guide: API keys step |
+| `setup/SetupMetadata.qml` | Setup guide: API keys step: `KeyFields` and the "Look up new games" switch |
 | `setup/SetupSteam.qml` | Setup guide: Steam import step |
 | `setup/SetupCardHeader.qml` | A setup card's header: icon, title, a tag on the right, and a subtitle, hidden when empty |
 | `setup/SetupDivider.qml` | The line between a setup card's rows, reaching the card's edges; follows `settings_window.row_dividers` |
@@ -504,12 +505,12 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/InstallButton.qml` | Install for an emulator that can be installed from Lattis: a click takes the first route, the arrow (with two routes) opens a menu naming each by its source. Not used on the Emulators page, whose card has a tile per route; the game page uses it |
 | `settings/KeyboardPage.qml` | Keyboard shortcuts, generated from ActionSchema |
 | `settings/KeyChip.qml` | Single key chip in the Keyboard page |
-| `settings/KeyRow.qml` | One key in a shortcut's key list |
+| `settings/KeyRow.qml` | A key's field with its Show button (`KeyFields`, the Steam page's Web API key) |
 | `settings/ListAction.qml` | "+ Add …" (or another icon) beside a Section's title |
 | `settings/ListButton.qml` | Small square button on a ListRow |
 | `settings/ListRow.qml` | One row of a Section's list |
 | `settings/LibraryPage.qml` | Library settings: backups, hidden games, tags, problems |
-| `settings/MetadataPage.qml` | API keys for IGDB and SteamGridDB |
+| `settings/MetadataPage.qml` | API keys for IGDB and SteamGridDB (`KeyFields`), and Missing info |
 | `settings/PathField.qml` | A path shown read-only with `~` for the home folder, elided in the middle, with a copy button (`copyable: false` drops it where copying isn't what you'd want, as in the Epic Install dialog) |
 | `settings/PlatformRow.qml` | One platform row in the Platforms page |
 | `settings/PlatformsPage.qml` | Platforms: order, name, icon |
