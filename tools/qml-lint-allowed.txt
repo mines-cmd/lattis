@@ -99,7 +99,6 @@ unqualified qml/views/EditorImagesPage.qml 17
 unqualified qml/views/EditorLaunchPage.qml 141
 unqualified qml/views/EditorSavesPage.qml 36
 unqualified qml/views/EditorUpdatesCard.qml 14
-unqualified qml/views/GameDetails.qml 70
 unqualified qml/views/GameEditor.qml 48
 unqualified qml/views/MediaViewer.qml 10
 unqualified qml/views/OverviewCompatibility.qml 14

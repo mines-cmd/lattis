@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -139,9 +140,9 @@ Item {
 
         CollapseHeading {
             id: heading
-            Layout.row: rowOf("description", 0)
-            Layout.topMargin: gapBefore("description")
-            opacity: descriptionHeadingOpacity
+            Layout.row: block.rowOf("description", 0)
+            Layout.topMargin: block.gapBefore("description")
+            opacity: block.descriptionHeadingOpacity
             visible: General.showDescription && desc.text.trim() !== ""
             text: qsTr("Description")
             section: "description"
@@ -149,25 +150,25 @@ Item {
         }
         PlainLabel {
             id: desc
-            opacity: contentOpacity
-            transform: Translate { y: contentShift }
+            opacity: block.contentOpacity
+            transform: Translate { y: block.contentShift }
             visible: heading.visible && !heading.collapsed
-            Layout.row: rowOf("description", 1)
+            Layout.row: block.rowOf("description", 1)
             Layout.fillWidth: true
-            text: game.description ?? ""
+            text: block.game.description ?? ""
             color: Theme.details.descriptionColor
             wrapMode: Text.WordWrap
             lineHeight: Theme.details.descriptionLineHeight
-            maximumLineCount: maxLines
+            maximumLineCount: block.maxLines
             elide: Text.ElideRight
         }
         Label {
             id: more
-            opacity: contentOpacity
-            transform: Translate { y: contentShift }
-            visible: desc.visible && cut
-            Layout.row: rowOf("description", 2)
-            text: expanded ? qsTr("Show less") : qsTr("Show more")
+            opacity: block.contentOpacity
+            transform: Translate { y: block.contentShift }
+            visible: desc.visible && block.cut
+            Layout.row: block.rowOf("description", 2)
+            text: block.expanded ? qsTr("Show less") : qsTr("Show more")
             color: Theme.details.linkColor
             font.underline: moreMouse.containsMouse
 
@@ -176,17 +177,17 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: moreClicked()
+                onClicked: block.moreClicked()
             }
         }
 
         CollapseHeading {
             id: tagsTitle
-            opacity: tagsOpacity
-            transform: Translate { y: tagsShift }
+            opacity: block.tagsOpacity
+            transform: Translate { y: block.tagsShift }
             visible: General.showTags && tags.count > 0
-            Layout.row: rowOf("tags", 0)
-            Layout.topMargin: gapBefore("tags")
+            Layout.row: block.rowOf("tags", 0)
+            Layout.topMargin: block.gapBefore("tags")
             text: qsTr("Tags")
             section: "tags"
             onFailed: text => block.failed(text)
@@ -211,10 +212,10 @@ Item {
         Flow {
             id: flow
             // On the Flow, not the chips: the add transition takes over a chip's opacity.
-            opacity: chipsHidden ? 0 : tagsOpacity
-            transform: Translate { y: tagsShift }
+            opacity: block.chipsHidden ? 0 : block.tagsOpacity
+            transform: Translate { y: block.tagsShift }
             visible: tagsTitle.visible && !tagsTitle.collapsed
-            Layout.row: rowOf("tags", 1)
+            Layout.row: block.rowOf("tags", 1)
             Layout.fillWidth: true
             spacing: Theme.tags.spacing
 
@@ -268,11 +269,11 @@ Item {
 
         MediaRow {
             id: media
-            active: liveMedia
-            Layout.row: rowOf("clips", 0)
-            Layout.topMargin: gapBefore("clips")
+            active: block.liveMedia
+            Layout.row: block.rowOf("clips", 0)
+            Layout.topMargin: block.gapBefore("clips")
             Layout.fillWidth: true
-            opacity: contentOpacity * mediaIn
+            opacity: block.contentOpacity * block.mediaIn
             game: block.game
             onReadyIdChanged: block.rememberMediaHeight()
             onHeightChanged: block.rememberMediaHeight()
@@ -283,10 +284,10 @@ Item {
             onMenuRequested: (clip, tile, position) => block.clipMenuRequested(clip, tile, position)
         }
         Item {
-            visible: (!liveMedia && heldMediaHeight > 0) || holdingOpeningMedia
-            Layout.row: rowOf("clips", 0)
-            Layout.topMargin: gapBefore("clips")
-            Layout.preferredHeight: holdingOpeningMedia ? openingMediaHeight : heldMediaHeight
+            visible: (!block.liveMedia && block.heldMediaHeight > 0) || block.holdingOpeningMedia
+            Layout.row: block.rowOf("clips", 0)
+            Layout.topMargin: block.gapBefore("clips")
+            Layout.preferredHeight: block.holdingOpeningMedia ? block.openingMediaHeight : block.heldMediaHeight
         }
     }
 
@@ -782,7 +783,8 @@ Item {
         clip: true
         contentWidth: width
         contentHeight: content.y + content.implicitHeight + Theme.details.marginBottom
-            + (downloading ? (collapsed ? Theme.downloadBar.pillHeight : Theme.downloadBar.height) + Theme.details.spacing : 0)
+            + (root.downloading ? (root.collapsed ? Theme.downloadBar.pillHeight : Theme.downloadBar.height)
+                                  + Theme.details.spacing : 0)
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
 
