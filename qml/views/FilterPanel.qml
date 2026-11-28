@@ -182,15 +182,6 @@ MotionPopup {
         visible: control?.visualFocus ?? false
     }
 
-    component Heading: Label {
-        property string title
-        text: Theme.filters.headingUppercase ? title.toUpperCase() : title
-        color: Theme.filters.headingColor
-        font.weight: Theme.font.strongWeight
-        font.pixelSize: Theme.filters.headingFontSize
-        font.letterSpacing: Theme.filters.headingUppercase ? 0.8 : 0
-    }
-
     component Segment: ToggleChip {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
@@ -243,7 +234,7 @@ MotionPopup {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Heading {
+                    PopoverHeading {
                         Layout.fillWidth: true
                         title: qsTr("Sort")
                     }
@@ -306,7 +297,7 @@ MotionPopup {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Heading {
+                    PopoverHeading {
                         Layout.fillWidth: true
                         title: qsTr("Group by")
                         opacity: General.view === "grid" ? Theme.filters.disabledOpacity : 1
@@ -343,7 +334,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Show") }
+                PopoverHeading { title: qsTr("Show") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
@@ -393,7 +384,7 @@ MotionPopup {
             ColumnLayout {
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Platforms") }
+                PopoverHeading { title: qsTr("Platforms") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -426,7 +417,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Steam") }
+                PopoverHeading { title: qsTr("Steam") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -452,7 +443,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Status") }
+                PopoverHeading { title: qsTr("Status") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -501,7 +492,7 @@ MotionPopup {
                             rotation: Library.tagsOpen ? 90 : 0
                             Behavior on rotation { enabled: Motion.on; MotionNumber {} }
                         }
-                        Heading {
+                        PopoverHeading {
                             id: tagsHeading
                             title: root.selectedTags.length > 0
                                 ? qsTr("Tags (%1)").arg(root.selectedTags.length) : qsTr("Tags")
@@ -718,7 +709,7 @@ MotionPopup {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Heading {
+                    PopoverHeading {
                         Layout.fillWidth: true
                         title: qsTr("Release year")
                     }
@@ -767,7 +758,7 @@ MotionPopup {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Heading {
+                    PopoverHeading {
                         Layout.fillWidth: true
                         title: qsTr("Rating")
                     }
@@ -801,7 +792,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Play time") }
+                PopoverHeading { title: qsTr("Play time") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -826,7 +817,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Last played") }
+                PopoverHeading { title: qsTr("Last played") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
@@ -850,7 +841,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                Heading { title: qsTr("Achievements") }
+                PopoverHeading { title: qsTr("Achievements") }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2

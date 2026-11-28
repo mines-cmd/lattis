@@ -48,15 +48,6 @@ MotionPopup {
         visible: control?.visualFocus ?? false
     }
 
-    component Heading: Label {
-        property string title
-        text: Theme.filters.headingUppercase ? title.toUpperCase() : title
-        color: Theme.filters.headingColor
-        font.weight: Theme.font.strongWeight
-        font.pixelSize: Theme.filters.headingFontSize
-        font.letterSpacing: Theme.filters.headingUppercase ? 0.8 : 0
-    }
-
     component CollectionRow: AbstractButton {
         id: row
         property bool selected: false
@@ -122,7 +113,7 @@ MotionPopup {
             root.closedByKey()
         }
 
-        Heading { title: qsTr("Collections") }
+        PopoverHeading { title: qsTr("Collections") }
         Flickable {
             id: collectionsFlick
             visible: Library.collections.length > 0
