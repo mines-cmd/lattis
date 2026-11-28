@@ -12,6 +12,9 @@ Item {
     property alias contentSpacing: column.spacing
     // The row above the error line: search, buttons, ProblemsButton. Empty, there is no row.
     property alias toolbar: toolbarRow.data
+    property bool toolbarShown: toolbarRow.children.length > 0
+    // -1: as tall as its items.
+    property real toolbarHeight: Theme.settingsWindow.toolbarHeight
     property alias errorText: error.text
     property alias extras: root.data
     readonly property alias flickable: flick
@@ -30,9 +33,9 @@ Item {
 
         RowLayout {
             id: toolbarRow
-            visible: children.length > 0
+            visible: root.toolbarShown
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
+            Layout.preferredHeight: root.toolbarHeight
             spacing: Theme.layout.spacing
         }
 
