@@ -262,12 +262,6 @@ ColumnLayout {
         return games.map(g => g.id).filter(id => !drops.includes(id))
     }
 
-    component Hint: Label {
-        Layout.fillWidth: true
-        color: Theme.gameEditor.hintColor
-        wrapMode: Text.WordWrap
-    }
-
     // What a tick on `id` does in a list of `own` games (`extra` are the ones ticked in from the library,
     // `otherExtra` the other list's): an own game is dropped or given back, an extra one is taken out again.
     function pick(own, drops, extra, otherExtra, id, title) {
@@ -355,7 +349,9 @@ ColumnLayout {
                     page.toggled(id, page.rows.find(r => r.id === id)?.title ?? id)
             }
         }
-        Hint {
+        DialogHint {
+            indented: false
+            font.pixelSize: Theme.font.size
             visible: page.rows.length > 0
             text: page.query === "" ? page.hint : page.searchHint
         }

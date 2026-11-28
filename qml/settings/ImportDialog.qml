@@ -81,20 +81,6 @@ AppDialog {
         onAccepted: root.ask(selectedFile)
     }
 
-    component Hint: Label {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.gameEditor.hintColor
-        font.pixelSize: Theme.gameEditor.hintFontSize
-    }
-    component BoxHint: Hint {
-        leftPadding: Theme.controls.checkboxSize + Theme.layout.spacing
-    }
-    component PathHint: BoxHint {
-        font.family: Theme.font.monoFamily
-        font.pixelSize: Theme.gameEditor.pathFontSize
-        wrapMode: Text.WrapAnywhere
-    }
     component PartRow: ColumnLayout {
         id: partRow
         required property var modelData
@@ -125,34 +111,34 @@ AppDialog {
                 font.pixelSize: Theme.gameEditor.hintFontSize
             }
         }
-        BoxHint {
+        DialogHint {
             visible: text !== ""
             text: partRow.part.problem
         }
-        BoxHint {
+        DialogHint {
             visible: text !== ""
             text: partRow.part.installText
         }
         Repeater {
             model: partRow.part.problem === "" && (partRow.part.kind === "saves" || partRow.part.kind === "keys" || partRow.part.kind === "gameSaves") ? partRow.fine : []
-            PathHint {
+            DialogPathHint {
                 required property var modelData
                 text: modelData.label + (root.now(modelData) === "" ? "" : "  (" + root.now(modelData) + ")")
             }
         }
-        BoxHint {
+        DialogHint {
             visible: partRow.part.problem === "" && partRow.part.kind === "proton" && partRow.fine.length > 0
             text: partRow.fine.length > 0 ? (root.now(partRow.fine[0]) === "" ? qsTr("Over its prefix in Steam.")
                                              : qsTr("Over its prefix in Steam (%1).").arg(root.now(partRow.fine[0])))
                                           : ""
         }
-        BoxHint {
+        DialogHint {
             visible: partRow.part.problem === "" && partRow.part.kind === "besideRoms" && partRow.fine.length > 0
             text: partRow.fine.map(t => t.label).join(", ")
         }
         Repeater {
             model: partRow.part.problem === "" ? partRow.notFine : []
-            BoxHint {
+            DialogHint {
                 required property var modelData
                 text: qsTr("%1: %2").arg(modelData.label).arg(modelData.problem)
             }
@@ -210,12 +196,14 @@ AppDialog {
                         font.pixelSize: Theme.gameEditor.hintFontSize
                     }
                 }
-                Hint {
+                DialogHint {
+                    indented: false
                     text: root.library && (root.plan.games ?? -1) >= 0
                           ? qsTr("%n game(s), made %1", "", root.plan.games).arg(root.plan.made ?? "")
                           : qsTr("Made %1").arg(root.plan.made ?? "")
                 }
-                Hint {
+                DialogHint {
+                    indented: false
                     visible: !root.gameSaves
                     text: root.plan.sameLibrary ? qsTr("From this library.")
                         : root.library ? qsTr("From another library.")
@@ -248,13 +236,12 @@ AppDialog {
                         font.pixelSize: Theme.gameEditor.hintFontSize
                     }
                 }
-                Hint {
+                DialogPathHint {
+                    indented: false
                     text: root.plan.dataDir ?? ""
-                    font.family: Theme.font.monoFamily
-                    font.pixelSize: Theme.gameEditor.pathFontSize
-                    wrapMode: Text.WrapAnywhere
                 }
-                Hint {
+                DialogHint {
+                    indented: false
                     visible: (root.plan.carriedOver ?? []).length > 0
                     text: qsTr("Kept, as the backup doesn't have them: %1.").arg((root.plan.carriedOver ?? []).join(", "))
                 }
@@ -280,12 +267,14 @@ AppDialog {
                 title: qsTr("Proton games' saves")
                 kinds: ["proton"]
             }
-            Hint {
+            DialogHint {
+                indented: false
                 visible: !root.library && root.parts.length === 0
                 text: qsTr("This backup holds no saves.")
             }
 
-            Hint {
+            DialogHint {
+                indented: false
                 text: root.library ? qsTr("What you have now is moved aside, not deleted: %1. The app restarts when it's done.").arg(root.plan.aside ?? "")
                                    : qsTr("What you have now is moved aside, not deleted, next to where it is.")
             }
@@ -315,7 +304,7 @@ AppDialog {
                 color: Theme.gameEditor.progressFill
             }
         }
-        Hint { text: qsTr("Nothing changes until all of it is in; Cancel leaves everything as it was.") }
+        DialogHint { indented: false; text: qsTr("Nothing changes until all of it is in; Cancel leaves everything as it was.") }
     }
 
     Label {
@@ -341,7 +330,8 @@ AppDialog {
         color: Theme.gameEditor.errorColor
         text: root.blocked
     }
-    Hint {
+    DialogHint {
+        indented: false
         visible: !root.library && root.plan.kind !== undefined && !root.busy && root.done === ""
         text: root.gameSaves ? qsTr("Close the game first.") : qsTr("Close any emulator you started outside the launcher first.")
     }

@@ -70,19 +70,6 @@ AppDialog {
         }
     }
 
-    component Hint: Label {
-        Layout.fillWidth: true
-        leftPadding: Theme.controls.checkboxSize + Theme.layout.spacing
-        wrapMode: Text.WordWrap
-        color: Theme.gameEditor.hintColor
-        font.pixelSize: Theme.gameEditor.hintFontSize
-    }
-    component PathHint: Hint {
-        font.family: Theme.font.monoFamily
-        font.pixelSize: Theme.gameEditor.pathFontSize
-        wrapMode: Text.WrapAnywhere
-    }
-
     Label {
         visible: root.trashless !== ""
         Layout.fillWidth: true
@@ -97,11 +84,8 @@ AppDialog {
         Layout.fillWidth: true
         spacing: Theme.gameEditor.rowSpacing
 
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.gameEditor.hintColor
-            font.pixelSize: Theme.gameEditor.hintFontSize
+        DialogHint {
+            indented: false
             text: qsTr("It's taken out of the list. Every game's files and prefix stay.")
         }
 
@@ -115,7 +99,7 @@ AppDialog {
                 enabled: !root.deletesFiles
                 text: qsTr("Remove its shortcut from Steam")
             }
-            Hint {
+            DialogHint {
                 text: root.removesShortcut
                       ? (root.deletesFiles ? qsTr("It goes with the folder: nothing would be left for it to run.")
                                            : qsTr("Its Proton setting goes too."))
@@ -135,10 +119,10 @@ AppDialog {
                 text: qsTr("Delete its folder")
                 onToggled: if (checked) steamBox.checked = true
             }
-            PathHint {
+            DialogPathHint {
                 text: root.choices.installDir ?? ""
             }
-            Hint {
+            DialogHint {
                 text: (root.choices.installDirRefused ?? "") !== ""
                       ? qsTr("It stays: %1.").arg(root.choices.installDirRefused)
                       : root.filesSize !== "" ? root.filesSize : qsTr("Adding up…")
@@ -154,10 +138,10 @@ AppDialog {
                 id: prefixBox
                 text: qsTr("Delete its Wine prefix")
             }
-            PathHint {
+            DialogPathHint {
                 text: root.choices.prefix ?? ""
             }
-            Hint {
+            DialogHint {
                 text: (root.prefixSize !== "" ? root.prefixSize : qsTr("Adding up…")) + "  ·  "
                       + qsTr("It holds the manager's own settings.")
             }

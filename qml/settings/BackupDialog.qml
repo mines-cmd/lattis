@@ -116,20 +116,6 @@ AppDialog {
         onAccepted: root.start(selectedFile)
     }
 
-    component Hint: Label {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.gameEditor.hintColor
-        font.pixelSize: Theme.gameEditor.hintFontSize
-    }
-    component BoxHint: Hint {
-        leftPadding: Theme.controls.checkboxSize + Theme.layout.spacing
-    }
-    component PathHint: Hint {
-        font.family: Theme.font.monoFamily
-        font.pixelSize: Theme.gameEditor.pathFontSize
-        wrapMode: Text.WrapAnywhere
-    }
     component PartRow: Item {
         id: partRow
         property string name
@@ -243,8 +229,9 @@ AppDialog {
                 PartRow {
                     name: qsTr("Library and settings")
                     detail: root.size(root.plan.dataBytes ?? -1)
-                    PathHint { text: root.plan.dataDir ?? "" }
-                    Hint {
+                    DialogPathHint { indented: false; text: root.plan.dataDir ?? "" }
+                    DialogHint {
+                        indented: false
                         text: qsTr("%n game(s), with their art, play time and tags; themes, platforms, emulators and settings.",
                                    "", root.plan.games ?? 0)
                     }
@@ -267,12 +254,13 @@ AppDialog {
                             font.pixelSize: Theme.gameEditor.hintFontSize
                         }
                     }
-                    BoxHint { text: qsTr("credentials.toml. Anyone with the file can use them.") }
+                    DialogHint { text: qsTr("credentials.toml. Anyone with the file can use them.") }
                 }
                 Repeater {
                     model: root.library ? (root.plan.roms ?? []) : []
-                    Hint {
+                    DialogHint {
                         required property var modelData
+                        indented: false
                         text: qsTr("ROMs in %1 aren't included (%2).").arg(modelData.path).arg(root.size(modelData.bytes))
                     }
                 }
@@ -297,7 +285,8 @@ AppDialog {
                 visible: !root.library
                 readonly property var shown: (root.plan.emulators ?? []).filter(
                     e => !(e.skipped === "notInstalled" && e.saves.length === 0 && e.besideRoms === 0))
-                Hint {
+                DialogHint {
+                    indented: false
                     visible: savesCard.shown.length === 0
                     text: qsTr("No platform lists an installed emulator, and no game picks one.")
                 }
@@ -319,13 +308,15 @@ AppDialog {
                                           : modelData.savesBytes + modelData.besideBytes)
                         Repeater {
                             model: savesEntry.modelData.saves
-                            PathHint { required property string modelData; text: modelData }
+                            DialogPathHint { required property string modelData; indented: false; text: modelData }
                         }
-                        Hint {
+                        DialogHint {
+                            indented: false
                             visible: savesEntry.modelData.besideRoms > 0
                             text: qsTr("Saves next to %n ROM(s)", "", savesEntry.modelData.besideRoms)
                         }
-                        Hint {
+                        DialogHint {
+                            indented: false
                             visible: savesEntry.modelData.skipped === "noSaves"
                             text: qsTr("Set its saves in emulators.toml to back them up.")
                         }
@@ -346,7 +337,8 @@ AppDialog {
                     onToggled: root.setRows(root.keyRows, root.rowsState(root.keyRows) !== Qt.Checked)
                 }
             }
-            Hint {
+            DialogHint {
+                indented: false
                 visible: !root.library
                 text: qsTr("They're your console's; don't share this file.")
             }
@@ -366,7 +358,7 @@ AppDialog {
                         detail: root.size(modelData.keysBytes)
                         Repeater {
                             model: keysEntry.modelData.keys
-                            PathHint { required property string modelData; text: modelData }
+                            DialogPathHint { required property string modelData; indented: false; text: modelData }
                         }
                     }
                 }
@@ -385,7 +377,8 @@ AppDialog {
                     onToggled: root.setRows(root.gameRows, root.rowsState(root.gameRows) !== Qt.Checked)
                 }
             }
-            Hint {
+            DialogHint {
+                indented: false
                 visible: !root.library
                 text: qsTr("Just the saves of each Linux, Steam and Proton game that the saves list knows, or that you gave a save location.")
             }
@@ -393,7 +386,8 @@ AppDialog {
                 visible: root.listMissing
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
-                Hint {
+                DialogHint {
+                    indented: false
                     text: root.listUpdating ? qsTr("Downloading the saves list…")
                           : qsTr("Update the saves list to include Linux and Steam games.")
                 }
@@ -420,7 +414,7 @@ AppDialog {
                                                  : root.size(modelData.bytes)
                         Repeater {
                             model: gameEntry.modelData.paths
-                            PathHint { required property string modelData; text: modelData }
+                            DialogPathHint { required property string modelData; indented: false; text: modelData }
                         }
                     }
                 }
@@ -439,7 +433,8 @@ AppDialog {
                     onToggled: root.setRows(root.protonRows, root.rowsState(root.protonRows) !== Qt.Checked)
                 }
             }
-            Hint {
+            DialogHint {
+                indented: false
                 visible: !root.library
                 text: qsTr("For a launcher Proton game the saves list doesn't know: what it keeps in its Wine prefix, without the files Proton put there.")
             }
@@ -464,7 +459,8 @@ AppDialog {
             }
 
             DialogHeading { text: qsTr("Not in this backup") }
-            Hint {
+            DialogHint {
+                indented: false
                 text: (root.library ? qsTr("Saves: they're in their own backup.") + "\n" : qsTr("The library: it's in its own backup.") + "\n")
                       + qsTr("ROMs.") + "\n"
                       + qsTr("Steam games' Proton prefixes, and what Steam Cloud keeps.") + "\n"
@@ -502,8 +498,8 @@ AppDialog {
                 color: Theme.gameEditor.progressFill
             }
         }
-        Hint { text: Backups.part }
-        Hint { text: qsTr("You can keep using the app meanwhile.") }
+        DialogHint { indented: false; text: Backups.part }
+        DialogHint { indented: false; text: qsTr("You can keep using the app meanwhile.") }
     }
 
     ColumnLayout {
@@ -516,7 +512,7 @@ AppDialog {
             text: qsTr("Backed up.")
             color: Theme.gameEditor.labelColor
         }
-        PathHint { text: root.done?.path ?? "" }
+        DialogPathHint { indented: false; text: root.done?.path ?? "" }
     }
 
     Label {
@@ -533,7 +529,8 @@ AppDialog {
         color: Theme.gameEditor.errorColor
         text: root.blocked
     }
-    Hint {
+    DialogHint {
+        indented: false
         visible: !root.library && !root.busy && root.done === null
         text: qsTr("Close any emulator you started outside the launcher first.")
     }

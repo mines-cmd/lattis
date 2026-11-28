@@ -63,10 +63,9 @@ AppDialog {
     }
     onOpened: forceActiveFocus()
 
-    component Note: Label {
-        Layout.fillWidth: true
-        color: Theme.gameEditor.hintColor
-        wrapMode: Text.WordWrap
+    component Note: DialogHint {
+        indented: false
+        font.pixelSize: Theme.font.size
     }
 
     Note {

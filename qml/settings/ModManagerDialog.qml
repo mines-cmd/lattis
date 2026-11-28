@@ -113,11 +113,10 @@ AppDialog {
     width: Math.min(Theme.settingsWindow.pickerWidth, parent.width - 2 * Theme.gameEditor.padding)
     height: Math.min(implicitHeight, parent.height - 2 * Theme.gameEditor.padding)
 
-    component Hint: Label {
-        Layout.fillWidth: true
+    component Hint: DialogHint {
+        indented: false
         color: Theme.controls.descriptionColor
         font.pixelSize: Theme.controls.descriptionFontSize
-        wrapMode: Text.WordWrap
     }
 
     Flickable {
