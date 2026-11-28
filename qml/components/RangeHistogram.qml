@@ -211,7 +211,7 @@ FocusScope {
         cursorShape: Qt.PointingHandCursor
         property string grabbed: "low"
 
-        function drag(x) {
+        function dragTo(x) {
             root.setHandle(grabbed, root.valueAt(x))
         }
 
@@ -226,9 +226,9 @@ FocusScope {
             else
                 grabbed = value - root.shownLow < root.shownHigh - value ? "low" : "high"
             root.dragging = true
-            drag(mouse.x)
+            dragTo(mouse.x)
         }
-        onPositionChanged: mouse => drag(mouse.x)
+        onPositionChanged: mouse => dragTo(mouse.x)
         onReleased: {
             root.commit()
             root.dragging = false

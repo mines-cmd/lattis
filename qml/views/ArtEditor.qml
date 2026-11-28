@@ -162,13 +162,13 @@ Item {
                     picker.kind = cell.kind
                     picker.active = true
                 }
-                ToolTip.visible: hover.hovered && !remove.hovered
+                ToolTip.visible: hover.hovered && !remove.pointedAt
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: qsTr("Pick an image file for the %1").arg(cell.name.toLowerCase())
             }
             IconButton {
                 id: remove
-                readonly property bool hovered: removeHover.hovered
+                readonly property bool pointedAt: removeHover.hovered
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: Theme.layout.spacing / 2

@@ -10,9 +10,9 @@ EditorCard {
 
     required property var editor
     readonly property var info: Installer.games[editor.game.id] ?? ({})
-    readonly property string state: info.state ?? "idle"
-    readonly property bool working: state === "checking" || state === "downloading" || state === "extracting"
-                                    || state === "installing"
+    readonly property string jobState: info.state ?? "idle"
+    readonly property bool working: jobState === "checking" || jobState === "downloading" || jobState === "extracting"
+                                    || jobState === "installing"
     readonly property bool gitlab: editor.updSource.startsWith("gitlab:")
     readonly property bool canCheck: editor.updSource.trim() !== "" && editor.updAsset.trim() !== "" && !working
     // The last check's answer holds for the fields it was asked with, not for ones edited since.
@@ -39,12 +39,12 @@ EditorCard {
     function statusText() {
         if (!statusFresh)
             return ""
-        if (state === "checking")
+        if (jobState === "checking")
             return qsTr("Checking…")
-        if (state === "downloading" || state === "extracting" || state === "installing")
-            return info.progress >= 0 && state === "downloading"
+        if (jobState === "downloading" || jobState === "extracting" || jobState === "installing")
+            return info.progress >= 0 && jobState === "downloading"
                    ? qsTr("Updating · %1%").arg(Math.round(info.progress * 100)) : qsTr("Updating")
-        if (state === "failed")
+        if (jobState === "failed")
             return info.error ?? ""
         if (updateVersion !== "")
             return qsTr("Update available: %1").arg(updateVersion)
@@ -156,7 +156,7 @@ EditorCard {
             Layout.fillWidth: true
             visible: text !== ""
             text: card.statusText()
-            color: card.state === "failed" && card.statusFresh ? Theme.gameEditor.warningColor
+            color: card.jobState === "failed" && card.statusFresh ? Theme.gameEditor.warningColor
                                                                : Theme.gameEditor.hintColor
             font.pixelSize: Theme.gameEditor.hintFontSize
             wrapMode: Text.WordWrap
@@ -166,7 +166,7 @@ EditorCard {
             visible: card.statusText() === ""
         }
         SettingsButton {
-            visible: card.statusFresh && card.state === "failed" && (card.info.unchecked ?? false)
+            visible: card.statusFresh && card.jobState === "failed" && (card.info.unchecked ?? false)
             text: qsTr("Install anyway")
             primary: true
             tip: qsTr("Downloads the new AppImage without checking it, this once; the old file goes to the trash")

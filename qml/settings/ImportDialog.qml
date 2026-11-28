@@ -47,7 +47,7 @@ AppDialog {
         error.text = Backups.startImport()
     }
 
-    function size(bytes) {
+    function sizeText(bytes) {
         return bytes < 0 ? qsTr("Adding up…") : Backups.sizeText(bytes)
     }
 

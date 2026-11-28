@@ -9,7 +9,7 @@ ListView {
     required property var schema
     property string emptyText: qsTr("No settings match.")
 
-    property string currentSection: schema.sections.length > 0 ? schema.sections[0].name : ""
+    property string shownSection: schema.sections.length > 0 ? schema.sections[0].name : ""
     property string currentSubsection: ""
     readonly property alias sectionJump: sectionJump
 
@@ -21,7 +21,7 @@ ListView {
         const row = schema.firstRow(section)
         if (row < 0)
             return
-        currentSection = section
+        shownSection = section
         currentSubsection = schema.sections.find(s => s.name === section)?.subsections[0]?.title ?? ""
         sectionJump.go(row, Theme.settingsWindow.sectionSpacing)
     }
@@ -30,14 +30,14 @@ ListView {
         const row = schema.firstRow(section, subsection)
         if (row < 0)
             return
-        currentSection = section
+        shownSection = section
         currentSubsection = subsection
         sectionJump.go(row, Theme.settingsWindow.subsectionSpacing)
     }
 
     function jumpBy(step) {
         const sections = schema.sections
-        const i = sections.findIndex(s => s.name === currentSection)
+        const i = sections.findIndex(s => s.name === shownSection)
         const next = sections[i + step]
         if (next !== undefined)
             jumpTo(next.name)
@@ -48,7 +48,7 @@ ListView {
             return
         const item = itemAt(0, contentY + 1)
         if (item) {
-            currentSection = item.section
+            shownSection = item.section
             currentSubsection = item.subsection
         }
     }

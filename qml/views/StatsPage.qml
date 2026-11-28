@@ -547,14 +547,14 @@ FocusScope {
 
     component GridLines: Repeater {
         id: gridLines
-        required property var scale
+        required property var axisScale
 
-        model: Math.max(6, scale.ticks.length)
+        model: Math.max(6, axisScale.ticks.length)
 
         Rectangle {
             required property int index
-            readonly property bool used: index < gridLines.scale.ticks.length
-            property real at: used ? gridLines.scale.ticks[index] / gridLines.scale.top : 1
+            readonly property bool used: index < gridLines.axisScale.ticks.length
+            property real at: used ? gridLines.axisScale.ticks[index] / gridLines.axisScale.top : 1
             Behavior on at { enabled: root.shifting; MotionNumber { speed: "slow" } }
 
             // A bound delegate's bindings still run once its parent is gone.
@@ -571,21 +571,21 @@ FocusScope {
 
     component TickLabels: Repeater {
         id: tickLabels
-        required property var scale
+        required property var axisScale
 
-        model: Math.max(6, scale.ticks.length)
+        model: Math.max(6, axisScale.ticks.length)
 
         FadeLabel {
             required property int index
-            readonly property bool used: index < tickLabels.scale.ticks.length
-            property real at: used ? tickLabels.scale.ticks[index] / tickLabels.scale.top : 1
+            readonly property bool used: index < tickLabels.axisScale.ticks.length
+            property real at: used ? tickLabels.axisScale.ticks[index] / tickLabels.axisScale.top : 1
             Behavior on at { enabled: root.shifting; MotionNumber { speed: "slow" } }
 
             anchors.right: parent?.right
             anchors.rightMargin: Theme.layout.spacing
             y: (parent?.height ?? 0) * (1 - at) - height / 2
             horizontalAlignment: Text.AlignRight
-            text: used ? qsTr("%1 h").arg(tickLabels.scale.ticks[index]) : ""
+            text: used ? qsTr("%1 h").arg(tickLabels.axisScale.ticks[index]) : ""
         }
     }
 
@@ -823,7 +823,7 @@ FocusScope {
                     y: chart.y
                     height: monthsCard.chartHeight
 
-                    TickLabels { scale: root.monthScale }
+                    TickLabels { axisScale: root.monthScale }
                 }
 
                 Item {
@@ -833,7 +833,7 @@ FocusScope {
                     width: parent.width - x
                     height: monthsCard.chartHeight
 
-                    GridLines { scale: root.monthScale }
+                    GridLines { axisScale: root.monthScale }
 
                     Repeater {
                         // A fixed count, so stepping years keeps the columns and their bars move to the new hours.
@@ -1393,7 +1393,7 @@ FocusScope {
                                 width: dayCard.axisWidth
                                 height: Theme.stats.chartHeight
 
-                                TickLabels { scale: root.dayScale }
+                                TickLabels { axisScale: root.dayScale }
                             }
 
                             Item {
@@ -1402,7 +1402,7 @@ FocusScope {
                                 width: parent.width - x
                                 height: Theme.stats.chartHeight
 
-                                GridLines { scale: root.dayScale }
+                                GridLines { axisScale: root.dayScale }
 
                                 Repeater {
                                     // A fixed count, so stepping months keeps the columns and their bars move to the new hours.

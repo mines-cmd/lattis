@@ -44,7 +44,7 @@ AppDialog {
         error.text = Backups.start(kind, file)
     }
 
-    function size(bytes) {
+    function sizeText(bytes) {
         return bytes < 0 ? qsTr("Adding up…") : Backups.sizeText(bytes)
     }
 
@@ -228,7 +228,7 @@ AppDialog {
 
                 PartRow {
                     name: qsTr("Library and settings")
-                    detail: root.size(root.plan.dataBytes ?? -1)
+                    detail: root.sizeText(root.plan.dataBytes ?? -1)
                     DialogPathHint { indented: false; text: root.plan.dataDir ?? "" }
                     DialogHint {
                         indented: false
@@ -249,7 +249,7 @@ AppDialog {
                             onToggled: error.text = Backups.setChoice("credentials", checked)
                         }
                         Label {
-                            text: root.size(root.plan.credentials?.bytes ?? -1)
+                            text: root.sizeText(root.plan.credentials?.bytes ?? -1)
                             color: Theme.gameEditor.hintColor
                             font.pixelSize: Theme.gameEditor.hintFontSize
                         }
@@ -261,7 +261,8 @@ AppDialog {
                     DialogHint {
                         required property var modelData
                         indented: false
-                        text: qsTr("ROMs in %1 aren't included (%2).").arg(modelData.path).arg(root.size(modelData.bytes))
+                        text: qsTr("ROMs in %1 aren't included (%2).").arg(modelData.path)
+                              .arg(root.sizeText(modelData.bytes))
                     }
                 }
             }
@@ -304,7 +305,7 @@ AppDialog {
                         onToggled: taken => root.setRows([{ id: "saves:" + modelData.id }], taken)
                         detail: modelData.skipped === "noSaves" ? qsTr("Doesn't say where it keeps its saves")
                               : nothing && (root.plan.measured ?? false) ? qsTr("No saves yet")
-                              : root.size(modelData.savesBytes < 0 || modelData.besideBytes < 0 ? -1
+                              : root.sizeText(modelData.savesBytes < 0 || modelData.besideBytes < 0 ? -1
                                           : modelData.savesBytes + modelData.besideBytes)
                         Repeater {
                             model: savesEntry.modelData.saves
@@ -355,7 +356,7 @@ AppDialog {
                         toggleable: true
                         taken: modelData.takeKeys
                         onToggled: taken => root.setRows([{ id: "keys:" + modelData.id }], taken)
-                        detail: root.size(modelData.keysBytes)
+                        detail: root.sizeText(modelData.keysBytes)
                         Repeater {
                             model: keysEntry.modelData.keys
                             DialogPathHint { required property string modelData; indented: false; text: modelData }
@@ -410,8 +411,8 @@ AppDialog {
                         toggleable: !modelData.tooBig
                         taken: modelData.take
                         onToggled: taken => root.setRows([{ id: "game:" + modelData.id }], taken)
-                        detail: modelData.tooBig ? qsTr("Too big, skipped (%1)").arg(root.size(modelData.bytes))
-                                                 : root.size(modelData.bytes)
+                        detail: modelData.tooBig ? qsTr("Too big, skipped (%1)").arg(root.sizeText(modelData.bytes))
+                                                 : root.sizeText(modelData.bytes)
                         Repeater {
                             model: gameEntry.modelData.paths
                             DialogPathHint { required property string modelData; indented: false; text: modelData }
@@ -453,7 +454,7 @@ AppDialog {
                         detail: modelData.skipped === "neverLaunched" ? qsTr("Never launched")
                               : modelData.skipped === "uninstalled" ? qsTr("Not installed")
                               : modelData.skipped === "unlisted" ? qsTr("Its Proton doesn't list its files")
-                              : root.size(modelData.bytes)
+                              : root.sizeText(modelData.bytes)
                     }
                 }
             }

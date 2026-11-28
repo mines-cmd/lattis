@@ -7,7 +7,7 @@ SettingsPage {
     id: root
 
     readonly property var schema: Theme.customizeSchema
-    currentSection: list.currentSection
+    currentSection: list.shownSection
     readonly property string currentSubsection: list.currentSubsection
     scrolls: false
 
@@ -91,7 +91,7 @@ SettingsPage {
 
     // A filter rebuilds the rows, which would drop the view to the top; stay on the section.
     function keepingSection(change) {
-        const section = list.currentSection
+        const section = list.shownSection
         const subsection = list.currentSubsection
         return () => {
             change()
@@ -103,8 +103,8 @@ SettingsPage {
                 return
             list.sectionJump.jump(row, inSubsection ? Theme.settingsWindow.subsectionSpacing
                                                     : Theme.settingsWindow.sectionSpacing)
-            // The rebuild moved currentSection to the top row; the jump itself is not tracked.
-            list.currentSection = section
+            // The rebuild moved shownSection to the top row; the jump itself is not tracked.
+            list.shownSection = section
             list.currentSubsection = inSubsection ? subsection : list.itemAt(0, list.contentY + 1)?.subsection ?? ""
         }
     }

@@ -81,11 +81,3 @@ missing-property qml/views/RailButton.qml 1
 missing-property qml/views/SetupGuide.qml 5
 missing-property qml/views/StatsPage.qml 2
 missing-property qml/views/TopNotices.qml 2
-property-override qml/components/InstallStatus.qml 1
-property-override qml/components/RangeHistogram.qml 1
-property-override qml/settings/BackupDialog.qml 1
-property-override qml/settings/ImportDialog.qml 1
-property-override qml/settings/ThemeSettingsList.qml 1
-property-override qml/views/ArtEditor.qml 1
-property-override qml/views/EditorUpdatesCard.qml 1
-property-override qml/views/StatsPage.qml 2
