@@ -4,14 +4,11 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // See docs/code/qml.md.
-Item {
+SettingsPage {
     id: root
 
     readonly property string description: qsTr("What the game's page shows and in what order. The look of each part is in Customize.")
 
-    readonly property string currentSection: ""
-    function jumpTo(section) {}
-    function jumpBy(step) {}
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()
@@ -141,7 +138,7 @@ Item {
     }
 
     function report(err) {
-        error.text = err
+        root.errorText = err
     }
 
     // `spec` is <place>.<name>, as chips.last_played.
@@ -189,258 +186,220 @@ Item {
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
-        spacing: Theme.layout.spacing
-
-        RowLayout {
+    toolbar: [
+        SettingsSearchField {
+            id: search
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
-            spacing: Theme.layout.spacing
+            placeholderText: qsTr("Search the game page settings")
+        },
+        SegmentedToggle {
+            accessibleName: qsTr("View")
+            choices: [{ id: "list", text: qsTr("List view") },
+                      { id: "grid", text: qsTr("Grid view") }]
+            current: root.gridLists ? "grid" : "list"
+            onPicked: id => root.gridLists = id === "grid"
+        },
+        ProblemsButton {
+            sources: ["game_page"]
+        }
+    ]
 
-            SettingsSearchField {
-                id: search
-                Layout.fillWidth: true
-                placeholderText: qsTr("Search the game page settings")
-            }
+    SectionHeader { visible: chips.visible; text: qsTr("Chips") }
+    SectionNote {
+        visible: chips.visible
+        text: root.gridLists
+              ? qsTr("In the side panel, in two columns under the Properties and More buttons. A chip with nothing to show for the game is left out. The eye hides or shows a chip's icon.")
+              : qsTr("Beside the Launch button. A chip with nothing to show for the game is left out. The eye hides or shows a chip's icon.")
+    }
+    GamePageList {
+        id: chips
+        place: root.gridLists ? "grid_chips" : "chips"
+        entries: root.fieldEntries
+        query: root.query
+        flickable: root.flickable
+        onSaved: text => root.report(text)
+    }
 
-            SegmentedToggle {
-                accessibleName: qsTr("View")
-                choices: [{ id: "list", text: qsTr("List view") },
-                          { id: "grid", text: qsTr("Grid view") }]
-                current: root.gridLists ? "grid" : "list"
-                onPicked: id => root.gridLists = id === "grid"
-            }
+    SectionHeader { visible: buttons.visible; text: qsTr("Buttons") }
+    SectionNote { visible: buttons.visible; text: qsTr("At the right of the action row.") }
+    GamePageList {
+        id: buttons
+        place: "buttons"
+        visible: !root.gridLists && matching.length > 0
+        entries: root.buttonEntries
+        query: root.query
+        flickable: root.flickable
+        onSaved: text => root.report(text)
+    }
 
-            ProblemsButton {
-                sources: ["game_page"]
+    SectionHeader { visible: panels.visible; text: qsTr("Panels") }
+    SectionNote {
+        visible: panels.visible
+        text: root.gridLists
+              ? qsTr("In the side panel, under the chips, in this order. One with nothing to show for the game is left out.")
+              : qsTr("Beside the description, or below it in a narrow window, in this order. One with nothing to show for the game is left out.")
+    }
+    GamePageList {
+        id: panels
+        place: root.gridLists ? "grid_panels" : "panels"
+        entries: root.gridLists ? root.gridPanelEntries : root.panelEntries
+        query: root.query
+        flickable: root.flickable
+        onSaved: text => root.report(text)
+    }
+    SectionHeader { visible: infoRows.visible; text: qsTr("Info panel") }
+    SectionNote {
+        visible: infoRows.visible
+        text: qsTr("The rows of the info panel. With no rows, the panel is hidden.")
+    }
+    GamePageList {
+        id: infoRows
+        place: "info_rows"
+        entries: root.fieldEntries
+        query: root.query
+        flickable: root.flickable
+        onSaved: text => root.report(text)
+    }
+
+    readonly property bool friendsPlayingShown: root.matches(qsTr("Friends playing now"))
+    readonly property bool friendsRecentShown: root.matches(qsTr("Friends who played recently"))
+    readonly property bool friendsPreviousShown: root.matches(qsTr("Friends who played previously"))
+    readonly property bool friendsShown: friendsPlayingShown || friendsRecentShown || friendsPreviousShown
+    SectionHeader { visible: root.friendsShown; text: qsTr("Friends panel") }
+    SectionNote {
+        visible: root.friendsShown
+        text: qsTr("Which Steam friends the panel lists. Needs a Steam Web API key.")
+    }
+    SettingsCard {
+        visible: root.friendsShown
+        spacing: Theme.layout.spacing * 2
+        LabeledRow {
+            visible: root.friendsPlayingShown
+            label: qsTr("Friends playing now")
+            note: qsTr("The Steam friends in the game.")
+            SettingsSwitch {
+                checked: General.friendsGroups.includes("playing")
+                onToggled: root.report(General.setFriendsGroup("playing", checked))
             }
         }
-
-        Label {
-            id: error
-            visible: text !== ""
-            Layout.fillWidth: true
-            color: Theme.controls.problemsText
-            font.pixelSize: Theme.controls.descriptionFontSize
-            wrapMode: Text.WordWrap
+        LabeledRow {
+            visible: root.friendsRecentShown
+            label: qsTr("Friends who played recently")
+            note: qsTr("The Steam friends who played the game in the last two weeks.")
+            SettingsSwitch {
+                checked: General.friendsGroups.includes("recent")
+                onToggled: root.report(General.setFriendsGroup("recent", checked))
+            }
         }
-
-        Flickable {
-            id: flick
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentHeight: content.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-
-            ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
-
-            ColumnLayout {
-                id: content
-                width: flick.width - scrollBar.width - Theme.layout.spacing
-                spacing: 0
-
-                SectionHeader { visible: chips.visible; text: qsTr("Chips") }
-                SectionNote {
-                    visible: chips.visible
-                    text: root.gridLists
-                          ? qsTr("In the side panel, in two columns under the Properties and More buttons. A chip with nothing to show for the game is left out. The eye hides or shows a chip's icon.")
-                          : qsTr("Beside the Launch button. A chip with nothing to show for the game is left out. The eye hides or shows a chip's icon.")
-                }
-                GamePageList {
-                    id: chips
-                    place: root.gridLists ? "grid_chips" : "chips"
-                    entries: root.fieldEntries
-                    query: root.query
-                    flickable: flick
-                    onSaved: text => root.report(text)
-                }
-
-                SectionHeader { visible: buttons.visible; text: qsTr("Buttons") }
-                SectionNote { visible: buttons.visible; text: qsTr("At the right of the action row.") }
-                GamePageList {
-                    id: buttons
-                    place: "buttons"
-                    visible: !root.gridLists && matching.length > 0
-                    entries: root.buttonEntries
-                    query: root.query
-                    flickable: flick
-                    onSaved: text => root.report(text)
-                }
-
-                SectionHeader { visible: panels.visible; text: qsTr("Panels") }
-                SectionNote {
-                    visible: panels.visible
-                    text: root.gridLists
-                          ? qsTr("In the side panel, under the chips, in this order. One with nothing to show for the game is left out.")
-                          : qsTr("Beside the description, or below it in a narrow window, in this order. One with nothing to show for the game is left out.")
-                }
-                GamePageList {
-                    id: panels
-                    place: root.gridLists ? "grid_panels" : "panels"
-                    entries: root.gridLists ? root.gridPanelEntries : root.panelEntries
-                    query: root.query
-                    flickable: flick
-                    onSaved: text => root.report(text)
-                }
-                SectionHeader { visible: infoRows.visible; text: qsTr("Info panel") }
-                SectionNote {
-                    visible: infoRows.visible
-                    text: qsTr("The rows of the info panel. With no rows, the panel is hidden.")
-                }
-                GamePageList {
-                    id: infoRows
-                    place: "info_rows"
-                    entries: root.fieldEntries
-                    query: root.query
-                    flickable: flick
-                    onSaved: text => root.report(text)
-                }
-
-                readonly property bool friendsPlayingShown: root.matches(qsTr("Friends playing now"))
-                readonly property bool friendsRecentShown: root.matches(qsTr("Friends who played recently"))
-                readonly property bool friendsPreviousShown: root.matches(qsTr("Friends who played previously"))
-                readonly property bool friendsShown: friendsPlayingShown || friendsRecentShown || friendsPreviousShown
-                SectionHeader { visible: content.friendsShown; text: qsTr("Friends panel") }
-                SectionNote {
-                    visible: content.friendsShown
-                    text: qsTr("Which Steam friends the panel lists. Needs a Steam Web API key.")
-                }
-                SettingsCard {
-                    visible: content.friendsShown
-                    spacing: Theme.layout.spacing * 2
-                    LabeledRow {
-                        visible: content.friendsPlayingShown
-                        label: qsTr("Friends playing now")
-                        note: qsTr("The Steam friends in the game.")
-                        SettingsSwitch {
-                            checked: General.friendsGroups.includes("playing")
-                            onToggled: root.report(General.setFriendsGroup("playing", checked))
-                        }
-                    }
-                    LabeledRow {
-                        visible: content.friendsRecentShown
-                        label: qsTr("Friends who played recently")
-                        note: qsTr("The Steam friends who played the game in the last two weeks.")
-                        SettingsSwitch {
-                            checked: General.friendsGroups.includes("recent")
-                            onToggled: root.report(General.setFriendsGroup("recent", checked))
-                        }
-                    }
-                    LabeledRow {
-                        visible: content.friendsPreviousShown
-                        label: qsTr("Friends who played previously")
-                        note: qsTr("The Steam friends who played the game before that.")
-                        SettingsSwitch {
-                            checked: General.friendsGroups.includes("previous")
-                            onToggled: root.report(General.setFriendsGroup("previous", checked))
-                        }
-                    }
-                }
-
-                readonly property bool formatShown: root.matches(qsTr("Play time"), qsTr("Format"))
-                readonly property bool periodShown: root.matches(qsTr("Play time"), qsTr("Recent play time period"))
-                SectionHeader { visible: content.formatShown || content.periodShown; text: qsTr("Play time") }
-                SettingsCard {
-                    visible: content.formatShown || content.periodShown
-                    spacing: Theme.layout.spacing * 2
-                    LabeledRow {
-                        visible: content.formatShown
-                        label: qsTr("Format")
-                        note: qsTr("How the Play time and Recent play time chips and rows write it.")
-                        SettingsComboBox {
-                            model: root.playTimeFormats.map(f => Library.playTime(root.formatExample, f))
-                            currentIndex: root.playTimeFormats.indexOf(General.playTimeFormat)
-                            onActivated: root.report(General.setPlayTimeFormat(root.playTimeFormats[currentIndex]))
-                        }
-                    }
-                    LabeledRow {
-                        visible: content.periodShown
-                        label: qsTr("Recent play time period")
-                        note: qsTr("The time the Recent play time chip and row count. Weeks start on your locale's first day.")
-                        SettingsComboBox {
-                            model: root.periods.map(p => fields.periodLabels[p])
-                            currentIndex: root.periods.indexOf(General.recentPeriod)
-                            onActivated: root.report(General.setRecentPeriod(root.periods[currentIndex]))
-                        }
-                    }
-                }
-
-                SectionHeader { visible: sections.visible; text: qsTr("Description, tags and media") }
-                SectionNote {
-                    visible: sections.visible
-                    text: qsTr("Under the action row, in this order. One with nothing to show for the game is left out.")
-                }
-                GamePageList {
-                    id: sections
-                    place: "sections"
-                    visible: !root.gridLists && matching.length > 0
-                    entries: root.sectionEntries
-                    query: root.query
-                    flickable: flick
-                    onSaved: text => root.report(text)
-                }
-                readonly property bool screenshotsShown: root.matches(qsTr("Show screenshots"))
-                readonly property bool videoShown: root.matches(qsTr("Show video"))
-                readonly property bool limitShown: root.matches(qsTr("Thumbnails shown"))
-                readonly property bool mediaShown: screenshotsShown || videoShown || limitShown
-                SectionHeader { visible: content.mediaShown; text: qsTr("Media row") }
-                SectionNote { visible: content.mediaShown; text: qsTr("What the Media row shows.") }
-                SettingsCard {
-                    visible: content.mediaShown
-                    spacing: Theme.layout.spacing * 2
-                    LabeledRow {
-                        visible: content.screenshotsShown
-                        label: qsTr("Show screenshots")
-                        note: qsTr("Your screenshots of the game, from Steam or its emulator.")
-                        SettingsSwitch {
-                            checked: General.showScreenshots
-                            onToggled: root.report(General.setShowScreenshots(checked))
-                        }
-                    }
-                    LabeledRow {
-                        visible: content.videoShown
-                        label: qsTr("Show video")
-                        note: qsTr("Your Steam clips of the game.")
-                        SettingsSwitch {
-                            checked: General.showVideo
-                            onToggled: root.report(General.setShowVideo(checked))
-                        }
-                    }
-                    LabeledRow {
-                        visible: content.limitShown
-                        label: qsTr("Thumbnails shown")
-                        note: qsTr("The rest are a click away in the Gallery. 0 shows them all.")
-                        SettingsTextField {
-                            Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
-                            implicitHeight: Theme.controls.inputHeight
-                            horizontalAlignment: TextInput.AlignHCenter
-                            validator: IntValidator { bottom: 0; top: 1000 }
-                            text: General.mediaLimit
-                            onEditingFinished: {
-                                if (parseInt(text) !== General.mediaLimit) {
-                                    root.report(General.setMediaLimit(parseInt(text)))
-                                    text = Qt.binding(() => General.mediaLimit)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Label {
-                    visible: !chips.visible && !buttons.visible && !infoRows.visible && !content.formatShown
-                             && !content.periodShown && !sections.visible && !panels.visible && !content.mediaShown
-                             && !content.friendsShown
-                    Layout.fillWidth: true
-                    text: qsTr("No game page settings match \"%1\".").arg(search.text.trim())
-                    color: Theme.controls.descriptionColor
-                    wrapMode: Text.WordWrap
-                }
-
-                Item { Layout.preferredHeight: Theme.settingsWindow.sectionSpacing / 2 }
+        LabeledRow {
+            visible: root.friendsPreviousShown
+            label: qsTr("Friends who played previously")
+            note: qsTr("The Steam friends who played the game before that.")
+            SettingsSwitch {
+                checked: General.friendsGroups.includes("previous")
+                onToggled: root.report(General.setFriendsGroup("previous", checked))
             }
         }
     }
+
+    readonly property bool formatShown: root.matches(qsTr("Play time"), qsTr("Format"))
+    readonly property bool periodShown: root.matches(qsTr("Play time"), qsTr("Recent play time period"))
+    SectionHeader { visible: root.formatShown || root.periodShown; text: qsTr("Play time") }
+    SettingsCard {
+        visible: root.formatShown || root.periodShown
+        spacing: Theme.layout.spacing * 2
+        LabeledRow {
+            visible: root.formatShown
+            label: qsTr("Format")
+            note: qsTr("How the Play time and Recent play time chips and rows write it.")
+            SettingsComboBox {
+                model: root.playTimeFormats.map(f => Library.playTime(root.formatExample, f))
+                currentIndex: root.playTimeFormats.indexOf(General.playTimeFormat)
+                onActivated: root.report(General.setPlayTimeFormat(root.playTimeFormats[currentIndex]))
+            }
+        }
+        LabeledRow {
+            visible: root.periodShown
+            label: qsTr("Recent play time period")
+            note: qsTr("The time the Recent play time chip and row count. Weeks start on your locale's first day.")
+            SettingsComboBox {
+                model: root.periods.map(p => fields.periodLabels[p])
+                currentIndex: root.periods.indexOf(General.recentPeriod)
+                onActivated: root.report(General.setRecentPeriod(root.periods[currentIndex]))
+            }
+        }
+    }
+
+    SectionHeader { visible: sections.visible; text: qsTr("Description, tags and media") }
+    SectionNote {
+        visible: sections.visible
+        text: qsTr("Under the action row, in this order. One with nothing to show for the game is left out.")
+    }
+    GamePageList {
+        id: sections
+        place: "sections"
+        visible: !root.gridLists && matching.length > 0
+        entries: root.sectionEntries
+        query: root.query
+        flickable: root.flickable
+        onSaved: text => root.report(text)
+    }
+    readonly property bool screenshotsShown: root.matches(qsTr("Show screenshots"))
+    readonly property bool videoShown: root.matches(qsTr("Show video"))
+    readonly property bool limitShown: root.matches(qsTr("Thumbnails shown"))
+    readonly property bool mediaShown: screenshotsShown || videoShown || limitShown
+    SectionHeader { visible: root.mediaShown; text: qsTr("Media row") }
+    SectionNote { visible: root.mediaShown; text: qsTr("What the Media row shows.") }
+    SettingsCard {
+        visible: root.mediaShown
+        spacing: Theme.layout.spacing * 2
+        LabeledRow {
+            visible: root.screenshotsShown
+            label: qsTr("Show screenshots")
+            note: qsTr("Your screenshots of the game, from Steam or its emulator.")
+            SettingsSwitch {
+                checked: General.showScreenshots
+                onToggled: root.report(General.setShowScreenshots(checked))
+            }
+        }
+        LabeledRow {
+            visible: root.videoShown
+            label: qsTr("Show video")
+            note: qsTr("Your Steam clips of the game.")
+            SettingsSwitch {
+                checked: General.showVideo
+                onToggled: root.report(General.setShowVideo(checked))
+            }
+        }
+        LabeledRow {
+            visible: root.limitShown
+            label: qsTr("Thumbnails shown")
+            note: qsTr("The rest are a click away in the Gallery. 0 shows them all.")
+            SettingsTextField {
+                Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
+                implicitHeight: Theme.controls.inputHeight
+                horizontalAlignment: TextInput.AlignHCenter
+                validator: IntValidator { bottom: 0; top: 1000 }
+                text: General.mediaLimit
+                onEditingFinished: {
+                    if (parseInt(text) !== General.mediaLimit) {
+                        root.report(General.setMediaLimit(parseInt(text)))
+                        text = Qt.binding(() => General.mediaLimit)
+                    }
+                }
+            }
+        }
+    }
+
+    Label {
+        visible: !chips.visible && !buttons.visible && !infoRows.visible && !root.formatShown
+                 && !root.periodShown && !sections.visible && !panels.visible && !root.mediaShown
+                 && !root.friendsShown
+        Layout.fillWidth: true
+        text: qsTr("No game page settings match \"%1\".").arg(search.text.trim())
+        color: Theme.controls.descriptionColor
+        wrapMode: Text.WordWrap
+    }
+
+    Item { Layout.preferredHeight: Theme.settingsWindow.sectionSpacing / 2 }
 }

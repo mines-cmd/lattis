@@ -10,6 +10,8 @@ Item {
     // What the page scrolls. A Loader or another item that isn't part of that column goes in `extras`.
     default property alias content: column.data
     property alias contentSpacing: column.spacing
+    // The row above the error line: search, buttons, ProblemsButton. Empty, there is no row.
+    property alias toolbar: toolbarRow.data
     property alias errorText: error.text
     property alias extras: root.data
     readonly property alias flickable: flick
@@ -25,6 +27,14 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.settingsWindow.contentPadding
         spacing: Theme.layout.spacing
+
+        RowLayout {
+            id: toolbarRow
+            visible: children.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
+            spacing: Theme.layout.spacing
+        }
 
         Label {
             id: error
