@@ -123,11 +123,6 @@ AppDialog {
 
     onResultTextChanged: error.text = ""
 
-    component FieldLabel: Label {
-        color: Theme.gameEditor.labelColor
-        Layout.alignment: Qt.AlignVCenter
-    }
-
     component DayButtons: RowLayout {
         id: buttons
         property var field
@@ -149,7 +144,7 @@ AppDialog {
         columnSpacing: Theme.gameEditor.columnSpacing
         rowSpacing: Theme.gameEditor.rowSpacing
 
-        FieldLabel { text: qsTr("Copy"); visible: root.copies.length > 1 }
+        DialogFieldLabel { text: qsTr("Copy"); visible: root.copies.length > 1 }
         SettingsComboBox {
             visible: root.copies.length > 1
             Layout.columnSpan: 2
@@ -159,7 +154,7 @@ AppDialog {
             onActivated: index => root.copyIndex = index
         }
 
-        FieldLabel { text: qsTr("Start") }
+        DialogFieldLabel { text: qsTr("Start") }
         DateTimeField {
             id: startField
             maximumDate: root.now
@@ -168,7 +163,7 @@ AppDialog {
         }
         DayButtons { field: startField }
 
-        FieldLabel { text: qsTr("Length") }
+        DialogFieldLabel { text: qsTr("Length") }
         DurationField {
             id: lengthField
             Layout.columnSpan: 2
@@ -179,7 +174,7 @@ AppDialog {
             onAccepted: root.add()
         }
 
-        FieldLabel { text: qsTr("End") }
+        DialogFieldLabel { text: qsTr("End") }
         DateTimeField {
             id: endField
             maximumDate: root.now

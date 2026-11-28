@@ -113,9 +113,6 @@ AppDialog {
     width: Math.min(Theme.settingsWindow.pickerWidth, parent.width - 2 * Theme.gameEditor.padding)
     height: Math.min(implicitHeight, parent.height - 2 * Theme.gameEditor.padding)
 
-    component FieldLabel: Label {
-        color: Theme.gameEditor.labelColor
-    }
     component Hint: Label {
         Layout.fillWidth: true
         color: Theme.controls.descriptionColor
@@ -139,7 +136,7 @@ AppDialog {
             width: flick.width - 12
             spacing: Theme.gameEditor.rowSpacing
 
-            FieldLabel { text: qsTr("Name") }
+            DialogFieldLabel { text: qsTr("Name") }
             SettingsTextField {
                 id: nameField
                 enabled: !root.adopting
@@ -149,7 +146,7 @@ AppDialog {
                 onAccepted: root.save()
             }
 
-            FieldLabel { text: qsTr("Program") }
+            DialogFieldLabel { text: qsTr("Program") }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.controls.controlSpacing
@@ -216,7 +213,7 @@ AppDialog {
             }
             Hint { text: qsTr("Steam, Proton and Linux games can be linked. ROM and emulator games can't.") }
 
-            FieldLabel { visible: root.canChoosePrefix; text: qsTr("Prefix") }
+            DialogFieldLabel { visible: root.canChoosePrefix; text: qsTr("Prefix") }
             SettingsComboBox {
                 id: prefixChoice
                 visible: root.canChoosePrefix
@@ -231,7 +228,7 @@ AppDialog {
                       : qsTr("It gets a Wine prefix of its own.")
             }
 
-            FieldLabel { visible: root.proton && !root.adopting && !root.sharesPrefix; text: qsTr("Proton version") }
+            DialogFieldLabel { visible: root.proton && !root.adopting && !root.sharesPrefix; text: qsTr("Proton version") }
             SettingsComboBox {
                 id: protonChoice
                 visible: root.proton && !root.adopting && !root.sharesPrefix
@@ -240,7 +237,7 @@ AppDialog {
                     .concat(root.tools.map(t => t.displayName))
             }
 
-            FieldLabel { visible: !root.adopting; text: qsTr("Launch options") }
+            DialogFieldLabel { visible: !root.adopting; text: qsTr("Launch options") }
             SettingsTextField {
                 id: optionsField
                 visible: !root.adopting
@@ -250,7 +247,7 @@ AppDialog {
                 font.family: Theme.font.monoFamily
             }
 
-            FieldLabel { visible: !root.adopting; text: qsTr("Start folder") }
+            DialogFieldLabel { visible: !root.adopting; text: qsTr("Start folder") }
             SettingsTextField {
                 id: startField
                 visible: !root.adopting

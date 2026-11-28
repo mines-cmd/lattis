@@ -91,7 +91,7 @@ AppDialog {
         MotionNumber { target: prefixField; property: "opacity"; to: 1; fade: true; speed: "fast" }
     }
 
-    component FieldLabel: Label {
+    component FieldLabel: DialogFieldLabel {
         Layout.preferredWidth: root.labelWidth
         color: Theme.controls.labelColor
         font.pixelSize: Theme.controls.labelFontSize
