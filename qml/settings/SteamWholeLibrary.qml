@@ -42,15 +42,6 @@ SettingsCard {
         })
     }
 
-    component Divider: Rectangle {
-        visible: Theme.settingsWindow.rowDividers
-        Layout.fillWidth: true
-        Layout.leftMargin: -Theme.settingsWindow.rowPadding
-        Layout.rightMargin: -Theme.settingsWindow.rowPadding
-        implicitHeight: 1
-        color: Theme.settingsWindow.rowDivider
-    }
-
     component Line: RowLayout {
         id: line
         property alias label: name.text
@@ -99,7 +90,7 @@ SettingsCard {
         }
     }
 
-    Divider { visible: Theme.settingsWindow.rowDividers && root.on }
+    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
 
     Line {
         visible: root.on
@@ -146,7 +137,7 @@ SettingsCard {
         }
     }
 
-    Divider { visible: Theme.settingsWindow.rowDividers && root.on }
+    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
 
     ColumnLayout {
         visible: root.on
@@ -184,7 +175,7 @@ SettingsCard {
         }
     }
 
-    Divider { visible: Theme.settingsWindow.rowDividers && root.on }
+    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
 
     component Progress: ColumnLayout {
         id: progress
@@ -241,7 +232,10 @@ SettingsCard {
         }
     }
 
-    Divider { visible: Theme.settingsWindow.rowDividers && root.on && (SteamArtFetch.running || ScanLookup.running) }
+    SettingsDivider {
+        outset: true
+        visible: Theme.settingsWindow.rowDividers && root.on && (SteamArtFetch.running || ScanLookup.running)
+    }
 
     Line {
         visible: root.on

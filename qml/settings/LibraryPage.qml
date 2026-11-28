@@ -165,13 +165,6 @@ SettingsPage {
         }
     }
 
-    component Divider: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.settingsWindow.rowDivider
-        visible: Theme.settingsWindow.rowDividers
-    }
-
     component Muted: Label {
         color: Theme.controls.descriptionColor
         font.pixelSize: Theme.controls.descriptionFontSize
@@ -280,7 +273,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 0
 
-                Divider { visible: backupRow.index > 0 && Theme.settingsWindow.rowDividers }
+                SettingsDivider { visible: backupRow.index > 0 && Theme.settingsWindow.rowDividers }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -313,7 +306,7 @@ SettingsPage {
             }
         }
 
-        Divider {}
+        SettingsDivider {}
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: Theme.settingsWindow.rowPadding
@@ -348,7 +341,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 0
 
-                Divider {}
+                SettingsDivider {}
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -438,7 +431,7 @@ SettingsPage {
             }
         }
 
-        Divider {}
+        SettingsDivider {}
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: Theme.settingsWindow.rowPadding
@@ -475,7 +468,7 @@ SettingsPage {
             }
         }
 
-        Divider {}
+        SettingsDivider {}
         RowLayout {
             Layout.fillWidth: true
             Layout.margins: Theme.settingsWindow.rowPadding
@@ -529,7 +522,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 0
 
-                Divider { visible: hiddenRow.index > 0 && Theme.settingsWindow.rowDividers }
+                SettingsDivider { visible: hiddenRow.index > 0 && Theme.settingsWindow.rowDividers }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -626,7 +619,7 @@ SettingsPage {
                     Layout.alignment: Qt.AlignTop
                     spacing: 0
 
-                    Divider { visible: tagRow.index % tagGrid.rows !== 0 && Theme.settingsWindow.rowDividers }
+                    SettingsDivider { visible: tagRow.index % tagGrid.rows !== 0 && Theme.settingsWindow.rowDividers }
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -694,7 +687,7 @@ SettingsPage {
 
             // An odd number: the right column's empty last place has the line
             // above it too, level with the left column's.
-            Divider {
+            SettingsDivider {
                 visible: root.tags.length % 2 === 1 && root.tags.length > 1 && Theme.settingsWindow.rowDividers
                 Layout.preferredWidth: 1
                 Layout.alignment: Qt.AlignTop
@@ -803,7 +796,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 0
 
-                Divider { visible: problemRow.index > 0 && Theme.settingsWindow.rowDividers }
+                SettingsDivider { visible: problemRow.index > 0 && Theme.settingsWindow.rowDividers }
 
                 Label {
                     Layout.fillWidth: true

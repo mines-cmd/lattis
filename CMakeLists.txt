@@ -135,6 +135,7 @@ qt_add_qml_module(lattis
         qml/components/SettingsGroupHeading.qml
         qml/components/SettingsSectionHeader.qml
         qml/components/SettingsLabeledRow.qml
+        qml/components/SettingsDivider.qml
         qml/components/Scrim.qml
         qml/components/PopoverBackground.qml
         qml/components/ScreenSwap.qml

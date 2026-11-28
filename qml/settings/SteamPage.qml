@@ -48,12 +48,6 @@ SettingsPage {
         set("default_presets", steam.presets.map(p => p.id).filter(p => ids.includes(p)))
     }
 
-    component Divider: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: Theme.settingsWindow.rowDivider
-    }
-
     component Field: ColumnLayout {
         id: field
         property alias label: name.text
@@ -300,10 +294,9 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: 2
 
-                Divider {
+                SettingsDivider {
+                    outset: true
                     visible: queued.index > 0 && Theme.settingsWindow.rowDividers
-                    Layout.leftMargin: -Theme.settingsWindow.rowPadding
-                    Layout.rightMargin: -Theme.settingsWindow.rowPadding
                     Layout.bottomMargin: Theme.layout.spacing
                 }
 
@@ -351,10 +344,8 @@ SettingsPage {
                 }
             }
         }
-        Divider {
-            visible: Theme.settingsWindow.rowDividers
-            Layout.leftMargin: -Theme.settingsWindow.rowPadding
-            Layout.rightMargin: -Theme.settingsWindow.rowPadding
+        SettingsDivider {
+            outset: true
             Layout.topMargin: Theme.layout.spacing / 2
         }
         RowLayout {
