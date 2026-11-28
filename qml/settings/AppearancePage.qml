@@ -21,31 +21,6 @@ SettingsPage {
             deleteDialog.openFor("theme", theme)
     }
 
-    component LabeledRow: RowLayout {
-        property alias label: name.text
-        property alias note: noteLabel.text
-
-        Layout.fillWidth: true
-        spacing: Theme.layout.spacing
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            Label {
-                id: name
-                Layout.fillWidth: true
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-                wrapMode: Text.WordWrap
-            }
-            SettingsNote {
-                id: noteLabel
-                Layout.fillWidth: true
-                visible: text !== ""
-            }
-        }
-    }
-
     component ThemeCard: AbstractButton {
         id: card
 
@@ -200,7 +175,7 @@ SettingsPage {
     SettingsCard {
         spacing: Theme.layout.spacing * 2
 
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Colors")
             note: qsTr("Every color. Edit them on the Colors page.")
             SettingsComboBox {
@@ -210,7 +185,7 @@ SettingsPage {
                 onActivated: Theme.setColors(currentText)
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Style")
             note: qsTr("Corners, borders, sizes, labels and layout. Edit them on the Style page.")
             SettingsComboBox {
@@ -220,7 +195,7 @@ SettingsPage {
                 onActivated: Theme.setStyle(currentText)
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: Theme.activeTheme !== "" ? qsTr("This is the theme %1").arg(Theme.activeTheme)
                                             : qsTr("This pair isn't a saved theme")
             note: qsTr("A theme is a name for a pair of colors and a style, so you can switch to the pair in one click.")

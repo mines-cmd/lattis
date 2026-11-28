@@ -153,31 +153,6 @@ SettingsPage {
         Layout.bottomMargin: Theme.layout.spacing
     }
 
-    component LabeledRow: RowLayout {
-        property alias label: name.text
-        property alias note: noteLabel.text
-
-        Layout.fillWidth: true
-        spacing: Theme.layout.spacing
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            Label {
-                id: name
-                Layout.fillWidth: true
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-                wrapMode: Text.WordWrap
-            }
-            SettingsNote {
-                id: noteLabel
-                Layout.fillWidth: true
-                visible: text !== ""
-            }
-        }
-    }
-
     toolbar: [
         SettingsSearchField {
             id: search
@@ -265,7 +240,7 @@ SettingsPage {
     SettingsCard {
         visible: root.friendsShown
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.friendsPlayingShown
             label: qsTr("Friends playing now")
             note: qsTr("The Steam friends in the game.")
@@ -274,7 +249,7 @@ SettingsPage {
                 onToggled: root.report(General.setFriendsGroup("playing", checked))
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.friendsRecentShown
             label: qsTr("Friends who played recently")
             note: qsTr("The Steam friends who played the game in the last two weeks.")
@@ -283,7 +258,7 @@ SettingsPage {
                 onToggled: root.report(General.setFriendsGroup("recent", checked))
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.friendsPreviousShown
             label: qsTr("Friends who played previously")
             note: qsTr("The Steam friends who played the game before that.")
@@ -300,7 +275,7 @@ SettingsPage {
     SettingsCard {
         visible: root.formatShown || root.periodShown
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.formatShown
             label: qsTr("Format")
             note: qsTr("How the Play time and Recent play time chips and rows write it.")
@@ -310,7 +285,7 @@ SettingsPage {
                 onActivated: root.report(General.setPlayTimeFormat(root.playTimeFormats[currentIndex]))
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.periodShown
             label: qsTr("Recent play time period")
             note: qsTr("The time the Recent play time chip and row count. Weeks start on your locale's first day.")
@@ -345,7 +320,7 @@ SettingsPage {
     SettingsCard {
         visible: root.mediaShown
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.screenshotsShown
             label: qsTr("Show screenshots")
             note: qsTr("Your screenshots of the game, from Steam or its emulator.")
@@ -354,7 +329,7 @@ SettingsPage {
                 onToggled: root.report(General.setShowScreenshots(checked))
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.videoShown
             label: qsTr("Show video")
             note: qsTr("Your Steam clips of the game.")
@@ -363,7 +338,7 @@ SettingsPage {
                 onToggled: root.report(General.setShowVideo(checked))
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: root.limitShown
             label: qsTr("Thumbnails shown")
             note: qsTr("The rest are a click away in the Gallery. 0 shows them all.")

@@ -28,32 +28,6 @@ SettingsPage {
     signal openUpdate()
     signal message(string text)
 
-    component LabeledRow: RowLayout {
-        property alias label: name.text
-        property alias note: noteLabel.text
-        property alias labelFormat: name.textFormat
-
-        Layout.fillWidth: true
-        spacing: Theme.layout.spacing
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2
-            Label {
-                id: name
-                Layout.fillWidth: true
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-                wrapMode: Text.WordWrap
-            }
-            SettingsNote {
-                id: noteLabel
-                Layout.fillWidth: true
-                visible: text !== ""
-            }
-        }
-    }
-
     // Asked of the button's list: its own `visible` is false whenever this row's is.
     toolbarShown: error.text !== "" || problemsButton.problems.length > 0
     toolbarHeight: -1
@@ -75,7 +49,7 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("Startup") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Start in fullscreen")
             note: Actions.keys.toggle_fullscreen.length > 0
                   ? qsTr("%1 leaves fullscreen.").arg(Actions.label(Actions.keys.toggle_fullscreen)) : ""
@@ -87,7 +61,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Use system locale")
             note: qsTr("Turn off to show month names, weekdays, dates and numbers in English. Applies at the next start.")
             SettingsSwitch {
@@ -98,7 +72,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Start at login")
             note: General.startAtLogin && !General.startAtLoginOurs
                   ? qsTr("Lattis didn't create this login entry; turning this off removes it.")
@@ -116,7 +90,7 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("Window") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Library view")
             note: qsTr("List view shows the list beside the game's page; Grid view shows covers with the game's details in a side panel.")
             SegmentedToggle {
@@ -130,7 +104,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Show toolbar")
             note: qsTr("Add game, statistics, gallery and settings above the game's page. Right-click it to choose the buttons.")
             SettingsSwitch {
@@ -141,7 +115,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Show rail")
             note: qsTr("The column of platforms and buttons on the left. When it's hidden, the filter panel lists the platforms.")
             SettingsSwitch {
@@ -152,7 +126,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("App icon")
             note: General.appIconManagedBy !== ""
                   ? qsTr("The icon on the window. %1 manages your applications menu entry, so the icon there stays as it set it.").arg(General.appIconManagedBy)
@@ -167,7 +141,7 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("Motion") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Reduce motion")
             note: qsTr("Turns off animations whatever the style says.")
             SettingsSwitch {
@@ -188,7 +162,7 @@ SettingsPage {
     }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Launcher window")
             note: !WindowState.canMinimize && GameRunner.minimizeWhileRunning
                   ? qsTr("This desktop can't minimize windows, so the launcher stays open.") : ""
@@ -202,7 +176,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Minimum session length")
             note: qsTr("Shorter sessions change neither play time nor last played.")
             SettingsTextField {
@@ -263,7 +237,7 @@ SettingsPage {
                 text: qsTr("Set by the LATTIS_DATA environment variable.")
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Setup guide")
             note: qsTr("Steam, emulators and ROM folders, game info keys, and the theme, step by step.")
             SettingsButton {
@@ -277,7 +251,7 @@ SettingsPage {
     SettingsCard {
         visible: General.isAppImage
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Applications menu entry")
             note: qsTr("Adds Lattis to your applications menu when it runs from an AppImage, and keeps the entry pointing at the file.")
             SettingsSwitch {
@@ -288,7 +262,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Move to %1").arg(AppLocation.folder)
             note: AppLocation.inFolder ? qsTr("Lattis is already in this folder.")
                 : AppLocation.blocker !== "" ? AppLocation.blocker
@@ -307,7 +281,7 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("Updates") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
-        LabeledRow {
+        SettingsLabeledRow {
             label: qsTr("Check for updates")
             note: AppUpdate.available
                 ? qsTr("Once a day Lattis asks api.github.com for its latest release and those of the emulators it installed. Nothing else is sent.")
@@ -320,7 +294,7 @@ SettingsPage {
                 }
             }
         }
-        LabeledRow {
+        SettingsLabeledRow {
             visible: AppUpdate.available
             label: AppUpdate.state === "checking" ? qsTr("Checking")
                  : AppUpdate.state === "downloading" ? qsTr("Downloading Lattis %1").arg(AppUpdate.latestVersion)
