@@ -54,14 +54,6 @@ SettingsPage {
         }
     }
 
-    component SectionHeader: Label {
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     // Asked of the button's list: its own `visible` is false whenever this row's is.
     toolbarShown: error.text !== "" || problemsButton.problems.length > 0
     toolbarHeight: -1
@@ -80,7 +72,7 @@ SettingsPage {
         }
     ]
 
-    SectionHeader { text: qsTr("Startup") }
+    SettingsSectionHeader { text: qsTr("Startup") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
         LabeledRow {
@@ -121,7 +113,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Window") }
+    SettingsSectionHeader { text: qsTr("Window") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
         LabeledRow {
@@ -172,7 +164,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Motion") }
+    SettingsSectionHeader { text: qsTr("Motion") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
         LabeledRow {
@@ -188,7 +180,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("While a game runs") }
+    SettingsSectionHeader { text: qsTr("While a game runs") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -237,7 +229,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Library") }
+    SettingsSectionHeader { text: qsTr("Library") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -281,7 +273,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { visible: General.isAppImage; text: qsTr("AppImage") }
+    SettingsSectionHeader { visible: General.isAppImage; text: qsTr("AppImage") }
     SettingsCard {
         visible: General.isAppImage
         spacing: Theme.layout.spacing * 2
@@ -312,7 +304,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Updates") }
+    SettingsSectionHeader { text: qsTr("Updates") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
         LabeledRow {
@@ -361,7 +353,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("About") }
+    SettingsSectionHeader { text: qsTr("About") }
     SettingsCard {
         AboutContent {
             showUpdate: false

@@ -48,14 +48,6 @@ SettingsPage {
         set("default_presets", steam.presets.map(p => p.id).filter(p => ids.includes(p)))
     }
 
-    component SectionHeader: Label {
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     component Divider: Rectangle {
         Layout.fillWidth: true
         implicitHeight: 1
@@ -117,7 +109,7 @@ SettingsPage {
         }
     ]
 
-    SectionHeader { text: qsTr("Steam") }
+    SettingsSectionHeader { text: qsTr("Steam") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -187,7 +179,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader {
+    SettingsSectionHeader {
         id: wholeHeader
         text: qsTr("Whole library")
     }
@@ -204,7 +196,7 @@ SettingsPage {
         onSignInRequested: root.openSignIn()
     }
 
-    SectionHeader { visible: FfmpegTool.ownCopy; text: qsTr("ffmpeg") }
+    SettingsSectionHeader { visible: FfmpegTool.ownCopy; text: qsTr("ffmpeg") }
     SettingsNote {
         visible: FfmpegTool.ownCopy
         Layout.fillWidth: true
@@ -232,7 +224,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Non-Steam games") }
+    SettingsSectionHeader { text: qsTr("Non-Steam games") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -286,7 +278,7 @@ SettingsPage {
     }
 
     // Steam overwrites its files when it exits, so edits made while it runs wait.
-    SectionHeader {
+    SettingsSectionHeader {
         id: queueHeader
         visible: root.steam.queue.length > 0
         text: qsTr("Waiting for Steam")
@@ -392,7 +384,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Default presets") }
+    SettingsSectionHeader { text: qsTr("Default presets") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -440,7 +432,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Presets") }
+    SettingsSectionHeader { text: qsTr("Presets") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing

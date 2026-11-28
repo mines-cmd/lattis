@@ -133,6 +133,7 @@ qt_add_qml_module(lattis
         qml/components/DialogHint.qml
         qml/components/DialogPathHint.qml
         qml/components/SettingsGroupHeading.qml
+        qml/components/SettingsSectionHeader.qml
         qml/components/Scrim.qml
         qml/components/PopoverBackground.qml
         qml/components/ScreenSwap.qml

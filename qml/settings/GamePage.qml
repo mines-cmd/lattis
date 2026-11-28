@@ -148,14 +148,6 @@ SettingsPage {
         list?.dragForScreenshot(name, offset)
     }
 
-    component SectionHeader: Label {
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     component SectionNote: SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -204,7 +196,7 @@ SettingsPage {
         }
     ]
 
-    SectionHeader { visible: chips.visible; text: qsTr("Chips") }
+    SettingsSectionHeader { visible: chips.visible; text: qsTr("Chips") }
     SectionNote {
         visible: chips.visible
         text: root.gridLists
@@ -220,7 +212,7 @@ SettingsPage {
         onSaved: text => root.report(text)
     }
 
-    SectionHeader { visible: buttons.visible; text: qsTr("Buttons") }
+    SettingsSectionHeader { visible: buttons.visible; text: qsTr("Buttons") }
     SectionNote { visible: buttons.visible; text: qsTr("At the right of the action row.") }
     GamePageList {
         id: buttons
@@ -232,7 +224,7 @@ SettingsPage {
         onSaved: text => root.report(text)
     }
 
-    SectionHeader { visible: panels.visible; text: qsTr("Panels") }
+    SettingsSectionHeader { visible: panels.visible; text: qsTr("Panels") }
     SectionNote {
         visible: panels.visible
         text: root.gridLists
@@ -247,7 +239,7 @@ SettingsPage {
         flickable: root.flickable
         onSaved: text => root.report(text)
     }
-    SectionHeader { visible: infoRows.visible; text: qsTr("Info panel") }
+    SettingsSectionHeader { visible: infoRows.visible; text: qsTr("Info panel") }
     SectionNote {
         visible: infoRows.visible
         text: qsTr("The rows of the info panel. With no rows, the panel is hidden.")
@@ -265,7 +257,7 @@ SettingsPage {
     readonly property bool friendsRecentShown: root.matches(qsTr("Friends who played recently"))
     readonly property bool friendsPreviousShown: root.matches(qsTr("Friends who played previously"))
     readonly property bool friendsShown: friendsPlayingShown || friendsRecentShown || friendsPreviousShown
-    SectionHeader { visible: root.friendsShown; text: qsTr("Friends panel") }
+    SettingsSectionHeader { visible: root.friendsShown; text: qsTr("Friends panel") }
     SectionNote {
         visible: root.friendsShown
         text: qsTr("Which Steam friends the panel lists. Needs a Steam Web API key.")
@@ -304,7 +296,7 @@ SettingsPage {
 
     readonly property bool formatShown: root.matches(qsTr("Play time"), qsTr("Format"))
     readonly property bool periodShown: root.matches(qsTr("Play time"), qsTr("Recent play time period"))
-    SectionHeader { visible: root.formatShown || root.periodShown; text: qsTr("Play time") }
+    SettingsSectionHeader { visible: root.formatShown || root.periodShown; text: qsTr("Play time") }
     SettingsCard {
         visible: root.formatShown || root.periodShown
         spacing: Theme.layout.spacing * 2
@@ -330,7 +322,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { visible: sections.visible; text: qsTr("Description, tags and media") }
+    SettingsSectionHeader { visible: sections.visible; text: qsTr("Description, tags and media") }
     SectionNote {
         visible: sections.visible
         text: qsTr("Under the action row, in this order. One with nothing to show for the game is left out.")
@@ -348,7 +340,7 @@ SettingsPage {
     readonly property bool videoShown: root.matches(qsTr("Show video"))
     readonly property bool limitShown: root.matches(qsTr("Thumbnails shown"))
     readonly property bool mediaShown: screenshotsShown || videoShown || limitShown
-    SectionHeader { visible: root.mediaShown; text: qsTr("Media row") }
+    SettingsSectionHeader { visible: root.mediaShown; text: qsTr("Media row") }
     SectionNote { visible: root.mediaShown; text: qsTr("What the Media row shows.") }
     SettingsCard {
         visible: root.mediaShown

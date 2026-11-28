@@ -46,14 +46,6 @@ SettingsPage {
         }
     }
 
-    component SectionHeader: Label {
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     component ThemeCard: AbstractButton {
         id: card
 
@@ -192,7 +184,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("Themes") }
+    SettingsSectionHeader { text: qsTr("Themes") }
     Flow {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
@@ -204,7 +196,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { text: qsTr("In use") }
+    SettingsSectionHeader { text: qsTr("In use") }
     SettingsCard {
         spacing: Theme.layout.spacing * 2
 

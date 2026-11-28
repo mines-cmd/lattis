@@ -148,14 +148,6 @@ SettingsPage {
             root.errorText = Library.renameTag(from, to.trim())
     }
 
-    component SectionHeader: Label {
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     component Card: Rectangle {
         default property alias rows: column.data
         Layout.fillWidth: true
@@ -269,7 +261,7 @@ SettingsPage {
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
 
-    SectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }
+    SettingsSectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }
     Card {
         visible: root.backupShown
 
@@ -410,7 +402,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { id: gameSavesHeader; visible: root.gameSavesShown; text: qsTr("Game saves") }
+    SettingsSectionHeader { id: gameSavesHeader; visible: root.gameSavesShown; text: qsTr("Game saves") }
     Card {
         visible: root.gameSavesShown
 
@@ -518,7 +510,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { id: hiddenHeader; visible: !root.searching || root.hiddenGames.length > 0; text: qsTr("Hidden games") }
+    SettingsSectionHeader { id: hiddenHeader; visible: !root.searching || root.hiddenGames.length > 0; text: qsTr("Hidden games") }
     Muted {
         visible: !root.searching && Library.hiddenGames.length === 0
         Layout.fillWidth: true
@@ -560,7 +552,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { id: tagsHeader; visible: !root.searching || root.tags.length > 0; text: qsTr("Tags") }
+    SettingsSectionHeader { id: tagsHeader; visible: !root.searching || root.tags.length > 0; text: qsTr("Tags") }
 
     RowLayout {
         visible: !root.searching
@@ -792,7 +784,7 @@ SettingsPage {
         }
     }
 
-    SectionHeader { id: problemsHeader; visible: !root.searching || root.problems.length > 0; text: qsTr("Problems") }
+    SettingsSectionHeader { id: problemsHeader; visible: !root.searching || root.problems.length > 0; text: qsTr("Problems") }
     Muted {
         visible: !root.searching && root.libraryProblems.length === 0
         Layout.fillWidth: true
