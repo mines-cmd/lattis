@@ -25,20 +25,24 @@ Image {
     onSourceChanged: retainWhileLoading = false
     onSourceSizeChanged: retainWhileLoading = retainOnResize && (status === Image.Ready || retainWhileLoading)
 
+    // fadeIn is driven through `running`, not stop() or restart(): Qt 6.11's compiled QML throws when
+    // the first call of a method lands on a QML object whose JS wrapper the garbage collector has taken,
+    // as it can take fadeIn's while an asynchronous Loader is still building the picture.
     onStatusChanged: {
         if (status === Image.Loading && retainWhileLoading) {
-            fadeIn.stop()
+            fadeIn.running = false
             opacity = 1
         } else if (status === Image.Loading && Motion.fades && fades) {
-            fadeIn.stop()
+            fadeIn.running = false
             opacity = 0
             wasLoading = true
         } else if (status === Image.Ready && wasLoading && fades) {
             wasLoading = false
-            fadeIn.restart()
+            fadeIn.running = false
+            fadeIn.running = true
         } else if (status !== Image.Loading) {
             wasLoading = false
-            fadeIn.stop()
+            fadeIn.running = false
             opacity = 1
         }
     }
