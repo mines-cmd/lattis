@@ -16,6 +16,11 @@ Item {
     // -1: as tall as its items.
     property real toolbarHeight: Theme.settingsWindow.toolbarHeight
     property alias errorText: error.text
+    property alias errorFormat: error.textFormat
+    // A page built on a ListView sets `scrolls: false` and puts its list in `below`, where the
+    // scrolling column would be.
+    property bool scrolls: true
+    property alias below: frame.data
     // Between the scrolling column and the scroll bar.
     property real scrollGap: Theme.layout.spacing
     property alias extras: root.data
@@ -29,6 +34,7 @@ Item {
     function clearSearch() { return false }
 
     ColumnLayout {
+        id: frame
         anchors.fill: parent
         anchors.margins: Theme.settingsWindow.contentPadding
         spacing: Theme.layout.spacing
@@ -52,6 +58,7 @@ Item {
 
         Flickable {
             id: flick
+            visible: root.scrolls
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true

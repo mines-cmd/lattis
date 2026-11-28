@@ -3,12 +3,13 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Item {
+SettingsPage {
     id: root
 
     readonly property var schema: Theme.customizeSchema
-    readonly property string currentSection: list.currentSection
+    currentSection: list.currentSection
     readonly property string currentSubsection: list.currentSubsection
+    scrolls: false
 
     readonly property string description:
         qsTr("Every color and style setting, by section. Changes show immediately.")
@@ -210,327 +211,315 @@ Item {
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
-        spacing: Theme.layout.spacing
-
-        RowLayout {
+    toolbar: [
+        SettingsSearchField {
+            id: search
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
-            spacing: Theme.layout.spacing
+            Layout.minimumWidth: 40
+            Layout.preferredWidth: 120
+            placeholderText: qsTr("Search settings")
 
-            SettingsSearchField {
-                id: search
-                Layout.fillWidth: true
-                Layout.minimumWidth: 40
-                Layout.preferredWidth: 120
-                placeholderText: qsTr("Search settings")
+            Binding {
+                target: root.schema
+                property: "filterText"
+                value: search.text
+            }
+        },
+        SettingsButton {
+            id: sessionButton
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            Layout.minimumWidth: implicitWidth
+            visible: Theme.sessionChanges.length > 0
+            checkable: true
+            checked: sessionPopup.opened
+            primary: checked
+            text: qsTr("This session (%1)").arg(Theme.sessionChanges.length)
+            tip: qsTr("Settings changed since Settings opened")
+            onClicked: sessionPopup.opened ? sessionPopup.close() : sessionPopup.open()
 
-                Binding {
-                    target: root.schema
-                    property: "filterText"
-                    value: search.text
+            SessionChangesPopup {
+                id: sessionPopup
+                x: sessionButton.width - width
+                y: sessionButton.height + Theme.controls.controlSpacing
+                onShowSetting: (section, key) => root.showSetting(section, key)
+            }
+        },
+        SettingsButton {
+            id: themeButton
+
+            TextMetrics {
+                id: themeMetrics
+                font: themeLabel.font
+                text: themeLabel.text
+            }
+
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            implicitWidth: Math.ceil(Math.min(themeMetrics.advanceWidth, 200)) + 1 + Theme.controls.iconSize + Theme.controls.controlSpacing + leftPadding + rightPadding
+            Layout.preferredWidth: implicitWidth
+            Layout.minimumWidth: 70
+            leftPadding: Theme.layout.spacing
+            rightPadding: Theme.layout.spacing
+            tip: qsTr("Colors and style")
+            onClicked: themePopup.opened ? themePopup.close() : themePopup.open()
+
+            contentItem: RowLayout {
+                spacing: Theme.controls.controlSpacing
+
+                Label {
+                    id: themeLabel
+                    Layout.fillWidth: true
+                    text: Theme.activeColors + " · " + Theme.activeStyle
+                    color: themeButton.foreground
+                    elide: Text.ElideRight
+                }
+                Icon {
+                    path: Icons.chevronRight
+                    size: Theme.controls.iconSize
+                    color: Theme.controls.iconColor
+                    rotation: themePopup.opened ? -90 : 90
+
+                    Behavior on rotation { enabled: Motion.on; MotionNumber {} }
                 }
             }
 
-            SettingsButton {
-                id: sessionButton
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                Layout.minimumWidth: implicitWidth
-                visible: Theme.sessionChanges.length > 0
-                checkable: true
-                checked: sessionPopup.opened
-                primary: checked
-                text: qsTr("This session (%1)").arg(Theme.sessionChanges.length)
-                tip: qsTr("Settings changed since Settings opened")
-                onClicked: sessionPopup.opened ? sessionPopup.close() : sessionPopup.open()
+            MotionPopup {
+                id: themePopup
+                readonly property real windowWidth: Overlay.overlay ? Overlay.overlay.width : root.width
+                readonly property real edgeGap: 8
+                readonly property real fitWidth: Math.min(Theme.settingsWindow.themePopupWidth,
+                                                          windowWidth - pageLeft - 2 * edgeGap)
+                // The chip grows leftwards with its label, so its right edge is what stays put while the popup is open.
+                property real buttonRight: 0
+                readonly property real buttonLeft: buttonRight - themeButton.width
+                property real pageLeft: 0
+                x: Math.max(pageLeft + edgeGap - buttonLeft,
+                            Math.min(themeButton.width - width,
+                                     windowWidth - edgeGap - buttonLeft - width))
+                y: themeButton.height + Theme.controls.controlSpacing
+                width: fitWidth
+                padding: Theme.settingsWindow.themePopupPadding
+                // The button toggles it; a press on it must not close and reopen it.
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                onAboutToShow: { buttonRight = themeButton.mapToItem(null, themeButton.width, 0).x; pageLeft = root.mapToItem(null, 0, 0).x; colorsColumn.refresh(); styleColumn.refresh() }
 
-                SessionChangesPopup {
-                    id: sessionPopup
-                    x: sessionButton.width - width
-                    y: sessionButton.height + Theme.controls.controlSpacing
-                    onShowSetting: (section, key) => root.showSetting(section, key)
-                }
-            }
+                dim: true
+                Overlay.modeless: Scrim { color: Theme.menu.popupScrim }
 
-            SettingsButton {
-                id: themeButton
+                background: PopoverBackground {}
 
-                TextMetrics {
-                    id: themeMetrics
-                    font: themeLabel.font
-                    text: themeLabel.text
-                }
+                RowLayout {
+                    width: themePopup.availableWidth
+                    spacing: Theme.settingsWindow.themePopupColumnSpacing
 
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                implicitWidth: Math.ceil(Math.min(themeMetrics.advanceWidth, 200)) + 1 + Theme.controls.iconSize + Theme.controls.controlSpacing + leftPadding + rightPadding
-                Layout.preferredWidth: implicitWidth
-                Layout.minimumWidth: 70
-                leftPadding: Theme.layout.spacing
-                rightPadding: Theme.layout.spacing
-                tip: qsTr("Colors and style")
-                onClicked: themePopup.opened ? themePopup.close() : themePopup.open()
-
-                contentItem: RowLayout {
-                    spacing: Theme.controls.controlSpacing
-
-                    Label {
-                        id: themeLabel
+                    ThemePickColumn {
+                        id: colorsColumn
+                        half: "colors"
+                        Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: true
-                        text: Theme.activeColors + " · " + Theme.activeStyle
-                        color: themeButton.foreground
-                        elide: Text.ElideRight
+                        Layout.preferredWidth: 100
+                        onNewRequested: root.fromPopover(() => root.newItem("colors"))
+                        onOpenFileRequested: root.openFile("colors")
+                        onResetRequested: root.fromPopover(() => root.askReset("colors"))
+                        onRenameRequested: root.fromPopover(() => root.askRename("colors"))
+                        onDeleteRequested: root.fromPopover(() => root.askDelete("colors"))
                     }
-                    Icon {
-                        path: Icons.chevronRight
-                        size: Theme.controls.iconSize
-                        color: Theme.controls.iconColor
-                        rotation: themePopup.opened ? -90 : 90
 
-                        Behavior on rotation { enabled: Motion.on; MotionNumber {} }
+                    Rectangle {
+                        Layout.fillHeight: true
+                        implicitWidth: 1
+                        color: Theme.settingsWindow.rowDivider
                     }
-                }
 
-                MotionPopup {
-                    id: themePopup
-                    readonly property real windowWidth: Overlay.overlay ? Overlay.overlay.width : root.width
-                    readonly property real edgeGap: 8
-                    readonly property real fitWidth: Math.min(Theme.settingsWindow.themePopupWidth,
-                                                              windowWidth - pageLeft - 2 * edgeGap)
-                    // The chip grows leftwards with its label, so its right edge is what stays put while the popup is open.
-                    property real buttonRight: 0
-                    readonly property real buttonLeft: buttonRight - themeButton.width
-                    property real pageLeft: 0
-                    x: Math.max(pageLeft + edgeGap - buttonLeft,
-                                Math.min(themeButton.width - width,
-                                         windowWidth - edgeGap - buttonLeft - width))
-                    y: themeButton.height + Theme.controls.controlSpacing
-                    width: fitWidth
-                    padding: Theme.settingsWindow.themePopupPadding
-                    // The button toggles it; a press on it must not close and reopen it.
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                    onAboutToShow: { buttonRight = themeButton.mapToItem(null, themeButton.width, 0).x; pageLeft = root.mapToItem(null, 0, 0).x; colorsColumn.refresh(); styleColumn.refresh() }
-
-                    dim: true
-                    Overlay.modeless: Scrim { color: Theme.menu.popupScrim }
-
-                    background: PopoverBackground {}
-
-                    RowLayout {
-                        width: themePopup.availableWidth
-                        spacing: Theme.settingsWindow.themePopupColumnSpacing
-
-                        ThemePickColumn {
-                            id: colorsColumn
-                            half: "colors"
-                            Layout.alignment: Qt.AlignTop
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 100
-                            onNewRequested: root.fromPopover(() => root.newItem("colors"))
-                            onOpenFileRequested: root.openFile("colors")
-                            onResetRequested: root.fromPopover(() => root.askReset("colors"))
-                            onRenameRequested: root.fromPopover(() => root.askRename("colors"))
-                            onDeleteRequested: root.fromPopover(() => root.askDelete("colors"))
-                        }
-
-                        Rectangle {
-                            Layout.fillHeight: true
-                            implicitWidth: 1
-                            color: Theme.settingsWindow.rowDivider
-                        }
-
-                        ThemePickColumn {
-                            id: styleColumn
-                            half: "style"
-                            Layout.alignment: Qt.AlignTop
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 100
-                            onDescriptionRequested: root.fromPopover(() => root.askDescription())
-                            onNewRequested: root.fromPopover(() => root.newItem("style"))
-                            onOpenFileRequested: root.openFile("style")
-                            onResetRequested: root.fromPopover(() => root.askReset("style"))
-                            onRenameRequested: root.fromPopover(() => root.askRename("style"))
-                            onDeleteRequested: root.fromPopover(() => root.askDelete("style"))
-                        }
+                    ThemePickColumn {
+                        id: styleColumn
+                        half: "style"
+                        Layout.alignment: Qt.AlignTop
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 100
+                        onDescriptionRequested: root.fromPopover(() => root.askDescription())
+                        onNewRequested: root.fromPopover(() => root.newItem("style"))
+                        onOpenFileRequested: root.openFile("style")
+                        onResetRequested: root.fromPopover(() => root.askReset("style"))
+                        onRenameRequested: root.fromPopover(() => root.askRename("style"))
+                        onDeleteRequested: root.fromPopover(() => root.askDelete("style"))
                     }
                 }
             }
+        },
+        SettingsButton {
+            id: showButton
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            implicitWidth: showLabel.implicitWidth + Theme.controls.iconSize + Theme.controls.controlSpacing + leftPadding + rightPadding
+            Layout.minimumWidth: implicitWidth
+            primary: root.filters.length > 0
+            leftPadding: Theme.layout.spacing
+            rightPadding: Theme.layout.spacing
+            tip: qsTr("Choose what the list shows")
+            onClicked: showPopup.opened ? showPopup.close() : showPopup.open()
 
-            SettingsButton {
-                id: showButton
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                implicitWidth: showLabel.implicitWidth + Theme.controls.iconSize + Theme.controls.controlSpacing + leftPadding + rightPadding
-                Layout.minimumWidth: implicitWidth
-                primary: root.filters.length > 0
-                leftPadding: Theme.layout.spacing
-                rightPadding: Theme.layout.spacing
-                tip: qsTr("Choose what the list shows")
-                onClicked: showPopup.opened ? showPopup.close() : showPopup.open()
+            contentItem: RowLayout {
+                spacing: Theme.controls.controlSpacing
 
-                contentItem: RowLayout {
-                    spacing: Theme.controls.controlSpacing
-
-                    Label {
-                        id: showLabel
-                        text: (root.filters.length > 0 ? root.filters.map(f => f.label).join(" · ") : qsTr("Show"))
-                              + (root.schema.changedCount > 0 ? " (" + root.schema.changedCount + ")" : "")
-                        color: showButton.foreground
-                    }
-                    Icon {
-                        path: Icons.chevronRight
-                        size: Theme.controls.iconSize
-                        color: showButton.primary ? showButton.foreground : Theme.controls.iconColor
-                        rotation: showPopup.opened ? -90 : 90
-
-                        Behavior on rotation { enabled: Motion.on; MotionNumber {} }
-                    }
+                Label {
+                    id: showLabel
+                    text: (root.filters.length > 0 ? root.filters.map(f => f.label).join(" · ") : qsTr("Show"))
+                          + (root.schema.changedCount > 0 ? " (" + root.schema.changedCount + ")" : "")
+                    color: showButton.foreground
                 }
+                Icon {
+                    path: Icons.chevronRight
+                    size: Theme.controls.iconSize
+                    color: showButton.primary ? showButton.foreground : Theme.controls.iconColor
+                    rotation: showPopup.opened ? -90 : 90
 
-                MotionPopup {
-                    id: showPopup
-                    x: showButton.width - width
-                    y: showButton.height + Theme.controls.controlSpacing
-                    padding: Theme.layout.spacing
-                    width: 260
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                    Behavior on rotation { enabled: Motion.on; MotionNumber {} }
+                }
+            }
 
-                    dim: true
-                    Overlay.modeless: Scrim { color: Theme.menu.popupScrim }
+            MotionPopup {
+                id: showPopup
+                x: showButton.width - width
+                y: showButton.height + Theme.controls.controlSpacing
+                padding: Theme.layout.spacing
+                width: 260
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-                    background: PopoverBackground {}
+                dim: true
+                Overlay.modeless: Scrim { color: Theme.menu.popupScrim }
+
+                background: PopoverBackground {}
+
+                ColumnLayout {
+                    width: parent.width
+                    spacing: Theme.layout.spacing
+
+                    CaptionLabel {
+                        Layout.fillWidth: true
+                        text: qsTr("Show")
+                        color: Theme.controls.descriptionColor
+                        font.pixelSize: Theme.controls.descriptionFontSize + 1
+                    }
+
+                    SegmentedToggle {
+                        Layout.fillWidth: true
+                        accessibleName: qsTr("Show")
+                        choices: [{ id: "all", text: qsTr("All") },
+                                  { id: "colors", text: qsTr("Colors") },
+                                  { id: "style", text: qsTr("Style") }]
+                        current: root.schema.show
+                        onPicked: id => root.setShow(id)
+                    }
+
+                    CaptionLabel {
+                        Layout.fillWidth: true
+                        text: qsTr("Group")
+                        color: Theme.controls.descriptionColor
+                        font.pixelSize: Theme.controls.descriptionFontSize + 1
+                    }
 
                     ColumnLayout {
-                        width: parent.width
-                        spacing: Theme.layout.spacing
+                        Layout.fillWidth: true
+                        spacing: Theme.settingsWindow.themePopupRowSpacing
 
-                        CaptionLabel {
-                            Layout.fillWidth: true
-                            text: qsTr("Show")
-                            color: Theme.controls.descriptionColor
-                            font.pixelSize: Theme.controls.descriptionFontSize + 1
-                        }
+                        Repeater {
+                            model: root.schema.groups
 
-                        SegmentedToggle {
-                            Layout.fillWidth: true
-                            accessibleName: qsTr("Show")
-                            choices: [{ id: "all", text: qsTr("All") },
-                                      { id: "colors", text: qsTr("Colors") },
-                                      { id: "style", text: qsTr("Style") }]
-                            current: root.schema.show
-                            onPicked: id => root.setShow(id)
-                        }
+                            delegate: Rectangle {
+                                id: groupRow
+                                required property var modelData
+                                readonly property bool picked: root.schema.following === ""
+                                                               && root.schema.group === modelData.name
 
-                        CaptionLabel {
-                            Layout.fillWidth: true
-                            text: qsTr("Group")
-                            color: Theme.controls.descriptionColor
-                            font.pixelSize: Theme.controls.descriptionFontSize + 1
-                        }
+                                Layout.fillWidth: true
+                                implicitHeight: groupLabel.implicitHeight + 8
+                                radius: Theme.settingsWindow.themePopupRowRadius
+                                color: picked ? Theme.settingsWindow.themePopupSelectedBackground : "transparent"
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.settingsWindow.themePopupRowSpacing
-
-                            Repeater {
-                                model: root.schema.groups
-
-                                delegate: Rectangle {
-                                    id: groupRow
-                                    required property var modelData
-                                    readonly property bool picked: root.schema.following === ""
-                                                                   && root.schema.group === modelData.name
-
-                                    Layout.fillWidth: true
-                                    implicitHeight: groupLabel.implicitHeight + 8
-                                    radius: Theme.settingsWindow.themePopupRowRadius
-                                    color: picked ? Theme.settingsWindow.themePopupSelectedBackground : "transparent"
-
-                                    PlainLabel {
-                                        id: groupLabel
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: Theme.layout.spacing
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: groupRow.modelData.title
-                                        color: Theme.controls.descriptionColor
-                                        font.weight: groupRow.picked ? Theme.font.emphasisWeight : Font.Normal
-                                    }
-                                    Label {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: Theme.layout.spacing
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: groupRow.modelData.count
-                                        color: Theme.controls.descriptionColor
-                                        opacity: 0.7
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.setGroup(groupRow.modelData.name)
-                                    }
+                                PlainLabel {
+                                    id: groupLabel
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Theme.layout.spacing
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: groupRow.modelData.title
+                                    color: Theme.controls.descriptionColor
+                                    font.weight: groupRow.picked ? Theme.font.emphasisWeight : Font.Normal
+                                }
+                                Label {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.layout.spacing
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: groupRow.modelData.count
+                                    color: Theme.controls.descriptionColor
+                                    opacity: 0.7
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.setGroup(groupRow.modelData.name)
                                 }
                             }
                         }
+                    }
 
-                        Rectangle {
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: Theme.settingsWindow.rowDivider
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.layout.spacing
+
+                        Label {
                             Layout.fillWidth: true
-                            implicitHeight: 1
-                            color: Theme.settingsWindow.rowDivider
+                            elide: Text.ElideRight
+                            text: qsTr("Shared values only")
+                            color: Theme.controls.descriptionColor
                         }
+                        SettingsSwitch {
+                            checked: root.schema.sharedOnly
+                            onToggled: root.setSharedOnly(checked)
+                        }
+                    }
 
-                        RowLayout {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.layout.spacing
+
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: Theme.layout.spacing
+                            spacing: 0
 
                             Label {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
-                                text: qsTr("Shared values only")
+                                text: qsTr("Hide unchanged settings")
                                 color: Theme.controls.descriptionColor
-                            }
-                            SettingsSwitch {
-                                checked: root.schema.sharedOnly
-                                onToggled: root.setSharedOnly(checked)
                             }
                         }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.layout.spacing
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: qsTr("Hide unchanged settings")
-                                    color: Theme.controls.descriptionColor
-                                }
-                            }
-                            Label {
-                                visible: root.schema.changedCount > 0
-                                text: root.schema.changedCount
-                                font.weight: Theme.font.emphasisWeight
-                                color: Theme.controls.descriptionColor
-                            }
-                            SettingsSwitch {
-                                checked: root.schema.changedOnly
-                                onToggled: root.setChangedOnly(checked)
-                            }
+                        Label {
+                            visible: root.schema.changedCount > 0
+                            text: root.schema.changedCount
+                            font.weight: Theme.font.emphasisWeight
+                            color: Theme.controls.descriptionColor
+                        }
+                        SettingsSwitch {
+                            checked: root.schema.changedOnly
+                            onToggled: root.setChangedOnly(checked)
                         }
                     }
                 }
             }
-
-            ProblemsButton {
-                id: problemsButton
-                sources: ["theme"]
-                onMessage: (text, link) => root.message(text, link)
-            }
+        },
+        ProblemsButton {
+            id: problemsButton
+            sources: ["theme"]
+            onMessage: (text, link) => root.message(text, link)
         }
+    ]
 
+    below: [
         Rectangle {
             Layout.fillWidth: true
             visible: root.filters.length > 0
@@ -623,8 +612,7 @@ Item {
                     }
                 }
             }
-        }
-
+        },
         ThemeSettingsList {
             id: list
             Layout.fillWidth: true
@@ -637,7 +625,7 @@ Item {
             onFollowersRequested: (section, key) => root.showFollowers(section, key)
             onGoToRequested: (section, key) => root.showSetting(section, key)
         }
-    }
+    ]
 
     NewThemeDialog { id: newDialog }
 

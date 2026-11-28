@@ -4,12 +4,14 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // See docs/code/qml.md.
-Item {
+SettingsPage {
     id: root
 
     readonly property string description: qsTr("Shortcuts for every action, in both windows. They're saved in settings.toml.")
 
-    property string currentSection: Actions.model.sections.length > 0 ? Actions.model.sections[0].name : ""
+    currentSection: Actions.model.sections.length > 0 ? Actions.model.sections[0].name : ""
+    scrolls: false
+    errorFormat: Text.PlainText
 
     property string recordingName: ""
 
@@ -24,7 +26,7 @@ Item {
         sectionJump.go(row)
     }
 
-    SectionJump {
+    extras: SectionJump {
         id: sectionJump
         list: list
     }
@@ -40,7 +42,7 @@ Item {
     signal message(string text)
 
     function showSaved(error) {
-        saveError.text = error
+        root.errorText = error
     }
 
     // The screenshot hook LATTIS_OPEN_SETTINGS=keyboard/set:<action>:<key>: binds the key as recording it would.
@@ -70,55 +72,36 @@ Item {
             currentSection = item.section
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
-        spacing: Theme.layout.spacing
-
-        RowLayout {
+    toolbar: [
+        SettingsSearchField {
+            id: search
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
-            spacing: Theme.layout.spacing
+            placeholderText: qsTr("Search shortcuts")
 
-            SettingsSearchField {
-                id: search
-                Layout.fillWidth: true
-                placeholderText: qsTr("Search shortcuts")
-
-                Binding {
-                    target: Actions.model
-                    property: "filterText"
-                    value: search.text
-                }
+            Binding {
+                target: Actions.model
+                property: "filterText"
+                value: search.text
             }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                rightPadding: leftPadding
-                tip: qsTr("Open settings.toml")
-                iconPath: Icons.openExternal
-                onClicked: {
-                    const err = GameRunner.openFile(Actions.settingsFile())
-                    if (err !== "")
-                        root.message(qsTr("Could not open — path: %1").arg(err))
-                }
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
+            rightPadding: leftPadding
+            tip: qsTr("Open settings.toml")
+            iconPath: Icons.openExternal
+            onClicked: {
+                const err = GameRunner.openFile(Actions.settingsFile())
+                if (err !== "")
+                    root.message(qsTr("Could not open — path: %1").arg(err))
             }
-
-            ProblemsButton {
-                sources: ["shortcuts"]
-            }
+        },
+        ProblemsButton {
+            sources: ["shortcuts"]
         }
+    ]
 
-        PlainLabel {
-            id: saveError
-            visible: text !== ""
-            Layout.fillWidth: true
-            color: Theme.controls.problemsText
-            font.pixelSize: Theme.controls.descriptionFontSize
-            wrapMode: Text.WordWrap
-        }
-
+    below: [
         ListView {
             id: list
             Layout.fillWidth: true
@@ -213,5 +196,5 @@ Item {
                 }
             }
         }
-    }
+    ]
 }
