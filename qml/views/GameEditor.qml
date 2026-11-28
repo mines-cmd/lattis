@@ -1345,25 +1345,16 @@ Item {
                 visible: !confirmRemove.proton
                 Layout.fillWidth: true
                 checkable: true
+                hoverEnabled: true
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 contentItem: RowLayout {
                     spacing: Theme.layout.spacing
 
-                    Rectangle {
+                    SettingsCheckMark {
                         Layout.alignment: Qt.AlignTop
-                        implicitWidth: Theme.gameEditor.checkSize
-                        implicitHeight: Theme.gameEditor.checkSize
-                        radius: Theme.controls.inputRadius / 2
-                        color: wipe.checked ? Theme.gameEditor.checkOn : Theme.controls.inputBackground
-                        border.color: wipe.checked ? Theme.gameEditor.checkOn : Theme.controls.inputBorder
-                        border.width: Theme.controls.inputBorderWidth
-                        Icon {
-                            anchors.centerIn: parent
-                            visible: wipe.checked
-                            path: Icons.check
-                            size: parent.width - 4
-                            color: Theme.gameEditor.checkMark
-                        }
+                        checked: wipe.checked
+                        hovered: wipe.hovered
+                        focused: wipe.visualFocus
                     }
                     ColumnLayout {
                         Layout.fillWidth: true

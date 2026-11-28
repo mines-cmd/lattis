@@ -151,7 +151,7 @@ ApplicationWindow {
     // icon, which share 6.6 (title 3, platform 1.2, what's missing 2.4). Header and rows alike.
     function gameColumn(parts) {
         const row = gameList.width - scrollGap - 2 * Theme.gameEditor.bulkRowPadding
-        const free = row - Theme.gameEditor.checkSize - Theme.gameEditor.bulkIconSize
+        const free = row - Theme.controls.checkboxSize - Theme.gameEditor.bulkIconSize
                      - 4 * Theme.gameEditor.bulkRowPadding
         return Math.max(0, Math.floor(free * parts / 6.6))
     }
@@ -223,44 +223,11 @@ ApplicationWindow {
         }
     }
 
-    component Check: Rectangle {
+    component Check: SettingsCheckMark {
         id: check
-        property bool checked
-        property bool partial
         signal toggled()
-        implicitWidth: Theme.gameEditor.checkSize
-        implicitHeight: Theme.gameEditor.checkSize
-        radius: Theme.controls.inputRadius / 2
-        color: checked || partial ? Theme.gameEditor.checkOn : Theme.controls.inputBackground
-        border.color: Theme.controls.inputBorder
-        border.width: !checked && !partial && checkMouse.containsMouse ? Theme.controls.inputBorderWidth : 0
+        hovered: checkMouse.containsMouse
 
-        Behavior on color { enabled: Motion.fades; MotionColor {} }
-
-        BoxBump { value: check.checked }
-        MarkPop {
-            anchors.fill: parent
-            shown: check.checked
-            hiddenScale: 0
-            overshoot: Theme.motion.markOvershoot * 1.3
-            Icon {
-                anchors.centerIn: parent
-                path: Icons.check
-                size: parent.width - 4
-                color: Theme.gameEditor.checkMark
-            }
-        }
-        MarkPop {
-            anchors.fill: parent
-            shown: check.partial && !check.checked
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width / 2
-                height: 2
-                radius: 1
-                color: Theme.gameEditor.checkMark
-            }
-        }
         MouseArea {
             id: checkMouse
             anchors.fill: parent
@@ -405,7 +372,7 @@ ApplicationWindow {
     }
 
     FontMetrics { id: chipFont; font.pixelSize: Theme.font.size - 1 }
-    readonly property real artHeaderHeight: Math.max(chipFont.height, Theme.gameEditor.checkSize) + 2 * Theme.layout.spacing
+    readonly property real artHeaderHeight: Math.max(chipFont.height, Theme.controls.checkboxSize) + 2 * Theme.layout.spacing
     readonly property var artKindNames: ({ cover: qsTr("Cover"), hero: qsTr("Hero"), logo: qsTr("Logo"), icon: qsTr("Icon") })
 
     function artEntry(r, kind) { return r.art.find(a => a.kind === kind) }
@@ -491,6 +458,7 @@ ApplicationWindow {
                 visible: artCheck.found
                 Layout.minimumWidth: implicitWidth
                 checked: artCheck.entry?.checked ?? false
+                focused: artCheck.visualFocus
                 onToggled: artCheck.clicked()
             }
             ChipText {
@@ -1726,7 +1694,7 @@ ApplicationWindow {
                                                                                              : String(modelData.value)
                                                             contentItem: RowLayout {
                                                                 spacing: Theme.layout.spacing
-                                                                Check { checked: fieldChip.modelData.checked; onToggled: fieldChip.clicked() }
+                                                                Check { checked: fieldChip.modelData.checked; focused: fieldChip.visualFocus; onToggled: fieldChip.clicked() }
                                                                 RowLayout {
                                                                     spacing: Theme.layout.spacing / 2
                                                                     opacity: fieldChip.modelData.checked ? 1 : 0.5
@@ -1766,7 +1734,7 @@ ApplicationWindow {
                                                             ToolTip.text: qsTr("Suggested by IGDB: add %1 to this game").arg(modelData.name)
                                                             contentItem: RowLayout {
                                                                 spacing: Theme.layout.spacing
-                                                                Check { checked: tagChip.modelData.checked; onToggled: tagChip.clicked() }
+                                                                Check { checked: tagChip.modelData.checked; focused: tagChip.visualFocus; onToggled: tagChip.clicked() }
                                                                 TagChip {
                                                                     name: tagChip.modelData.name
                                                                     implicitHeight: Theme.tags.fontSize + 2 * Theme.layout.spacing

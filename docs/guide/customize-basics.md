@@ -106,7 +106,7 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `switch_width`, `switch_height`: the size of on/off switches.
 - `switch_track`, `switch_track_on`: the switch's background when off and on.
 - `switch_handle`, `switch_handle_on`: the knob when off and on.
-- `checkbox_size`, `checkbox_radius`: the size and roundness of check boxes.
+- `checkbox_size`, `checkbox_radius`: the size and roundness of check boxes. The size also sets that of the radio buttons in Look up missing info.
 - `checkbox_on`, `checkbox_mark`: a checked box's fill and its tick.
 
 ### Sliders

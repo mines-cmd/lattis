@@ -45,49 +45,32 @@ AbstractButton {
         opacity: root.dimmed ? Theme.gameEditor.readOnlyOpacity : 1
         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true; speed: "fast" } }
 
+        SettingsCheckMark {
+            visible: root.showBox && !root.radio
+            checked: root.checked
+            partial: root.partial
+            hovered: root.hovered
+            focused: root.visualFocus
+        }
         Rectangle {
-            visible: root.showBox
-            implicitWidth: Theme.gameEditor.checkSize
-            implicitHeight: Theme.gameEditor.checkSize
-            radius: root.radio ? width / 2 : Theme.controls.inputRadius / 2
-            color: (root.checked || root.partial) && !root.radio ? Theme.gameEditor.checkOn : Theme.controls.inputBackground
+            visible: root.showBox && root.radio
+            implicitWidth: Theme.controls.checkboxSize
+            implicitHeight: Theme.controls.checkboxSize
+            radius: width / 2
+            color: Theme.controls.inputBackground
             border.color: root.checked || root.partial ? Theme.gameEditor.checkOn : Theme.controls.inputBorder
-            border.width: root.radio ? Theme.gameEditor.bulkRadioBorderWidth
-                         : root.hovered && !root.checked ? Theme.controls.inputBorderWidth : 0
+            border.width: Theme.gameEditor.bulkRadioBorderWidth
 
             Behavior on color { enabled: Motion.fades; MotionColor {} }
             Behavior on border.color { enabled: Motion.fades; MotionColor {} }
 
             BoxBump { value: root.checked }
-            MarkPop {
-                anchors.fill: parent
-                shown: root.checked && !root.radio
-                hiddenScale: 0
-                overshoot: Theme.motion.markOvershoot * 1.3
-                Icon {
-                    anchors.centerIn: parent
-                    path: Icons.check
-                    size: parent.width - 4
-                    color: Theme.gameEditor.checkMark
-                }
-            }
-            MarkPop {
-                anchors.fill: parent
-                shown: root.partial && !root.checked && !root.radio
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: parent.width / 2
-                    height: 2
-                    radius: 1
-                    color: Theme.gameEditor.checkMark
-                }
-            }
             // A whole-pixel gap all round: centering on a half pixel puts it off center.
             MarkPop {
                 readonly property int inset: Math.round(parent.width / 4)
                 x: inset
                 y: inset
-                shown: root.checked && root.radio
+                shown: root.checked
                 width: parent.width - 2 * inset
                 height: width
                 Rectangle {
@@ -99,10 +82,10 @@ AbstractButton {
         }
         Item {
             visible: root.showDot
-            implicitWidth: Theme.gameEditor.checkSize
-            implicitHeight: Theme.gameEditor.checkSize
+            implicitWidth: Theme.controls.checkboxSize
+            implicitHeight: Theme.controls.checkboxSize
             Rectangle {
-                readonly property int size: 2 * Math.round(Theme.gameEditor.checkSize / 4)
+                readonly property int size: 2 * Math.round(Theme.controls.checkboxSize / 4)
                 x: Math.round((parent.width - size) / 2)
                 y: Math.round((parent.height - size) / 2)
                 width: size
