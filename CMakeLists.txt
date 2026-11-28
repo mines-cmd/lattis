@@ -146,6 +146,7 @@ qt_add_qml_module(lattis
         qml/components/Scrim.qml
         qml/components/PopoverBackground.qml
         qml/components/PopoverHeading.qml
+        qml/components/PopoverPressDip.qml
         qml/components/ScreenSwap.qml
         ${licensed_icons}
         qml/components/LaunchButton.qml

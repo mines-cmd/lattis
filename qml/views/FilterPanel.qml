@@ -163,14 +163,6 @@ MotionPopup {
         borderWidth: Theme.filters.borderWidth
     }
 
-    component PressDip: Item {
-        id: dip
-        property bool pressed
-        property real press: pressed ? Theme.motion.pressScale : 1
-        Behavior on press { enabled: Motion.on; MotionNumber {} }
-        Binding { target: dip.parent; property: "scale"; value: dip.press }
-    }
-
     component FocusRing: Rectangle {
         anchors.fill: parent
         anchors.margins: -3
@@ -553,7 +545,7 @@ MotionPopup {
                             focusPolicy: Qt.StrongFocus
                             onClicked: root.toggleTag(tagButton.modelData.name)
                             hoverEnabled: true
-                            PressDip { pressed: tagButton.pressed }
+                            PopoverPressDip { pressed: tagButton.pressed }
 
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
 
@@ -597,7 +589,7 @@ MotionPopup {
                 focusPolicy: Qt.StrongFocus
                 hoverEnabled: true
                 onClicked: Library.moreOpen = !Library.moreOpen
-                PressDip { pressed: moreButton.pressed }
+                PopoverPressDip { pressed: moreButton.pressed }
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
 
