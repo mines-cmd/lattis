@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -69,7 +70,7 @@ Surface {
             path: Icons.chevronRight
             size: Theme.downloadBar.chevronSize
             rotation: 90 - 180 * root.slide
-            color: hot ? Theme.downloadBar.chevronHover : Theme.downloadBar.text
+            color: root.hot ? Theme.downloadBar.chevronHover : Theme.downloadBar.text
         }
     }
 

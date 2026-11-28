@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -513,12 +514,13 @@ FocusScope {
     }
 
     component Share: RowLayout {
+        id: shareRow
         property int minutes
         spacing: Theme.layout.spacing
 
-        ShareText { text: root.hoursText(minutes) }
+        ShareText { text: root.hoursText(shareRow.minutes) }
         ShareText { text: "·" }
-        ShareText { text: root.percentText(minutes) }
+        ShareText { text: root.percentText(shareRow.minutes) }
     }
 
     component ShareBar: Rectangle {
@@ -555,8 +557,9 @@ FocusScope {
             property real at: used ? gridLines.scale.ticks[index] / gridLines.scale.top : 1
             Behavior on at { enabled: root.shifting; MotionNumber { speed: "slow" } }
 
-            y: parent.height * (1 - at)
-            width: parent.width
+            // A bound delegate's bindings still run once its parent is gone.
+            y: (parent?.height ?? 0) * (1 - at)
+            width: parent?.width ?? 0
             height: 1
             color: Theme.palette.border
             opacity: used ? 1 : 0
@@ -578,9 +581,9 @@ FocusScope {
             property real at: used ? tickLabels.scale.ticks[index] / tickLabels.scale.top : 1
             Behavior on at { enabled: root.shifting; MotionNumber { speed: "slow" } }
 
-            anchors.right: parent.right
+            anchors.right: parent?.right
             anchors.rightMargin: Theme.layout.spacing
-            y: parent.height * (1 - at) - height / 2
+            y: (parent?.height ?? 0) * (1 - at) - height / 2
             horizontalAlignment: Text.AlignRight
             text: used ? qsTr("%1 h").arg(tickLabels.scale.ticks[index]) : ""
         }
@@ -966,17 +969,18 @@ FocusScope {
                                 model: monthTip.column === null ? [] : monthTip.column.top
 
                                 RowLayout {
+                                    id: monthRow
                                     required property var modelData
                                     Layout.fillWidth: true
                                     PlainLabel {
                                         Layout.fillWidth: true
-                                        text: modelData.title ?? modelData.id
+                                        text: monthRow.modelData.title ?? monthRow.modelData.id
                                         color: Theme.tooltip.text
                                         font.pixelSize: Theme.font.smallSize
                                         elide: Text.ElideRight
                                     }
                                     Label {
-                                        text: root.hoursText(modelData.minutes)
+                                        text: root.hoursText(monthRow.modelData.minutes)
                                         color: Theme.stats.textMuted
                                         font.pixelSize: Theme.font.smallSize
                                     }
@@ -1527,17 +1531,18 @@ FocusScope {
                                             model: dayTip.day === null ? [] : dayTip.day.games
 
                                             RowLayout {
+                                                id: dayRow
                                                 required property var modelData
                                                 Layout.fillWidth: true
                                                 PlainLabel {
                                                     Layout.fillWidth: true
-                                                    text: modelData.title
+                                                    text: dayRow.modelData.title
                                                     color: Theme.tooltip.text
                                                     font.pixelSize: Theme.font.smallSize
                                                     elide: Text.ElideRight
                                                 }
                                                 Label {
-                                                    text: root.hoursText(modelData.minutes)
+                                                    text: root.hoursText(dayRow.modelData.minutes)
                                                     color: Theme.stats.textMuted
                                                     font.pixelSize: Theme.font.smallSize
                                                 }

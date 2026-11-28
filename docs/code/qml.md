@@ -236,7 +236,7 @@ The General, Game page, Library, Steam, Mod managers, Platforms, Emulators, Meta
 
 `qml/components/` holds building blocks used across the app.
 
-In a file with `pragma ComponentBehavior: Bound`, a delegate's bindings still run once its parent is gone (a `Repeater` taking it out, or the item holding it being destroyed), so a binding on the delegate's own item that reads `parent` writes `parent?.width`, not `parent.width`. It builds and lints either way; the `TypeError` only shows when the delegate goes.
+In a file with `pragma ComponentBehavior: Bound`, a delegate's bindings still run once its parent is gone (a `Repeater` taking it out, or the item holding it being destroyed), so a binding on the delegate's own item that reads `parent` writes `parent?.width`, not `parent.width`, or names the outer item by its id. It builds and lints either way; the `TypeError` only shows when the delegate goes.
 
 **Surface** is the universal colored panel, card, button and dialog background. When `fill` and `fillEnd` differ it draws a two-stop gradient in `direction` (`"down"` / `"up"` / `"right"` / `"left"`); when they're equal it's flat, with no `Gradient` object active.
 

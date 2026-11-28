@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -55,6 +56,7 @@ AppDialog {
                     model: root.sections
 
                     Rectangle {
+                        id: sectionCard
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: card.implicitHeight + 2 * Theme.gameEditor.updateNotesPadding
@@ -73,7 +75,7 @@ AppDialog {
                                 font.bold: true
                                 font.pixelSize: Theme.font.size * 1.8
                                 color: Theme.gameEditor.updateNotesText
-                                text: modelData.title
+                                text: sectionCard.modelData.title
                             }
 
                             Label {
@@ -81,7 +83,7 @@ AppDialog {
                                 wrapMode: Text.WordWrap
                                 textFormat: Text.RichText
                                 color: Theme.gameEditor.updateNotesText
-                                text: AppUpdate.notesHtml(modelData.notes !== "" ? modelData.notes : qsTr("No release notes."), Qt.alpha(Theme.gameEditor.updateNotesText, 0.25))
+                                text: AppUpdate.notesHtml(sectionCard.modelData.notes !== "" ? sectionCard.modelData.notes : qsTr("No release notes."), Qt.alpha(Theme.gameEditor.updateNotesText, 0.25))
                                 onLinkActivated: link => GameRunner.openUrl(link)
                             }
                         }

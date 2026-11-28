@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -464,11 +465,12 @@ MotionPopup {
     }
 
     component EdgeShade: Rectangle {
+        id: shade
         property bool fromTop: true
         readonly property color edge: Theme.media.viewerBarScrim
         gradient: Gradient {
-            GradientStop { position: 0; color: fromTop ? edge : Qt.rgba(edge.r, edge.g, edge.b, 0) }
-            GradientStop { position: 1; color: fromTop ? Qt.rgba(edge.r, edge.g, edge.b, 0) : edge }
+            GradientStop { position: 0; color: shade.fromTop ? shade.edge : Qt.rgba(shade.edge.r, shade.edge.g, shade.edge.b, 0) }
+            GradientStop { position: 1; color: shade.fromTop ? Qt.rgba(shade.edge.r, shade.edge.g, shade.edge.b, 0) : shade.edge }
         }
     }
 

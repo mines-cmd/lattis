@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
@@ -1061,7 +1062,7 @@ Item {
             match: root.lookupMatch
             candidates: root.lookupCandidates
             differs: root.lookupDiffers.map(key => root.fieldNames[key])
-            filledAny: Object.keys(root.lookupFilled).length > 0 || tagsEditor.marked.length > 0
+            filledAny: Object.keys(root.lookupFilled).length > 0 || root.tagsEditor.marked.length > 0
             canChooseArt: Metadata.hasSteamGridDbKey
             onChooseArt: root.chooseArt()
             onCancel: root.lookUp()
@@ -1492,7 +1493,7 @@ Item {
             onSteamAppFound: id => root.lookupIds = Object.assign({}, root.lookupIds, { steam: id })
             onChosen: files => {
                 for (const kind of Object.keys(files))
-                    artEditor.set(kind, files[kind])
+                    root.artEditor.set(kind, files[kind])
             }
         }
     }

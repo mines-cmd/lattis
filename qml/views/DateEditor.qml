@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -94,7 +95,7 @@ FocusScope {
                 required property int index
                 readonly property var spec: root.parts[modelData]
 
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: row.verticalCenter
                 // As wide as what it shows, so the separators sit evenly between the digits.
                 width: Math.ceil(text === "" ? placeholder.advanceWidth : digits.advanceWidth)
                 activeFocusOnTab: true

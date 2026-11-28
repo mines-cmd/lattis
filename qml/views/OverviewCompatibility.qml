@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
@@ -59,6 +60,7 @@ OverviewCard {
     }
 
     Rectangle {
+        id: stackTrack
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.overview.storageBarHeight
         visible: root.games > 0
@@ -89,8 +91,8 @@ OverviewCard {
 
                 Rectangle {
                     required property var modelData
-                    width: root.games > 0 ? parent.parent.width * modelData.count / root.games * root.stackGrow : 0
-                    height: parent.height
+                    width: root.games > 0 ? stackTrack.width * modelData.count / root.games * root.stackGrow : 0
+                    height: stackTrack.height
                     color: modelData.tier === "" ? Theme.overview.compatNone : root.tierColor(modelData.tier)
                 }
             }

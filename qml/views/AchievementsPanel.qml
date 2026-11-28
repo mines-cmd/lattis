@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -222,7 +223,7 @@ Surface {
 
                     RareGlow {
                         anchors.fill: parent
-                        active: (modelData?.unlocked ?? false) && (modelData.percent ?? 100) < Theme.achievements.rarePercent
+                        active: (tile.modelData?.unlocked ?? false) && (tile.modelData.percent ?? 100) < Theme.achievements.rarePercent
                     }
 
                     HoverHandler {

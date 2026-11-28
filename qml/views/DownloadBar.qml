@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -155,7 +156,7 @@ Surface {
                         size: Theme.downloadBar.chevronSize
                         opacity: root.morphing ? 0 : 1
                         rotation: 90
-                        color: hot ? Theme.downloadBar.chevronHover : Theme.downloadBar.text
+                        color: root.hot ? Theme.downloadBar.chevronHover : Theme.downloadBar.text
                     }
                 }
             }
