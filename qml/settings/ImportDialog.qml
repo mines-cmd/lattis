@@ -95,12 +95,6 @@ AppDialog {
         font.pixelSize: Theme.gameEditor.pathFontSize
         wrapMode: Text.WrapAnywhere
     }
-    component Heading: Label {
-        Layout.fillWidth: true
-        color: Theme.gameEditor.labelColor
-        font.weight: Theme.font.strongWeight
-        wrapMode: Text.WordWrap
-    }
     component PartRow: ColumnLayout {
         id: partRow
         required property var modelData
@@ -174,7 +168,7 @@ AppDialog {
         Layout.fillWidth: true
         spacing: Theme.gameEditor.rowSpacing
 
-        Heading { text: group.title }
+        DialogHeading { text: group.title }
         DialogColumnCard {
             Repeater {
                 model: group.members
@@ -237,7 +231,7 @@ AppDialog {
                 }
             }
 
-            Heading { visible: root.library; text: qsTr("Replaces your library") }
+            DialogHeading { visible: root.library; text: qsTr("Replaces your library") }
             DialogColumnCard {
                 visible: root.library
                 RowLayout {

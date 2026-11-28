@@ -130,12 +130,6 @@ AppDialog {
         font.pixelSize: Theme.gameEditor.pathFontSize
         wrapMode: Text.WrapAnywhere
     }
-    component Heading: Label {
-        Layout.fillWidth: true
-        color: Theme.gameEditor.labelColor
-        font.weight: Theme.font.strongWeight
-        wrapMode: Text.WordWrap
-    }
     component PartRow: Item {
         id: partRow
         property string name
@@ -296,7 +290,7 @@ AppDialog {
                     checked: checkState === Qt.Checked
                     onToggled: root.setRows(root.saveRows, root.rowsState(root.saveRows) !== Qt.Checked)
                 }
-                Heading { visible: root.saveRows.length === 0; text: qsTr("Emulator saves") }
+                DialogHeading { visible: root.saveRows.length === 0; text: qsTr("Emulator saves") }
             }
             DialogColumnCard {
                 id: savesCard
@@ -469,7 +463,7 @@ AppDialog {
                 }
             }
 
-            Heading { text: qsTr("Not in this backup") }
+            DialogHeading { text: qsTr("Not in this backup") }
             Hint {
                 text: (root.library ? qsTr("Saves: they're in their own backup.") + "\n" : qsTr("The library: it's in its own backup.") + "\n")
                       + qsTr("ROMs.") + "\n"

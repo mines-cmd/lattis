@@ -132,6 +132,7 @@ qt_add_qml_module(lattis
         qml/components/AppDialog.qml
         qml/components/DialogCard.qml
         qml/components/DialogColumnCard.qml
+        qml/components/DialogHeading.qml
         qml/components/DialogHint.qml
         qml/components/DialogPathHint.qml
         qml/components/SettingsGroupHeading.qml
