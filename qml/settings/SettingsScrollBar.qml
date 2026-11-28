@@ -11,9 +11,14 @@ ScrollBar {
     property bool trackless: false
     property color handleColor: Theme.controls.scrollbarHandle
     property color handleHoverColor: Theme.controls.scrollbarHandleHover
+    // For a width that depends on the bar. It follows `visible` a moment later: during one layout pass
+    // a view's height lags its content's, and a width that follows at once changes both again, in a loop.
+    property bool shown: false
+    function follow() { shown = visible }
 
     policy: ScrollBar.AlwaysOn
     visible: size < 1
+    onVisibleChanged: Qt.callLater(root.follow)
     padding: 0
     minimumSize: 0.05
     hoverEnabled: true

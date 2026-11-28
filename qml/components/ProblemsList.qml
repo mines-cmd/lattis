@@ -95,7 +95,8 @@ ColumnLayout {
                 id: flick
 
                 // The scroll bar is drawn over this padding.
-                readonly property real endPadding: Math.max(Theme.settingsWindow.rowPadding, scrollBar.reserve)
+                readonly property real endPadding: scrollBar.shown
+                    ? Math.max(Theme.settingsWindow.rowPadding, scrollBar.reserve) : Theme.settingsWindow.rowPadding
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true

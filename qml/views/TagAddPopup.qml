@@ -75,11 +75,11 @@ MotionPopup {
             contentHeight: others.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+            ScrollBar.vertical: SettingsScrollBar { id: bar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
 
             Flow {
                 id: others
-                width: scroll.width - Theme.gameEditor.bulkScrollbarWidth - Theme.layout.spacing / 2
+                width: scroll.width - (bar.shown ? bar.thickness + Theme.layout.spacing / 2 : 0)
                 spacing: Theme.tags.spacing
 
                 Repeater {

@@ -155,7 +155,7 @@ Item {
                     currentIndex: root.selected
                     keyNavigationEnabled: true
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: SettingsScrollBar {}
+                    ScrollBar.vertical: SettingsScrollBar { id: resultsBar }
                     onCurrentIndexChanged: root.selected = currentIndex
                     Keys.onReturnPressed: root.use(root.selected)
                     Keys.onEnterPressed: root.use(root.selected)
@@ -164,7 +164,7 @@ Item {
                         id: row
                         required property var modelData
                         required property int index
-                        width: ListView.view.width - Theme.layout.spacing
+                        width: ListView.view.width - (resultsBar.shown ? Theme.layout.spacing : 0)
                         height: rowLayout.implicitHeight + Theme.layout.spacing
                         radius: Theme.controls.inputRadius
                         color: root.selected === index ? Theme.gameEditor.detailedSelected
@@ -273,11 +273,11 @@ Item {
                 clip: true
                 contentHeight: detailsColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: SettingsScrollBar {}
+                ScrollBar.vertical: SettingsScrollBar { id: detailsBar }
 
                 ColumnLayout {
                     id: detailsColumn
-                    width: details.width - Theme.layout.spacing
+                    width: details.width - (detailsBar.shown ? Theme.layout.spacing : 0)
                     spacing: Theme.layout.spacing
 
                     MotionNumber {

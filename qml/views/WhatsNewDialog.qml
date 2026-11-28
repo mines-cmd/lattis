@@ -35,11 +35,11 @@ AppDialog {
             contentWidth: width
             contentHeight: column.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar {}
+            ScrollBar.vertical: SettingsScrollBar { id: bar }
 
             ColumnLayout {
                 id: column
-                width: notesView.width - Theme.layout.spacing * 2
+                width: notesView.width - (bar.shown ? Theme.layout.spacing * 2 : 0)
                 spacing: root.sections.length === 0 ? 0 : Theme.layout.spacing
 
                 Label {

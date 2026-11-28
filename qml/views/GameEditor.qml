@@ -1231,12 +1231,16 @@ Item {
                 ColumnLayout {
                     id: form
 
-                    // Kept once the scroll bar has shown: content that only overflows at the narrower
-                    // width would otherwise hide the bar, widen, fit, and show it again, without end.
+                    // Kept once the scroll bar has shown on this page: content that only overflows at the
+                    // narrower width would otherwise hide the bar, widen, fit, and show it again, without end.
                     property bool scrollRoom: false
                     Connections {
                         target: scrollBar
                         function onVisibleChanged() { if (scrollBar.visible) form.scrollRoom = true }
+                    }
+                    Connections {
+                        target: root
+                        function onTabChanged() { form.scrollRoom = false }
                     }
 
                     width: scroll.availableWidth - (scrollRoom || scrollBar.visible ? scrollBar.width + Theme.layout.spacing : 0)

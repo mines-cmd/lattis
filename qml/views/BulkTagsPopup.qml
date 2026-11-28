@@ -87,7 +87,7 @@ MotionPopup {
             model: root.matches
             currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+            ScrollBar.vertical: SettingsScrollBar { id: bar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
             Keys.onUpPressed: {
                 if (currentIndex <= 0)
                     field.forceActiveFocus()
@@ -102,7 +102,7 @@ MotionPopup {
                 id: option
                 required property string modelData
                 required property int index
-                width: list.width - Theme.gameEditor.bulkScrollbarWidth + Theme.layout.spacing / 2
+                width: list.width - (bar.shown ? bar.thickness - Theme.layout.spacing / 2 : 0)
                 text: root.highlighted(modelData)
                 textFormat: Text.StyledText
                 checked: root.lookup.tags.includes(modelData)

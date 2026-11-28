@@ -67,7 +67,7 @@ Item {
 
             ColumnLayout {
                 id: column
-                width: flick.width - scrollBar.width - Theme.layout.spacing
+                width: flick.width - (scrollBar.shown ? scrollBar.width + Theme.layout.spacing : 0)
                 spacing: 0
             }
         }

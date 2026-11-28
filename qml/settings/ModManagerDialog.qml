@@ -128,11 +128,11 @@ AppDialog {
         contentHeight: form.implicitHeight
         implicitHeight: form.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: SettingsScrollBar {}
+        ScrollBar.vertical: SettingsScrollBar { id: bar }
 
         ColumnLayout {
             id: form
-            width: flick.width - 12
+            width: flick.width - (bar.shown ? bar.reserve : 0)
             spacing: Theme.gameEditor.rowSpacing
 
             DialogFieldLabel { text: qsTr("Name") }

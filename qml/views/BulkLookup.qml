@@ -150,7 +150,7 @@ ApplicationWindow {
     // The width of a column of the game list: `parts` of a row's width after the checkbox and the
     // icon, which share 6.6 (title 3, platform 1.2, what's missing 2.4). Header and rows alike.
     function gameColumn(parts) {
-        const row = gameList.width - scrollGap - 2 * Theme.gameEditor.bulkRowPadding
+        const row = gameList.width - gameList.barGap - 2 * Theme.gameEditor.bulkRowPadding
         const free = row - Theme.controls.checkboxSize - Theme.gameEditor.bulkIconSize
                      - 4 * Theme.gameEditor.bulkRowPadding
         return Math.max(0, Math.floor(free * parts / 6.6))
@@ -967,11 +967,11 @@ ApplicationWindow {
                             contentHeight: sideColumn.implicitHeight
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                            ScrollBar.vertical: SettingsScrollBar { id: sideBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
 
                             ColumnLayout {
                                 id: sideColumn
-                                width: sidebar.width - scrollGap
+                                width: sidebar.width - (sideBar.shown ? root.scrollGap : 0)
                                 spacing: Theme.gameEditor.rowSpacing
 
                                 SideSection {
@@ -1148,7 +1148,7 @@ ApplicationWindow {
                             id: search
                             Layout.fillWidth: true
                             Layout.bottomMargin: Theme.layout.spacing
-                            Layout.rightMargin: scrollGap
+                            Layout.rightMargin: gameList.barGap
                             placeholderText: qsTr("Search titles")
                             onTextChanged: lookupModel.search = text
                         }
@@ -1156,7 +1156,7 @@ ApplicationWindow {
                         ColumnLayout {
                             visible: gameList.count > 0
                             Layout.fillWidth: true
-                            Layout.rightMargin: scrollGap
+                            Layout.rightMargin: gameList.barGap
                             spacing: Theme.layout.spacing / 2
 
                             RowLayout {
@@ -1203,13 +1203,14 @@ ApplicationWindow {
                             clip: true
                             model: lookupModel.gameModel
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                            ScrollBar.vertical: SettingsScrollBar { id: gameBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                            readonly property int barGap: gameBar.shown ? root.scrollGap : 0
 
                             delegate: Rectangle {
                                 id: gameRow
                                 required property var item
                                 readonly property var modelData: item
-                                width: gameList.width - scrollGap
+                                width: gameList.width - gameList.barGap
                                 implicitHeight: rowContent.implicitHeight + 2 * Theme.gameEditor.bulkRowPadding
                                 radius: Theme.settingsWindow.rowRadius
                                 color: rowHover.hovered ? Theme.controls.hover : "transparent"
@@ -1395,11 +1396,11 @@ ApplicationWindow {
                         contentHeight: reviewColumn.implicitHeight
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                        ScrollBar.vertical: SettingsScrollBar { id: reviewBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
 
                         ColumnLayout {
                             id: reviewColumn
-                            width: reviewSidebar.width - scrollGap
+                            width: reviewSidebar.width - (reviewBar.shown ? root.scrollGap : 0)
                             spacing: Theme.gameEditor.rowSpacing
 
                             ColumnLayout {
@@ -1526,7 +1527,7 @@ ApplicationWindow {
                         // Rows differ in height, so the list's size is an estimate that is corrected as rows are
                         // made; made ahead of the view, the correction happens off screen instead of as a jump.
                         cacheBuffer: Math.max(height * 3, Math.min(count * 300, 30000))
-                        ScrollBar.vertical: SettingsScrollBar { thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                        ScrollBar.vertical: SettingsScrollBar { id: resultBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
 
                         delegate: Item {
                             id: result
@@ -1536,7 +1537,7 @@ ApplicationWindow {
                             readonly property bool open: !root.collapsed[r.id]
                             readonly property bool hasTray: open && (r.state === "matched" || (r.art.length > 0 && (r.state === "notFound" || r.state === "notOnIgdb")))
                             readonly property int bw: Theme.gameEditor.bulkCardBorderWidth
-                            width: resultList.width - scrollGap
+                            width: resultList.width - (resultBar.shown ? root.scrollGap : 0)
                             property real trayProgress: hasTray ? 1 : 0
                             Behavior on trayProgress { enabled: Motion.on; MotionNumber { speed: "normal" } }
                             readonly property real trayShown: Math.max(0, Math.min(1, trayProgress))

@@ -130,7 +130,7 @@ SettingsPage {
                 required property int index
                 readonly property string section: model.group
 
-                width: list.width - scrollBar.width - 8
+                width: list.width - (scrollBar.shown ? scrollBar.width + Theme.layout.spacing : 0)
                 spacing: 0
 
                 Label {

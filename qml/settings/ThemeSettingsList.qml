@@ -156,7 +156,7 @@ ListView {
         readonly property string subsection: model.subsection
         readonly property Item rowItem: settingRow
 
-        width: root.width - scrollBar.width - 8
+        width: root.width - (scrollBar.shown ? scrollBar.width + Theme.layout.spacing : 0)
         spacing: 0
 
         ColumnLayout {
