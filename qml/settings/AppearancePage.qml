@@ -3,16 +3,10 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Item {
+SettingsPage {
     id: root
 
     readonly property string description: qsTr("Pick a theme, or mix colors and a style. Every setting is on the Colors and Style pages.")
-
-    readonly property string currentSection: ""
-    function jumpTo(section) {}
-    function jumpBy(step) {}
-    function focusSearch() {}
-    function clearSearch() { return false }
 
     signal message(string text, var link)
 
@@ -198,75 +192,58 @@ Item {
         }
     }
 
-    Flickable {
-        id: flick
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
-        clip: true
-        contentHeight: content.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
+    SectionHeader { text: qsTr("Themes") }
+    Flow {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        spacing: Theme.layout.spacing
 
-        ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+        Repeater {
+            model: Theme.availableThemes
+            ThemeCard {}
+        }
+    }
 
-        ColumnLayout {
-            id: content
-            width: flick.width - scrollBar.width - Theme.layout.spacing
-            spacing: 0
+    SectionHeader { text: qsTr("In use") }
+    SettingsCard {
+        spacing: Theme.layout.spacing * 2
 
-            SectionHeader { text: qsTr("Themes") }
-            Flow {
-                Layout.fillWidth: true
-                Layout.bottomMargin: Theme.layout.spacing
-                spacing: Theme.layout.spacing
-
-                Repeater {
-                    model: Theme.availableThemes
-                    ThemeCard {}
-                }
-            }
-
-            SectionHeader { text: qsTr("In use") }
-            SettingsCard {
-                spacing: Theme.layout.spacing * 2
-
-                LabeledRow {
-                    label: qsTr("Colors")
-                    note: qsTr("Every color. Edit them on the Colors page.")
-                    SettingsComboBox {
-                        Layout.preferredWidth: 200
-                        model: Theme.availableColors
-                        currentIndex: Math.max(0, Theme.availableColors.indexOf(Theme.activeColors))
-                        onActivated: Theme.setColors(currentText)
-                    }
-                }
-                LabeledRow {
-                    label: qsTr("Style")
-                    note: qsTr("Corners, borders, sizes, labels and layout. Edit them on the Style page.")
-                    SettingsComboBox {
-                        Layout.preferredWidth: 200
-                        model: Theme.availableStyles
-                        currentIndex: Math.max(0, Theme.availableStyles.indexOf(Theme.activeStyle))
-                        onActivated: Theme.setStyle(currentText)
-                    }
-                }
-                LabeledRow {
-                    label: Theme.activeTheme !== "" ? qsTr("This is the theme %1").arg(Theme.activeTheme)
-                                                    : qsTr("This pair isn't a saved theme")
-                    note: qsTr("A theme is a name for a pair of colors and a style, so you can switch to the pair in one click.")
-                    SettingsButton {
-                        text: qsTr("Save as theme…")
-                        onClicked: root.saveTheme()
-                    }
-                }
-            }
-
-            ProblemsButton {
-                Layout.topMargin: Theme.layout.spacing
-                Layout.alignment: Qt.AlignRight
-                sources: ["theme"]
-                onMessage: (text, link) => root.message(text, link)
+        LabeledRow {
+            label: qsTr("Colors")
+            note: qsTr("Every color. Edit them on the Colors page.")
+            SettingsComboBox {
+                Layout.preferredWidth: 200
+                model: Theme.availableColors
+                currentIndex: Math.max(0, Theme.availableColors.indexOf(Theme.activeColors))
+                onActivated: Theme.setColors(currentText)
             }
         }
+        LabeledRow {
+            label: qsTr("Style")
+            note: qsTr("Corners, borders, sizes, labels and layout. Edit them on the Style page.")
+            SettingsComboBox {
+                Layout.preferredWidth: 200
+                model: Theme.availableStyles
+                currentIndex: Math.max(0, Theme.availableStyles.indexOf(Theme.activeStyle))
+                onActivated: Theme.setStyle(currentText)
+            }
+        }
+        LabeledRow {
+            label: Theme.activeTheme !== "" ? qsTr("This is the theme %1").arg(Theme.activeTheme)
+                                            : qsTr("This pair isn't a saved theme")
+            note: qsTr("A theme is a name for a pair of colors and a style, so you can switch to the pair in one click.")
+            SettingsButton {
+                text: qsTr("Save as theme…")
+                onClicked: root.saveTheme()
+            }
+        }
+    }
+
+    ProblemsButton {
+        Layout.topMargin: Theme.layout.spacing
+        Layout.alignment: Qt.AlignRight
+        sources: ["theme"]
+        onMessage: (text, link) => root.message(text, link)
     }
 
     DeleteThemeDialog {
