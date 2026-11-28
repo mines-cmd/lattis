@@ -136,25 +136,6 @@ AppDialog {
         font.weight: Theme.font.strongWeight
         wrapMode: Text.WordWrap
     }
-    component Card: Surface {
-        default property alias fields: cardColumn.data
-
-        Layout.fillWidth: true
-        implicitHeight: cardColumn.implicitHeight + 2 * Theme.gameEditor.cardPadding
-        radius: Theme.gameEditor.cardRadius
-        fill: Theme.gameEditor.cardBackground
-        fillEnd: Theme.gameEditor.cardBackgroundEnd
-        direction: Theme.gameEditor.gradientDirection
-        border.color: Theme.gameEditor.cardBorder
-        border.width: Theme.gameEditor.cardBorderWidth
-
-        ColumnLayout {
-            id: cardColumn
-            anchors.fill: parent
-            anchors.margins: Theme.gameEditor.cardPadding
-            spacing: Theme.gameEditor.rowSpacing
-        }
-    }
     component PartRow: Item {
         id: partRow
         property string name
@@ -262,7 +243,7 @@ AppDialog {
             width: flick.width - (scrollBar.visible ? scrollBar.width + Theme.layout.spacing : 0)
             spacing: Theme.gameEditor.rowSpacing
 
-            Card {
+            DialogColumnCard {
                 visible: root.library
 
                 PartRow {
@@ -317,7 +298,7 @@ AppDialog {
                 }
                 Heading { visible: root.saveRows.length === 0; text: qsTr("Emulator saves") }
             }
-            Card {
+            DialogColumnCard {
                 id: savesCard
                 visible: !root.library
                 readonly property var shown: (root.plan.emulators ?? []).filter(
@@ -375,7 +356,7 @@ AppDialog {
                 visible: !root.library
                 text: qsTr("They're your console's; don't share this file.")
             }
-            Card {
+            DialogColumnCard {
                 id: keysCard
                 readonly property var withKeys: (root.plan.emulators ?? []).filter(e => e.keys.length > 0)
                 visible: !root.library && withKeys.length > 0
@@ -428,7 +409,7 @@ AppDialog {
                     onClicked: SavesSettings.ensureManifest()
                 }
             }
-            Card {
+            DialogColumnCard {
                 visible: !root.library && (root.plan.games ?? []).length > 0
                 Repeater {
                     model: root.library ? [] : (root.plan.games ?? [])
@@ -468,7 +449,7 @@ AppDialog {
                 visible: !root.library
                 text: qsTr("For a launcher Proton game the saves list doesn't know: what it keeps in its Wine prefix, without the files Proton put there.")
             }
-            Card {
+            DialogColumnCard {
                 visible: !root.library && (root.plan.proton ?? []).length > 0
                 Repeater {
                     model: root.library ? [] : (root.plan.proton ?? [])

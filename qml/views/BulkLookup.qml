@@ -282,23 +282,16 @@ ApplicationWindow {
 
     property var foldedSections: ({})
 
-    component SideCard: Surface {
-        default property alias content: inner.data
+    // The sizes come from the layout it sits in.
+    component SideCard: DialogColumnCard {
         readonly property int inset: Theme.layout.spacing / 2 + Theme.layout.borderWidth
 
+        Layout.fillWidth: false
+        implicitHeight: 0
         radius: Theme.radius.large
-        fill: Theme.gameEditor.cardBackground
-        fillEnd: Theme.gameEditor.cardBackgroundEnd
-        direction: Theme.gameEditor.gradientDirection
-        border.color: Theme.gameEditor.cardBorder
         border.width: Theme.layout.borderWidth
-
-        ColumnLayout {
-            id: inner
-            anchors.fill: parent
-            anchors.margins: parent.inset
-            spacing: Theme.layout.spacing
-        }
+        padding: inset
+        spacing: Theme.layout.spacing
     }
 
     component SideSection: ColumnLayout {
@@ -781,29 +774,18 @@ ApplicationWindow {
         id: section
         property string label
         property int padding: Theme.layout.spacing / 2
-        default property alias content: sectionBody.data
+        default property alias content: sectionCard.fields
         Layout.fillWidth: true
         spacing: root.sectionHeadingGap
         Caption {
             Layout.leftMargin: 2
             text: section.label
         }
-        Surface {
-            readonly property int inset: section.padding + Theme.gameEditor.bulkCardBorderWidth
-            Layout.fillWidth: true
-            implicitHeight: sectionBody.implicitHeight + 2 * inset
+        DialogColumnCard {
+            id: sectionCard
             radius: Theme.radius.medium
-            fill: Theme.gameEditor.cardBackground
-            fillEnd: Theme.gameEditor.cardBackgroundEnd
-            direction: Theme.gameEditor.gradientDirection
-            border.color: Theme.gameEditor.cardBorder
             border.width: Theme.gameEditor.bulkCardBorderWidth
-            ColumnLayout {
-                id: sectionBody
-                x: parent.inset
-                y: parent.inset
-                width: parent.width - 2 * parent.inset
-            }
+            padding: section.padding + Theme.gameEditor.bulkCardBorderWidth
         }
     }
 

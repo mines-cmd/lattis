@@ -76,26 +76,6 @@ AppDialog {
         }
     }
 
-    component Card: Surface {
-        default property alias fields: cardColumn.data
-
-        Layout.fillWidth: true
-        implicitHeight: cardColumn.implicitHeight + 2 * Theme.gameEditor.cardPadding
-        radius: Theme.gameEditor.cardRadius
-        fill: Theme.gameEditor.cardBackground
-        fillEnd: Theme.gameEditor.cardBackgroundEnd
-        direction: Theme.gameEditor.gradientDirection
-        border.color: Theme.gameEditor.cardBorder
-        border.width: Theme.gameEditor.cardBorderWidth
-
-        ColumnLayout {
-            id: cardColumn
-            anchors.fill: parent
-            anchors.margins: Theme.gameEditor.cardPadding
-            spacing: Theme.gameEditor.rowSpacing
-        }
-    }
-
     Label {
         visible: root.trashless !== ""
         Layout.fillWidth: true
@@ -110,7 +90,7 @@ AppDialog {
         Layout.fillWidth: true
         spacing: Theme.gameEditor.rowSpacing
 
-        Card {
+        DialogColumnCard {
             visible: (root.choices.installDir ?? "") !== "" || (root.choices.prefix ?? "") !== ""
                      || root.shortcutOffered
 
@@ -223,7 +203,7 @@ AppDialog {
                     : qsTr("Stays in the list, with its play time, tags and art")
             }
         }
-        Card {
+        DialogColumnCard {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing

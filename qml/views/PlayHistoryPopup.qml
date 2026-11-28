@@ -252,48 +252,31 @@ AppDialog {
         }
     }
 
-    component Card: Surface {
-        radius: Theme.gameEditor.cardRadius
-        fill: Theme.gameEditor.cardBackground
-        fillEnd: Theme.gameEditor.cardBackgroundEnd
-        direction: Theme.gameEditor.gradientDirection
-        border.color: Theme.gameEditor.cardBorder
-        border.width: Theme.gameEditor.cardBorderWidth
-    }
-
-    component Figure: Card {
+    component Figure: DialogColumnCard {
         id: figure
         property string label
         property int minutes
         property bool primary: false
 
         // Equal cards whatever the text: the widest value must not push the last one out of the row.
-        Layout.fillWidth: true
         Layout.preferredWidth: 0
-        implicitHeight: figureText.implicitHeight + 2 * Theme.gameEditor.cardPadding
+        spacing: 2
 
-        ColumnLayout {
-            id: figureText
-            anchors.fill: parent
-            anchors.margins: Theme.gameEditor.cardPadding
-            spacing: 2
-
-            CaptionLabel {
-                Layout.fillWidth: true
-                text: figure.label
-                color: Theme.gameEditor.labelColor
-                font.pixelSize: Theme.playHistory.headerSize
-                elide: Text.ElideRight
-            }
-            Label {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: root.durationText(figure.minutes)
-                color: figure.primary ? Theme.playHistory.summaryPrimaryColor
-                                      : Theme.playHistory.summaryValueColor
-                font.pixelSize: Theme.playHistory.summaryValueSize
-                font.weight: Theme.font.strongWeight
-            }
+        CaptionLabel {
+            Layout.fillWidth: true
+            text: figure.label
+            color: Theme.gameEditor.labelColor
+            font.pixelSize: Theme.playHistory.headerSize
+            elide: Text.ElideRight
+        }
+        Label {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: root.durationText(figure.minutes)
+            color: figure.primary ? Theme.playHistory.summaryPrimaryColor
+                                  : Theme.playHistory.summaryValueColor
+            font.pixelSize: Theme.playHistory.summaryValueSize
+            font.weight: Theme.font.strongWeight
         }
     }
 
@@ -342,7 +325,7 @@ AppDialog {
         }
     }
 
-    Card {
+    DialogCard {
         Layout.fillWidth: true
         Layout.fillHeight: true
         readonly property real headerSpace: root.sessions.length > 0 ? header.height + Theme.playHistory.headerGap : 0

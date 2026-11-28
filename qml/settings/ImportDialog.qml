@@ -101,25 +101,6 @@ AppDialog {
         font.weight: Theme.font.strongWeight
         wrapMode: Text.WordWrap
     }
-    component Card: Surface {
-        default property alias fields: cardColumn.data
-
-        Layout.fillWidth: true
-        implicitHeight: cardColumn.implicitHeight + 2 * Theme.gameEditor.cardPadding
-        radius: Theme.gameEditor.cardRadius
-        fill: Theme.gameEditor.cardBackground
-        fillEnd: Theme.gameEditor.cardBackgroundEnd
-        direction: Theme.gameEditor.gradientDirection
-        border.color: Theme.gameEditor.cardBorder
-        border.width: Theme.gameEditor.cardBorderWidth
-
-        ColumnLayout {
-            id: cardColumn
-            anchors.fill: parent
-            anchors.margins: Theme.gameEditor.cardPadding
-            spacing: Theme.gameEditor.rowSpacing
-        }
-    }
     component PartRow: ColumnLayout {
         id: partRow
         required property var modelData
@@ -194,7 +175,7 @@ AppDialog {
         spacing: Theme.gameEditor.rowSpacing
 
         Heading { text: group.title }
-        Card {
+        DialogColumnCard {
             Repeater {
                 model: group.members
                 PartRow {}
@@ -218,7 +199,7 @@ AppDialog {
             width: flick.width - scrollBar.width - Theme.layout.spacing
             spacing: Theme.gameEditor.rowSpacing
 
-            Card {
+            DialogColumnCard {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.layout.spacing
@@ -257,7 +238,7 @@ AppDialog {
             }
 
             Heading { visible: root.library; text: qsTr("Replaces your library") }
-            Card {
+            DialogColumnCard {
                 visible: root.library
                 RowLayout {
                     Layout.fillWidth: true
