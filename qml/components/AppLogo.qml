@@ -70,8 +70,9 @@ Item {
         visible: false
         layer.enabled: root.cut
 
+        // Not `visible`: showing a child of a hidden item doesn't redraw it in the layer.
         Rectangle {
-            visible: root.updateWaiting && Theme.rail.updateDotGap > 0
+            opacity: root.updateWaiting && Theme.rail.updateDotGap > 0 ? 1 : 0
             x: root.dotX + 2 - Theme.rail.updateDotGap
             y: root.dotY + 2 - Theme.rail.updateDotGap
             width: root.dotSize + 2 * Theme.rail.updateDotGap
@@ -79,7 +80,7 @@ Item {
             radius: width / 2
         }
         Rectangle {
-            visible: root.problemWaiting && Theme.rail.problemDotGap > 0
+            opacity: root.problemWaiting && Theme.rail.problemDotGap > 0 ? 1 : 0
             x: root.problemX + 2 - Theme.rail.problemDotGap
             y: root.problemY + 2 - Theme.rail.problemDotGap
             width: root.problemSize + 2 * Theme.rail.problemDotGap
