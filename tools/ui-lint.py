@@ -20,7 +20,8 @@ BACKGROUND_OWNERS = {
     "qml/settings/SettingsMenu.qml",
 }
 # Items that draw `text` and take Text.AutoText by default, so a string that starts with a tag is drawn as rich text.
-TEXT_TYPES = {"Label", "Text", "CaptionLabel", "Muted", "CardLabel", "CardTitle", "DialogHint", "DialogPathHint"}
+TEXT_TYPES = {"Label", "Text", "CaptionLabel", "Muted", "CardLabel", "CardTitle", "DialogHint", "DialogPathHint",
+              "SettingsNote"}
 # The fields that hold a name or a sentence somebody else wrote: a game's, a lookup candidate's, a Steam friend's.
 OUTSIDE_TEXT = re.compile(r"\??\.(?:summary|description|gameName|error|applyError|searched|searchedName)\b"
                           r"|\b(?:game|modelData|Library|Metadata|match|current)\??\.(?:title|name|value|detail)\b")

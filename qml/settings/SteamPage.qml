@@ -324,6 +324,7 @@ SettingsPage {
                         SettingsNote {
                             Layout.alignment: Qt.AlignTop
                             text: change.modelData.name
+                            textFormat: Text.PlainText
                             wrapMode: Text.NoWrap
                         }
                         Label {
