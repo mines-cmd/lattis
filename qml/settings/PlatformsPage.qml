@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // See docs/code/qml.md.
-Item {
+SettingsPage {
     id: root
 
     readonly property string description: qsTr("In rail order. A platform shows in the rail once it has games.")
@@ -19,9 +19,8 @@ Item {
     readonly property var shown: platforms.filter(
         p => query === "" || [p.name, p.id, p.emulatorNames.join(" ")].some(t => t.toLowerCase().includes(query)))
 
-    readonly property string currentSection: ""
-    function jumpTo(section) {}
-    function jumpBy(step) {}
+    scrollGap: 8
+
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()
@@ -42,7 +41,7 @@ Item {
     function move(id, step, typed) {
         movedId = id
         movedTo = typed === true
-        error.text = Window.window.change(() => Library.movePlatform(id, step))
+        root.errorText = Window.window.change(() => Library.movePlatform(id, step))
     }
 
     onPlatformsChanged: Qt.callLater(() => { movedId = "" })
@@ -55,7 +54,7 @@ Item {
         const failed = Window.window.change(() => Library.movePlatformBefore(id, others[to]?.id ?? ""))
         if (failed !== "") {
             drag.reset()
-            error.text = failed
+            root.errorText = failed
             return
         }
         drag.settle()
@@ -192,184 +191,144 @@ Item {
         ]
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
-        spacing: Theme.layout.spacing
-
-        RowLayout {
+    toolbar: [
+        SettingsSearchField {
+            id: search
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
-            spacing: Theme.layout.spacing
-
-            SettingsSearchField {
-                id: search
-                Layout.fillWidth: true
-                placeholderText: qsTr("Search platforms")
+            placeholderText: qsTr("Search platforms")
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            text: qsTr("Add platform")
+            iconPath: Icons.add
+            onClicked: addDialog.openFresh()
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            // Any file change refreshes the library, which counts as scanning; the label only
+            // says so for one that lasts, so an edit here doesn't make it flicker.
+            id: scanButton
+            property bool slow: false
+            text: slow ? qsTr("Scanning") : qsTr("Scan now")
+            enabled: !slow
+            Timer {
+                interval: 400
+                running: Library.scanning
+                onTriggered: scanButton.slow = true
             }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                text: qsTr("Add platform")
-                iconPath: Icons.add
-                onClicked: addDialog.openFresh()
+            Connections {
+                target: Library
+                function onScanningChanged() { if (!Library.scanning) scanButton.slow = false }
             }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                // Any file change refreshes the library, which counts as scanning; the label only
-                // says so for one that lasts, so an edit here doesn't make it flicker.
-                id: scanButton
-                property bool slow: false
-                text: slow ? qsTr("Scanning") : qsTr("Scan now")
-                enabled: !slow
-                Timer {
-                    interval: 400
-                    running: Library.scanning
-                    onTriggered: scanButton.slow = true
-                }
-                Connections {
-                    target: Library
-                    function onScanningChanged() { if (!Library.scanning) scanButton.slow = false }
-                }
-                tip: qsTr("Look for new and missing games in the ROM folders")
-                onClicked: Library.scanNow()
+            tip: qsTr("Look for new and missing games in the ROM folders")
+            onClicked: Library.scanNow()
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
+            rightPadding: leftPadding
+            tip: qsTr("Open platforms.toml")
+            iconPath: Icons.openExternal
+            onClicked: {
+                const err = GameRunner.openFile(Library.platformsFile())
+                if (err !== "")
+                    root.message(qsTr("Could not open — path: %1").arg(err))
             }
+        },
+        ProblemsButton {
+            sources: ["library"]
+            about: "platforms.toml"
+        }
+    ]
 
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                rightPadding: leftPadding
-                tip: qsTr("Open platforms.toml")
-                iconPath: Icons.openExternal
-                onClicked: {
-                    const err = GameRunner.openFile(Library.platformsFile())
-                    if (err !== "")
-                        root.message(qsTr("Could not open — path: %1").arg(err))
-                }
-            }
+    Label {
+        visible: root.platforms.length === 0
+        Layout.fillWidth: true
+        text: qsTr("No platforms yet. Add one, then give it its emulators and the folders its ROMs are in.")
+        color: Theme.controls.descriptionColor
+        wrapMode: Text.WordWrap
+    }
 
-            ProblemsButton {
-                sources: ["library"]
-                about: "platforms.toml"
-            }
+    Label {
+        visible: root.platforms.length > 0 && root.shown.length === 0
+        Layout.fillWidth: true
+        text: qsTr("No platforms match \"%1\".").arg(search.text.trim())
+        color: Theme.controls.descriptionColor
+        wrapMode: Text.WordWrap
+    }
+
+    Rectangle {
+        visible: root.shown.length > 0
+        Layout.fillWidth: true
+        implicitHeight: cardColumn.implicitHeight + Theme.settingsWindow.cardPadding * 2
+        radius: Theme.settingsWindow.cardRadius
+        color: Theme.settingsWindow.cardBackground
+        border.color: Theme.settingsWindow.cardBorder
+        border.width: Theme.settingsWindow.cardBorderWidth
+
+        DragReorder {
+            id: drag
+            column: cardColumn
+            repeater: entryRepeater
+            ids: root.shown.map(p => p.id)
+            count: root.defined.length
+            flickable: root.flickable
+            settleTime: 800
+            onDropped: (id, from, to) => root.dropPlatform(id, from, to)
         }
 
-        Label {
-            id: error
-            visible: text !== ""
-            Layout.fillWidth: true
-            color: Theme.controls.problemsText
-            font.pixelSize: Theme.controls.descriptionFontSize
-            wrapMode: Text.WordWrap
-        }
+        ColumnLayout {
+            id: cardColumn
+            anchors.fill: parent
+            anchors.margins: Theme.settingsWindow.cardPadding
+            spacing: 0
 
-        Flickable {
-            id: flick
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentHeight: content.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
+            Repeater {
+                id: entryRepeater
+                model: root.shown
 
-            ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+                ColumnLayout {
+                    id: entry
+                    required property var modelData
+                    required property int index
+                    // Not at creation: a reloaded list's new rows first see the drag's offsets and drop them in the same event.
+                    property bool ready: false
+                    Component.onCompleted: Qt.callLater(() => { ready = true })
+                    readonly property Item handle: row.handle
 
-            ColumnLayout {
-                id: content
-                width: flick.width - scrollBar.width - 8
-                spacing: 0
-
-                Label {
-                    visible: root.platforms.length === 0
                     Layout.fillWidth: true
-                    text: qsTr("No platforms yet. Add one, then give it its emulators and the folders its ROMs are in.")
-                    color: Theme.controls.descriptionColor
-                    wrapMode: Text.WordWrap
-                }
-
-                Label {
-                    visible: root.platforms.length > 0 && root.shown.length === 0
-                    Layout.fillWidth: true
-                    text: qsTr("No platforms match \"%1\".").arg(search.text.trim())
-                    color: Theme.controls.descriptionColor
-                    wrapMode: Text.WordWrap
-                }
-
-                Rectangle {
-                    visible: root.shown.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: cardColumn.implicitHeight + Theme.settingsWindow.cardPadding * 2
-                    radius: Theme.settingsWindow.cardRadius
-                    color: Theme.settingsWindow.cardBackground
-                    border.color: Theme.settingsWindow.cardBorder
-                    border.width: Theme.settingsWindow.cardBorderWidth
-
-                    DragReorder {
-                        id: drag
-                        column: cardColumn
-                        repeater: entryRepeater
-                        ids: root.shown.map(p => p.id)
-                        count: root.defined.length
-                        flickable: flick
-                        settleTime: 800
-                        onDropped: (id, from, to) => root.dropPlatform(id, from, to)
+                    spacing: 0
+                    opacity: drag.follows(index) ? Theme.settingsWindow.dragOpacity : 1
+                    z: drag.isDragged(index) ? 1 : 0
+                    transform: Translate {
+                        y: drag.offsetOf(entry.index)
+                        Behavior on y {
+                            enabled: Motion.on && entry.ready && !drag.follows(entry.index)
+                            MotionNumber {}
+                        }
                     }
 
-                    ColumnLayout {
-                        id: cardColumn
-                        anchors.fill: parent
-                        anchors.margins: Theme.settingsWindow.cardPadding
-                        spacing: 0
-
-                        Repeater {
-                            id: entryRepeater
-                            model: root.shown
-
-                            ColumnLayout {
-                                id: entry
-                                required property var modelData
-                                required property int index
-                                // Not at creation: a reloaded list's new rows first see the drag's offsets and drop them in the same event.
-                                property bool ready: false
-                                Component.onCompleted: Qt.callLater(() => { ready = true })
-                                readonly property Item handle: row.handle
-
-                                Layout.fillWidth: true
-                                spacing: 0
-                                opacity: drag.follows(index) ? Theme.settingsWindow.dragOpacity : 1
-                                z: drag.isDragged(index) ? 1 : 0
-                                transform: Translate {
-                                    y: drag.offsetOf(entry.index)
-                                    Behavior on y {
-                                        enabled: Motion.on && entry.ready && !drag.follows(entry.index)
-                                        MotionNumber {}
-                                    }
-                                }
-
-                                PlatformRow {
-                                    id: row
-                                    Layout.fillWidth: true
-                                    draggable: root.query === ""
-                                    onDragStarted: (handle, x, y) => drag.start(handle, entry.index, x, y)
-                                    onDragMoved: (handle, x, y) => drag.move(handle, x, y)
-                                    onDragEnded: dropped => drag.end(dropped)
-                                    platform: entry.modelData
-                                    expanded: root.expandedId === entry.modelData.id
-                                    firstInCard: entry.index === 0
-                                    lastInCard: entry.index === root.shown.length - 1
-                                    position: root.defined.findIndex(p => p.id === entry.modelData.id) + 1
-                                    count: root.defined.length
-                                    focusPosition: root.movedId === entry.modelData.id && root.movedTo
-                                    onToggleRequested: root.expandedId = expanded ? "" : entry.modelData.id
-                                    onMoveToRequested: to => root.move(entry.modelData.id, to - position, true)
-                                    onRemoveRequested: removeDialog.openFor(entry.modelData)
-                                    onDefineRequested: {
-                                        error.text = Library.addPlatform(entry.modelData.id, entry.modelData.id)
-                                        if (error.text === "")
-                                            root.expandedId = entry.modelData.id
-                                    }
-                                }
-                            }
+                    PlatformRow {
+                        id: row
+                        Layout.fillWidth: true
+                        draggable: root.query === ""
+                        onDragStarted: (handle, x, y) => drag.start(handle, entry.index, x, y)
+                        onDragMoved: (handle, x, y) => drag.move(handle, x, y)
+                        onDragEnded: dropped => drag.end(dropped)
+                        platform: entry.modelData
+                        expanded: root.expandedId === entry.modelData.id
+                        firstInCard: entry.index === 0
+                        lastInCard: entry.index === root.shown.length - 1
+                        position: root.defined.findIndex(p => p.id === entry.modelData.id) + 1
+                        count: root.defined.length
+                        focusPosition: root.movedId === entry.modelData.id && root.movedTo
+                        onToggleRequested: root.expandedId = expanded ? "" : entry.modelData.id
+                        onMoveToRequested: to => root.move(entry.modelData.id, to - position, true)
+                        onRemoveRequested: removeDialog.openFor(entry.modelData)
+                        onDefineRequested: {
+                            root.errorText = Library.addPlatform(entry.modelData.id, entry.modelData.id)
+                            if (root.errorText === "")
+                                root.expandedId = entry.modelData.id
                         }
                     }
                 }

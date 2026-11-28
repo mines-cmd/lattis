@@ -16,6 +16,8 @@ Item {
     // -1: as tall as its items.
     property real toolbarHeight: Theme.settingsWindow.toolbarHeight
     property alias errorText: error.text
+    // Between the scrolling column and the scroll bar.
+    property real scrollGap: Theme.layout.spacing
     property alias extras: root.data
     readonly property alias flickable: flick
     readonly property alias contentColumn: column
@@ -60,7 +62,7 @@ Item {
 
             ColumnLayout {
                 id: column
-                width: flick.width - scrollBar.width - Theme.layout.spacing
+                width: flick.width - scrollBar.width - root.scrollGap
                 spacing: 0
             }
         }

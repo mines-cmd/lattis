@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // See docs/code/qml.md.
-Item {
+SettingsPage {
     id: root
 
     readonly property string description: qsTr("Each emulator is found as a Flatpak, a program on PATH, or an AppImage in ~/Applications or ~/AppImages, unless you choose its program.")
@@ -32,9 +32,8 @@ Item {
     Component.onCompleted: lookAtInstalls()
     onVisibleChanged: if (visible) lookAtInstalls()
 
-    readonly property string currentSection: ""
-    function jumpTo(section) {}
-    function jumpBy(step) {}
+    scrollGap: 8
+
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()
@@ -58,6 +57,7 @@ Item {
     function scrollToRow() {
         if (!rowToShow)
             return
+        const flick = root.flickable
         const top = rowToShow.mapToItem(flick.contentItem, 0, 0).y
         const bottom = top + rowToShow.height
         if (top < flick.contentY)
@@ -202,117 +202,86 @@ Item {
         font.weight: Theme.font.strongWeight
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.contentPadding
+    toolbar: [
+        SettingsSearchField {
+            id: search
+            Layout.fillWidth: true
+            placeholderText: qsTr("Search emulators")
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            text: qsTr("Add emulator")
+            iconPath: Icons.add
+            tip: qsTr("Define an emulator of your own")
+            onClicked: addDialog.openFresh()
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            text: qsTr("Detect again")
+            tip: qsTr("Look for installed emulators and scan the ROM folders")
+            onClicked: Library.scanNow()
+        },
+        SettingsButton {
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
+            rightPadding: leftPadding
+            tip: qsTr("Open emulators.toml")
+            iconPath: Icons.openExternal
+            onClicked: root.openFile()
+        },
+        ProblemsButton {
+            sources: ["library"]
+            about: "emulators.toml"
+        }
+    ]
+
+    Label {
+        visible: root.shown.length === 0
+        Layout.fillWidth: true
+        text: qsTr("No emulators match \"%1\".").arg(search.text.trim())
+        color: Theme.controls.descriptionColor
+        wrapMode: Text.WordWrap
+    }
+
+    Heading {
+        visible: root.presets.length > 0
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Built in")
+    }
+
+    Card {
+        visible: root.presets.length > 0
+        emulators: root.presets
+    }
+
+    Heading {
+        visible: root.query === "" || root.own.length > 0
+        Layout.topMargin: root.presets.length > 0 ? Theme.settingsWindow.sectionSpacing : 0
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Yours")
+    }
+
+    Card {
+        visible: root.own.length > 0
+        emulators: root.own
+    }
+
+    RowLayout {
+        visible: root.query === "" && root.own.length === 0
+        Layout.fillWidth: true
         spacing: Theme.layout.spacing
 
-        RowLayout {
+        Label {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.settingsWindow.toolbarHeight
-            spacing: Theme.layout.spacing
-
-            SettingsSearchField {
-                id: search
-                Layout.fillWidth: true
-                placeholderText: qsTr("Search emulators")
-            }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                text: qsTr("Add emulator")
-                iconPath: Icons.add
-                tip: qsTr("Define an emulator of your own")
-                onClicked: addDialog.openFresh()
-            }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                text: qsTr("Detect again")
-                tip: qsTr("Look for installed emulators and scan the ROM folders")
-                onClicked: Library.scanNow()
-            }
-
-            SettingsButton {
-                implicitHeight: Theme.settingsWindow.toolbarHeight
-                leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                rightPadding: leftPadding
-                tip: qsTr("Open emulators.toml")
-                iconPath: Icons.openExternal
-                onClicked: root.openFile()
-            }
-
-            ProblemsButton {
-                sources: ["library"]
-                about: "emulators.toml"
-            }
+            text: qsTr("Add an emulator Lattis doesn't know, or a fork of a built-in one. emulators.reference.toml, next to emulators.toml, shows every key with the built-in ones as examples.")
+            color: Theme.controls.descriptionColor
+            font.pixelSize: Theme.controls.descriptionFontSize
+            wrapMode: Text.WordWrap
         }
-
-        Flickable {
-            id: flick
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentHeight: content.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-
-            ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
-
-            ColumnLayout {
-                id: content
-                width: flick.width - scrollBar.width - 8
-                spacing: 0
-
-                Label {
-                    visible: root.shown.length === 0
-                    Layout.fillWidth: true
-                    text: qsTr("No emulators match \"%1\".").arg(search.text.trim())
-                    color: Theme.controls.descriptionColor
-                    wrapMode: Text.WordWrap
-                }
-
-                Heading {
-                    visible: root.presets.length > 0
-                    Layout.bottomMargin: Theme.layout.spacing
-                    text: qsTr("Built in")
-                }
-
-                Card {
-                    visible: root.presets.length > 0
-                    emulators: root.presets
-                }
-
-                Heading {
-                    visible: root.query === "" || root.own.length > 0
-                    Layout.topMargin: root.presets.length > 0 ? Theme.settingsWindow.sectionSpacing : 0
-                    Layout.bottomMargin: Theme.layout.spacing
-                    text: qsTr("Yours")
-                }
-
-                Card {
-                    visible: root.own.length > 0
-                    emulators: root.own
-                }
-
-                RowLayout {
-                    visible: root.query === "" && root.own.length === 0
-                    Layout.fillWidth: true
-                    spacing: Theme.layout.spacing
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Add an emulator Lattis doesn't know, or a fork of a built-in one. emulators.reference.toml, next to emulators.toml, shows every key with the built-in ones as examples.")
-                        color: Theme.controls.descriptionColor
-                        font.pixelSize: Theme.controls.descriptionFontSize
-                        wrapMode: Text.WordWrap
-                    }
-                    SettingsButton {
-                        text: qsTr("Add emulator")
-                        iconPath: Icons.add
-                        onClicked: addDialog.openFresh()
-                    }
-                }
-            }
+        SettingsButton {
+            text: qsTr("Add emulator")
+            iconPath: Icons.add
+            onClicked: addDialog.openFresh()
         }
     }
 }
