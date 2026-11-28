@@ -163,17 +163,6 @@ MotionPopup {
         borderWidth: Theme.filters.borderWidth
     }
 
-    component FocusRing: Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        radius: Theme.filters.sortRadius + 3
-        color: "transparent"
-        border.color: Theme.filters.focusRing
-        border.width: Theme.filters.focusRingWidth
-        property var control: parent
-        visible: control?.visualFocus ?? false
-    }
-
     component Segment: ToggleChip {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
@@ -259,7 +248,7 @@ MotionPopup {
                                 font.pixelSize: Theme.filters.headingFontSize
                             }
                         }
-                        FocusRing {}
+                        PopoverFocusRing {}
                     }
                 }
                 GridLayout {
@@ -491,7 +480,7 @@ MotionPopup {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    FocusRing {}
+                    PopoverFocusRing {}
                 }
                 SettingsSearchField {
                     id: tagSearch
@@ -568,7 +557,7 @@ MotionPopup {
                                 raiseBy: Theme.filters.tagHoverLift
                                 Behavior on fillOpacity { enabled: Motion.fades; MotionNumber { fade: true } }
                             }
-                            FocusRing { radius: Theme.tags.radius + 3 }
+                            PopoverFocusRing { radius: Theme.tags.radius + 3 }
                         }
                     }
                 }
@@ -639,7 +628,7 @@ MotionPopup {
                         color: Theme.filters.hintColor
                     }
                 }
-                FocusRing {}
+                PopoverFocusRing {}
             }
 
             SettingsButton {
@@ -648,7 +637,7 @@ MotionPopup {
                 text: qsTr("Save as collection")
                 focusPolicy: Qt.StrongFocus
                 onClicked: root.collectionDialogRequested("save", "", "")
-                FocusRing {}
+                PopoverFocusRing {}
             }
 
             SettingsButton {
@@ -661,7 +650,7 @@ MotionPopup {
                     if (General.railHidden)
                         Library.platformFilter = ""
                 }
-                FocusRing {}
+                PopoverFocusRing {}
             }
         }
 
@@ -692,7 +681,7 @@ MotionPopup {
                         font.pixelSize: Theme.filters.headingFontSize
                     }
                 }
-                FocusRing {}
+                PopoverFocusRing {}
             }
 
             ColumnLayout {

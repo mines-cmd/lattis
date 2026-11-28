@@ -29,17 +29,6 @@ MotionPopup {
         borderWidth: Theme.filters.borderWidth
     }
 
-    component FocusRing: Rectangle {
-        anchors.fill: parent
-        anchors.margins: -3
-        radius: Theme.filters.sortRadius + 3
-        color: "transparent"
-        border.color: Theme.filters.focusRing
-        border.width: Theme.filters.focusRingWidth
-        property var control: parent
-        visible: control?.visualFocus ?? false
-    }
-
     component CollectionRow: AbstractButton {
         id: row
         property bool selected: false
@@ -94,7 +83,7 @@ MotionPopup {
                 opacity: row.selected ? 0.75 : 1
             }
         }
-        FocusRing {}
+        PopoverFocusRing {}
     }
 
     contentItem: ColumnLayout {

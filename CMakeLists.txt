@@ -145,6 +145,7 @@ qt_add_qml_module(lattis
         qml/components/LazyFolderDialog.qml
         qml/components/Scrim.qml
         qml/components/PopoverBackground.qml
+        qml/components/PopoverFocusRing.qml
         qml/components/PopoverHeading.qml
         qml/components/PopoverPressDip.qml
         qml/components/ScreenSwap.qml
