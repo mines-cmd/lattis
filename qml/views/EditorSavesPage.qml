@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -94,26 +95,26 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Saves")
-        visible: !editor.adding
+        visible: !page.editor.adding
 
         SavesPanel {
             id: savesPanel
-            visible: editor.backupGame
-            game: editor.game
+            visible: page.editor.backupGame
+            game: page.editor.game
             noSaves: noSavesSwitch.checked
-            onMessage: text => editor.message(text)
-            onChooseRequested: editor.chooseSavesGame()
-            onChooseFolderRequested: editor.folderPickerLoader.pickFor("saves")
+            onMessage: text => page.editor.message(text)
+            onChooseRequested: page.editor.chooseSavesGame()
+            onChooseFolderRequested: page.editor.folderPickerLoader.pickFor("saves")
         }
         Rectangle {
-            visible: editor.backupGame
+            visible: page.editor.backupGame
             Layout.fillWidth: true
             implicitHeight: 1
             color: Theme.settingsWindow.rowDivider
         }
 
         EditorField {
-            heading: editor.backupGame
+            heading: page.editor.backupGame
             label: qsTr("Save locations")
             help: qsTr("Where the game's saves are: backups take every one, and Open save folder opens "
                        + "the first. They're found from the Ludusavi manifest, Epic, or the emulator; add "
@@ -122,29 +123,30 @@ ColumnLayout {
                 text: qsTr("Add")
                 iconPath: Icons.add
                 tip: qsTr("Add a folder the game saves in")
-                onClicked: editor.folderPickerLoader.pickFor("saves")
+                onClicked: page.editor.folderPickerLoader.pickFor("saves")
             }
         }
         Repeater {
-            model: editor.savePathsShown
+            model: page.editor.savePathsShown
 
             PathField {
+                id: ownPath
                 required property string modelData
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
-                path: editor.homeAbsolute(modelData)
+                path: page.editor.homeAbsolute(modelData)
                 fontSize: Theme.gameEditor.pathFontSize
-                onCopied: editor.message(qsTr("Copied"))
+                onCopied: page.editor.message(qsTr("Copied"))
 
                 SettingsButton {
                     iconPath: Icons.close
                     tip: qsTr("Remove this location")
-                    onClicked: editor.newSavePaths = editor.savePathsShown.filter(p => p !== modelData)
+                    onClicked: page.editor.newSavePaths = page.editor.savePathsShown.filter(p => p !== ownPath.modelData)
                 }
             }
         }
         EditorHint {
-            open: !editor.backupGame && editor.savePathsShown.length === 0
+            open: !page.editor.backupGame && page.editor.savePathsShown.length === 0
             text: qsTr("None yet. Open save folder opens the emulator's or the Proton prefix's folder.")
         }
 
@@ -157,7 +159,7 @@ ColumnLayout {
             Label {
                 visible: page.matchShown && !page.epicFolder
                 Layout.maximumWidth: matchRow.width / 2
-                text: editor.saves.matched ?? ""
+                text: page.editor.saves.matched ?? ""
                 color: Theme.palette.text
                 font.pixelSize: Theme.gameEditor.hintFontSize
                 elide: Text.ElideRight
@@ -179,7 +181,7 @@ ColumnLayout {
                 flat: true
                 visible: page.canChangeMatch
                 tip: qsTr("Choose which game in the Ludusavi list this one's saves are taken from")
-                onClicked: editor.chooseSavesGame()
+                onClicked: page.editor.chooseSavesGame()
             }
         }
         Repeater {
@@ -190,9 +192,9 @@ ColumnLayout {
                 visible: page.foundShown
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
-                path: editor.homeAbsolute(modelData)
+                path: page.editor.homeAbsolute(modelData)
                 fontSize: Theme.gameEditor.pathFontSize
-                onCopied: editor.message(qsTr("Copied"))
+                onCopied: page.editor.message(qsTr("Copied"))
             }
         }
         Unfold {
@@ -207,9 +209,9 @@ ColumnLayout {
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.minimumHeight: Theme.controls.inputHeight
-                    path: editor.homeAbsolute(modelData)
+                    path: page.editor.homeAbsolute(modelData)
                     fontSize: Theme.gameEditor.pathFontSize
-                    onCopied: editor.message(qsTr("Copied"))
+                    onCopied: page.editor.message(qsTr("Copied"))
                 }
             }
         }
@@ -226,7 +228,7 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Backup options")
-        visible: !editor.adding && editor.backupGame
+        visible: !page.editor.adding && page.editor.backupGame
 
         // First, since it decides whether the menu below applies: what replaces the menu changes
         // under it rather than moving the switch out from under the pointer.
@@ -259,7 +261,7 @@ ColumnLayout {
                 visible: opacity > 0
                 Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                 text: qsTr("Backup when the game closes")
-                tip: editor.romGame
+                tip: page.editor.romGame
                     ? qsTr("The emulator's save folders are backed up to the folder in Settings, Library, Game saves.")
                     : qsTr("Saves are found from the Ludusavi manifest, or from the save locations you add in Saves, and "
                            + "backed up to the folder in Settings, Library, Game saves.")
@@ -272,7 +274,7 @@ ColumnLayout {
                 SettingsComboBox {
                     id: autoBackupBox
                     width: autoBackupBox.leftPadding + autoBackupBox.rightPadding + Math.ceil(widest.implicitWidth)
-                    model: [qsTr("Platform default (%1)").arg(editor.game.platformAutoBackup ? qsTr("on") : qsTr("off")),
+                    model: [qsTr("Platform default (%1)").arg(page.editor.game.platformAutoBackup ? qsTr("on") : qsTr("off")),
                             qsTr("On"), qsTr("Off")]
                 }
             }
@@ -292,35 +294,35 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Mod managers")
-        visible: editor.managerGame
+        visible: page.editor.managerGame
         actions: Row {
             spacing: Theme.layout.spacing
 
             EditorTextAction {
                 id: linkAction
-                visible: editor.unlinkedManagers.length > 0
+                visible: page.editor.unlinkedManagers.length > 0
                 text: qsTr("Link")
                 iconPath: Icons.link
                 tip: qsTr("Link a mod manager you already added")
-                onClicked: editor.managerMenuItem.popup(linkAction, 0, linkAction.height)
+                onClicked: page.editor.managerMenuItem.popup(linkAction, 0, linkAction.height)
             }
             EditorTextAction {
                 text: qsTr("Add")
                 iconPath: Icons.add
                 tip: qsTr("Add a mod manager for this game")
-                onClicked: editor.addModManagerRequested(editor.game.id)
+                onClicked: page.editor.addModManagerRequested(page.editor.game.id)
             }
         }
 
         Label {
-            visible: editor.linkedManagers.length === 0
+            visible: page.editor.linkedManagers.length === 0
             Layout.fillWidth: true
             text: qsTr("No mod manager is linked to this game.")
             color: Theme.gameEditor.hintColor
             wrapMode: Text.WordWrap
         }
         Repeater {
-            model: editor.linkedManagers
+            model: page.editor.linkedManagers
 
             RowLayout {
                 id: managerRow
@@ -366,7 +368,7 @@ ColumnLayout {
                     iconPath: Icons.close
                     textColor: hovered ? foreground : Theme.controls.descriptionColor
                     tip: qsTr("Unlink from this game")
-                    onClicked: editor.setManagerLinked(managerRow.modelData.id, false)
+                    onClicked: page.editor.setManagerLinked(managerRow.modelData.id, false)
                 }
             }
         }

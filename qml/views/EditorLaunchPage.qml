@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -5,6 +6,8 @@ import "../components/Args.js" as Args
 
 // A tab of GameEditor; the editor keeps the state and reads these controls.
 ColumnLayout {
+    id: root
+
     required property var editor
     property alias platformBox: platformBox
     property alias emulatorBox: emulatorBox
@@ -45,15 +48,15 @@ ColumnLayout {
                     spacing: Theme.layout.spacing
 
                     Icon {
-                        path: Icons.forPlatform(editor.adding ? (editor.platformChoices[platformBox.currentIndex]?.icon ?? "")
-                                                            : (editor.game.platformIcon ?? ""))
+                        path: Icons.forPlatform(root.editor.adding ? (root.editor.platformChoices[platformBox.currentIndex]?.icon ?? "")
+                                                                 : (root.editor.game.platformIcon ?? ""))
                         size: Theme.controls.iconSize
                         color: Theme.controls.inputText
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: editor.adding ? (editor.platformChoices[platformBox.currentIndex]?.name ?? "")
-                                          : (editor.game.platformName ?? "")
+                        text: root.editor.adding ? (root.editor.platformChoices[platformBox.currentIndex]?.name ?? "")
+                                               : (root.editor.game.platformName ?? "")
                         color: Theme.controls.inputText
                         font.pixelSize: Theme.gameEditor.platformFontSize
                         elide: Text.ElideRight
@@ -61,19 +64,19 @@ ColumnLayout {
                 }
                 SettingsComboBox {
                     id: platformBox
-                    visible: editor.adding && editor.pick.platforms.length !== 1
+                    visible: root.editor.adding && root.editor.pick.platforms.length !== 1
                     Layout.fillWidth: true
-                    model: editor.platformChoices.map(c => c.name)
+                    model: root.editor.platformChoices.map(c => c.name)
                     displayText: currentIndex < 0 ? qsTr("Choose a platform") : currentText
                     onActivated: {
-                        editor.errorLabel.text = ""
+                        root.editor.errorLabel.text = ""
                         emulatorBox.currentIndex = 0
                     }
                 }
             }
 
             EditorField {
-                visible: editor.romGame
+                visible: root.editor.romGame
                 Layout.alignment: Qt.AlignTop
                 label: qsTr("ROM")
 
@@ -83,114 +86,114 @@ ColumnLayout {
                     spacing: Theme.layout.spacing
 
                     PathField {
-                        onCopied: editor.message(qsTr("Copied"))
+                        onCopied: root.editor.message(qsTr("Copied"))
                         Layout.fillWidth: true
-                        path: editor.romShown
+                        path: root.editor.romShown
                         missingText: qsTr("ROM not found")
                         missingColor: Theme.gameEditor.warningColor
                         fontSize: Theme.gameEditor.pathFontSize
                     }
                     SettingsButton {
-                        visible: !editor.adding && ((editor.game.romKey ?? false) || editor.locating)
-                        text: editor.locating ? qsTr("Locate") : qsTr("Change")
-                        onClicked: editor.romPickerLoader.active = true
+                        visible: !root.editor.adding && ((root.editor.game.romKey ?? false) || root.editor.locating)
+                        text: root.editor.locating ? qsTr("Locate") : qsTr("Change")
+                        onClicked: root.editor.romPickerLoader.active = true
                     }
                 }
             }
 
             EditorField {
-                visible: !editor.romGame
+                visible: !root.editor.romGame
                 Layout.alignment: Qt.AlignTop
                 label: qsTr("Install location")
-                help: editor.programGame
+                help: root.editor.programGame
                       ? qsTr("The game's whole folder, with the program somewhere inside. Open folder "
                              + "opens it, and the game's size is this folder's.")
-                      : editor.heroicGame ? qsTr("Where Heroic installed the game.")
+                      : root.editor.heroicGame ? qsTr("Where Heroic installed the game.")
                       : qsTr("Where Steam installed the game.")
 
                 PathField {
                     id: installField
-                    onCopied: editor.message(qsTr("Copied"))
+                    onCopied: root.editor.message(qsTr("Copied"))
                     Layout.fillWidth: true
                     Layout.minimumHeight: Theme.controls.inputHeight
-                    path: editor.newInstallDir !== "" ? editor.newInstallDir : (editor.game.installPath ?? "")
-                    missingText: editor.programGame ? qsTr("Not set") : qsTr("Not installed")
+                    path: root.editor.newInstallDir !== "" ? root.editor.newInstallDir : (root.editor.game.installPath ?? "")
+                    missingText: root.editor.programGame ? qsTr("Not set") : qsTr("Not installed")
                     missingColor: Theme.gameEditor.hintColor
                     fontSize: Theme.gameEditor.pathFontSize
 
                     SettingsButton {
-                        visible: !editor.adding && installField.path !== "" && editor.newInstallDir === ""
+                        visible: !root.editor.adding && installField.path !== "" && root.editor.newInstallDir === ""
                         iconPath: Icons.folder
                         tip: qsTr("Open the install folder")
-                        onClicked: editor.openFolder()
+                        onClicked: root.editor.openFolder()
                     }
                     SettingsButton {
-                        visible: editor.programGame
+                        visible: root.editor.programGame
                         iconPath: Icons.editLine
                         tip: qsTr("Change the install folder")
-                        onClicked: editor.folderPickerLoader.pickFor("install")
+                        onClicked: root.editor.folderPickerLoader.pickFor("install")
                     }
                     SettingsButton {
                         id: verifyButton
                         // The game's job, read again whenever Legendary's jobs change.
-                        readonly property var job: { void GameRunner.legendary.jobs; return GameRunner.epicJob(editor.game.id ?? "") }
+                        readonly property var job: { void GameRunner.legendary.jobs; return GameRunner.epicJob(root.editor.game.id ?? "") }
                         readonly property bool busy: (job.kind ?? "") !== "" && job.state !== "failed"
-                        visible: editor.heroicGame && (editor.game.installed ?? false) && GameRunner.legendaryFound()
+                        visible: root.editor.heroicGame && (root.editor.game.installed ?? false) && GameRunner.legendaryFound()
                         text: busy ? (job.kind === "repair" ? qsTr("Verifying") : qsTr("Updating")) : qsTr("Verify files")
                         enabled: !busy
                         tip: qsTr("Check every file against Epic's and download the ones that are broken or missing")
-                        onClicked: editor.errorLabel.text = GameRunner.verifyEpic(editor.game.id)
+                        onClicked: root.editor.errorLabel.text = GameRunner.verifyEpic(root.editor.game.id)
                     }
                     SettingsButton {
-                        visible: editor.heroicGame
+                        visible: root.editor.heroicGame
                         text: qsTr("Open Heroic")
                         tip: qsTr("This game's other settings and its updates are in Heroic")
-                        onClicked: editor.errorLabel.text = GameRunner.openHeroic()
+                        onClicked: root.editor.errorLabel.text = GameRunner.openHeroic()
                     }
                 }
             }
         }
 
         EditorField {
-            visible: editor.programGame
+            visible: root.editor.programGame
             label: qsTr("Program")
-            help: editor.linuxGame
+            help: root.editor.linuxGame
                   ? qsTr("The program or script the launcher runs, with the launch options below. "
                          + "It counts as running until every process it started has ended.")
                   : qsTr("The .exe Steam runs, the target of the game's shortcut in Steam. Changing it "
                          + "here changes the shortcut, and the other way around.")
 
             PathField {
-                onCopied: editor.message(qsTr("Copied"))
+                onCopied: root.editor.message(qsTr("Copied"))
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
-                path: editor.exeShown
+                path: root.editor.exeShown
                 missingText: qsTr("Not set")
                 missingColor: Theme.gameEditor.warningColor
                 fontSize: Theme.gameEditor.pathFontSize
 
                 SettingsButton {
-                    visible: !editor.adding
-                    readonly property bool locating: editor.newExe === ""
-                        && ((editor.game.gameNotFound ?? false) || (editor.game.uninstalled ?? false))
+                    visible: !root.editor.adding
+                    readonly property bool locating: root.editor.newExe === ""
+                        && ((root.editor.game.gameNotFound ?? false) || (root.editor.game.uninstalled ?? false))
                     text: locating ? qsTr("Locate") : ""
                     iconPath: locating ? "" : Icons.editLine
                     tip: locating ? "" : qsTr("Change the program")
-                    onClicked: editor.exePickerLoader.active = true
+                    onClicked: root.editor.exePickerLoader.active = true
                 }
             }
             EditorHint {
-                open: editor.newExe === "" && (editor.game.gameNotFound ?? false)
+                open: root.editor.newExe === "" && (root.editor.game.gameNotFound ?? false)
                 color: Theme.gameEditor.warningColor
-                text: editor.linuxGame
+                text: root.editor.linuxGame
                       ? qsTr("Game not found: there's no program there, or it isn't executable. "
                              + "Locate it if the game moved; picking it makes it executable.")
                       : qsTr("Game not found: there's no program there, so Steam can't start it. "
                              + "Locate it if the game moved.")
             }
             EditorHint {
-                open: editor.newExe === "" && (editor.game.uninstalled ?? false)
-                text: editor.linuxGame
+                open: root.editor.newExe === "" && (root.editor.game.uninstalled ?? false)
+                text: root.editor.linuxGame
                       ? qsTr("Uninstalled: its files were deleted. Locating the program brings it "
                              + "back, with the same play time.")
                       : qsTr("Uninstalled: it has no shortcut in Steam. Locating the program adds one "
@@ -198,7 +201,7 @@ ColumnLayout {
             }
             SettingsCheckBox {
                 id: makeExecutableBox
-                visible: editor.addingLinux && !(editor.pick.executable ?? true)
+                visible: root.editor.addingLinux && !(root.editor.pick.executable ?? true)
                 text: qsTr("Make it executable")
                 ToolTip.visible: hovered
                 ToolTip.delay: Theme.tooltip.delay
@@ -206,58 +209,58 @@ ColumnLayout {
                                    + "it can't be launched")
             }
             EditorTextAction {
-                visible: editor.startDirShown === ""
+                visible: root.editor.startDirShown === ""
                 text: qsTr("Start in another folder")
                 iconPath: Icons.folder
-                tip: editor.linuxGame ? qsTr("The folder the program starts in: by default, its own")
-                                    : qsTr("Steam's \"Start in\": by default, the program's own folder")
-                onClicked: editor.folderPickerLoader.pickFor("start")
+                tip: root.editor.linuxGame ? qsTr("The folder the program starts in: by default, its own")
+                                         : qsTr("Steam's \"Start in\": by default, the program's own folder")
+                onClicked: root.editor.folderPickerLoader.pickFor("start")
             }
         }
         EditorField {
-            visible: editor.programGame && editor.startDirShown !== ""
+            visible: root.editor.programGame && root.editor.startDirShown !== ""
             label: qsTr("Start in")
 
             PathField {
-                onCopied: editor.message(qsTr("Copied"))
+                onCopied: root.editor.message(qsTr("Copied"))
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
-                path: editor.startDirShown
+                path: root.editor.startDirShown
                 fontSize: Theme.gameEditor.pathFontSize
 
                 SettingsButton {
                     iconPath: Icons.editLine
                     tip: qsTr("Change the start folder")
-                    onClicked: editor.folderPickerLoader.pickFor("start")
+                    onClicked: root.editor.folderPickerLoader.pickFor("start")
                 }
                 SettingsButton {
                     iconPath: Icons.close
                     tip: qsTr("Start in the program's own folder")
                     onClicked: {
-                        editor.newStartDir = ""
-                        editor.startDirCleared = true
+                        root.editor.newStartDir = ""
+                        root.editor.startDirCleared = true
                     }
                 }
             }
         }
         EditorHint {
-            open: editor.adding && editor.pick.platforms.length === 0
+            open: root.editor.adding && root.editor.pick.platforms.length === 0
             text: qsTr("None of your platforms' emulators run %1 files. They take:")
-                      .arg(editor.pick.fileName?.includes(".") ? "." + editor.pick.fileName.split(".").pop()
-                                                               : editor.pick.fileName ?? "")
-                  + editor.platformChoices.map(c => "\n" + c.name + ": " + c.takes).join("")
+                      .arg(root.editor.pick.fileName?.includes(".") ? "." + root.editor.pick.fileName.split(".").pop()
+                                                                    : root.editor.pick.fileName ?? "")
+                  + root.editor.platformChoices.map(c => "\n" + c.name + ": " + c.takes).join("")
         }
         EditorHint {
-            open: editor.newRomOwner !== null
+            open: root.editor.newRomOwner !== null
             text: qsTr("This file is also %1 in your library. Saving merges it into this game: its play "
                        + "time, favorite, tags and missing art come over, and it's removed.")
-                      .arg(editor.newRomOwner?.title ?? "")
+                      .arg(root.editor.newRomOwner?.title ?? "")
         }
     }
 
     EditorCard {
         title: qsTr("Run")
-        visible: editor.romGame
+        visible: root.editor.romGame
 
         EditorField {
             label: qsTr("Emulator")
@@ -265,15 +268,15 @@ ColumnLayout {
             SettingsComboBox {
                 id: emulatorBox
                 Layout.fillWidth: true
-                model: [qsTr("Platform default (%1)").arg(editor.emulators.defaultEmulator || qsTr("none"))]
-                       .concat(editor.emulators.choices.map(c => c.installed ? c.name
-                                                                           : qsTr("%1 (not installed)").arg(c.name)))
+                model: [qsTr("Platform default (%1)").arg(root.editor.emulators.defaultEmulator || qsTr("none"))]
+                       .concat(root.editor.emulators.choices.map(c => c.installed ? c.name
+                                                                                : qsTr("%1 (not installed)").arg(c.name)))
             }
             EditorHint {
-                readonly property string before: editor.emulators.choices.find(c => c.id === editor.game.emulator)?.name
-                                                 ?? editor.emulators.defaultEmulator
-                readonly property string after: editor.emulator?.name ?? editor.emulators.defaultEmulator
-                open: (editor.game.playMinutes ?? 0) > 0 && before !== after
+                readonly property string before: root.editor.emulators.choices.find(c => c.id === root.editor.game.emulator)?.name
+                                                 ?? root.editor.emulators.defaultEmulator
+                readonly property string after: root.editor.emulator?.name ?? root.editor.emulators.defaultEmulator
+                open: (root.editor.game.playMinutes ?? 0) > 0 && before !== after
                 color: Theme.gameEditor.warningColor
                 text: qsTr("Saves stay in each emulator's own folders; your progress in %1 won't be in %2.")
                           .arg(before).arg(after)
@@ -287,11 +290,11 @@ ColumnLayout {
                 id: argsField
                 Layout.fillWidth: true
                 placeholderText: qsTr("None")
-                onAccepted: editor.save()
+                onAccepted: root.editor.save()
             }
             EditorHint {
-                readonly property var shown: editor.emulator ?? editor.emulators.choices.find(
-                                                 c => c.name === editor.emulators.defaultEmulator) ?? null
+                readonly property var shown: root.editor.emulator ?? root.editor.emulators.choices.find(
+                                                 c => c.name === root.editor.emulators.defaultEmulator) ?? null
                 open: shown !== null
                 text: shown === null ? ""
                     : shown.args.length > 0 ? qsTr("Added after %1's own: %2").arg(shown.name).arg(Args.join(shown.args))
@@ -302,17 +305,17 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Run")
-        visible: !editor.romGame && (!editor.heroicGame || editor.heroicInfo.settings !== undefined
-                                     || (editor.heroicInfo.error ?? "") !== "")
+        visible: !root.editor.romGame && (!root.editor.heroicGame || root.editor.heroicInfo.settings !== undefined
+                                          || (root.editor.heroicInfo.error ?? "") !== "")
 
         EditorHint {
-            open: (editor.heroicInfo.error ?? "") !== ""
+            open: (root.editor.heroicInfo.error ?? "") !== ""
             color: Theme.gameEditor.warningColor
-            text: qsTr("Heroic's settings for this game can't be read: %1").arg(editor.heroicInfo.error ?? "")
+            text: qsTr("Heroic's settings for this game can't be read: %1").arg(root.editor.heroicInfo.error ?? "")
         }
 
         EditorField {
-            visible: editor.heroicGame && editor.heroicInfo.settings !== undefined
+            visible: root.editor.heroicGame && root.editor.heroicInfo.settings !== undefined
             label: qsTr("Wine version")
             help: qsTr("The Proton or Wine build Heroic runs the game with, as in its game settings. "
                        + "Heroic's own builds, Steam's compatibility tools and the system's Wine are listed.")
@@ -320,15 +323,15 @@ ColumnLayout {
             SettingsComboBox {
                 id: wineBox
                 Layout.fillWidth: true
-                model: (editor.heroicInfo.wines ?? []).map(w => w.label)
-                onActivated: editor.setHeroic("wine", editor.heroicInfo.wines[currentIndex].wine)
+                model: (root.editor.heroicInfo.wines ?? []).map(w => w.label)
+                onActivated: root.editor.setHeroic("wine", root.editor.heroicInfo.wines[currentIndex].wine)
             }
         }
 
         EditorField {
-            visible: editor.onSteam
+            visible: root.editor.onSteam
             label: qsTr("Proton version")
-            help: editor.protonGame
+            help: root.editor.protonGame
                   ? qsTr("The compatibility tool Steam runs the program with, as in its Properties. "
                          + "None for a Linux program.")
                   : qsTr("The compatibility tool that runs the game, as in Steam's Properties.")
@@ -336,15 +339,15 @@ ColumnLayout {
             SettingsComboBox {
                 id: protonBox
                 Layout.fillWidth: true
-                model: editor.protonChoices.map(c => c.displayName)
+                model: root.editor.protonChoices.map(c => c.displayName)
             }
         }
 
         EditorField {
             id: presetsField
-            readonly property bool epic: editor.heroicGame
-            readonly property var presets: epic ? (editor.heroicInfo.presets ?? []) : (editor.game.steamPresets ?? [])
-            visible: presets.length > 0 && (!epic || editor.heroicInfo.settings !== undefined)
+            readonly property bool epic: root.editor.heroicGame
+            readonly property var presets: epic ? (root.editor.heroicInfo.presets ?? []) : (root.editor.game.steamPresets ?? [])
+            visible: presets.length > 0 && (!epic || root.editor.heroicInfo.settings !== undefined)
             label: qsTr("Presets")
 
             Flow {
@@ -358,8 +361,8 @@ ColumnLayout {
                         id: presetBox
                         required property var modelData
                         function isOn() {
-                            return editor.heroicGame ? Library.heroicPresetOn(editor.heroicDraft, modelData.id)
-                                                     : Library.steamPresetOn(launchOptionsField.text, modelData.id)
+                            return root.editor.heroicGame ? Library.heroicPresetOn(root.editor.heroicDraft, modelData.id)
+                                                          : Library.steamPresetOn(launchOptionsField.text, modelData.id)
                         }
                         text: modelData.name
                         checked: isOn()
@@ -367,8 +370,8 @@ ColumnLayout {
                         ToolTip.delay: Theme.tooltip.delay
                         ToolTip.text: qsTr("Adds %1").arg(modelData.adds)
                         onToggled: {
-                            if (editor.heroicGame)
-                                editor.heroicDraft = Library.setHeroicPreset(editor.heroicDraft, modelData.id, checked)
+                            if (root.editor.heroicGame)
+                                root.editor.heroicDraft = Library.setHeroicPreset(root.editor.heroicDraft, modelData.id, checked)
                             else
                                 launchOptionsField.text = Library.setSteamPreset(launchOptionsField.text,
                                                                                  modelData.id, checked)
@@ -381,15 +384,15 @@ ColumnLayout {
         }
 
         EditorField {
-            visible: editor.heroicGame && editor.heroicInfo.settings !== undefined
+            visible: root.editor.heroicGame && root.editor.heroicInfo.settings !== undefined
             label: qsTr("Launch options")
 
             SettingsTextField {
                 Layout.fillWidth: true
                 placeholderText: qsTr("None")
-                text: editor.heroicDraft.launcherArgs ?? ""
-                onTextEdited: editor.setHeroic("launcherArgs", text)
-                onAccepted: editor.save()
+                text: root.editor.heroicDraft.launcherArgs ?? ""
+                onTextEdited: root.editor.setHeroic("launcherArgs", text)
+                onAccepted: root.editor.save()
             }
             EditorHint {
                 text: qsTr("The arguments Heroic starts the game with, e.g. -windowed. MangoHud and GameMode "
@@ -398,17 +401,17 @@ ColumnLayout {
         }
 
         EditorField {
-            visible: !editor.heroicGame
+            visible: !root.editor.heroicGame
             label: qsTr("Launch options")
 
             SettingsTextField {
                 id: launchOptionsField
                 Layout.fillWidth: true
                 placeholderText: qsTr("None")
-                onAccepted: editor.save()
+                onAccepted: root.editor.save()
             }
             EditorHint {
-                text: editor.linuxGame
+                text: root.editor.linuxGame
                       ? qsTr("Written like Steam's: variables, then a wrapper before %command%, "
                              + "arguments after it, e.g. mangohud %command% --fullscreen")
                       : qsTr("Same as Steam's launch options, e.g. mangohud %command%")
@@ -416,9 +419,9 @@ ColumnLayout {
         }
 
         Unfold {
-            open: editor.heroicGame ? editor.heroicPending || (editor.heroicEdited && editor.heroicRunning)
-                                   : editor.onSteam && (editor.adding ? editor.steamRunning
-                                                                      : editor.steamPending || (editor.steamEdited && editor.steamRunning))
+            open: root.editor.heroicGame ? root.editor.heroicPending || (root.editor.heroicEdited && root.editor.heroicRunning)
+                                        : root.editor.onSteam && (root.editor.adding ? root.editor.steamRunning
+                                                                                     : root.editor.steamPending || (root.editor.steamEdited && root.editor.steamRunning))
             visible: open || progress > 0
             Layout.fillWidth: true
 
@@ -428,29 +431,29 @@ ColumnLayout {
 
                 Label {
                     Layout.fillWidth: true
-                    text: editor.heroicGame ? (editor.heroicEdited ? qsTr("Heroic is running: saving applies this when it closes")
-                                                          : qsTr("Waiting for Heroic to close to apply this"))
-                        : editor.adding ? qsTr("Steam is running: the game is added to it when it closes")
-                        : editor.steamEdited ? qsTr("Steam is running: saving applies this when it closes")
-                        : editor.shortcutQueued ? qsTr("Waiting for Steam to close to add this game to it")
+                    text: root.editor.heroicGame ? (root.editor.heroicEdited ? qsTr("Heroic is running: saving applies this when it closes")
+                                                                    : qsTr("Waiting for Heroic to close to apply this"))
+                        : root.editor.adding ? qsTr("Steam is running: the game is added to it when it closes")
+                        : root.editor.steamEdited ? qsTr("Steam is running: saving applies this when it closes")
+                        : root.editor.shortcutQueued ? qsTr("Waiting for Steam to close to add this game to it")
                         : qsTr("Waiting for Steam to close to apply this")
                     color: Theme.gameEditor.pendingColor
                     font.pixelSize: Theme.gameEditor.hintFontSize
                     wrapMode: Text.WordWrap
                 }
                 SettingsButton {
-                    visible: !editor.heroicGame
+                    visible: !root.editor.heroicGame
                     text: GameRunner.closingSteam ? qsTr("Closing Steam") : qsTr("Close Steam and apply")
                     enabled: !GameRunner.closingSteam
                     tip: qsTr("Saves, closes Steam, writes the changes and starts Steam again")
-                    onClicked: editor.closeSteamAndApply()
+                    onClicked: root.editor.closeSteamAndApply()
                 }
                 SettingsButton {
-                    visible: editor.heroicGame
+                    visible: root.editor.heroicGame
                     text: GameRunner.closingHeroic ? qsTr("Closing Heroic") : qsTr("Close Heroic and apply")
                     enabled: !GameRunner.closingHeroic
                     tip: qsTr("Saves, closes Heroic and writes the changes. Not while an Epic game runs.")
-                    onClicked: editor.closeHeroicAndApply()
+                    onClicked: root.editor.closeHeroicAndApply()
                 }
             }
         }
@@ -458,13 +461,13 @@ ColumnLayout {
 
     Loader {
         id: updatesCard
-        readonly property bool wanted: editor.appImageGame
+        readonly property bool wanted: root.editor.appImageGame
         Layout.fillWidth: true
         onWantedChanged: sync()
         Component.onCompleted: sync()
         function sync() {
             if (wanted)
-                setSource("EditorUpdatesCard.qml", { editor: editor })
+                setSource("EditorUpdatesCard.qml", { editor: root.editor })
             else
                 source = ""
         }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -55,7 +56,7 @@ EditorCard {
     title: qsTr("Updates")
 
     EditorHint {
-        open: editor.updFromAppImage
+        open: card.editor.updFromAppImage
         text: qsTr("From the AppImage")
     }
 
@@ -64,18 +65,18 @@ EditorCard {
         help: qsTr("Where the game's releases are: github:owner/repo or gitlab:host/group/project. "
                    + "Paste the repository's address and it is turned into one.")
         actions: EditorTextAction {
-            visible: editor.updCanUseEmbedded
+            visible: card.editor.updCanUseEmbedded
             text: qsTr("Use the AppImage's")
             iconPath: Icons.undo
             tip: qsTr("Go back to the update information inside the AppImage")
-            onClicked: editor.useEmbeddedSource()
+            onClicked: card.editor.useEmbeddedSource()
         }
 
         SettingsTextField {
             id: sourceField
             Layout.fillWidth: true
             placeholderText: qsTr("github:owner/repo")
-            text: editor.updSource
+            text: card.editor.updSource
             onTextChanged: if (!activeFocus) shownLength = text.length
             property int shownLength: 0
             // A paste lands in one edit; typing a URL by hand is turned into a source only when the field is left.
@@ -83,11 +84,11 @@ EditorCard {
                 const pasted = Installer.sourceFromText(text)
                 const convert = pasted !== "" && (!onlyIfPasted || Math.abs(text.length - shownLength) > 1)
                 // Through the editor's value, so the field keeps following it ("Use the AppImage's").
-                editor.updSource = convert ? pasted : text
+                card.editor.updSource = convert ? pasted : text
                 shownLength = convert ? pasted.length : text.length
             }
             onTextEdited: {
-                editor.updReset = false
+                card.editor.updReset = false
                 useAddress(true)
             }
             onEditingFinished: useAddress(false)
@@ -103,10 +104,10 @@ EditorCard {
         SettingsTextField {
             Layout.fillWidth: true
             placeholderText: qsTr("Game-*-x86_64.AppImage")
-            text: editor.updAsset
+            text: card.editor.updAsset
             onTextEdited: {
-                editor.updAsset = text
-                editor.updReset = false
+                card.editor.updAsset = text
+                card.editor.updReset = false
             }
             onAccepted: card.check()
         }
@@ -139,10 +140,10 @@ EditorCard {
         }
         SettingsSwitch {
             enabled: !card.gitlab
-            checked: editor.updPre && !card.gitlab
+            checked: card.editor.updPre && !card.gitlab
             onToggled: {
-                editor.updPre = checked
-                editor.updReset = false
+                card.editor.updPre = checked
+                card.editor.updReset = false
             }
         }
     }
@@ -187,7 +188,7 @@ EditorCard {
     }
 
     EditorHint {
-        open: editor.updSource.trim() === "" && editor.updAsset.trim() === ""
+        open: card.editor.updSource.trim() === "" && card.editor.updAsset.trim() === ""
         text: qsTr("Add the game's GitHub or GitLab repository to get its updates")
     }
 }

@@ -90,8 +90,3 @@ property-override qml/views/ArtEditor.qml 1
 property-override qml/views/EditorUpdatesCard.qml 1
 property-override qml/views/GameMenu.qml 2
 property-override qml/views/StatsPage.qml 2
-unqualified qml/views/EditorGeneralPage.qml 30
-unqualified qml/views/EditorImagesPage.qml 17
-unqualified qml/views/EditorLaunchPage.qml 141
-unqualified qml/views/EditorSavesPage.qml 36
-unqualified qml/views/EditorUpdatesCard.qml 14

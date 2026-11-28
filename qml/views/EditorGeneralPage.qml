@@ -1,9 +1,12 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // A tab of GameEditor; the editor keeps the state and reads these controls.
 ColumnLayout {
+    id: root
+
     required property var editor
     property alias titleField: titleField
     property alias descriptionArea: descriptionArea
@@ -24,28 +27,28 @@ ColumnLayout {
     EditorCard {
         title: qsTr("About")
         actions: EditorTextAction {
-            text: editor.lookupStatus.phase === "running" ? qsTr("Cancel lookup") : qsTr("Look up in IGDB")
+            text: root.editor.lookupStatus.phase === "running" ? qsTr("Cancel lookup") : qsTr("Look up in IGDB")
             iconPath: Icons.search
             clickable: Metadata.hasIgdbKeys && titleField.text.trim() !== ""
             tip: qsTr("Fill in the title, description and year from IGDB, and add the tags that fit")
             disabledTip: Metadata.hasIgdbKeys ? "" : qsTr("Add your API keys in Settings → Metadata")
-            onClicked: editor.lookUp()
+            onClicked: root.editor.lookUp()
         }
 
         EditorField {
             label: qsTr("Title")
-            marked: editor.fromLookup("title", titleField.text)
+            marked: root.editor.fromLookup("title", titleField.text)
 
             SettingsTextField {
                 id: titleField
                 Layout.fillWidth: true
-                onAccepted: editor.save()
+                onAccepted: root.editor.save()
             }
         }
 
         EditorField {
             label: qsTr("Description")
-            marked: editor.fromLookup("description", descriptionArea.text)
+            marked: root.editor.fromLookup("description", descriptionArea.text)
 
             ScrollView {
                 Layout.fillWidth: true
@@ -88,22 +91,22 @@ ColumnLayout {
             EditorField {
                 Layout.fillWidth: false
                 label: qsTr("Year")
-                marked: editor.fromLookup("year", yearField.text)
+                marked: root.editor.fromLookup("year", yearField.text)
 
                 SettingsTextField {
                     id: yearField
                     Layout.preferredWidth: Theme.gameEditor.shortFieldWidth
                     placeholderText: qsTr("Unknown")
                     validator: IntValidator { bottom: 1; top: 9999 }
-                    onAccepted: editor.save()
+                    onAccepted: root.editor.save()
                 }
             }
             EditorField {
                 Layout.fillWidth: false
                 label: qsTr("Rating")
                 labelTip: qsTr("Double-click the stars to clear the rating")
-                marked: editor.fromLookup("rating", editor.ratingText(rating.value))
-                    || (!editor.adding && editor.game.ratingSource === "igdb" && rating.value === editor.game.rating)
+                marked: root.editor.fromLookup("rating", root.editor.ratingText(rating.value))
+                    || (!root.editor.adding && root.editor.game.ratingSource === "igdb" && rating.value === root.editor.game.rating)
 
                 RatingEditor {
                     id: rating
@@ -122,13 +125,13 @@ ColumnLayout {
             EditorField {
                 Layout.fillWidth: false
                 label: qsTr("Play time")
-                marked: editor.onSteam
+                marked: root.editor.onSteam
                 markerText: qsTr("from Steam")
 
                 RowLayout {
                     spacing: Theme.layout.spacing
-                    enabled: !editor.onSteam
-                    opacity: editor.onSteam ? Theme.gameEditor.readOnlyOpacity : 1
+                    enabled: !root.editor.onSteam
+                    opacity: root.editor.onSteam ? Theme.gameEditor.readOnlyOpacity : 1
 
                     StepField {
                         id: hoursField
@@ -136,9 +139,9 @@ ColumnLayout {
                         placeholderText: "0"
                         // The most that still fits play_minutes with 59 minutes.
                         validator: IntValidator { bottom: 0; top: 35791393 }
-                        onStepped: direction => editor.setPlayMinutes(editor.playMinutes() + 60 * direction)
-                        onEditingFinished: editor.setPlayMinutes(editor.playMinutes())
-                        onAccepted: editor.save()
+                        onStepped: direction => root.editor.setPlayMinutes(root.editor.playMinutes() + 60 * direction)
+                        onEditingFinished: root.editor.setPlayMinutes(root.editor.playMinutes())
+                        onAccepted: root.editor.save()
                     }
                     Label {
                         text: qsTr("h")
@@ -149,9 +152,9 @@ ColumnLayout {
                         Layout.leftMargin: Theme.layout.spacing
                         placeholderText: "00"
                         validator: IntValidator { bottom: 0; top: 59 }
-                        onStepped: direction => editor.setPlayMinutes(editor.playMinutes() + direction)
-                        onEditingFinished: editor.setPlayMinutes(editor.playMinutes())
-                        onAccepted: editor.save()
+                        onStepped: direction => root.editor.setPlayMinutes(root.editor.playMinutes() + direction)
+                        onEditingFinished: root.editor.setPlayMinutes(root.editor.playMinutes())
+                        onAccepted: root.editor.save()
                     }
                     Label {
                         text: qsTr("m")
@@ -162,15 +165,15 @@ ColumnLayout {
             EditorField {
                 Layout.fillWidth: false
                 label: qsTr("Last played")
-                marked: editor.onSteam
+                marked: root.editor.onSteam
                 markerText: qsTr("from Steam")
 
                 DateEditor {
                     id: lastPlayedEditor
-                    enabled: !editor.onSteam
-                    opacity: editor.onSteam ? Theme.gameEditor.readOnlyOpacity : 1
+                    enabled: !root.editor.onSteam
+                    opacity: root.editor.onSteam ? Theme.gameEditor.readOnlyOpacity : 1
                     Layout.preferredHeight: yearField.implicitHeight
-                    onAccepted: editor.save()
+                    onAccepted: root.editor.save()
                 }
             }
             EditorField {
@@ -180,7 +183,7 @@ ColumnLayout {
                     id: statusBox
                     Layout.preferredHeight: yearField.implicitHeight
                     Layout.fillWidth: true
-                    model: editor.statuses.map(s => s.name)
+                    model: root.editor.statuses.map(s => s.name)
                 }
             }
         }

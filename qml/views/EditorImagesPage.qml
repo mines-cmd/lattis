@@ -1,9 +1,12 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // A tab of GameEditor; the editor keeps the state and reads these controls.
 ColumnLayout {
+    id: root
+
     required property var editor
     property alias artEditor: artEditor
     property alias mediaMenu: mediaMenu
@@ -21,7 +24,7 @@ ColumnLayout {
             clickable: Metadata.hasSteamGridDbKey
             tip: qsTr("Pick a hero, cover, logo and icon from SteamGridDB and download them together")
             disabledTip: qsTr("Add your SteamGridDB key in Settings → Metadata")
-            onClicked: editor.chooseArt()
+            onClicked: root.editor.chooseArt()
         }
 
         ArtEditor {
@@ -30,7 +33,7 @@ ColumnLayout {
         }
         Label {
             Layout.fillWidth: true
-            visible: !editor.adding
+            visible: !root.editor.adding
             text: qsTr("Right-click the logo on the game's page to resize or move it.")
             color: Theme.gameEditor.hintColor
             wrapMode: Text.WordWrap
@@ -39,7 +42,7 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Media folders")
-        visible: editor.mediaGame
+        visible: root.editor.mediaGame
 
         RowLayout {
             Layout.fillWidth: true
@@ -58,12 +61,12 @@ ColumnLayout {
                     anchors.leftMargin: Theme.layout.spacing
                     anchors.rightMargin: Theme.layout.spacing
                     verticalAlignment: Text.AlignVCenter
-                    readonly property int count: editor.mediaFoldersShown.length
+                    readonly property int count: root.editor.mediaFoldersShown.length
                     readonly property string folders: count === 1 ? qsTr("1 folder")
                                                                   : qsTr("%1 folders").arg(count)
-                    text: editor.onSteam ? (count === 0 ? qsTr("Steam's") : qsTr("Steam's + %1").arg(folders))
-                        : editor.romGame ? (count === 0 ? qsTr("Emulator's") : qsTr("Emulator's + %1").arg(folders))
-                                         : (count === 0 ? qsTr("None") : folders)
+                    text: root.editor.onSteam ? (count === 0 ? qsTr("Steam's") : qsTr("Steam's + %1").arg(folders))
+                        : root.editor.romGame ? (count === 0 ? qsTr("Emulator's") : qsTr("Emulator's + %1").arg(folders))
+                                              : (count === 0 ? qsTr("None") : folders)
                     color: Theme.controls.inputText
                     font.pixelSize: Theme.gameEditor.pathFontSize
                     elide: Text.ElideRight
@@ -112,16 +115,16 @@ ColumnLayout {
                         spacing: 0
 
                         EditorMediaFolderRow {
-                            visible: editor.onSteam
+                            visible: root.editor.onSteam
                             steam: true
                             exists: true
                             onOpenClicked: {
-                                if (!Library.showSteamMediaFolder(editor.game.id))
-                                    editor.message(qsTr("Steam's folder isn't found"))
+                                if (!Library.showSteamMediaFolder(root.editor.game.id))
+                                    root.editor.message(qsTr("Steam's folder isn't found"))
                             }
                         }
                         Repeater {
-                            model: editor.mediaFoldersShown
+                            model: root.editor.mediaFoldersShown
 
                             EditorMediaFolderRow {
                                 required property string modelData
@@ -130,14 +133,14 @@ ColumnLayout {
                                 onOpenClicked: {
                                     const e = GameRunner.openPath(modelData)
                                     if (e !== "")
-                                        editor.message(e)
+                                        root.editor.message(e)
                                 }
-                                onRemoveClicked: editor.newMediaFolders =
-                                    editor.mediaFoldersShown.filter(f => f !== modelData)
+                                onRemoveClicked: root.editor.newMediaFolders =
+                                    root.editor.mediaFoldersShown.filter(f => f !== modelData)
                             }
                         }
                         Rectangle {
-                            visible: editor.onSteam || editor.mediaFoldersShown.length > 0
+                            visible: root.editor.onSteam || root.editor.mediaFoldersShown.length > 0
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.menu.padding
                             Layout.bottomMargin: Theme.menu.padding
@@ -150,7 +153,7 @@ ColumnLayout {
                             implicitHeight: Theme.menu.itemHeight
                             hoverEnabled: true
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            onClicked: editor.folderPickerLoader.pickFor("media")
+                            onClicked: root.editor.folderPickerLoader.pickFor("media")
                             background: Rectangle {
                                 radius: Theme.menu.itemRadius
                                 color: addFolder.hovered ? Theme.controls.hover
@@ -178,7 +181,7 @@ ColumnLayout {
             }
         }
         EditorHint {
-            text: editor.onSteam
+            text: root.editor.onSteam
                   ? qsTr("Pictures and videos shown in the game's Media row and the Gallery: Steam's own "
                          + "clips and screenshots, plus every picture and video in the folders you add "
                          + "(OBS recordings, a screenshot tool's folder) and their subfolders.")
