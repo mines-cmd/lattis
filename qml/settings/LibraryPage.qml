@@ -148,23 +148,6 @@ SettingsPage {
             root.errorText = Library.renameTag(from, to.trim())
     }
 
-    component Card: Rectangle {
-        default property alias rows: column.data
-        Layout.fillWidth: true
-        implicitHeight: column.implicitHeight + Theme.settingsWindow.cardPadding * 2
-        radius: Theme.settingsWindow.cardRadius
-        color: Theme.settingsWindow.cardBackground
-        border.color: Theme.settingsWindow.cardBorder
-        border.width: Theme.settingsWindow.cardBorderWidth
-
-        ColumnLayout {
-            id: column
-            anchors.fill: parent
-            anchors.margins: Theme.settingsWindow.cardPadding
-            spacing: 0
-        }
-    }
-
     AppDialog {
         id: deleteDialog
 
@@ -249,7 +232,7 @@ SettingsPage {
     }
 
     SettingsSectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }
-    Card {
+    RowCard {
         visible: root.backupShown
 
         Repeater {
@@ -390,7 +373,7 @@ SettingsPage {
     }
 
     SettingsSectionHeader { id: gameSavesHeader; visible: root.gameSavesShown; text: qsTr("Game saves") }
-    Card {
+    RowCard {
         visible: root.gameSavesShown
 
         RowLayout {
@@ -503,7 +486,7 @@ SettingsPage {
         Layout.fillWidth: true
         text: qsTr("No hidden games. \"Remove from library\" in a game's settings hides it.")
     }
-    Card {
+    RowCard {
         visible: root.hiddenGames.length > 0
 
         Repeater {
@@ -590,7 +573,7 @@ SettingsPage {
         Layout.fillWidth: true
         text: qsTr("No tags yet. Add one here, or to a game in its settings.")
     }
-    Card {
+    RowCard {
         visible: root.tags.length > 0
 
         GridLayout {
@@ -718,7 +701,7 @@ SettingsPage {
         }
     }
 
-    Card {
+    RowCard {
         visible: !root.searching
         Layout.topMargin: Theme.layout.spacing * 2
 
@@ -777,7 +760,7 @@ SettingsPage {
         Layout.fillWidth: true
         text: qsTr("Nothing wrong in the library's files.")
     }
-    Card {
+    RowCard {
         visible: root.problems.length > 0
 
         Repeater {
