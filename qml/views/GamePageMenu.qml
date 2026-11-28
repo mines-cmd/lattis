@@ -8,7 +8,8 @@ SettingsMenu {
     id: root
 
     // chips, buttons, info_rows, sections, panels, friends, or the grid view's grid_chips or grid_panels
-    property string place: "chips"
+    // Not `place`: that would hide SettingsMenu's place().
+    property string pagePlace: "chips"
 
     signal customizeRequested()
     signal message(string text)
@@ -16,22 +17,22 @@ SettingsMenu {
     atPointer: true
     checkColumn: true
 
-    readonly property var shown: place === "chips" ? General.gamePageChips
-                               : place === "buttons" ? General.gamePageButtons
-                               : place === "sections" ? General.gamePageSections
-                               : place === "panels" ? General.gamePagePanels
-                               : place === "grid_chips" ? General.gamePageGridChips
-                               : place === "grid_panels" ? General.gamePageGridPanels : General.gamePageInfoRows
+    readonly property var shown: pagePlace === "chips" ? General.gamePageChips
+                               : pagePlace === "buttons" ? General.gamePageButtons
+                               : pagePlace === "sections" ? General.gamePageSections
+                               : pagePlace === "panels" ? General.gamePagePanels
+                               : pagePlace === "grid_chips" ? General.gamePageGridChips
+                               : pagePlace === "grid_panels" ? General.gamePageGridPanels : General.gamePageInfoRows
 
     // Every choice, hidden ones included. Replaced only when the order changes, so a toggle doesn't
     // rebuild the rows under the pointer.
-    property var order: General.gamePageOrder(place)
-    onPlaceChanged: order = General.gamePageOrder(place)
+    property var order: General.gamePageOrder(pagePlace)
+    onPagePlaceChanged: order = General.gamePageOrder(pagePlace)
 
     Connections {
         target: General
         function onGamePageChanged() {
-            const now = General.gamePageOrder(root.place)
+            const now = General.gamePageOrder(root.pagePlace)
             if (now.join(",") !== root.order.join(","))
                 root.order = now
         }
@@ -46,13 +47,13 @@ SettingsMenu {
     }
 
     function toggle(name) {
-        report(General.setGamePageShown(place, name, !shown.includes(name)))
+        report(General.setGamePageShown(pagePlace, name, !shown.includes(name)))
     }
 
     component Entry: SettingsMenuItem {
         property string name
         readonly property bool isMenu: false
-        text: names.forPlace(root.place)[name]
+        text: names.forPlace(root.pagePlace)[name]
         checked: root.shown.includes(name)
         keepOpen: true
         onActivated: root.toggle(name)
@@ -111,30 +112,30 @@ SettingsMenu {
                 root.removeItem(object)
         }
     }
-    SettingsMenuSeparator { visible: root.place === "info_rows" }
+    SettingsMenuSeparator { visible: root.pagePlace === "info_rows" }
     SettingsMenuItem {
-        want: root.place === "info_rows"
+        want: root.pagePlace === "info_rows"
         text: qsTr("Achievements")
         checked: General.showAchievements
         keepOpen: true
         onActivated: root.report(General.setGamePageShown("panels", "achievements", !General.showAchievements))
     }
     SettingsMenuItem {
-        want: root.place === "friends"
+        want: root.pagePlace === "friends"
         text: qsTr("Playing now")
         checked: General.friendsGroups.includes("playing")
         keepOpen: true
         onActivated: root.report(General.setFriendsGroup("playing", !checked))
     }
     SettingsMenuItem {
-        want: root.place === "friends"
+        want: root.pagePlace === "friends"
         text: qsTr("Played recently")
         checked: General.friendsGroups.includes("recent")
         keepOpen: true
         onActivated: root.report(General.setFriendsGroup("recent", !checked))
     }
     SettingsMenuItem {
-        want: root.place === "friends"
+        want: root.pagePlace === "friends"
         text: qsTr("Played previously")
         checked: General.friendsGroups.includes("previous")
         keepOpen: true

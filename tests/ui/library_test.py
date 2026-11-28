@@ -64,6 +64,11 @@ SCENARIOS = [
     Scenario("a game's page shows its details when it is selected",
              [(FIRST + "click Mario Kart 8 Deluxe\nexpect-has Kart racing across 48 tracks\nexpect Install Ryubing\n"
                + "click Hades\nexpect-not-has Kart racing across 48 tracks\n", None)], demo),
+    Scenario("a right-click on the game's page opens the menu of that place, in both views",
+             [(FIRST + "click Hades\nwait 400\nrightclick PLAY TIME\nwait 400\nexpect Times played\n"
+               + "expect-not Achievements\nkey Escape\nwait 400\nrightclick Release date\nwait 400\n"
+               + "expect Achievements\nkey Escape\nwait 400\nkey Ctrl+G\nwait 1500\nrightclick Play time\n"
+               + "wait 400\nexpect Times played\n", None)], demo),
     Scenario("Ctrl+D favorites a game, Ctrl+Shift+D shows only favorites",
              [(FIRST + "click Mario Kart 8 Deluxe\nkey Ctrl+D\nkey Ctrl+Shift+D\nwait 400\n"
                + "expect Mario Kart 8 Deluxe\nexpect-not Pikmin 4\nkey Ctrl+Shift+D\nwait 400\n" + FIRST, None)],

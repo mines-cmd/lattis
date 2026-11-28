@@ -588,7 +588,7 @@ Item {
 
     function openPageMenu(place, item, point) {
         pageMenu.active = true
-        pageMenu.item.place = place
+        pageMenu.item.pagePlace = place
         pageMenu.item.popup(item, point.x, point.y)
     }
 
