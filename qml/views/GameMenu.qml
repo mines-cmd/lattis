@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Layouts
 
 // See docs/code/qml.md.
 SettingsMenu {
@@ -124,127 +123,33 @@ SettingsMenu {
         keys: Actions.label(Actions.keys[actionName] ?? [])
         onTriggered: Qt.callLater(() => root.chosen(actionName))
     }
-    component CollectionRow: Item {
-        id: collectionRow
-
+    component CollectionRow: MenuCheckRow {
         required property var modelData
-        readonly property int state: root.collectionStates[modelData.id] ?? 0
 
-        implicitHeight: Theme.menu.itemHeight
-        implicitWidth: collectionContent.implicitWidth + 20
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.menu.itemRadius
-            color: collectionHover.hovered ? Theme.controls.hover : "transparent"
-        }
-        RowLayout {
-            id: collectionContent
-            anchors.fill: parent
-            anchors.leftMargin: Theme.menu.itemPadding
-            anchors.rightMargin: Theme.menu.itemPadding
-            spacing: Theme.menu.itemSpacing
-
-            Item {
-                implicitWidth: 16
-                Layout.fillHeight: true
-                Icon {
-                    anchors.centerIn: parent
-                    visible: collectionRow.state === 1
-                    path: Icons.check
-                    size: 16
-                    color: Theme.controls.inputText
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    visible: collectionRow.state === 2
-                    width: 8
-                    height: 2
-                    color: Theme.controls.inputText
-                }
-            }
-            PlainLabel {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                text: collectionRow.modelData.name
-                color: Theme.controls.inputText
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-        }
-        HoverHandler {
-            id: collectionHover
-            cursorShape: Qt.PointingHandCursor
-        }
-        TapHandler {
-            // After the tap: the change reloads the collections, which rebuilds these rows.
-            onTapped: Qt.callLater(root.toggleCollection, collectionRow.modelData.id)
-        }
+        text: modelData.name
+        textFormat: Text.PlainText
+        checked: root.collectionStates[modelData.id] === 1
+        partial: root.collectionStates[modelData.id] === 2
+        // After the tap: the change reloads the collections, which rebuilds these rows.
+        onToggled: Qt.callLater(root.toggleCollection, modelData.id)
     }
-    component TagRow: Item {
+    component TagRow: MenuCheckRow {
         id: tagRow
 
         required property var modelData
-        readonly property var tag: modelData
-        readonly property int state: root.tagStates[tag.name] ?? 0
 
-        implicitHeight: Theme.menu.itemHeight
-        implicitWidth: tagContent.implicitWidth + 20
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.menu.itemRadius
-            color: tagHover.hovered ? Theme.controls.hover : "transparent"
+        text: modelData.name
+        checked: root.tagStates[modelData.name] === 1
+        partial: root.tagStates[modelData.name] === 2
+        leading: Rectangle {
+            implicitWidth: 10
+            implicitHeight: 10
+            radius: height / 2
+            color: Theme.tags.palette.length > 0 ? Theme.tags.palette[tagRow.modelData.color % Theme.tags.palette.length]
+                                                 : Theme.filters.chipBackground
         }
-        RowLayout {
-            id: tagContent
-            anchors.fill: parent
-            anchors.leftMargin: Theme.menu.itemPadding
-            anchors.rightMargin: Theme.menu.itemPadding
-            spacing: Theme.menu.itemSpacing
-
-            Item {
-                implicitWidth: 16
-                Layout.fillHeight: true
-                Icon {
-                    anchors.centerIn: parent
-                    visible: tagRow.state === 1
-                    path: Icons.check
-                    size: 16
-                    color: Theme.controls.inputText
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    visible: tagRow.state === 2
-                    width: 8
-                    height: 2
-                    color: Theme.controls.inputText
-                }
-            }
-            Rectangle {
-                implicitWidth: 10
-                implicitHeight: 10
-                radius: height / 2
-                color: Theme.tags.palette.length > 0 ? Theme.tags.palette[tagRow.tag.color % Theme.tags.palette.length]
-                                                     : Theme.filters.chipBackground
-            }
-            Label {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                text: tagRow.tag.name
-                color: Theme.controls.inputText
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-        }
-        HoverHandler {
-            id: tagHover
-            cursorShape: Qt.PointingHandCursor
-        }
-        TapHandler {
-            // After the tap: the change reloads the tags, which rebuilds these rows.
-            onTapped: Qt.callLater(root.toggleTag, tagRow.tag.name)
-        }
+        // After the tap: the change reloads the tags, which rebuilds these rows.
+        onToggled: Qt.callLater(root.toggleTag, modelData.name)
     }
 
     Entry {

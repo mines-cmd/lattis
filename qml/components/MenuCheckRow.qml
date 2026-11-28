@@ -3,11 +3,15 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
+// See docs/code/qml.md.
 Item {
     id: row
 
     property string text
+    property alias textFormat: label.textFormat
     property bool checked
+    property bool partial: false
+    property Component leading: null
     signal toggled()
 
     implicitHeight: Theme.menu.itemHeight
@@ -35,8 +39,21 @@ Item {
                 size: 16
                 color: Theme.controls.inputText
             }
+            Rectangle {
+                anchors.centerIn: parent
+                visible: row.partial
+                width: 8
+                height: 2
+                color: Theme.controls.inputText
+            }
+        }
+        Loader {
+            active: row.leading !== null
+            visible: active
+            sourceComponent: row.leading
         }
         Label {
+            id: label
             Layout.fillWidth: true
             Layout.fillHeight: true
             text: row.text

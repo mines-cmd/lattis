@@ -88,5 +88,4 @@ property-override qml/settings/ImportDialog.qml 1
 property-override qml/settings/ThemeSettingsList.qml 1
 property-override qml/views/ArtEditor.qml 1
 property-override qml/views/EditorUpdatesCard.qml 1
-property-override qml/views/GameMenu.qml 2
 property-override qml/views/StatsPage.qml 2
