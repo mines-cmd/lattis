@@ -32,8 +32,6 @@ SettingsPage {
     Component.onCompleted: lookAtInstalls()
     onVisibleChanged: if (visible) lookAtInstalls()
 
-    scrollGap: 8
-
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()

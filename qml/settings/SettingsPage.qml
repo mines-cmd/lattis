@@ -21,8 +21,6 @@ Item {
     // scrolling column would be.
     property bool scrolls: true
     property alias below: frame.data
-    // Between the scrolling column and the scroll bar.
-    property real scrollGap: Theme.layout.spacing
     property alias extras: root.data
     readonly property alias flickable: flick
     readonly property alias contentColumn: column
@@ -69,7 +67,7 @@ Item {
 
             ColumnLayout {
                 id: column
-                width: flick.width - scrollBar.width - root.scrollGap
+                width: flick.width - scrollBar.width - Theme.layout.spacing
                 spacing: 0
             }
         }

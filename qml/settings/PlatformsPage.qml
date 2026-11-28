@@ -19,8 +19,6 @@ SettingsPage {
     readonly property var shown: platforms.filter(
         p => query === "" || [p.name, p.id, p.emulatorNames.join(" ")].some(t => t.toLowerCase().includes(query)))
 
-    scrollGap: 8
-
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()

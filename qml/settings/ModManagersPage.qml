@@ -12,8 +12,6 @@ SettingsPage {
 
     readonly property var managers: Library.modManagers
 
-    scrollGap: 8
-
     signal message(string text)
 
     // The screenshot hook's `mod_managers/add` or `mod_managers/edit` (the first mod manager).
