@@ -150,7 +150,7 @@ SettingsPage {
 
     component SectionHeader: Label {
         Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
-        Layout.bottomMargin: Theme.layout.spacing / 2
+        Layout.bottomMargin: Theme.layout.spacing
         color: Theme.settingsWindow.sectionHeaderColor
         font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
         font.weight: Theme.font.strongWeight
