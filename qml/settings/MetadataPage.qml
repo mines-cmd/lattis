@@ -111,23 +111,6 @@ SettingsPage {
         }
     }
 
-    component Card: Rectangle {
-        default property alias rows: column.data
-        Layout.fillWidth: true
-        implicitHeight: column.implicitHeight + (Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding) * 2
-        radius: Theme.settingsWindow.cardRadius
-        color: Theme.settingsWindow.cardBackground
-        border.color: Theme.settingsWindow.cardBorder
-        border.width: Theme.settingsWindow.cardBorderWidth
-
-        ColumnLayout {
-            id: column
-            anchors.fill: parent
-            anchors.margins: Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding
-            spacing: Theme.layout.spacing
-        }
-    }
-
     readonly property real smallButtonWidth: Math.max(showMetric.implicitWidth, hideMetric.implicitWidth,
                                                       testMetric.implicitWidth)
     extras: [
@@ -146,7 +129,7 @@ SettingsPage {
                       + "OAuth redirect URL http://localhost and client type Confidential,\n"
                       + "then copy its client ID and a new secret here.")
     }
-    Card {
+    SettingsCard {
         KeyRow {
             id: igdbRow
             label: qsTr("Client ID")
@@ -177,7 +160,7 @@ SettingsPage {
         helpText: qsTr("How to get one")
         helpUrl: "https://www.steamgriddb.com/profile/preferences/api"
     }
-    Card {
+    SettingsCard {
         KeyRow {
             id: gridRow
             label: qsTr("API key")
@@ -201,7 +184,7 @@ SettingsPage {
         description: qsTr("Find the descriptions, years, ratings and art your games don't have yet, on IGDB "
                           + "and SteamGridDB.")
     }
-    Card {
+    SettingsCard {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.layout.spacing
