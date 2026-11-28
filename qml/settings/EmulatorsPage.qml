@@ -194,12 +194,6 @@ SettingsPage {
         ]
     }
 
-    component Heading: Label {
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     toolbar: [
         SettingsSearchField {
             id: search
@@ -241,7 +235,7 @@ SettingsPage {
         wrapMode: Text.WordWrap
     }
 
-    Heading {
+    SettingsGroupHeading {
         visible: root.presets.length > 0
         Layout.bottomMargin: Theme.layout.spacing
         text: qsTr("Built in")
@@ -252,7 +246,7 @@ SettingsPage {
         emulators: root.presets
     }
 
-    Heading {
+    SettingsGroupHeading {
         visible: root.query === "" || root.own.length > 0
         Layout.topMargin: root.presets.length > 0 ? Theme.settingsWindow.sectionSpacing : 0
         Layout.bottomMargin: Theme.layout.spacing

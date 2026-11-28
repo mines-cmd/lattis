@@ -45,12 +45,6 @@ ColumnLayout {
         root.toggle(platformId)
     }
 
-    component Heading: Label {
-        color: Theme.settingsWindow.sectionHeaderColor
-        font.pixelSize: Theme.settingsWindow.sectionHeaderFontSize
-        font.weight: Theme.font.strongWeight
-    }
-
     component PlatformCard: RowCard {
         id: card
 
@@ -96,7 +90,7 @@ ColumnLayout {
         Layout.bottomMargin: Theme.layout.spacing
         spacing: Theme.layout.spacing
 
-        Heading {
+        SettingsGroupHeading {
             Layout.fillWidth: true
             text: qsTr("Ready")
         }
@@ -113,7 +107,7 @@ ColumnLayout {
         platforms: root.ready
     }
 
-    Heading {
+    SettingsGroupHeading {
         visible: root.toInstall.length > 0
         Layout.topMargin: root.ready.length > 0 ? Theme.settingsWindow.sectionSpacing : 0
         Layout.bottomMargin: Theme.layout.spacingSmall
