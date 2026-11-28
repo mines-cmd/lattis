@@ -363,6 +363,7 @@ qt_add_qml_module(lattis
         qml/settings/SettingRowMenu.qml
         qml/settings/SettingTag.qml
         qml/settings/SettingsButton.qml
+        qml/settings/SettingsPage.qml
         qml/settings/SettingsCard.qml
         qml/settings/OpenRowCard.qml
         qml/settings/RowCard.qml

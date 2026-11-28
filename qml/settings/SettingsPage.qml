@@ -1,0 +1,55 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+// See docs/code/qml.md.
+Item {
+    id: root
+
+    // What the page scrolls. A Loader or another item that isn't part of that column goes in `extras`.
+    default property alias content: column.data
+    property alias contentSpacing: column.spacing
+    property alias errorText: error.text
+    property alias extras: root.data
+    readonly property alias flickable: flick
+    readonly property alias contentColumn: column
+
+    property string currentSection
+    function jumpTo(section) {}
+    function jumpBy(step) {}
+    function focusSearch() {}
+    function clearSearch() { return false }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: Theme.settingsWindow.contentPadding
+        spacing: Theme.layout.spacing
+
+        Label {
+            id: error
+            visible: text !== ""
+            Layout.fillWidth: true
+            color: Theme.controls.problemsText
+            font.pixelSize: Theme.controls.descriptionFontSize
+            wrapMode: Text.WordWrap
+        }
+
+        Flickable {
+            id: flick
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: column.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: SettingsScrollBar { id: scrollBar }
+
+            ColumnLayout {
+                id: column
+                width: flick.width - scrollBar.width - Theme.layout.spacing
+                spacing: 0
+            }
+        }
+    }
+}
