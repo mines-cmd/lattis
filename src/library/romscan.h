@@ -109,6 +109,9 @@ struct RomScanResult
 // Walks the whole folder: keep it off the main thread.
 qint64 folderSize(const QString &folder);
 
+// A scan's warning about a missing folder, after its "file.toml:3: ".
+QString missingRomFolderText(const QString &folder);
+
 RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<EmulatorDef> &emulators,
                              const QMap<QString, QList<RomEntry>> &indexes, QSet<QString> taken,
                              const QString &dataDir, const QString &home, const QSet<QString> &claimed = {},

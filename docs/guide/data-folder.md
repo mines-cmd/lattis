@@ -41,7 +41,7 @@ A game you've never changed has no file of its own: it comes from `library/roms/
 
 ## Problems
 
-Lattis tells you when something is wrong with your files: a mistake in one of them (a typo in a setting, a value out of range), or a change it couldn't save (a read-only folder, a full disk). While there is anything to tell, the logo has a red dot and the app menu starts with **1 problem** (or however many there are), which lists them all, each with the file and line it's about underneath. A trash button deletes an [unknown theme setting](themes.md#unknown-settings), and the arrow beside a problem about a `.toml` or `.json` file opens it.
+Lattis tells you when something is wrong with your files: a mistake in one of them (a typo in a setting, a value out of range), or a change it couldn't save (a read-only folder, a full disk). While there is anything to tell, the logo has a red dot and the app menu starts with **1 problem** (or however many there are), which lists them all, each with the file and line it's about underneath. A trash button deletes an [unknown theme setting](themes.md#unknown-settings), or takes a [ROM folder](emulators.md#rom-folders) that wasn't found off its platform (nothing on disk is deleted, the platform's games stay, and **Undo** puts the folder back). The arrow beside a problem about a `.toml` or `.json` file opens it.
 
 Settings shows each page its own part, under a **problems** button: Library, Platforms, Emulators and Mod managers for the library's files, Appearance and Customize for themes, General, Game page and Keyboard for theirs. Settings → Library also lists the library's under **Problems**.
 

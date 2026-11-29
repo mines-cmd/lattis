@@ -273,6 +273,15 @@ void LibraryPlatformsTest::platformProblems()
     QVERIFY(anyContains(problems, QStringLiteral("library/platforms.toml:20: 3DS: Azahar isn't installed")));
     QCOMPARE(std::count_if(problems.cbegin(), problems.cend(), [](const QString &p) { return p.contains("roms/3ds not found"); }), 1);
 
+    // What the problems list's delete button takes off, also when the warning's line is out of date.
+    const QString gone = *std::find_if(problems.cbegin(), problems.cend(),
+                                       [](const QString &p) { return p.contains("roms/3ds not found"); });
+    const QVariantMap missing{{"platform", "3ds"}, {"name", "3DS"}, {"folder", "roms/3ds"}};
+    QCOMPARE(library->missingRomFolder(gone), missing);
+    QCOMPARE(library->missingRomFolder(QString(gone).replace(".toml:20:", ".toml:99:")), missing);
+    QCOMPARE(library->missingRomFolder(QString(gone).replace("roms/3ds", "roms/wii")), QVariantMap());
+    QCOMPARE(library->missingRomFolder("themes/styles/Soft.toml:2: unknown setting rail.nope"), QVariantMap());
+
     // Allowed by a user override, the Flatpak problem goes away with the next scan.
     writeFile(m_installs.flatpakDirs.first() + QStringLiteral("/../overrides/io.github.ryubing.Ryujinx"),
               "[Context]\nfilesystems=" + QFile::encodeName(switchFolder) + ";\n");

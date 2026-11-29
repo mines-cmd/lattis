@@ -755,6 +755,7 @@ ApplicationWindow {
                         target: library.item
                         function onSuggestTagsFromIgdb() { root.suggestTagsFromIgdb() }
                         function onShowColors(section) { root.showCategory("colors", section) }
+                        function onMessage(text, link) { root.showMessage(text, link) }
                     }
                 }
 
@@ -772,7 +773,7 @@ ApplicationWindow {
                     source: "PlatformsPage.qml"
                     Connections {
                         target: platforms.item
-                        function onMessage(text) { root.showMessage(text) }
+                        function onMessage(text, link) { root.showMessage(text, link) }
                     }
                 }
 

@@ -36,6 +36,28 @@ ColumnLayout {
             root.message(qsTr("Deleted %n unknown setting(s)", "", result.removed), undo)
     }
 
+    function removeRomFolder(missing) {
+        const platform = Library.platformSettings.find(p => p.id === missing.platform)
+        if (platform === undefined)
+            return
+        const before = platform.romFolders.slice()
+        const failed = Library.setPlatformValue(missing.platform, "rom_folders",
+                                                before.filter(f => f !== missing.folder))
+        if (failed !== "") {
+            root.message(failed, null)
+            return
+        }
+        root.message(qsTr("Removed %1 from %2").arg(missing.folder).arg(missing.name), {
+            text: qsTr("Undo"),
+            isUndo: true,
+            run: () => {
+                const error = Library.setPlatformValue(missing.platform, "rom_folders", before)
+                if (error !== "")
+                    root.message(qsTr("Could not undo: %1").arg(error), null)
+            }
+        })
+    }
+
     function open(file) {
         const failed = GameRunner.openFile(file)
         openError.text = failed === "" ? "" : qsTr("Could not open — path: %1").arg(failed)
@@ -120,6 +142,7 @@ ColumnLayout {
                             required property var modelData
                             required property int index
                             readonly property var unknown: Theme.unknownSetting(modelData.message)
+                            readonly property var missing: Library.missingRomFolder(modelData.message)
                             Layout.fillWidth: true
                             spacing: 0
 
@@ -161,7 +184,7 @@ ColumnLayout {
                                     }
                                 }
                                 IconButton {
-                                    visible: entry.unknown.setting !== undefined
+                                    visible: entry.unknown.setting !== undefined || entry.missing.folder !== undefined
                                     Layout.alignment: Qt.AlignVCenter
                                     plain: true
                                     implicitWidth: Theme.settingsWindow.problemsButtonSize
@@ -169,9 +192,16 @@ ColumnLayout {
                                     iconSize: Theme.settingsWindow.problemsIconSize
                                     iconColor: Theme.menu.dangerText
                                     icon: Icons.deleteBin6Line
-                                    tip: qsTr("Delete %1 from %2").arg(entry.unknown.setting ?? "")
-                                                                  .arg(entry.unknown.file ?? "")
-                                    onClicked: root.removeUnknown([entry.modelData.message])
+                                    tip: entry.missing.folder !== undefined
+                                         ? qsTr("Remove %1 from %2").arg(entry.missing.folder).arg(entry.missing.name)
+                                         : qsTr("Delete %1 from %2").arg(entry.unknown.setting ?? "")
+                                                                    .arg(entry.unknown.file ?? "")
+                                    onClicked: {
+                                        if (entry.missing.folder !== undefined)
+                                            root.removeRomFolder(entry.missing)
+                                        else
+                                            root.removeUnknown([entry.modelData.message])
+                                    }
                                 }
                                 IconButton {
                                     visible: entry.modelData.file !== ""

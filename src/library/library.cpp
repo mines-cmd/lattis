@@ -5116,6 +5116,30 @@ QVariantList Library::buildPlatformSettings() const
     return out;
 }
 
+QVariantMap Library::missingRomFolder(const QString &problem) const
+{
+    if (!problem.startsWith(QLatin1String("library/platforms.toml:")))
+        return {};
+    const LibrarySnapshot &snapshot = m_store.snapshot();
+    QVariantMap found;
+    for (const Platform &p : snapshot.content.platforms) {
+        const QStringList missing = snapshot.romMissingFolders.value(p.id);
+        for (const QString &folder : missing) {
+            const QString text = u": " + missingRomFolderText(folder);
+            if (!problem.endsWith(text))
+                continue;
+            // Moving platforms doesn't rescan, so the warning's line can be out of date.
+            const bool atLine = problem == QStringLiteral("library/platforms.toml:%1").arg(p.line) + text;
+            if (atLine || found.isEmpty())
+                found = {{QStringLiteral("platform"), p.id}, {QStringLiteral("name"), p.name},
+                         {QStringLiteral("folder"), folder}};
+            if (atLine)
+                return found;
+        }
+    }
+    return found;
+}
+
 QVariantList Library::matchRomFolders(const QString &parentPath) const
 {
     const QString home = QDir::homePath();

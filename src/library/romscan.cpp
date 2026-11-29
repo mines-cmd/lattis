@@ -556,6 +556,11 @@ RomNamesUpdate applyRomNames(const QList<RomEntry> &index, const QList<RomNameRe
     return out;
 }
 
+QString missingRomFolderText(const QString &folder)
+{
+    return QStringLiteral("ROM folder %1 not found; its games show as \"ROM not found\"").arg(folder);
+}
+
 RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<EmulatorDef> &emulators,
                              const QMap<QString, QList<RomEntry>> &indexes, QSet<QString> taken,
                              const QString &dataDir, const QString &home, const QSet<QString> &claimed,
@@ -609,8 +614,7 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
             folders.insert(folder);
             if (!QFileInfo(folder).isDir()) {
                 out.missingFolders[platform.id].append(written);
-                out.warnings.append(QStringLiteral("%1: ROM folder %2 not found; its games show as \"ROM not found\"")
-                                        .arg(at, written));
+                out.warnings.append(QStringLiteral("%1: %2").arg(at, missingRomFolderText(written)));
                 continue;
             }
             ++foldersScanned;

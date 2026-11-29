@@ -341,6 +341,8 @@ public:
     Q_INVOKABLE QString movePlatformBefore(const QString &id, const QString &beforeId);
 
     Q_INVOKABLE QVariantList matchRomFolders(const QString &parentPath) const;
+    // {platform, name, folder} when `problem` says a platform's ROM folder is gone, else empty.
+    Q_INVOKABLE QVariantMap missingRomFolder(const QString &problem) const;
 
     Q_INVOKABLE QString platformsFile() { return m_store.platformsFile(); }
     bool scanning() const { return m_store.scanning(); }
