@@ -160,7 +160,8 @@ QList<User> users()
                     // The library sets the scan's cancel flag when it goes, which is how a quit reaches this one.
                     auto *quit = c.make<std::atomic_bool>(false);
                     auto *guard = c.make<QObject>();
-                    QObject::connect(qApp, &QCoreApplication::aboutToQuit, guard, [quit] { *quit = true; });
+                    QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, guard,
+                                     [quit] { *quit = true; });
                     return onThread(QtConcurrent::run(
                         [base = c.server.url(QStringLiteral("/")).toString(), path = c.dir + QStringLiteral("/ps2.tsv"),
                          timeout = c.timeoutMs, quit] {
@@ -400,7 +401,7 @@ void HttpTest::abortOnQuit()
     poll.start(20);
     QTimer giveUp;
     giveUp.setSingleShot(true);
-    connect(&giveUp, &QTimer::timeout, qApp, &QCoreApplication::quit);
+    connect(&giveUp, &QTimer::timeout, QCoreApplication::instance(), &QCoreApplication::quit);
     giveUp.start(10000);
     QCoreApplication::exec();
     poll.stop();
