@@ -15,7 +15,6 @@ Surface {
     // The icon's color when set; attention wins over it.
     property var iconTint: undefined
     property bool clickable: false
-    property bool leftAligned: false
     property real contentInset: Theme.statChip.padding
     property bool valueFirst: false
     property bool showIcon: Theme.statChip.showIcons
@@ -93,7 +92,7 @@ Surface {
 
     RowLayout {
         id: row
-        x: root.leftAligned ? root.contentInset : (root.width - width) / 2
+        x: (root.width - width) / 2
         y: (root.height - height) / 2
         spacing: Theme.layout.spacing
 

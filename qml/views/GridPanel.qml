@@ -352,7 +352,6 @@ Rectangle {
                                 carded: Theme.grid.chipStyle === "cards"
                                 inStrip: chipGrid.strip
                                 fillOpacity: Theme.grid.cardOpacity
-                                leftAligned: true
                                 // Without a visible surface the padding reads as a misalignment with the buttons above.
                                 contentInset: !inStrip && border.width === 0 && fill.a === 0 && fillEnd.a === 0 ? 0 : inStrip ? Theme.grid.stripPadding : Theme.statChip.padding
                                 Layout.fillWidth: !chipGrid.spread
