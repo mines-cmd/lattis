@@ -409,7 +409,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `components/WindowFrame.qml` | Resize edges for frameless windows |
 | `components/Wordmark.qml` | Horizontal logo lockup (light or dark) |
 | `views/AboutDialog.qml` | About dialog (logo, version, credits); lazy |
-| `views/ProblemsDialog.qml` | Every problem, from the app menu's "%n problem(s)" entry: a carded `AppDialog` with a `ProblemsList` (`inDialog`) and no footer; closes when none is left; lazy |
+| `views/ProblemsDialog.qml` | Every problem, from the app menu's "%n problem(s)" entry: a carded `AppDialog` with a `ProblemsList` (`inDialog`) and no footer; its messages show in a toast of its own under the list (the main window's is under the scrim), handed over (`messageHandedOver`) if it closes while one shows; closes when none is left; lazy |
 | `components/ProblemsList.qml` | The rows of a list of problems, told apart by `SettingsDivider`s: a warning triangle, the entry's `text` with "<path> · line <line>" under it when it has a path, an open-file button when it has a file, and a delete button for an unknown theme setting (`Theme.unknownSetting`), reported through `message(text, link)` with Undo. With several unknown settings, a "Delete … unknown settings?" line with a **Delete** button at its end comes first, with a divider under it. With `inDialog` it all sits on a dialog card. Why a file couldn't be opened shows under the list; scrolls past `[settings_window] problems_max_height` |
 | `views/UpdateRowsDialog.qml` | Shared base of the two update dialogs: notes, rows, progress |
 | `views/UpdateDialog.qml` | Update Lattis: notes, progress, restart; lazy |

@@ -1026,7 +1026,7 @@ ApplicationWindow {
     Connections {
         target: problemsDialog.item
         function onClosed() { browser.focusList() }
-        function onMessage(text, link) { toast.show(text, link) }
+        function onMessageHandedOver(text, link, duration) { toast.show(text, link, duration) }
     }
 
     Loader {
