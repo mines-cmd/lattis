@@ -16,7 +16,19 @@ def demo(dirs):
     dirs.use_demo()
 
 
+def adding(dirs):
+    dirs.use_demo()
+    rom = os.path.join(dirs.home, "Some Game.nsp")
+    open(rom, "wb").close()
+    # The file picker can't be driven, so the screenshot hook opens the editor on the file, halfway to a
+    # screenshot the script quits well before.
+    dirs.env.update({"LATTIS_ADD_GAME": rom, "LATTIS_SCREENSHOT": os.path.join(dirs.root, "unused.png"),
+                     "LATTIS_SCREENSHOT_DELAY": "6000"})
+
+
 SCENARIOS = [
+    Scenario("adding a game opens its editor with nothing in the log",
+             [("wait 3500\nexpect Add a game\nexpect Switch\nexpect Add\nwait 500\nquit\n", None)], adding),
     Scenario("Escape with an edited title asks first, Keep editing leaves it, Discard and close drops it",
              [(OPEN + EDIT + "key Escape\n" + ASKED + "click Keep editing\nwait 300\nexpect Properties\n"
                + "expect Unsaved changes in General\nkey Escape\n" + ASKED + "click Discard and close\nwait 400\n"

@@ -441,9 +441,10 @@ Item {
             shortcutFound(qsTr("%1 is already a shortcut in Steam; bring it in with Add existing shortcuts").arg(p.fileName))
             return
         }
+        // Before `adding`: what reads the pick while adding takes it for one inspectRom() made.
+        pick = p
         adding = true
         tab = 0
-        pick = p
         platformBox.currentIndex = p.platforms.length > 0 ? 0 : -1
         const blank = { title: p.title, description: "", year: 0, rating: -1, favorite: false, status: "", tags: [],
                         emulator: "", args: [], art: {}, playMinutes: 0 }
