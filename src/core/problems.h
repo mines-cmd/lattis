@@ -21,6 +21,7 @@ class Problems : public QObject
 
     Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
     Q_PROPERTY(int count READ count NOTIFY changed)
+    Q_PROPERTY(bool serious READ serious NOTIFY changed)
 
 public:
     struct Problem
@@ -28,6 +29,8 @@ public:
         QString source;
         QString message;
         QString file;
+        // Lights the app menu's dot.
+        bool serious = false;
 
         bool operator==(const Problem &) const = default;
     };
@@ -37,11 +40,14 @@ public:
     static Problems *create(QQmlEngine *, QJSEngine *);
 
     // What `source` found the last time it read its files, in place of what it found before. A message that
-    // starts "file.toml:3:" names that file under `dataDir`; the others are about `file`.
-    static void setLoaded(const QString &source, const QStringList &messages, const QString &dataDir,
-                          const QString &file = {});
+    // starts "file.toml:3:" names that file under `dataDir`; the others are about `file`. `serious` holds those of
+    // `messages` that light the dot: a whole file that can't be read or parsed, a library that can't be created or
+    // upgraded, a Flatpak emulator that can't read a ROM folder. Everything else (an ignored line, a skipped entry,
+    // a notice, something not installed or not found) is only listed.
+    static void setLoaded(const QString &source, const QStringList &messages, const QStringList &serious,
+                          const QString &dataDir, const QString &file = {});
     // How a write of `file` went. An empty `message` means it worked, and takes off what `source` said about
-    // that file before; a message stays until then, whatever is read in the meantime.
+    // that file before; a message stays until then, whatever is read in the meantime. A failure lights the dot.
     static void report(const QString &source, const QString &file, const QString &message);
     // report() for a writer whose `error` is only the reason; gives `error` back.
     static QString saved(const QString &source, const QString &file, const QString &error);
@@ -63,6 +69,8 @@ public:
     // any other is all `text`.
     QVariantList entries() const;
     int count() const;
+    // Whether any problem lights the dot.
+    bool serious() const;
     // Takes a `dismissable` entry off the list: one that only failed writes say.
     Q_INVOKABLE void dismiss(const QString &message);
     void clear();

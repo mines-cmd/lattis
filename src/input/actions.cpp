@@ -216,8 +216,9 @@ Actions::Actions(QString dataDir, QObject *parent)
 
     if (qGuiApp)
         connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &Actions::focusWindowChanged);
+    // Only a file that doesn't parse is serious: a bad line or a conflict leaves the other shortcuts working.
     connect(this, &Actions::problemsChanged, this,
-            [this] { Problems::setLoaded(QStringLiteral("shortcuts"), m_problems, m_dataDir); });
+            [this] { Problems::setLoaded(QStringLiteral("shortcuts"), m_problems, m_unreadable, m_dataDir); });
 
     migrateRenamedActions();
     reload();
@@ -329,6 +330,7 @@ QStringList Actions::labels(const QStringList &keys)
 void Actions::reload()
 {
     m_problems.clear();
+    m_unreadable.clear();
 
     QHash<QString, QStringList> bindings;
     QSet<QString> custom;
@@ -343,6 +345,7 @@ void Actions::reload()
         tbl = toml::parse_file(settingsFile().toStdString());
     } catch (const toml::parse_error &e) {
         warn(QStringLiteral("settings.toml:%1: %2").arg(e.source().begin.line).arg(toQString(e.description())));
+        m_unreadable = m_problems;
         // Keep the current keys while the file is being edited, like the theme does.
         if (!m_bindings.isEmpty()) {
             emit problemsChanged();

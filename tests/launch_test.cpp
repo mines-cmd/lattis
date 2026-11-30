@@ -254,6 +254,7 @@ private slots:
     void setLaunchValue_data();
     void setLaunchValue();
     void failedLaunchSettingsGoToProblems();
+    void onlyAnUnreadableLaunchSettingsFileLightsTheDot();
 
 private:
     void openLibrary(const QByteArray &settings = {});
@@ -2655,6 +2656,19 @@ void LaunchTest::openSaveFolderAfterTheSearch()
     QTRY_COMPARE(messages.count(), 1);
     QCOMPARE(messages.takeFirst().first().toString(), "Could not open " + saves);
     QCOMPARE(readFile(opened).count('\n'), 1);
+}
+
+void LaunchTest::onlyAnUnreadableLaunchSettingsFileLightsTheDot()
+{
+    Problems::instance()->clear();
+    openLibrary("[launch]\nmin_session_seconds = \"long\"\nnope = 1\n");
+    m_runner->start();
+    QCOMPARE(problemsFrom("launch").size(), 2);
+    QCOMPARE(seriousFrom("launch"), QStringList());
+
+    writeFile(m_data + "/settings.toml", "[launch]\nwhile_running = \n");
+    QTRY_COMPARE(seriousFrom("launch").size(), 1);
+    QCOMPARE(seriousFrom("launch"), problemsFrom("launch"));
 }
 
 void LaunchTest::failedLaunchSettingsGoToProblems()

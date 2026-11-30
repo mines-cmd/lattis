@@ -1050,7 +1050,7 @@ void GameRunner::loadSettings()
         return;
     m_settings = settings;
     m_problems = parsed.warnings;
-    Problems::setLoaded(QStringLiteral("launch"), m_problems, m_dataDir);
+    Problems::setLoaded(QStringLiteral("launch"), m_problems, parsed.ok ? QStringList() : m_problems, m_dataDir);
     emit settingsChanged();
 }
 

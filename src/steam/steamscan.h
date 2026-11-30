@@ -102,6 +102,8 @@ struct SteamState
     QList<CompatTool> customTools;
 
     QStringList warnings;
+    // Those of warnings about a whole file that couldn't be read or parsed.
+    QStringList unreadable;
 
     // The whole-library cache was merged (set by the library scan, not by SteamScan::scan).
     bool webActive = false;

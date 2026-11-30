@@ -39,20 +39,22 @@ QString Problems::fileNamed(const QString &dataDir, const QString &message)
     return QFileInfo::exists(path) ? path : QString();
 }
 
-void Problems::setLoaded(const QString &source, const QStringList &messages, const QString &dataDir, const QString &file)
+void Problems::setLoaded(const QString &source, const QStringList &messages, const QStringList &serious,
+                         const QString &dataDir, const QString &file)
 {
     Problems *self = instance();
     if (QThread::currentThread() != self->thread()) {
         QMetaObject::invokeMethod(
-            self, [=] { setLoaded(source, messages, dataDir, file); }, Qt::QueuedConnection);
+            self, [=] { setLoaded(source, messages, serious, dataDir, file); }, Qt::QueuedConnection);
         return;
     }
 
+    const QSet<QString> lit(serious.cbegin(), serious.cend());
     QList<Problem> found;
     found.reserve(messages.size());
     for (const QString &message : messages) {
         const QString named = fileNamed(dataDir, message);
-        found.append({source, message, named.isEmpty() ? file : named});
+        found.append({source, message, named.isEmpty() ? file : named, lit.contains(message)});
     }
 
     auto entry = std::find_if(self->m_loaded.begin(), self->m_loaded.end(),
@@ -91,7 +93,7 @@ void Problems::report(const QString &source, const QString &file, const QString 
         return;
     }
     if (!message.isEmpty())
-        self->m_failed.prepend({source, message, path});
+        self->m_failed.prepend({source, message, path, true});
     emit self->changed();
 }
 
@@ -174,6 +176,12 @@ int Problems::count() const
     for (const Problem &problem : all())
         messages.insert(problem.message);
     return int(messages.size());
+}
+
+bool Problems::serious() const
+{
+    const QList<Problem> problems = all();
+    return std::any_of(problems.cbegin(), problems.cend(), [](const Problem &problem) { return problem.serious; });
 }
 
 bool Problems::dismissable(const QString &message) const

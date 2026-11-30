@@ -23,6 +23,7 @@ struct CachedFile
     FileStamp stamp;
     QStringList warnings;
     bool ok = true;       // false while it has a syntax error; the app then doesn't write it
+    bool unreadable = false; // couldn't be opened or parsed: its warnings light the app menu's dot
 };
 
 struct LibrarySnapshot
@@ -53,11 +54,13 @@ struct LibrarySnapshot
     HeroicState heroicScan;
 
     QStringList warnings() const;
+    // Those of warnings() about a whole file that couldn't be read or parsed.
+    QStringList unreadableWarnings() const;
 };
 
 namespace LibraryCache {
 // Bump whenever what's stored (or how) changes.
-constexpr quint32 kFormatVersion = 46;
+constexpr quint32 kFormatVersion = 47;
 
 QString pathFor(const QString &cacheDir, const QString &dataDir);
 

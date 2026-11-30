@@ -148,6 +148,7 @@ private:
     QSet<QString> m_custom;
     QSet<QString> m_conflicts;
     QStringList m_problems;
+    QStringList m_unreadable; // those of m_problems that are a file that doesn't parse
     bool m_recording = false;
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;

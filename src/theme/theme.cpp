@@ -340,8 +340,9 @@ Theme::Theme(QString dataDir, Uninstall::Trash trash, QObject *parent)
     if (QCoreApplication::instance())
         connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &Theme::flushPendingSaves);
 
+    // Only a file that doesn't parse is serious; the rest are notices about a theme.
     connect(this, &Theme::problemsChanged, this,
-            [this] { Problems::setLoaded(QStringLiteral("theme"), m_problems, m_dataDir); });
+            [this] { Problems::setLoaded(QStringLiteral("theme"), m_problems, m_unreadable, m_dataDir); });
 
     ensureFiles();
     reload();
@@ -687,10 +688,13 @@ bool Theme::applyHalfFile(Half half, const QString &name, bool builtInOnly, QHas
     try {
         tbl = toml::parse(std::string_view(data.constData(), size_t(data.size())), path.toStdString());
     } catch (const toml::parse_error &e) {
-        warn(QStringLiteral("%1:%2: %3")
-                 .arg(display)
-                 .arg(e.source().begin.line)
-                 .arg(toQString(e.description())));
+        const QString problem = QStringLiteral("%1:%2: %3")
+                                    .arg(display)
+                                    .arg(e.source().begin.line)
+                                    .arg(toQString(e.description()));
+        warn(problem);
+        if (m_loadingActive)
+            m_unreadable.append(problem);
         return false;
     }
 
@@ -778,6 +782,7 @@ bool Theme::applyHalfFile(Half half, const QString &name, bool builtInOnly, QHas
 void Theme::reload()
 {
     m_problems.clear();
+    m_unreadable.clear();
     m_unknown.clear();
 
     const QString colors = readAppearance(Half::Colors);

@@ -71,6 +71,7 @@ private slots:
     void modManagerThatCantBeWritten();
     void failedWritesGoToProblems();
     void whatTheFilesSayGoesToProblems();
+    void onlyFilesThatCantBeReadLightTheDot();
 
 private:
     QString games() const { return m_data + QStringLiteral("/library/games"); }
@@ -399,6 +400,43 @@ void LibraryWritesTest::whatTheFilesSayGoesToProblems()
     QCOMPARE(problemsFrom(QStringLiteral("library")), library->problems());
     writeFile(file, before);
     QTRY_COMPARE_WITH_TIMEOUT(problemsFrom(QStringLiteral("library"), file), QStringList(), 5000);
+}
+
+void LibraryWritesTest::onlyFilesThatCantBeReadLightTheDot()
+{
+    writeFile(gamePath(QStringLiteral("switch-metroid-dread")), "title = \n");
+    writeFile(gamePath(QStringLiteral("switch-tetris")), "nope = 1\n");
+    writeFile(m_data + QStringLiteral("/library/games/Bad Name.toml"), "title = \"x\"\n");
+    writeFile(m_data + QStringLiteral("/steam/steamapps/appmanifest_620.acf"), "\"AppState\"\n{\n\t\"appid\"\t\"620\n");
+    writeFile(m_data + QStringLiteral("/settings.toml"),
+              "[steam]\npath = \"steam\"\nuser = 12345\n[list]\nsort = 3\n[heroic]\nnope = 1\n");
+    UnreadableFile unreadable(gamePath(QStringLiteral("switch-pikmin-4")));
+    if (!unreadable.locked())
+        QSKIP("root reads any file");
+    Problems::instance()->clear();
+    auto library = openLibrary();
+
+    const QStringList listed = problemsFrom(QStringLiteral("library"));
+    for (const char *ignored : {"unknown key nope", "Bad Name.toml: skipped", "sort must be", "hasn't used Steam",
+                                "settings.toml:7: unknown key nope"})
+        QVERIFY2(anyContains(listed, QLatin1String(ignored)), qPrintable(listed.join(u'\n')));
+    const auto serious = [&] {
+        const QStringList lit = seriousFrom(QStringLiteral("library"));
+        return lit.size() == 3 && anyContains(lit, QStringLiteral("switch-metroid-dread.toml:1:"))
+               && anyContains(lit, QStringLiteral("switch-pikmin-4.toml: could not read"))
+               && anyContains(lit, QStringLiteral("appmanifest_620.acf"));
+    };
+    QVERIFY2(serious(), qPrintable(seriousFrom(QStringLiteral("library")).join(u'\n')));
+
+    // The cache remembers which warnings are which.
+    library.reset();
+    Problems::instance()->clear();
+    library = openLibrary();
+    QVERIFY2(serious(), qPrintable(seriousFrom(QStringLiteral("library")).join(u'\n')));
+
+    writeFile(m_data + QStringLiteral("/settings.toml"), "[list]\nsort = \n");
+    QTRY_VERIFY_WITH_TIMEOUT(
+        anyContains(seriousFrom(QStringLiteral("library")), QStringLiteral("settings.toml:2:")), 5000);
 }
 
 QTEST_GUILESS_MAIN(LibraryWritesTest)

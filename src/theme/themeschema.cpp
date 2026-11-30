@@ -369,7 +369,7 @@ constexpr Setting kSettings[] = {
     choice("rail", "update_dot_corner", "bottom_right", "top_right top_left bottom_right bottom_left", "Which corner of the logo the dot sits in"),
     integer("rail", "update_dot_margin", "0", -40, 40, "Distance from the logo's edges to the dot, in pixels; negative moves it out past the edge"),
     integer("rail", "update_dot_gap", "@layout.ring_width", 0, 10, "Cut out of the logo around that dot, showing the bar behind it; 0 = none"),
-    color("rail", "problem_dot", "@menu.danger_text", "The dot on the logo while something is wrong with your files"),
+    color("rail", "problem_dot", "@menu.danger_text", "The dot on the logo while a problem with your files needs your attention"),
     integer("rail", "problem_dot_size", "@rail.update_dot_size", 2, 40, "Size of that dot"),
     choice("rail", "problem_dot_corner", "top_right", "top_right top_left bottom_right bottom_left", "Which corner of the logo that dot sits in"),
     integer("rail", "problem_dot_margin", "@rail.update_dot_margin", -40, 40, "Distance from the logo's edges to that dot, in pixels; negative moves it out past the edge"),

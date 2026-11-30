@@ -18,6 +18,17 @@ inline QStringList problemsFrom(const QString &source, const QString &file = {})
     return out;
 }
 
+// Those of `source` that light the app menu's dot.
+inline QStringList seriousFrom(const QString &source)
+{
+    QStringList out;
+    for (const Problems::Problem &problem : Problems::instance()->all()) {
+        if (problem.source == source && problem.serious)
+            out.append(problem.message);
+    }
+    return out;
+}
+
 // A folder nothing can be created, replaced or removed in while this lives.
 class LockedFolder
 {

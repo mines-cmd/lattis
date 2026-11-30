@@ -88,6 +88,8 @@ struct HeroicListing
     // In heroic.toml, but off the list for now.
     QSet<QString> gone;
     QStringList warnings;
+    // Those of warnings about a whole file that couldn't be read or parsed.
+    QStringList unreadable;
 
     bool operator==(const HeroicListing &) const = default;
 };

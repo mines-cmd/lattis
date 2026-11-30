@@ -497,7 +497,7 @@ Item {
             Layout.leftMargin: Theme.list.padding * (1 - root.shown)
             highlighted: logoMouse.containsMouse || (appMenu.item?.visible ?? false)
             updateWaiting: root.updateTip !== ""
-            problemWaiting: Problems.count > 0
+            problemWaiting: Problems.serious
 
             MouseArea {
                 id: logoMouse

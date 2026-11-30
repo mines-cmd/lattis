@@ -1136,6 +1136,12 @@ void LibraryCollectionsTest::steamAccounts()
     writeFile(second, "garbage");
     QVERIFY(!library->readSteamCollections(QStringLiteral("39734274")).value("error").toString().isEmpty());
     QCOMPARE(problemsFrom(QStringLiteral("steam_collections"), second).size(), 1);
+    QCOMPARE(seriousFrom(QStringLiteral("steam_collections")).size(), 1);
+    // A collection that can't be read, in a file that can, is only listed.
+    writeFile(second, R"([["user-collections.uc-x", {"value": "nonsense"}]])");
+    QCOMPARE(library->readSteamCollections(QStringLiteral("39734274")).value("unreadable").toInt(), 1);
+    QCOMPARE(problemsFrom(QStringLiteral("steam_collections"), second).size(), 1);
+    QCOMPARE(seriousFrom(QStringLiteral("steam_collections")), QStringList());
     QVERIFY(!library->readSteamCollections(QStringLiteral("39734275")).value("error").toString().isEmpty());
     QVERIFY(!library->readSteamCollections(QStringLiteral("../x")).value("error").toString().isEmpty());
     QVERIFY(!library->importSteamCollections(QStringLiteral("../x"), {"uc-AbCdEf1"}).value("error").toString().isEmpty());

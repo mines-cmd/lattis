@@ -42,6 +42,7 @@ private slots:
     void createColorsAndStyleSwitchTheActiveOnes();
     void failedWritesStayInProblems();
     void brokenSettingsGoToProblems();
+    void onlyAThemeFileThatDoesNotParseLightsTheDot();
     void newNamesAreChecked();
     void aLongChainOfColorsLoads();
     void nanIsRefused();
@@ -2679,6 +2680,40 @@ void ThemeTest::failedWritesStayInProblems()
 
 // A settings.toml that doesn't parse (as a theme name with a line break once left it) is listed, and so is
 // the switch it then refuses.
+// A notice about a theme, an ignored line or a new custom color is only listed.
+void ThemeTest::onlyAThemeFileThatDoesNotParseLightsTheDot()
+{
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString data = writeDataDir(dir);
+    write(data + "/themes/colors/Loop.toml", "extends = \"Loop2\"\n[palette]\nacent = \"#ff0000\"\n");
+    write(data + "/themes/colors/Loop2.toml", "extends = \"Loop\"\n[radius]\nlarge = 1\n");
+    write(data + "/themes/styles/Odd.toml", "[rail]\nnope = 1\nwidth = \"wide\"\n");
+    write(data + "/settings.toml", "[appearance]\ncolors = \"Loop\"\nstyle = \"Odd\"\n");
+
+    Theme theme(data);
+    const QString listed = problemsFrom("theme").join(u'\n');
+    for (const char *notice : {"extend each other in a loop", "new custom color", "belongs to a theme's",
+                               "unknown setting rail.nope", "rail.width"})
+        QVERIFY2(listed.contains(QLatin1String(notice)), qPrintable(listed));
+    QCOMPARE(seriousFrom("theme"), QStringList());
+
+    theme.setStyle("Gone");
+    QVERIFY(!problemsFrom("theme").filter("\"Gone\" not found").isEmpty());
+    QCOMPARE(seriousFrom("theme"), QStringList());
+
+    write(data + "/themes/styles/Broken.toml", "[radius\n");
+    theme.setStyle("Broken");
+    const QStringList serious = seriousFrom("theme");
+    QCOMPARE(serious.size(), 1);
+    QVERIFY2(serious.first().startsWith("themes/styles/Broken.toml:1: "), qPrintable(serious.first()));
+
+    // Reading other themes for their previews adds nothing.
+    theme.preview("Nord", "Broken");
+    theme.setStyle("Soft");
+    QCOMPARE(seriousFrom("theme"), QStringList());
+}
+
 void ThemeTest::brokenSettingsGoToProblems()
 {
     Problems::instance()->clear();

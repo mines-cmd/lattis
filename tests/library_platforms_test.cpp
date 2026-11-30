@@ -1,3 +1,4 @@
+#include "problemsread.h"
 #include "librarytestbase.h"
 
 namespace {
@@ -249,7 +250,13 @@ void LibraryPlatformsTest::platformProblems()
               "[Context]\nfilesystems=~/Games;\n");
     QVERIFY(QDir(m_data + QStringLiteral("/roms/3ds")).removeRecursively());
     QVERIFY(QDir(m_installs.flatpakDirs.first() + QStringLiteral("/org.azahar_emu.Azahar")).removeRecursively());
+    Problems::instance()->clear();
     auto library = openLibrary();
+
+    // Only the Flatpak lights the app menu's dot: not the missing folder, nor the emulator that isn't installed.
+    QCOMPARE(problemsFrom(QStringLiteral("library")).size(), 3);
+    QCOMPARE(seriousFrom(QStringLiteral("library")).size(), 1);
+    QVERIFY(seriousFrom(QStringLiteral("library")).first().contains(QStringLiteral("Ryubing is a Flatpak")));
 
     const auto problemsOf = [&](int row) {
         QStringList out;

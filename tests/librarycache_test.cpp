@@ -209,6 +209,9 @@ LibrarySnapshot LibraryCacheTest::sample() const
     steam.toolFiles.insert(steam.install.root + "/compatibilitytools.d/GE-Proton10-4/compatibilitytool.vdf", {7000, 500});
     steam.customTools = {{"GE-Proton10-4", "GE-Proton10-4"}};
     steam.warnings = {QStringLiteral("/x/appmanifest_1.acf: line 1: a string isn't closed")};
+    steam.unreadable = steam.warnings;
+    s.heroic.unreadable = s.heroic.warnings;
+    s.files[QStringLiteral("library/platforms.toml")].unreadable = true;
     return s;
 }
 
@@ -235,6 +238,9 @@ void LibraryCacheTest::roundTrip()
     QCOMPARE(loaded->programFiles, s.programFiles);
     QCOMPARE(loaded->steam, s.steam);
     QCOMPARE(loaded->warnings().size(), 3);
+    QVERIFY(loaded->files.value("library/platforms.toml").unreadable);
+    QVERIFY(!loaded->files.value("library/games/steam-1145360.toml").unreadable);
+    QCOMPARE(loaded->unreadableWarnings(), s.steam.warnings + s.heroic.warnings);
 }
 
 void LibraryCacheTest::missingFileIsNoCache()

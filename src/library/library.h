@@ -627,6 +627,7 @@ private:
         QString text;
         QString command;
         bool addToProblems = true;
+        bool serious = false; // lights the app menu's dot
     };
     QList<PlatformProblem> platformProblems(const Platform &known, const Platform &written,
                                             const QList<EmulatorDef> &emulators) const;
@@ -668,6 +669,7 @@ private:
     QVariantList m_hiddenGames;
     QHash<QString, QList<PlatformProblem>> m_platformProblems;
     QStringList m_problems;
+    QStringList m_seriousProblems; // those of m_problems, but the list settings', that light the app menu's dot
     QSet<QString> m_collapsed;
     QString m_platformFilter;
     QString m_viewStateFile;
@@ -718,6 +720,7 @@ private:
     QSet<QString> m_tagNames;
     ListSettings m_savedList;
     QStringList m_listProblems;
+    bool m_listUnreadable = false; // m_listProblems is settings.toml not parsing
     SteamSettings m_steamSettings = parseSteamSettings({}, {}).value;
     mutable QVariantMap m_steam;
     HeroicSettings m_heroicSettings;

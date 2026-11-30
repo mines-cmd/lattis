@@ -33,6 +33,7 @@ private slots:
     void updateSettings();
     void appIconSetting();
     void failedSavesGoToProblems();
+    void onlyAnUnreadableSettingsFileLightsTheDot();
     void railHiddenSetting();
     void systemLocaleSetting();
     void reduceMotionSetting();
@@ -1511,6 +1512,30 @@ void GeneralTest::overviewSetters()
     const QByteArray cleared = settings.readAll();
     QVERIFY(!cleared.contains("left"));
     QVERIFY(!cleared.contains("hidden"));
+}
+
+void GeneralTest::onlyAnUnreadableSettingsFileLightsTheDot()
+{
+    Problems::instance()->clear();
+    QTemporaryDir data;
+    QFile settings(data.filePath("settings.toml"));
+    const auto write = [&](const QByteArray &text) {
+        QVERIFY(settings.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        settings.write(text);
+        settings.close();
+    };
+    write("[general]\nview = 3\n[game_page]\nchips = 3\n[gallery]\ngroup = 3\n[overview]\nhidden = [\"nope\"]\n");
+
+    General general(data.path());
+    QVERIFY(problemsFrom("general").size() >= 3);
+    QCOMPARE(problemsFrom("game_page").size(), 1);
+    QCOMPARE(seriousFrom("general"), QStringList());
+    QCOMPARE(seriousFrom("game_page"), QStringList());
+
+    write("[general]\nview = \n");
+    general.reload();
+    QCOMPARE(problemsFrom("general").size(), 1);
+    QCOMPARE(seriousFrom("general"), problemsFrom("general"));
 }
 
 void GeneralTest::failedSavesGoToProblems()

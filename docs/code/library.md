@@ -75,6 +75,8 @@ Before anything reads the library, `LibraryVersion::prepare()` checks its format
 
 A file that no longer parses (the user is halfway through editing it) keeps its last good value, with the error among its warnings, and is marked `ok = false`. The app never writes to a file in that state.
 
+Warnings about a whole file that can't be opened or parsed light the app menu's red dot ([core](core.md#the-red-dot)), so the snapshot keeps them apart: `CachedFile::unreadable` for the library's files, and an `unreadable` subset of `warnings` in `SteamState` (Steam's text and binary VDF files, and a manifest that is none) and `HeroicListing` (Heroic's JSON files, and a settings.toml its `[heroic]` can't be read from). `LibrarySnapshot::unreadableWarnings()` gathers them, and all of it is in the cache.
+
 The scan doesn't write library files itself. What needs writing (new ROM index entries, new Steam games, values the sync took from Steam) comes back in the `ScanResult`, and the store writes it on the main thread when the scan finishes. The one exception is Steam's art, which the scan copies into `art/<id>/` under a hidden name and then renames, so another scan never sees half a file.
 
 ### Watching

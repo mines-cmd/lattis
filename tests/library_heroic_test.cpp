@@ -403,6 +403,7 @@ void LibraryHeroicTest::anUnreadableInstalledFileRemovesNothing()
     rescan(*library);
     QVERIFY(gameIds(*library).contains(u"epic-fez"_s));
     QVERIFY(anyContains(library->store().snapshot().warnings(), u"installed.json"_s));
+    QVERIFY(anyContains(seriousFrom(u"library"_s), u"installed.json"_s));
 }
 
 void LibraryHeroicTest::wholeLibraryOffListsTheInstalledOnes()

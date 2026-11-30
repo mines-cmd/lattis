@@ -15,6 +15,7 @@ private slots:
     void upgradeFrameBacksUpAndUpgrades();
     void failedUpgradeOpensReadOnly();
     void brokenLibraryTomlIsReadOnly();
+    void aLibraryThatCantBeCreatedLightsTheDot();
     void setupKeyLife();
     void setupHoldsGamesBack();
 };
@@ -137,9 +138,25 @@ void LibraryVersionTest::failedUpgradeOpensReadOnly()
 void LibraryVersionTest::brokenLibraryTomlIsReadOnly()
 {
     writeFile(m_data + QStringLiteral("/library/library.toml"), "version = \n");
+    Problems::instance()->clear();
     auto library = openLibrary();
     QVERIFY(library->readOnly());
     QVERIFY(anyContains(library->problems(), QStringLiteral("library/library.toml:1:")));
+    QVERIFY(anyContains(seriousFrom(QStringLiteral("library")), QStringLiteral("library/library.toml:1:")));
+}
+
+// A failed upgrade only comes with a newer format, so a library that can't be created stands for both: they are
+// the version check's problems.
+void LibraryVersionTest::aLibraryThatCantBeCreatedLightsTheDot()
+{
+    const QString libraryDir = m_data + QStringLiteral("/library");
+    QVERIFY(QFile::remove(libraryDir + QStringLiteral("/library.toml")));
+    LockedFolder locked(libraryDir);
+    if (!locked.locked() || QFileInfo(libraryDir).isWritable())
+        QSKIP("root writes into a read-only folder");
+    Problems::instance()->clear();
+    auto library = openLibrary();
+    QVERIFY(anyContains(seriousFrom(QStringLiteral("library")), QStringLiteral("could not create")));
 }
 
 void LibraryVersionTest::setupKeyLife()

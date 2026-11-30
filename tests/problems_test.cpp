@@ -17,6 +17,7 @@ private slots:
     void savedWordsTheReason();
     void everySaveThatDidNotHappenIsCounted();
     void onlyFailedWritesCanBeDismissed();
+    void theDotIsForWhatTheSourceSaysAndForFailedWrites();
     void namedFiles();
     void entriesMergeTheSameMessage();
     void entriesSplitOffTheFileAndLine();
@@ -31,23 +32,23 @@ void ProblemsTest::init()
 void ProblemsTest::loadedReplacesWhatTheSourceHad()
 {
     QSignalSpy changed(Problems::instance(), &Problems::changed);
-    Problems::setLoaded("theme", {}, {});
+    Problems::setLoaded("theme", {}, {}, {});
     QCOMPARE(changed.size(), 0);
 
-    Problems::setLoaded("theme", {"one", "two"}, {});
-    Problems::setLoaded("library", {"three"}, {});
+    Problems::setLoaded("theme", {"one", "two"}, {}, {});
+    Problems::setLoaded("library", {"three"}, {}, {});
     QCOMPARE(changed.size(), 2);
     QCOMPARE(Problems::instance()->count(), 3);
 
-    Problems::setLoaded("theme", {"one", "two"}, {});
+    Problems::setLoaded("theme", {"one", "two"}, {}, {});
     QCOMPARE(changed.size(), 2);
 
-    Problems::setLoaded("theme", {"four"}, {});
+    Problems::setLoaded("theme", {"four"}, {}, {});
     QCOMPARE(problemsFrom("theme"), QStringList{"four"});
     QCOMPARE(problemsFrom("library"), QStringList{"three"});
 
-    Problems::setLoaded("theme", {}, {});
-    Problems::setLoaded("library", {}, {});
+    Problems::setLoaded("theme", {}, {}, {});
+    Problems::setLoaded("library", {}, {}, {});
     QCOMPARE(Problems::instance()->count(), 0);
     QCOMPARE(changed.size(), 5);
 }
@@ -63,8 +64,8 @@ void ProblemsTest::failedWritesStayUntilTheFileIsWritten()
     QCOMPARE(changed.size(), 1);
 
     // A load says nothing about a write.
-    Problems::setLoaded("general", {"a warning"}, {});
-    Problems::setLoaded("general", {}, {});
+    Problems::setLoaded("general", {"a warning"}, {}, {});
+    Problems::setLoaded("general", {}, {}, {});
     QCOMPARE(problemsFrom("general"), QStringList{"full disk"});
 
     // The newest failure of a file stands in for the one before, and the newest of all comes first.
@@ -96,7 +97,7 @@ void ProblemsTest::everySaveThatDidNotHappenIsCounted()
     const auto added = [&] { return problems->failedSaves() - std::exchange(before, problems->failedSaves()); };
 
     Problems::report("general", "/data/settings.toml", {});
-    Problems::setLoaded("general", {"a warning"}, {});
+    Problems::setLoaded("general", {"a warning"}, {}, {});
     QCOMPARE(added(), 0);
 
     Problems::report("general", "/data/settings.toml", "full disk");
@@ -121,7 +122,7 @@ void ProblemsTest::onlyFailedWritesCanBeDismissed()
     Problems::report("theme", "/data/themes/a.toml", "full disk");
     Problems::report("library", "/data/library/a.toml", "read only");
     Problems::report("library", "/data/library/b.toml", "found and failed");
-    Problems::setLoaded("library", {"found and failed", "found"}, {});
+    Problems::setLoaded("library", {"found and failed", "found"}, {}, {});
     const auto dismissable = [&] {
         QStringList out;
         for (const QVariant &entry : problems->entries()) {
@@ -153,6 +154,36 @@ void ProblemsTest::onlyFailedWritesCanBeDismissed()
     QCOMPARE(dismissable().first(), QString("full disk"));
 }
 
+void ProblemsTest::theDotIsForWhatTheSourceSaysAndForFailedWrites()
+{
+    Problems *problems = Problems::instance();
+    QSignalSpy changed(problems, &Problems::changed);
+    Problems::setLoaded("library", {"ignored line", "unreadable file"}, {}, {});
+    QVERIFY(!problems->serious());
+    QCOMPARE(problems->count(), 2);
+
+    // The same messages, one of them now said to be serious.
+    Problems::setLoaded("library", {"ignored line", "unreadable file"}, {"unreadable file", "not listed"}, {});
+    QCOMPARE(changed.size(), 2);
+    QVERIFY(problems->serious());
+    QCOMPARE(seriousFrom("library"), QStringList{"unreadable file"});
+    QCOMPARE(problems->count(), 2);
+
+    Problems::setLoaded("library", {"ignored line"}, {}, {});
+    QVERIFY(!problems->serious());
+
+    Problems::report("general", "/data/settings.toml", "full disk");
+    QVERIFY(problems->serious());
+    QCOMPARE(seriousFrom("general"), QStringList{"full disk"});
+    problems->dismiss("full disk");
+    QVERIFY(!problems->serious());
+    QCOMPARE(problems->count(), 1);
+
+    Problems::report("general", "/data/settings.toml", "full disk");
+    Problems::report("general", "/data/settings.toml", {});
+    QVERIFY(!problems->serious());
+}
+
 void ProblemsTest::namedFiles()
 {
     QTemporaryDir dir;
@@ -166,8 +197,8 @@ void ProblemsTest::namedFiles()
     QCOMPARE(Problems::fileNamed(dir.path(), "library/games/gone.toml:3: expected a value"), QString());
     QCOMPARE(Problems::fileNamed(dir.path(), "Steam isn't found"), QString());
 
-    Problems::setLoaded("library", {"library/games/linux-supertuxkart.toml:3: bad", "no file"}, dir.path());
-    Problems::setLoaded("steam_collections", {"unreadable"}, dir.path(), game);
+    Problems::setLoaded("library", {"library/games/linux-supertuxkart.toml:3: bad", "no file"}, {}, dir.path());
+    Problems::setLoaded("steam_collections", {"unreadable"}, {}, dir.path(), game);
     const QList<Problems::Problem> all = Problems::instance()->all();
     QCOMPARE(all.size(), 3);
     QCOMPARE(all[0].file, game);
@@ -184,8 +215,8 @@ void ProblemsTest::entriesMergeTheSameMessage()
     file.close();
 
     Problems::report("theme", dir.filePath("themes/gone.toml"), "could not create it");
-    Problems::setLoaded("general", {"settings.toml:2: broken"}, dir.path());
-    Problems::setLoaded("shortcuts", {"settings.toml:2: broken"}, dir.path());
+    Problems::setLoaded("general", {"settings.toml:2: broken"}, {}, dir.path());
+    Problems::setLoaded("shortcuts", {"settings.toml:2: broken"}, {}, dir.path());
 
     QCOMPARE(Problems::instance()->count(), 2);
     const QVariantList entries = Problems::instance()->entries();
@@ -213,7 +244,7 @@ void ProblemsTest::entriesSplitOffTheFileAndLine()
                          "library/games/a.toml:1: expected value, saw ':3: '\nhere",
                          "settings.toml: could not read: gone",
                          "Couldn't save x.toml: disk full"},
-                        {});
+                        {}, {});
 
     const QVariantList entries = Problems::instance()->entries();
     QCOMPARE(entries.size(), 4);
@@ -234,7 +265,7 @@ void ProblemsTest::otherThreads()
 {
     std::thread([] {
         Problems::report("library", "/data/favorites.toml", "from a thread");
-        Problems::setLoaded("library", {"loaded in a thread"}, {});
+        Problems::setLoaded("library", {"loaded in a thread"}, {}, {});
     }).join();
     QCOMPARE(Problems::instance()->count(), 0);
     QTRY_COMPARE(Problems::instance()->count(), 2);

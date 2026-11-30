@@ -646,8 +646,10 @@ void General::load()
     m_overviewLayout = resolveOverview(overview.value);
     m_overviewProblems = overview.ok ? overview.warnings : QStringList();
     m_problems = parsed.warnings + m_gamePageProblems + m_galleryProblems + m_overviewProblems;
-    Problems::setLoaded(QStringLiteral("general"), parsed.warnings + m_galleryProblems + m_overviewProblems, m_dataDir);
-    Problems::setLoaded(QStringLiteral("game_page"), m_gamePageProblems, m_dataDir);
+    // A file that doesn't parse says so here; every other warning is a line that was ignored.
+    Problems::setLoaded(QStringLiteral("general"), parsed.warnings + m_galleryProblems + m_overviewProblems,
+                        parsed.ok ? QStringList() : parsed.warnings, m_dataDir);
+    Problems::setLoaded(QStringLiteral("game_page"), m_gamePageProblems, {}, m_dataDir);
 
     // The main window's visibility bindings listen to settingsChanged; re-evaluating them makes Qt
     // show the window again, which on some compositors (Hyprland) unmaps the settings window above it.

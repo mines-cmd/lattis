@@ -451,6 +451,7 @@ void SteamTest::scanNoSteam()
     elsewhere.path = u"~/Nowhere"_s;
     QCOMPARE(scanHome(dir.path(), {}, elsewhere).warnings,
              QStringList{u"settings.toml: [steam] path: no Steam at ~/Nowhere"_s});
+    QVERIFY(scanHome(dir.path(), {}, elsewhere).unreadable.isEmpty());
 }
 
 void SteamTest::notInstalled()
@@ -688,11 +689,23 @@ void SteamTest::malformedFiles()
                                       bad + u": line 3: a string isn't closed"_s}));
     QCOMPARE(appIds(s.games()), (QList<qint64>{8000, 2231450}));
     QVERIFY(s.compatTools.isEmpty());
+    QCOMPARE(s.unreadable, s.warnings);
     // Still reported on the next scan, though the files aren't read again.
     QCOMPARE(scanHome(home, s).warnings, s.warnings);
+    QCOMPARE(scanHome(home, s).unreadable, s.warnings);
     // Fixed: gone.
     writeText(bad, manifest(620, u"Portal 2"_s));
     QCOMPARE(scanHome(home, s).warnings.size(), 1);
+    QCOMPARE(scanHome(home, s).unreadable.size(), 1);
+    // A manifest that reads but is no manifest can't be used; one without an app id is just left out.
+    writeText(bad, "\"Other\"\n{\n}\n");
+    const QString nameless = root + u"/steamapps/appmanifest_x.acf"_s;
+    writeText(nameless, "\"AppState\"\n{\n\t\"name\"\t\"Nameless\"\n}\n");
+    const SteamState odd = scanHome(home);
+    QVERIFY(odd.warnings.contains(bad + u": not an app manifest"_s));
+    QVERIFY(odd.unreadable.contains(bad + u": not an app manifest"_s));
+    QVERIFY(odd.warnings.contains(nameless + u": no app id"_s));
+    QVERIFY(!odd.unreadable.contains(nameless + u": no app id"_s));
 }
 
 void SteamTest::scanShortcuts()

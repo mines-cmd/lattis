@@ -261,6 +261,7 @@ private:
     QString m_loadedStyle;
     QString m_activeTheme;
     QStringList m_problems;
+    QStringList m_unreadable; // those of m_problems that are a file that doesn't parse
     // By problem text.
     QHash<QString, Unknown> m_unknown;
     QList<Removal> m_lastRemoval;

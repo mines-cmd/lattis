@@ -45,7 +45,7 @@ The app icon (Settings → General → App icon) is the same dog in a color them
 - `update_dot`, `update_dot_size`: the dot on the logo when a newer version is waiting, and its size.
 - `update_dot_corner`, `update_dot_margin`: which corner it sits in, and how far in from the edges (negative pushes it out past the edge).
 - `update_dot_gap`: the space cut out of the logo around that dot, where the rail shows through; 0 for none.
-- `problem_dot`: the dot on the logo while something is [wrong with your files](data-folder.md#problems).
+- `problem_dot`: the dot on the logo while a [problem with your files](data-folder.md#problems) needs your attention.
 - `problem_dot_size`, `problem_dot_corner`, `problem_dot_margin`, `problem_dot_gap`: that dot's size, corner, distance from the edges and cut-out, each like the update dot's; except for the corner, they follow it unless set.
 
 ### Buttons

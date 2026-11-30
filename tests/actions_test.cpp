@@ -64,6 +64,7 @@ private slots:
     void setKeysIntoCommentedTemplate();
     void saveFailuresAreReturned();
     void failedSavesStayInProblems();
+    void onlyAnUnreadableSettingsFileLightsTheDot();
     void inGroupNamesTheSchemaGroup();
     void sequenceForNormalizes();
     void namesAndTrigger();
@@ -426,6 +427,23 @@ void ActionsTest::listModelFilter()
     QCOMPARE(model->rowCount(), 0);
     QVERIFY(model->sections().isEmpty());
     QCOMPARE(model->data(model->index(0), ActionListModel::NameRole), QVariant());
+}
+
+void ActionsTest::onlyAnUnreadableSettingsFileLightsTheDot()
+{
+    Problems::instance()->clear();
+    QTemporaryDir dir;
+    const QString settings = writeSettings(dir, "[shortcuts]\nlanch = \"Ctrl+L\"\nquit = \"Ctrl+Nope\"\n"
+                                                "add_game = 5\nlaunch = \"Ctrl+D\"\ntoggle_favorite = \"Ctrl+D\"\n");
+    Actions actions(settings);
+    QVERIFY(problemsFrom("shortcuts").filter("is bound to both").size() > 0);
+    QVERIFY(problemsFrom("shortcuts").size() >= 4);
+    QCOMPARE(seriousFrom("shortcuts"), QStringList());
+
+    writeSettings(dir, "[shortcuts]\nquit = \n");
+    actions.reload();
+    QCOMPARE(problemsFrom("shortcuts").size(), 1);
+    QCOMPARE(seriousFrom("shortcuts"), problemsFrom("shortcuts"));
 }
 
 void ActionsTest::failedSavesStayInProblems()

@@ -121,7 +121,7 @@ Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `Q
 
 ## Problems
 
-A write that fails, or a file that doesn't parse, is told in one place: `Problems` (`problems.*`), a list of problems that each have a source, a message and a file. The app menu shows a dot and a count while it isn't empty, its entry lists them all, and each Settings page that has a problems button shows the ones of its sources.
+A write that fails, or a file that doesn't parse, is told in one place: `Problems` (`problems.*`), a list of problems that each have a source, a message and a file. While it isn't empty the app menu has an entry with their count, which lists them all, and each Settings page that has a problems button shows the ones of its sources. The rail's logo has a red dot only for the serious ones ([below](#the-red-dot)).
 
 It holds two kinds, because they end differently.
 
@@ -140,6 +140,22 @@ A writer reports even when its caller shows the error too, as a dialog that clos
 | `steam`, `heroic` | The Steam sync record, the whole-library sync's state and `[steam]`; Heroic's game configs, the edits waiting for it and `[heroic]` |
 | `steam_collections` | What the collections import couldn't read |
 | `metadata`, `backup`, `install`, `window` | The API keys and lookup switch; backup choices and records; install records, menu entries and update markers; window sizes |
+
+### The red dot
+
+`serious` is true while anything in the list lights the logo's dot. The dot is for what leaves something broken: every write that failed or change that wasn't applied (all of `report`, `saved` and `savedMessage`); a whole file that can't be read or parsed; a library that can't be created or upgraded; a Flatpak emulator that can't read a ROM folder. Nothing else: an ignored line (a wrong value, an unknown setting or name), an entry skipped or changed, a shortcut conflict, a theme notice, an emulator that isn't installed, a ROM folder that isn't found, platform setup, Steam not found. The list and its count have all of them.
+
+`Problems` can't tell these apart by their words, so `setLoaded` takes a second list, `serious`, with those of the messages that light the dot. Every caller says:
+
+| Source | Serious | Only listed |
+|---|---|---|
+| `general` | settings.toml doesn't parse | wrong values and unknown names in `[general]`, `[gallery]`, `[overview]` |
+| `game_page` | none (a file that doesn't parse is `general`'s) | wrong values and unknown names in `[game_page]` |
+| `shortcuts` | settings.toml doesn't parse | unknown actions, bad keys, conflicts |
+| `theme` | a colors or style file in use doesn't parse | a theme not found, an extends loop, the wrong half, a new custom color, wrong values, unknown settings |
+| `launch` | settings.toml doesn't parse | wrong values and unknown keys in `[launch]` |
+| `library` | `library.toml`'s version check (can't be created, doesn't parse, can't be upgraded); a library, Steam or Heroic file that can't be opened or parsed, or isn't what its name says (an app manifest, a JSON object), with its "showing the last version that loaded"; settings.toml not parsing in `[list]` or `[heroic]`; a Flatpak that can't read a ROM folder | everything `buildLibrary()` and the ROM scan say, bad file names, skipped entries, wrong values, Steam not found, an emulator not installed |
+| `steam_collections` | the collections file can't be parsed | a collection in it that can't be read or is changed |
 
 `failedSaves` counts every save that didn't happen: each failed write, even one already listed, and each refusal a writer announces with `refused()` (an edit of a read-only library's files). A control that saves on a change reads it before and after, to tell whether to show the saved value again ([qml](qml.md#files), `FailedSaves`). A writer that refuses what such a control asked calls `refused()`.
 
@@ -251,8 +267,9 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 |---|---|
 | `entries` | One `{message, text, path, line, file, sources, dismissable}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it. `dismissable` is true when only failed writes say it |
 | `count` | The number of entries |
+| `serious` | Whether any problem lights the logo's dot |
 | `dismiss(message)` | Takes a `dismissable` entry off the list; the next failure of that write lists it again |
-| `setLoaded(source, messages, dataDir, file)` | C++: what `source` found in its files, in place of what it found before |
+| `setLoaded(source, messages, serious, dataDir, file)` | C++: what `source` found in its files, in place of what it found before; `serious` are those of `messages` that light the dot |
 | `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
 | `saved(source, file, error)` | C++: `report` with "Couldn't save <name>: <error>"; returns `error` |
 | `savedMessage(source, file, error)` | C++: the same report, but returns that message (empty if the write worked), for a caller that shows it as it is |

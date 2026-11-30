@@ -312,6 +312,13 @@ bool parseInto(LibrarySnapshot &s, const QString &path, const QByteArray &bytes,
     return r.ok;
 }
 
+// A file's new contents into the snapshot, `entry` being its own.
+void parseEntry(LibrarySnapshot &s, const QString &path, const QByteArray &bytes, CachedFile &entry)
+{
+    entry.ok = parseInto(s, path, bytes, &entry.warnings);
+    entry.unreadable = !entry.ok;
+}
+
 void forget(LibrarySnapshot &s, const QString &path)
 {
     s.files.remove(path);
@@ -629,6 +636,8 @@ void scanHeroic(LibrarySnapshot &s, ScanResult &out, const QByteArray &settings,
         listing.install = HeroicLocate::find(options.heroic, parsed.value.path);
     s.heroicScan = listing.install.found() ? HeroicScan::scan(listing.install.root, previous) : HeroicState();
     listing.warnings += s.heroicScan.warnings;
+    // Everything the scan reports is a file of Heroic's it couldn't read.
+    listing.unreadable = (parsed.ok ? QStringList() : parsed.warnings) + s.heroicScan.warnings;
 
     if (listing.install.found() && !options.setup) {
         HeroicMerge::Input in;
@@ -763,6 +772,7 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
             CachedFile &entry = s.files[path];
             entry.stamp = onDisk.value(path);
             entry.warnings.clear();
+            entry.unreadable = false;
 
             const QString id = gameIdOf(path);
             if (path.startsWith(kGamesPrefix) && !GameId::isValid(id)) {
@@ -784,9 +794,10 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
             QFile file(root.filePath(path));
             if (!file.open(QIODevice::ReadOnly)) {
                 entry.warnings.append(QStringLiteral("%1: could not read: %2").arg(path, file.errorString()));
+                entry.unreadable = true;
                 continue;
             }
-            entry.ok = parseInto(s, path, file.readAll(), &entry.warnings);
+            parseEntry(s, path, file.readAll(), entry);
             ++out.parsed;
         }
     }
@@ -2268,7 +2279,7 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         // Record the new stamp, so the watcher's scan sees the file as already up to date.
         CachedFile &entry = m_snapshot.files[relative];
         entry.stamp = stampOf(QFileInfo(path));
-        entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
+        parseEntry(m_snapshot, relative, text.toUtf8(), entry);
     }
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) { return pair.first == QLatin1String("rom"); }))
         m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
@@ -2609,7 +2620,7 @@ QString LibraryStore::writeNewGameFile(const QString &id, const QList<std::pair<
     noted(filePath, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(filePath));
-    entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
+    parseEntry(m_snapshot, relative, text.toUtf8(), entry);
     return {};
 }
 
@@ -3023,7 +3034,7 @@ LibraryStore::AddedModManager LibraryStore::addModManager(const ModManager &mana
     noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
-    entry.ok = parseInto(m_snapshot, relative, text.toUtf8(), &entry.warnings);
+    parseEntry(m_snapshot, relative, text.toUtf8(), entry);
     out.id = id;
     changedHere();
     assignManagerShortcuts();
@@ -3129,7 +3140,7 @@ void LibraryStore::reloadFiles(const QStringList &relatives)
         const QByteArray bytes = file.readAll();
         CachedFile &entry = m_snapshot.files[relative];
         entry.stamp = stampOf(QFileInfo(path));
-        entry.ok = parseInto(m_snapshot, relative, bytes, &entry.warnings);
+        parseEntry(m_snapshot, relative, bytes, entry);
     }
     m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
@@ -3427,7 +3438,7 @@ QString LibraryStore::patchAndLoad(const QString &relative, const QString &heade
     noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
-    entry.ok = parseInto(m_snapshot, relative, r.text.toUtf8(), &entry.warnings);
+    parseEntry(m_snapshot, relative, r.text.toUtf8(), entry);
     return {};
 }
 

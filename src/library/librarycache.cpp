@@ -155,7 +155,7 @@ static QDataStream &operator<<(QDataStream &s, const HeroicListing &l)
 {
     const HeroicInstall &i = l.install;
     return s << qint32(i.kind) << i.root << i.pathMissing << i.program.program << i.program.args << i.program.noGui
-             << l.installed << l.gone << l.warnings;
+             << l.installed << l.gone << l.warnings << l.unreadable;
 }
 
 static QDataStream &operator>>(QDataStream &s, HeroicListing &l)
@@ -163,7 +163,7 @@ static QDataStream &operator>>(QDataStream &s, HeroicListing &l)
     HeroicInstall &i = l.install;
     qint32 kind = 0;
     s >> kind >> i.root >> i.pathMissing >> i.program.program >> i.program.args >> i.program.noGui >> l.installed
-        >> l.gone >> l.warnings;
+        >> l.gone >> l.warnings >> l.unreadable;
     i.kind = HeroicInstall::Kind(kind);
     return s;
 }
@@ -341,8 +341,8 @@ static QDataStream &operator<<(QDataStream &s, const SteamState &t)
              << t.install.userId << t.install.userMissing << t.libraryFoldersStamp << t.libraries << t.manifests
              << t.localConfigPath << t.localConfigStamp << t.apps << t.localConfigOk << t.shortcutsPath
              << t.shortcutsStamp << t.shortcuts << t.shortcutsOk << t.configStamp << t.configOk
-             << t.compatTools << t.toolDirs << t.toolFiles << t.customTools << t.warnings << t.webActive << t.web
-             << t.webNames;
+             << t.compatTools << t.toolDirs << t.toolFiles << t.customTools << t.warnings << t.unreadable
+             << t.webActive << t.web << t.webNames;
 }
 
 static QDataStream &operator>>(QDataStream &s, SteamState &t)
@@ -352,19 +352,20 @@ static QDataStream &operator>>(QDataStream &s, SteamState &t)
         >> t.install.userMissing >> t.libraryFoldersStamp >> t.libraries >> t.manifests >> t.localConfigPath
         >> t.localConfigStamp >> t.apps >> t.localConfigOk >> t.shortcutsPath >> t.shortcutsStamp >> t.shortcuts
         >> t.shortcutsOk >> t.configStamp >> t.configOk >> t.compatTools
-        >> t.toolDirs >> t.toolFiles >> t.customTools >> t.warnings >> t.webActive >> t.web >> t.webNames;
+        >> t.toolDirs >> t.toolFiles >> t.customTools >> t.warnings >> t.unreadable >> t.webActive >> t.web
+        >> t.webNames;
     t.install.kind = SteamInstall::Kind(kind);
     return s;
 }
 
 static QDataStream &operator<<(QDataStream &s, const CachedFile &f)
 {
-    return s << f.stamp.mtimeMs << f.stamp.size << f.warnings << f.ok;
+    return s << f.stamp.mtimeMs << f.stamp.size << f.warnings << f.ok << f.unreadable;
 }
 
 static QDataStream &operator>>(QDataStream &s, CachedFile &f)
 {
-    return s >> f.stamp.mtimeMs >> f.stamp.size >> f.warnings >> f.ok;
+    return s >> f.stamp.mtimeMs >> f.stamp.size >> f.warnings >> f.ok >> f.unreadable;
 }
 
 QStringList LibrarySnapshot::warnings() const
@@ -375,6 +376,18 @@ QStringList LibrarySnapshot::warnings() const
     for (const QString &path : std::as_const(paths))
         out += files.value(path).warnings;
     return out + romWarnings + steam.warnings + heroic.warnings;
+}
+
+QStringList LibrarySnapshot::unreadableWarnings() const
+{
+    QStringList paths = files.keys();
+    paths.sort();
+    QStringList out;
+    for (const QString &path : std::as_const(paths)) {
+        if (files.value(path).unreadable)
+            out += files.value(path).warnings;
+    }
+    return out + steam.unreadable + heroic.unreadable;
 }
 
 namespace LibraryCache {

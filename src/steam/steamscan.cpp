@@ -41,16 +41,17 @@ constexpr int kUpdateRunning = 256;
 constexpr int kUpdatePaused = 512;
 constexpr int kUpdateStarted = 1024;
 
-SteamManifest readManifest(const QString &path, const QString &library, QStringList *warnings)
+// Whatever makes a whole file unusable goes to `unreadable`; `warnings` gets the one entry that is left out.
+SteamManifest readManifest(const QString &path, const QString &library, QStringList *unreadable, QStringList *warnings)
 {
     SteamManifest m;
     m.stamp = stampOf(path);
     Vdf::Document doc;
-    if (!readVdf(path, &doc, warnings))
+    if (!readVdf(path, &doc, unreadable))
         return m;
     const Vdf::Node *state = doc.root.child(u"AppState");
     if (!state || !state->isBlock) {
-        warnings->append(QStringLiteral("%1: not an app manifest").arg(path));
+        unreadable->append(QStringLiteral("%1: not an app manifest").arg(path));
         return m;
     }
     SteamApp &app = m.app;
@@ -348,7 +349,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
     if (s.libraryFoldersStamp == prev.libraryFoldersStamp && !prev.libraries.isEmpty()) {
         s.libraries = prev.libraries;
     } else {
-        s.libraries = readLibraries(root, libraryFolders, &s.warnings);
+        s.libraries = readLibraries(root, libraryFolders, &s.unreadable);
     }
 
     for (const QString &library : std::as_const(s.libraries)) {
@@ -360,7 +361,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
             if (old != prev.manifests.cend() && old->stamp == stamp)
                 s.manifests.insert(path, *old);
             else
-                s.manifests.insert(path, readManifest(path, library, &s.warnings));
+                s.manifests.insert(path, readManifest(path, library, &s.unreadable, &s.warnings));
         }
     }
 
@@ -372,7 +373,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
             s.apps = prev.apps;
             s.localConfigOk = prev.localConfigOk;
         } else {
-            s.apps = readLocalConfig(s.localConfigPath, &s.warnings, &s.localConfigOk);
+            s.apps = readLocalConfig(s.localConfigPath, &s.unreadable, &s.localConfigOk);
         }
         s.shortcutsPath = userDir + QStringLiteral("/config/shortcuts.vdf");
         s.shortcutsStamp = stampOf(s.shortcutsPath);
@@ -381,7 +382,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
             s.shortcuts = prev.shortcuts;
             s.shortcutsOk = prev.shortcutsOk;
         } else {
-            s.shortcuts = readShortcuts(s.shortcutsPath, &s.warnings, &s.shortcutsOk);
+            s.shortcuts = readShortcuts(s.shortcutsPath, &s.unreadable, &s.shortcutsOk);
         }
     }
 
@@ -391,7 +392,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
         s.compatTools = prev.compatTools;
         s.configOk = prev.configOk;
     } else {
-        s.compatTools = readCompatToolMapping(config, &s.warnings, &s.configOk);
+        s.compatTools = readCompatToolMapping(config, &s.unreadable, &s.configOk);
     }
 
     QStringList dirs = {root + QStringLiteral("/compatibilitytools.d")};
@@ -414,16 +415,20 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
         QStringList files = s.toolFiles.keys();
         files.sort();
         for (const QString &file : std::as_const(files))
-            s.customTools += readToolFile(file, &s.warnings);
+            s.customTools += readToolFile(file, &s.unreadable);
     }
 
+    s.warnings += s.unreadable;
     // Warnings from files that weren't read again stay until the file is fixed.
     const auto keep = [&](const QString &path, bool reused) {
         if (!reused)
             return;
         for (const QString &w : prev.warnings) {
-            if (w.startsWith(path + u':') && !s.warnings.contains(w))
+            if (w.startsWith(path + u':') && !s.warnings.contains(w)) {
                 s.warnings.append(w);
+                if (prev.unreadable.contains(w))
+                    s.unreadable.append(w);
+            }
         }
     };
     keep(libraryFolders, s.libraryFoldersStamp == prev.libraryFoldersStamp);
@@ -437,6 +442,7 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
             keep(it.key(), true);
     }
     s.warnings.sort();
+    s.unreadable.sort();
     return s;
 }
 }

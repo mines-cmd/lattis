@@ -358,7 +358,7 @@ QList<Library::PlatformProblem> Library::platformProblems(const Platform &known,
         const QString shown = folder.startsWith(QLatin1String("~/")) ? folder : path;
         out.append({tr("%1 is a Flatpak and can't read %2; to let it, run:").arg(name, shown),
                     QStringLiteral("flatpak override --user --filesystem=%1 %2").arg(shellQuoted(shown), install.program),
-                    true});
+                    true, true});
     }
     return out;
 }
@@ -389,8 +389,10 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     m_heroicPendingTimer.setInterval(2000);
     connect(&m_heroicPendingTimer, &QTimer::timeout, this, &Library::applyHeroicPending);
     connect(&m_heroCopy, &QFutureWatcher<HeroCache::Result>::finished, this, &Library::heroCopyFinished);
-    connect(this, &Library::problemsChanged, this,
-            [this] { Problems::setLoaded(QStringLiteral("library"), m_problems, m_store.dataDir()); });
+    connect(this, &Library::problemsChanged, this, [this] {
+        const QStringList serious = m_seriousProblems + (m_listUnreadable ? m_listProblems : QStringList());
+        Problems::setLoaded(QStringLiteral("library"), m_problems, serious, m_store.dataDir());
+    });
     connect(&m_store, &LibraryStore::changed, this, &Library::reloadFromStore);
     connect(&m_store, &LibraryStore::artShrunk, this, &Library::makeNextHeroCopy);
     // changed() comes while the store still counts as loading or scanning, which holds a shrink back.
@@ -432,6 +434,7 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     const Parsed<ListSettings> list =
         parseListSettings(file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray(), QStringLiteral("settings.toml"));
     m_listProblems = list.warnings;
+    m_listUnreadable = !list.ok;
     for (const QString &warning : std::as_const(m_listProblems))
         qCWarning(lcLibrary).noquote() << warning;
     m_savedList = list.value;
@@ -543,6 +546,7 @@ void Library::loadListSettings()
         for (const QString &old : std::as_const(m_listProblems))
             m_problems.removeOne(old);
         m_listProblems = parsed.warnings;
+        m_listUnreadable = !parsed.ok;
         m_problems += m_listProblems;
         emit problemsChanged();
     }
@@ -1439,6 +1443,9 @@ void Library::reloadFromBuilt(BuiltLibrary built)
     const LibrarySnapshot &snapshot = m_store.snapshot();
 
     QStringList problems = m_store.versionStatus().problems + snapshot.warnings() + built.warnings + m_listProblems;
+    // The dot is for a library that can't be created or upgraded, a whole file that can't be read or parsed, and
+    // (below) a Flatpak that can't read a ROM folder. What buildLibrary() and the ROM scan find is none of these.
+    QStringList serious = m_store.versionStatus().problems + snapshot.unreadableWarnings();
     m_platformProblems.clear();
     for (const Platform &written : snapshot.content.platforms) {
         const auto known = std::find_if(built.platforms.cbegin(), built.platforms.cend(),
@@ -1452,12 +1459,15 @@ void Library::reloadFromBuilt(BuiltLibrary built)
                                     .arg(written.line)
                                     .arg(written.name, problem.text,
                                          problem.command.isEmpty() ? QString() : u' ' + problem.command));
+                if (problem.serious)
+                    serious.append(problems.constLast());
             }
         }
         if (!found.isEmpty())
             m_platformProblems.insert(written.id, found);
     }
     problems.removeDuplicates(); // library.toml is read by both the version check and the scan
+    m_seriousProblems = serious;
     if (problems != m_problems) {
         for (const QString &problem : problems) {
             if (!m_problems.contains(problem))
@@ -2749,7 +2759,9 @@ SteamCollections collectionsIn(QFile &file, const QString &dataDir)
     QStringList problems;
     for (const QString &problem : parsed.problems)
         problems.append(QStringLiteral("Steam collections: %1").arg(problem));
-    Problems::setLoaded(QStringLiteral("steam_collections"), problems, dataDir, file.fileName());
+    // A file that can't be read at all is serious; a collection in it that can't is skipped.
+    Problems::setLoaded(QStringLiteral("steam_collections"), problems, parsed.ok ? QStringList() : problems, dataDir,
+                        file.fileName());
     return parsed;
 }
 }
