@@ -5259,6 +5259,7 @@ QVariantMap Library::gameMap(const Game &g) const
         {QStringLiteral("linked"), linkedCopies(g)},
         {QStringLiteral("addedText"), g.added.isValid() ? DateFormat::shortDate(g.added) : QString()},
         {QStringLiteral("rating"), g.rating},
+        {QStringLiteral("status"), g.status},
         {QStringLiteral("statusText"), g.status.isEmpty() ? QString() : statusName(g.status)},
         {QStringLiteral("logoScale"), g.logoScale},
         {QStringLiteral("logoPosition"), g.logoPosition},
