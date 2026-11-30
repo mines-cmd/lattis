@@ -139,6 +139,7 @@ The app menu, the game menu, right-click menus, dropdown lists and small dialogs
 - `min_width`: the narrowest a menu gets.
 - `item_height`: the height of each entry.
 - `item_radius`: the roundness of the highlight on the entry under the mouse.
+- `focus_ring`, `focus_ring_width`: the outline of the entry the arrow keys are on; they follow the filter panel's keyboard outline. A width of 0 shows none.
 - `item_padding`: the space on either side of an entry's content.
 - `item_spacing`: the gap between an entry's parts (icon, text, tag dot).
 - `icons`: whether the app and game menus show icons beside their entries.
