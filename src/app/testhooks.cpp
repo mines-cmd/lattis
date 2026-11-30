@@ -159,8 +159,7 @@ QVariantList bulkChoices()
 }
 
 // What a screenshot run does before its screenshot (LATTIS_SCREENSHOT), each row when its variable asks for it.
-// Rows due at the same time act in the table's order, but a precise timer (LATTIS_SELECT_GAME's) can fall on either
-// side of a coarse one, which is what Qt makes of a delay of 2 s or more.
+// Rows due at the same time act in the table's order.
 //
 // The other LATTIS_ variables are not rows:
 //   the run itself, below: LATTIS_SCREENSHOT, _DELAY, _BULK and _SETTINGS, LATTIS_OPEN_SETTINGS,
@@ -175,12 +174,12 @@ QVariantList bulkChoices()
 const Hook kHooks[] = {
     // Selects the game and launches it, as a click would.
     {"LATTIS_SCREENSHOT_LAUNCH", {4}, "selectAndLaunch"},
-    // Selects each game in turn.
-    {"LATTIS_SELECT_GAME", {4}, "selectGame", Argument::EachInTurn},
     // Starts these Epic games' updates, file checks or installs.
     {"LATTIS_EPIC_UPDATE", {4}, "epicUpdate", Argument::Each, epicUpdate},
     {"LATTIS_EPIC_VERIFY", {4}, "epicVerify", Argument::Each, epicVerify},
     {"LATTIS_EPIC_INSTALL", {4}, "epicInstall", Argument::Each, epicInstall},
+    // Selects each game in turn. After the installs: one is what puts a not-installed game in the list.
+    {"LATTIS_SELECT_GAME", {4}, "selectGame", Argument::EachInTurn},
     // Opens the Epic game's Install dialog.
     {"LATTIS_EPIC_INSTALL_DIALOG", {6}, "epicInstallDialog"},
     // Selects the game and opens its editor.
@@ -342,13 +341,11 @@ void schedule(std::span<const Hook> hooks, const Target &target, int screenshotD
                 logHook(hook.method, logged);
                 hook.call(target, hook.method, arguments);
             };
-            const int ms = screenshotDelay * hook.delay.eighths / 8 + hook.delay.extraMs;
-            // Precise: a timer of 2 s or more is coarse by default, and Qt fires neighbouring
-            // ones together, so the games would be selected in pairs.
-            if (hook.argument == Argument::EachInTurn)
-                QTimer::singleShot(std::chrono::milliseconds(ms + int(i) * 500), Qt::PreciseTimer, target.window, act);
-            else
-                QTimer::singleShot(ms, target.window, act);
+            const int turn = hook.argument == Argument::EachInTurn ? int(i) * 500 : 0;
+            const int ms = screenshotDelay * hook.delay.eighths / 8 + hook.delay.extraMs + turn;
+            // Precise: a timer of 2 s or more is coarse by default. Coarse ones don't keep the order of rows due
+            // together, and Qt fires neighbouring ones together, so games selected in turn would come in pairs.
+            QTimer::singleShot(std::chrono::milliseconds(ms), Qt::PreciseTimer, target.window, act);
         }
     }
 }
