@@ -6,23 +6,14 @@ import QtQuick
 QtObject {
     id: root
 
-    property var waiting: []
-
     // For a control that is changing, called before whoever saves the change: `then` runs afterwards if that save
     // failed, as the saved value didn't change and so nothing else would put it back.
     function watch(control, then) {
-        waiting.push({ control: control, then: then, before: Problems.failedSaves() })
-        // Not a function made here: Qt.callLater takes two from the same line for one, and would run only one.
-        Qt.callLater(root.settle)
-    }
-
-    function settle() {
-        const watched = waiting
-        waiting = []
-        const failed = Problems.failedSaves()
-        for (const entry of watched)
-            if (entry.control && entry.before !== failed)
-                entry.then()
+        const before = Problems.failedSaves()
+        Qt.callLater(() => {
+            if (control && Problems.failedSaves() !== before)
+                then()
+        })
     }
 
     // watch(), reading `names` from their bindings again.
