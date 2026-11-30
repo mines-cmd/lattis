@@ -56,4 +56,6 @@ bool tooLarge(const QNetworkReply *reply);
 
 // "<service> sent an answer the launcher couldn't read", for an answer that arrived and can't be understood.
 QString unreadable(const QString &service);
+// "<service> sent more than the launcher accepts", for an answer that was too large.
+QString tooMuch(const QString &service);
 }

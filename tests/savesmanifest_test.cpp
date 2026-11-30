@@ -1,5 +1,7 @@
+#include "fakehttpserver.h"
 #include "savesindex.h"
 #include "savesmanifest.h"
+#include "testfiles.h"
 
 #include <QDir>
 #include <QFile>
@@ -86,6 +88,7 @@ private slots:
     void updateFromAFileUrl();
     void updateAsksOnlyForWhatChanged();
     void aBadReplyChangesNothing();
+    void anOversizedReplyChangesNothing();
     void anOlderIndexIsMadeAgainWithoutTheNetwork();
     void checkIsDueOncePerDay();
 };
@@ -286,6 +289,31 @@ void SavesManifestTest::aBadReplyChangesNothing()
     const SavesManifest::UpdateResult offline = SavesManifest::update(folder, server.urlString(), false, 2000);
     QCOMPARE(offline.status, SavesManifest::UpdateResult::Failed);
     QVERIFY(SavesManifest::loadIndex(folder));
+}
+
+// By what Content-Length claims: 64 MB isn't sent.
+void SavesManifestTest::anOversizedReplyChangesNothing()
+{
+    QTemporaryDir dir;
+    EtagServer server;
+    server.body = fixture();
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const QString folder = dir.filePath("m");
+    QCOMPARE(SavesManifest::update(folder, server.urlString()).status, SavesManifest::UpdateResult::Updated);
+    const SavesManifest::Meta before = SavesManifest::readMeta(folder);
+    const QStringList files = QDir(folder).entryList(QDir::Files | QDir::Hidden);
+
+    FakeHttpServer large;
+    large.on("/manifest.yaml", {200, fixture(), 0, "ETag: \"v2\"\r\n", qint64(64) * 1024 * 1024 + 1});
+    const SavesManifest::UpdateResult result =
+        SavesManifest::update(folder, large.url(QStringLiteral("/manifest.yaml")).toString(), true, 10000);
+    QCOMPARE(result.status, SavesManifest::UpdateResult::Failed);
+    QCOMPARE(result.error, QStringLiteral("the manifest is larger than the launcher accepts"));
+    QCOMPARE(readFile(folder + "/manifest.yaml"), fixture());
+    QVERIFY(SavesManifest::loadIndex(folder));
+    QCOMPARE(SavesManifest::readMeta(folder).etag, before.etag);
+    QCOMPARE(SavesManifest::readMeta(folder).checked, before.checked);
+    QCOMPARE(QDir(folder).entryList(QDir::Files | QDir::Hidden), files);
 }
 
 void SavesManifestTest::anOlderIndexIsMadeAgainWithoutTheNetwork()

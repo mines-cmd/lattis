@@ -28,6 +28,8 @@
 namespace {
 constexpr qint64 kMiB = 1024 * 1024;
 constexpr int kUnused = 20000;  // a timeout no case runs into
+// Set on the download instead of its own 2 GiB, which no test sends.
+constexpr qint64 kDownloadLimit = 2 * kMiB;
 constexpr int kAnswerMs = 2000; // when a slow server answers
 
 // A request a user has started. `accepted`: the user read the whole answer.
@@ -171,6 +173,7 @@ QList<User> users()
                 }});
     out.append({.name = "saves manifest", .path = "/manifest.yaml",
                 .answer = readFile(QStringLiteral(SAVES_FIXTURE "/manifest.yaml")), .padding = "\n#",
+                .limit = 64 * kMiB,
                 .start = [](Context &c) {
                     return onThread(QtConcurrent::run(
                         [dir = c.dir, url = c.server.url(QStringLiteral("/manifest.yaml")).toString(),
@@ -190,7 +193,7 @@ QList<User> users()
                                [auth] { return auth->status() == SteamAuth::Status::Waiting; }};
                 }});
     out.append({.name = "emulator release", .path = "/repos/o/r/releases/latest", .answer = kReleaseTail,
-                .abortsOnQuit = true, .proxied = true,
+                .limit = 4 * kMiB, .abortsOnQuit = true, .proxied = true,
                 .start = [](Context &c) {
                     Installer::Setup setup;
                     setup.stateDir = c.dir + QStringLiteral("/state");
@@ -213,7 +216,7 @@ QList<User> users()
                                        QStringLiteral("has no download named"));
                                }};
                 }});
-    out.append({.name = "launcher release", .path = "/release", .answer = kReleaseTail,
+    out.append({.name = "launcher release", .path = "/release", .answer = kReleaseTail, .limit = 4 * kMiB,
                 .start = [](Context &c) {
                     AppUpdate::Setup setup;
                     setup.stateDir = c.dir + QStringLiteral("/state");
@@ -229,7 +232,8 @@ QList<User> users()
                     return Run{[update] { return update->state() != QStringLiteral("checking"); },
                                [update] { return update->error().contains(QStringLiteral("has no AppImage")); }};
                 }});
-    out.append({.name = "ffmpeg release", .path = "/release", .answer = kReleaseTail, .abortsOnQuit = true,
+    out.append({.name = "ffmpeg release", .path = "/release", .answer = kReleaseTail, .limit = 4 * kMiB,
+                .abortsOnQuit = true,
                 .start = [](Context &c) {
                     FfmpegTool::Setup setup;
                     setup.toolsDir = c.dir + QStringLiteral("/tools");
@@ -241,7 +245,8 @@ QList<User> users()
                     return Run{[tool] { return tool->state() != QStringLiteral("checking"); },
                                [tool] { return tool->error().contains(QStringLiteral("has no download named")); }};
                 }});
-    out.append({.name = "download", .path = "/x.AppImage", .answer = "program", .abortsOnQuit = true,
+    out.append({.name = "download", .path = "/x.AppImage", .answer = "program", .limit = kDownloadLimit,
+                .abortsOnQuit = true,
                 .start = [](Context &c) {
                     ReleaseAsset asset;
                     asset.name = QStringLiteral("x.AppImage");
@@ -250,6 +255,7 @@ QList<User> users()
                     download->setRelaxed(true);
                     download->setRequireChecksum(false);
                     download->setTransferTimeout(c.timeoutMs);
+                    download->setMaxBytes(kDownloadLimit);
                     auto ok = std::make_shared<std::optional<bool>>();
                     QObject::connect(download, &AppImageDownload::finished, download,
                                      [ok](const AppImageDownload::Result &result) { *ok = result.ok; });
@@ -286,6 +292,15 @@ struct Case
     bool tls = true;
 };
 
+// The user's answer, padded to a body of exactly `size` bytes that it still reads.
+QByteArray answerOfSize(const User &user, qint64 size)
+{
+    QByteArray body = user.answer + user.padding;
+    body += QByteArray(size - body.size() - 1, user.padding.isEmpty() ? ' ' : 'x');
+    body += '\n';
+    return body;
+}
+
 void addUsers()
 {
     QTest::addColumn<int>("index");
@@ -305,6 +320,8 @@ private slots:
     void redirectToAnotherOrigin();
     void bodyOverTheLimit_data() { addUsers(); }
     void bodyOverTheLimit();
+    void bodyAtTheLimit_data() { addUsers(); }
+    void bodyAtTheLimit();
     void timeout_data() { addUsers(); }
     void timeout();
     void abortOnQuit_data() { addUsers(); }
@@ -351,16 +368,28 @@ void HttpTest::bodyOverTheLimit()
     const User user = users().at(index);
     Case c(user);
     QVERIFY(c.tls);
-    // Past the user's limit, or past every limit in use for one without.
+    // Past the user's limit, or past every small limit in use for one without.
     const qint64 size = (user.limit > 0 ? user.limit : 32 * kMiB) + kMiB;
-    QByteArray body = user.answer + user.padding;
-    body += QByteArray(size, user.padding.isEmpty() ? ' ' : 'x');
-    body += '\n';
-    c.server.on(user.path, {200, body, 0, user.headers});
+    c.server.on(user.path, {200, answerOfSize(user, size), 0, user.headers});
 
     const Run run = user.start(c.context);
     QTRY_VERIFY_WITH_TIMEOUT(run.done(), 30000);
     QCOMPARE(run.accepted(), user.limit == 0);
+}
+
+void HttpTest::bodyAtTheLimit()
+{
+    QFETCH(int, index);
+    const User user = users().at(index);
+    if (user.limit == 0)
+        QSKIP("no limit");
+    Case c(user);
+    QVERIFY(c.tls);
+    c.server.on(user.path, {200, answerOfSize(user, user.limit), 0, user.headers});
+
+    const Run run = user.start(c.context);
+    QTRY_VERIFY_WITH_TIMEOUT(run.done(), 30000);
+    QVERIFY(run.accepted());
 }
 
 void HttpTest::timeout()

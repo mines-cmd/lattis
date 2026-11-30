@@ -126,7 +126,7 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
         if (Http::timedOut(reply)) {
             out.error = tr("Couldn't reach %1 (no answer in %2 s)").arg(name).arg(m_timeoutMs / 1000.0);
         } else if (Http::tooLarge(reply)) {
-            out.error = tr("%1 sent more than the launcher accepts").arg(name);
+            out.error = Http::tooMuch(name);
         } else if (out.status == 401 || out.status == 403 || (service == Service::Twitch && out.status == 400)) {
             out.error = tr("%1 didn't accept your keys").arg(name);
         } else if (out.status == 429) {

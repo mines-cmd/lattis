@@ -184,13 +184,15 @@ Who sets what:
 | Steam store and Web API, ProtonDB (`MetadataHttp`) | | 10 s of silence | 4 MB | |
 | Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | `MetadataClient::download` asks for `https:` or local `http:` |
 | Name databases (`RomDbFetch`) | | 20 s in all | 16 MB | the scan's cancel flag, no request in fixture mode |
-| Saves manifest (`SavesManifest`) | | 120 s in all | none | |
+| Saves manifest (`SavesManifest`) | | 120 s in all | 64 MB | |
 | Steam sign-in (`SteamAuth`) | | none | none | |
-| Release checks of the `Installer` and `FfmpegTool` (`ReleaseFetcher`) | | 15 s transfer | none | app user agent, abort on quit |
-| Release check of `AppUpdate` (`ReleaseFetcher`) | | 15 s transfer | none | app user agent |
-| Downloads (`AppImageDownload`) | | 30 s transfer | none | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
+| Release checks of the `Installer` and `FfmpegTool` (`ReleaseFetcher`) | | 15 s transfer | 4 MB | app user agent, abort on quit |
+| Release check of `AppUpdate` (`ReleaseFetcher`) | | 15 s transfer | 4 MB | app user agent |
+| Downloads (`AppImageDownload`) | | 30 s transfer | 2 GB | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
 
-`unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read").
+A reply stopped for its size can still end without an error, when the last bytes were already in, so a caller with a limit asks `tooLarge()` before it looks at `error()`.
+
+`unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read"), and `tooMuch(service)` the one for an answer over its limit ("GitHub sent more than the launcher accepts").
 
 `http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included.
 

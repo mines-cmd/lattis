@@ -15,7 +15,7 @@ Kept: `files` entries tagged `save` (or untagged). Left out: entries tagged only
 Files in `<state>/saves-manifest/` (`defaultDir()`): `manifest.yaml` (the download), `index.bin` and `meta.json` (`etag`, `fetched`, `checked`). It is in the state dir, not the data dir, so a library backup skips it.
 
 - `url()` is the public manifest, or `LATTIS_SAVES_MANIFEST_URL` (`file://` works).
-- `update(dir, url, force, timeoutMs)` downloads through [`Http::fetch`](core.md#network-requests) and blocks, so call it from a worker thread, and only on the user's click or the daily check. It sends `If-None-Match` unless `force`; a 304 only moves `checked` (`Unchanged`). A new body is parsed first, and only a real manifest is written (`Updated`); anything else is `Failed` with `error` and leaves the files as they were. An index in an older format is made again from `manifest.yaml` without the network.
+- `update(dir, url, force, timeoutMs)` downloads through [`Http::fetch`](core.md#network-requests) and blocks, so call it from a worker thread, and only on the user's click or the daily check. It sends `If-None-Match` unless `force`; a 304 only moves `checked` (`Unchanged`). A new body is parsed first, and only a real manifest is written (`Updated`); anything else is `Failed` with `error` and leaves the files as they were, as does a reply over 64 MB (the manifest is about 18 MB). An index in an older format is made again from `manifest.yaml` without the network.
 - `readMeta(dir)`, `checkDue(meta)` (never checked, or more than a day ago), `loadIndex(dir)`.
 
 ## savesfinder

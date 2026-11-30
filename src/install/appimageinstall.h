@@ -77,6 +77,8 @@ public:
     void setPace(qint64 bytes, int tickMs);
     // How long the download may stall (tests shorten it).
     void setTransferTimeout(int ms) { m_transferTimeoutMs = ms; }
+    // The most a download may be (tests lower it).
+    void setMaxBytes(qint64 bytes) { m_maxBytes = bytes; }
 
     void start();
     void cancel();
@@ -108,6 +110,7 @@ private:
     bool m_replace = false;
     bool m_downloadOnly = false;
     int m_transferTimeoutMs = 30000;
+    qint64 m_maxBytes = qint64(2) * 1024 * 1024 * 1024;
     qint64 m_paceBytes = 0;
     QTimer m_paceTimer;
 

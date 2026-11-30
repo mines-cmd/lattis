@@ -143,4 +143,9 @@ QString unreadable(const QString &service)
 {
     return QCoreApplication::translate("Http", "%1 sent an answer the launcher couldn't read").arg(service);
 }
+
+QString tooMuch(const QString &service)
+{
+    return QCoreApplication::translate("Http", "%1 sent more than the launcher accepts").arg(service);
+}
 }

@@ -13,6 +13,7 @@
 namespace ReleaseFetcher {
 namespace {
 constexpr qint64 CacheSeconds = 3600;
+constexpr qint64 MaxBytes = qint64(4) * 1024 * 1024;
 }
 
 QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(const Answer &)> done)
@@ -44,11 +45,18 @@ QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(
     asked.setRawHeader("Accept", "application/vnd.github+json");
     Http::Policy policy;
     policy.timeoutMs = request.timeoutMs;
+    policy.maxBytes = MaxBytes;
     policy.appUserAgent = true;
     policy.abortOnQuit = request.abortOnQuit;
     QNetworkReply *reply = Http::get(asked, policy, owner);
-    QObject::connect(reply, &QNetworkReply::finished, owner, [reply, done = std::move(done)] {
+    const QString service = request.source.label();
+    QObject::connect(reply, &QNetworkReply::finished, owner, [reply, service, done = std::move(done)] {
         reply->deleteLater();
+        // Before the abort's own error: an answer stopped for its size is one to tell about.
+        if (Http::tooLarge(reply)) {
+            done({.networkError = Http::tooMuch(service)});
+            return;
+        }
         if (reply->error() == QNetworkReply::OperationCanceledError)
             return;
         const QByteArray body = reply->readAll();

@@ -15,6 +15,8 @@ Q_LOGGING_CATEGORY(lcSavesManifest, "launcher.saves")
 
 namespace SavesManifest {
 namespace {
+constexpr qint64 kMaxBytes = qint64(64) * 1024 * 1024;
+
 QString manifestPath(const QString &dir) { return QDir(dir).filePath(QStringLiteral("manifest.yaml")); }
 QString indexPath(const QString &dir) { return QDir(dir).filePath(QStringLiteral("index.bin")); }
 QString metaPath(const QString &dir) { return QDir(dir).filePath(QStringLiteral("meta.json")); }
@@ -48,13 +50,16 @@ Reply get(const QString &url, const QString &etag, int timeoutMs)
     Http::Policy policy;
     policy.timeout = Http::Timeout::Total;
     policy.timeoutMs = timeoutMs;
+    policy.maxBytes = kMaxBytes;
 
     Reply out;
     Http::fetch(request, policy, [&](QNetworkReply *reply) {
         out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (out.status == 304)
             return;
-        if (reply->error() != QNetworkReply::NoError) {
+        if (Http::tooLarge(reply)) {
+            out.error = QStringLiteral("the manifest is larger than the launcher accepts");
+        } else if (reply->error() != QNetworkReply::NoError) {
             out.error = reply->errorString();
             qCDebug(lcSavesManifest).noquote() << "could not download" << url << out.error;
         } else {

@@ -21,12 +21,16 @@
 class FakeHttpServer : public QObject
 {
 public:
+    static constexpr qint64 kBodyLength = -1; // Content-Length says the body's size
+    static constexpr qint64 kNoLength = -2;   // no Content-Length: the closed connection ends the body
+
     struct Response
     {
         int status = 200;
         QByteArray body;
         int delayMs = 0;
         QByteArray extraHeaders; // raw lines, each ending in \r\n
+        qint64 length = kBodyLength; // or what Content-Length claims, whatever is sent
     };
 
     struct Request
@@ -168,10 +172,11 @@ private:
         const auto reply = [socket, response] {
             if (socket->state() != QAbstractSocket::ConnectedState)
                 return;
+            const qint64 length = response.length == kBodyLength ? response.body.size() : response.length;
             socket->write("HTTP/1.1 " + QByteArray::number(response.status) + " X\r\nContent-Type: "
                           "application/json\r\nConnection: close\r\n" + response.extraHeaders
-                          + "Content-Length: " + QByteArray::number(response.body.size()) + "\r\n\r\n"
-                          + response.body);
+                          + (length == kNoLength ? QByteArray() : "Content-Length: " + QByteArray::number(length) + "\r\n")
+                          + "\r\n" + response.body);
             socket->disconnectFromHost();
         };
         if (response.delayMs > 0)

@@ -144,6 +144,9 @@ private slots:
     void downloadFromZip();
     void downloadKeepsExisting();
     void downloadPaced();
+    void downloadOverTheLimitKeepsWhatWasThere_data();
+    void downloadOverTheLimitKeepsWhatWasThere();
+    void downloadTakesTwoGigabytesAndNoMore();
 
     void recordRoundTrip();
     void recordRules();
@@ -185,6 +188,7 @@ private slots:
     void ffmpegCancelLeavesNothing();
     void ffmpegRemoves();
     void ffmpegPrefersTheOwnCopy();
+    void ffmpegRefusesOversizedAnswers();
 
     void versionCompare_data();
     void versionCompare();
@@ -216,6 +220,8 @@ private slots:
     void appUpdateRefusesARedirectToHttp();
     void appUpdateTimesOut();
     void appUpdateUsesTheCachedAnswer();
+    void appUpdateRefusesOversizedAnswers();
+    void installerRefusesOversizedAnswers();
     void appUpdateTrashRefuses();
     void installerUpdateTrashRefuses();
     void appLocationMoves();
@@ -510,6 +516,11 @@ void InstallTest::extractNoMatch()
 }
 
 namespace {
+// What a Content-Length claims to be over the 4 MB of a release check and the 2 GB of a download.
+constexpr qint64 kAnswerOverLimit = qint64(4) * 1024 * 1024 + 1;
+constexpr qint64 kDownloadOverLimit = qint64(2) * 1024 * 1024 * 1024 + 1;
+const QString kTooLargeDownload = QStringLiteral("The download is larger than Lattis accepts, so it was stopped");
+
 AppImageDownload::Result runDownload(AppImageDownload &download)
 {
     QSignalSpy spy(&download, &AppImageDownload::finished);
@@ -859,6 +870,56 @@ void InstallTest::downloadPaced()
     QVERIFY2(result.ok, qPrintable(result.error));
     QVERIFY2(progress.size() >= 10, qPrintable(QString::number(progress.size())));
     QCOMPARE(QFileInfo(result.path).size(), qint64(bytes.size()));
+}
+
+void InstallTest::downloadOverTheLimitKeepsWhatWasThere_data()
+{
+    QTest::addColumn<qint64>("length");
+    QTest::newRow("said by Content-Length") << qint64(FakeHttpServer::kBodyLength);
+    QTest::newRow("found as it arrives") << qint64(FakeHttpServer::kNoLength);
+}
+
+void InstallTest::downloadOverTheLimitKeepsWhatWasThere()
+{
+    QFETCH(qint64, length);
+    FakeHttpServer server;
+    server.on("/d/Emu.AppImage", {200, QByteArray(3 * 1024 * 1024, 'x'), 0, {}, length});
+    QTemporaryDir home;
+    const QString folder = home.filePath("Applications");
+    QVERIFY(write(folder + "/Emu.AppImage", "old"));
+    ReleaseAsset asset = assetFor(server, "/d/Emu.AppImage", {}, false);
+    QNetworkAccessManager network;
+    AppImageDownload download(&network, asset, {}, folder);
+    download.setRelaxed(true);
+    download.setRequireChecksum(false);
+    download.setReplace(true);
+    download.setMaxBytes(1024 * 1024);
+    const auto result = runDownload(download);
+    QVERIFY(!result.ok);
+    QVERIFY(!result.cancelled);
+    QCOMPARE(result.error, QStringLiteral("The download is larger than Lattis accepts, so it was stopped"));
+    QCOMPARE(names(folder), QStringList{"Emu.AppImage"});
+    QCOMPARE(readFile(folder + "/Emu.AppImage"), QByteArray("old"));
+}
+
+// By what Content-Length claims: nothing that large is sent.
+void InstallTest::downloadTakesTwoGigabytesAndNoMore()
+{
+    constexpr qint64 limit = qint64(2) * 1024 * 1024 * 1024;
+    for (const qint64 length : {limit, limit + 1}) {
+        FakeHttpServer server;
+        server.on("/d/Emu.AppImage", {200, "the start", 0, {}, length});
+        QTemporaryDir home;
+        QNetworkAccessManager network;
+        AppImageDownload download(&network, assetFor(server, "/d/Emu.AppImage", {}, false), {}, home.filePath("a"));
+        download.setRelaxed(true);
+        download.setRequireChecksum(false);
+        const auto result = runDownload(download);
+        QVERIFY(!result.ok);
+        QVERIFY2(!result.error.isEmpty(), qPrintable(QString::number(length)));
+        QCOMPARE(result.error.contains(QStringLiteral("larger than Lattis accepts")), length > limit);
+        QVERIFY(names(home.filePath("a")).isEmpty());
+    }
 }
 
 void InstallTest::recordRoundTrip()
@@ -2300,6 +2361,36 @@ void InstallTest::ffmpegPrefersTheOwnCopy()
     QCOMPARE(tool.path(), bin + "/ffmpeg");
 }
 
+void InstallTest::ffmpegRefusesOversizedAnswers()
+{
+    PathOverride path("/nonexistent");
+    FfmpegHome h;
+    const QByteArray archive = makeTarXz(ffmpegArchive());
+    h.release(archive);
+    FfmpegTool tool({h.tools, {}});
+    h.setUp(tool);
+    tool.install();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(tool), 10000);
+    QVERIFY(tool.ownCopy());
+
+    h.server.clear("/release");
+    h.server.on("/release", {200, "{}", 0, {}, kAnswerOverLimit});
+    tool.install();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(tool), 10000);
+    QCOMPARE(tool.error(),
+             QStringLiteral("Couldn't check the latest ffmpeg release: GitHub sent more than the launcher accepts"));
+
+    h.release(archive);
+    h.server.clear("/d/ff.tar.xz");
+    h.server.on("/d/ff.tar.xz", {200, "start", 0, {}, kDownloadOverLimit});
+    tool.install();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(tool), 10000);
+    QCOMPARE(tool.error(), kTooLargeDownload);
+    QVERIFY(tool.ownCopy());
+    QCOMPARE(readFile(tool.path()), kGoodFfmpeg);
+    QCOMPARE(names(h.tools), QStringList{"ffmpeg"});
+}
+
 void InstallTest::versionCompare_data()
 {
     QTest::addColumn<QString>("candidate");
@@ -3251,6 +3342,68 @@ void InstallTest::appUpdateUsesTheCachedAnswer()
     QVERIFY2(update.error().startsWith(QStringLiteral("Couldn't check for a newer Lattis: ")), qPrintable(update.error()));
     QVERIFY(!QFileInfo::exists(cached));
     QCOMPARE(github.requestsTo(kLattisApi).size(), 1);
+}
+
+void InstallTest::appUpdateRefusesOversizedAnswers()
+{
+    UpdateHome h;
+    h.release("new image");
+    h.server.clear("/release");
+    h.server.on("/release", {200, h.releaseJson, 0, {}, kAnswerOverLimit});
+    AppUpdate update(h.setup());
+    h.use(update);
+    update.check();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    QCOMPARE(update.state(), QStringLiteral("failed"));
+    QCOMPARE(update.error(), QStringLiteral("Couldn't check for a newer Lattis: GitHub sent more than the launcher accepts"));
+    QVERIFY(!update.hasUpdate());
+    update.check(true);
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    QCOMPARE(update.state(), QStringLiteral("idle"));
+    QVERIFY(update.error().isEmpty());
+
+    h.release("new image");
+    h.server.clear("/d/lattis");
+    h.server.on("/d/lattis", {200, "new", 0, {}, kDownloadOverLimit});
+    update.check();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    update.update();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    QCOMPARE(update.state(), QStringLiteral("failed"));
+    QCOMPARE(update.error(), kTooLargeDownload);
+    QCOMPARE(fileText(h.appImage), QByteArray("old"));
+    QCOMPARE(names(h.folder), QStringList{"lattis.appimage"});
+    QVERIFY(h.trashed.isEmpty());
+}
+
+void InstallTest::installerRefusesOversizedAnswers()
+{
+    FakeHttpServer github;
+    QVERIFY(github.useTls(TLS_FIXTURE, true));
+    ProxyThrough proxy(github.proxyAddress());
+    InstallerHome h;
+    const QByteArray image = "#!/bin/sh\n" + QByteArray(3000, '#');
+    h.release(image);
+    const QByteArray answer = readFile(h.fixtures + "/github-mgba-emu-mgba.json");
+    const QString cached = h.cache + "/releases/github-mgba-emu-mgba.json";
+    QVERIFY(write(cached, "kept"));
+    github.on(kMgbaApi, {200, answer, 0, {}, kAnswerOverLimit});
+
+    Installer installer(h.setup());
+    const auto row = [&] { return installer.emulators().value("mgba").toMap(); };
+    installer.install("mgba");
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("state").toString(), QStringLiteral("failed"), 10000);
+    QCOMPARE(row().value("error").toString(),
+             QStringLiteral("Couldn't check the latest release: GitHub sent more than the launcher accepts"));
+    QCOMPARE(fileText(cached), QByteArray("kept"));
+
+    github.clear(kMgbaApi);
+    github.on(kMgbaApi, {200, answer});
+    github.on(kMgbaAsset, {200, image, 0, {}, kDownloadOverLimit});
+    installer.retry("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("error").toString() == kTooLargeDownload, 10000);
+    QVERIFY(names(h.home + "/Applications").isEmpty());
+    QVERIFY(InstallRecords::read(InstallRecords::path(h.state)).value.isEmpty());
 }
 
 void InstallTest::appUpdateTrashRefuses()

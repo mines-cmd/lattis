@@ -146,6 +146,7 @@ Http::Policy AppImageDownload::policy() const
 {
     Http::Policy policy;
     policy.timeoutMs = m_transferTimeoutMs;
+    policy.maxBytes = m_maxBytes;
     policy.schemes = {QStringLiteral("https")};
     if (m_relaxed)
         policy.schemes << QStringLiteral("http") << QStringLiteral("file");
@@ -233,6 +234,10 @@ void AppImageDownload::replyFinished()
     m_paceTimer.stop();
     if (m_cancelled) {
         end({false, true, {}, {}, {}});
+        return;
+    }
+    if (Http::tooLarge(m_reply)) {
+        fail(tr("The download is larger than Lattis accepts, so it was stopped"));
         return;
     }
     if (m_reply->error() != QNetworkReply::NoError) {
