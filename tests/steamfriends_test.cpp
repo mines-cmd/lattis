@@ -7,6 +7,8 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QNetworkProxy>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -506,6 +508,31 @@ private slots:
         QVERIFY(m_friends->error().isEmpty());
         QCOMPARE(m_server->requests.size(), 2);
         QVERIFY(!QFileInfo::exists(cacheFile()));
+    }
+
+    void picturesAreNotFetchedOverPlainHttp()
+    {
+        withKey();
+        // A request for another host would arrive at this proxy, and goes no further.
+        FakeHttpServer proxy;
+        const QNetworkProxy previous = QNetworkProxy::applicationProxy();
+        QNetworkProxy::setApplicationProxy(proxy.proxyAddress());
+        const auto restore = qScopeGuard([&] { QNetworkProxy::setApplicationProxy(previous); });
+        const QString local = m_server->url("/avatars/bbb222_medium.jpg").toString();
+        m_server->on("/avatars/bbb222_medium.jpg", {200, "JPEG-B", 0, {}});
+        m_server->on(kList, friendList(2));
+        m_server->on(kSummaries, summaries({player(0, "http://avatars.example/aaa111_medium.jpg"), player(1, local)}));
+        m_server->on(kOwned, games({played(10, 60, 60)}));
+        makeFriends();
+        fetch();
+
+        QCOMPARE(m_friends->outcome(), SteamFriends::Outcome::Synced);
+        QVERIFY(proxy.requests.isEmpty());
+        const auto people = m_friends->friendsOf(10).recent;
+        QCOMPARE(people.size(), 2);
+        QVERIFY(people.at(0).avatarPath.isEmpty());
+        // This computer's own server still answers, as the tests' and fixtures' do.
+        QCOMPARE(QFileInfo(people.at(1).avatarPath).fileName(), QStringLiteral("bbb222_medium.jpg"));
     }
 
     void anUnsafePictureAddressIsIgnored()

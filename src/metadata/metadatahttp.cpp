@@ -553,6 +553,15 @@ void MetadataHttp::download(const QUrl &url, const QString &fileName, QObject *c
     const bool convert = !kept.contains(QFileInfo(fileName).suffix().toLower());
     const QString path = QDir(downloadsDir(folder)).filePath(convert ? QFileInfo(fileName).completeBaseName() + QStringLiteral(".png")
                                                                : fileName);
+    Http::Policy picture = policy(kImageLimit);
+    picture.schemes = {QStringLiteral("https")};
+    picture.localHttp = true;
+    if (!Http::allows(picture, url)) {
+        QTimer::singleShot(0, context, [done = std::move(done)] {
+            done({}, tr("The launcher only downloads art over https"), 0);
+        });
+        return;
+    }
     if (usesFixtures()) {
         const QString kind = fileName.section(u'-', 0, 0);
         const int failing = m_fixtureDownloadStatus ? m_fixtureDownloadStatus(url) : 0;
@@ -568,7 +577,7 @@ void MetadataHttp::download(const QUrl &url, const QString &fileName, QObject *c
         });
         return;
     }
-    send(Service::SteamGridDb, Http::get(QNetworkRequest(url), policy(kImageLimit), this, network()), context,
+    send(Service::SteamGridDb, Http::get(QNetworkRequest(url), picture, this, network()), context,
          [this, path, convert, folder, done = std::move(done)](const MetadataReply &reply) {
              if (!reply.ok()) {
                  done({}, reply.error, reply.status);

@@ -182,7 +182,7 @@ Who sets what:
 |---|---|---|---|---|
 | IGDB, the Twitch token, SteamGridDB (`MetadataHttp`) | same origin | 10 s of silence | 4 MB | abort on quit |
 | Steam store and Web API, ProtonDB (`MetadataHttp`) | | 10 s of silence | 4 MB | abort on quit |
-| Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | abort on quit; `MetadataClient::download` asks for `https:` or local `http:` |
+| Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | `https:` or local `http:` only, abort on quit |
 | Name databases (`RomDbFetch`) | | 20 s in all | 16 MB | the scan's cancel flag, no request in fixture mode |
 | Saves manifest (`SavesManifest`) | | 120 s in all | 64 MB | cancel flag, which `SavesSettings` sets on quit |
 | Steam sign-in (`SteamAuth`) | | none | none | |
@@ -196,7 +196,7 @@ A reply stopped for its size can still end without an error, when the last bytes
 
 `unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read"), and `tooMuch(service)` the one for an answer over its limit ("GitHub sent more than the launcher accepts").
 
-`http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included.
+`http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included. An answer of exactly the limit is taken, and `MetadataHttp::download` is also asked for URLs its schemes refuse.
 
 ---
 

@@ -17,6 +17,7 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -346,6 +347,8 @@ private slots:
     void timeout();
     void abortOnQuit_data() { addUsers(); }
     void abortOnQuit();
+    void artAndPicturesOnlyOverHttps_data();
+    void artAndPicturesOnlyOverHttps();
 
     void refusedSchemesSendNothing();
     void aFixtureAnswersInstead();
@@ -476,6 +479,39 @@ void HttpTest::abortOnQuit()
         QVERIFY(!run.failed || !run.failed());
     }
     QVERIFY(Problems::instance()->all().isEmpty());
+}
+
+void HttpTest::artAndPicturesOnlyOverHttps_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::newRow("plain http") << QStringLiteral("http://pictures.example/a.png");
+    QTest::newRow("a host that only looks local") << QStringLiteral("http://127.0.0.1.pictures.example/a.png");
+    QTest::newRow("ftp") << QStringLiteral("ftp://127.0.0.1/a.png");
+    QTest::newRow("a file") << QString(); // one of the test's own
+}
+
+// MetadataHttp::download has the rule itself, so friends' pictures are held to it like the art MetadataClient asks for.
+void HttpTest::artAndPicturesOnlyOverHttps()
+{
+    QFETCH(QString, url);
+    // Anything sent to another host would arrive here, and stays on this computer.
+    FakeHttpServer proxy;
+    const QNetworkProxy previous = QNetworkProxy::applicationProxy();
+    QNetworkProxy::setApplicationProxy(proxy.proxyAddress());
+    const auto restore = qScopeGuard([&] { QNetworkProxy::setApplicationProxy(previous); });
+    QTemporaryDir dir;
+    if (url.isEmpty()) {
+        writeFile(dir.filePath(QStringLiteral("a.png")), "local");
+        url = QUrl::fromLocalFile(dir.filePath(QStringLiteral("a.png"))).toString();
+    }
+    MetadataHttp http(dir.path(), endpoints(proxy));
+    std::optional<QString> error;
+    http.download(QUrl(url), QStringLiteral("cover-1.png"), &http,
+                  [&](const QString &, const QString &e, int) { error = e; });
+    QTRY_VERIFY_WITH_TIMEOUT(error.has_value(), 5000);
+    QCOMPARE(*error, QStringLiteral("The launcher only downloads art over https"));
+    QVERIFY(proxy.requests.isEmpty());
+    QVERIFY(!QFileInfo::exists(http.downloadsDir(QStringLiteral("editor")) + QStringLiteral("/cover-1.png")));
 }
 
 void HttpTest::refusedSchemesSendNothing()
