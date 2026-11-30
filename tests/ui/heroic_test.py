@@ -46,6 +46,25 @@ def heroic_with_lookup(dirs):
     dirs.env["LATTIS_METADATA_FIXTURES"] = os.path.join(ROOT, "tests", "data", "metadata")
 
 
+def update_that_fails(dirs):
+    """A Short Hike has an update waiting, and the fake Legendary refuses it."""
+    demo_with_heroic(dirs)
+    folder = os.path.join(dirs.root, "heroic", "legendaryConfig", "legendary")
+    with open(os.path.join(folder, "installed.json"), "w") as f:
+        json.dump({"HikeApp": {"title": "A Short Hike", "install_path": "/games/AShortHike", "install_size": 323778560,
+                               "version": "1", "platform": "Windows"}}, f)
+    with open(os.path.join(folder, "assets.json"), "w") as f:
+        json.dump({"Windows": [{"app_name": "HikeApp", "build_version": "2"}]}, f)
+    program = os.path.join(dirs.bin, "legendary")
+    with open(program, "w") as f:
+        f.write("#!/bin/sh\necho '[cli] ERROR: out of order' >&2\nexit 1\n")
+    os.chmod(program, 0o755)
+    dirs.env["LATTIS_LEGENDARY"] = program
+
+
+FAILED_UPDATE = "wait 600\nexpect-has Couldn't update A Short Hike\n"
+
+
 def select(title):
     return f"type {title}\nwait 400\nclick {title}\nwait 300\n"
 
@@ -105,6 +124,12 @@ SCENARIOS = [
                "expect-has /games/AShortHike\nexpect Open Heroic\nexpect-not Proton version\nexpect Wine version\nexpect Launch options\n"
                "click Open Heroic\nwait 500\nclick Cancel\nexpect-not Properties\n", called_with(""))],
              demo_with_heroic),
+    Scenario("an update Legendary refuses says why, from the game page's chip",
+             [(select("A Short Hike") + "expect-not-has Couldn't update\nclick UPDATE AVAILABLE\n" + FAILED_UPDATE, None)],
+             update_that_fails),
+    Scenario("an update Legendary refuses says why, from the game menu",
+             [(select("A Short Hike") + "expect-not-has Couldn't update\nkey Menu\nwait 500\nclick Update\n"
+               + FAILED_UPDATE, None)], update_that_fails),
     Scenario("play time can be edited in Properties",
              [(select("A Short Hike") + "key Alt+Return\nexpect Properties\nexpect-not from Steam\nclick 2\nwait 200\n"
                "type 9\nkey Tab\nclick Save\nwait 800\nexpect-not Properties\n",
