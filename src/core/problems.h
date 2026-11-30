@@ -57,12 +57,14 @@ public:
 
     // Failed writes first, the newest of them first, then what each source loaded.
     QList<Problem> all() const;
-    // all() with one entry per message ({message, text, path, line, file, sources}): several readers of one broken
-    // file say the same thing. `file` is empty unless it is an existing .toml or .json file, the kinds safe to open.
-    // A message that starts "file.toml:3: " is split into `path`, `line` and the `text` after them; any other is all
-    // `text`.
+    // all() with one entry per message ({message, text, path, line, file, sources, dismissable}): several readers
+    // of one broken file say the same thing. `file` is empty unless it is an existing .toml or .json file, the kinds
+    // safe to open. A message that starts "file.toml:3: " is split into `path`, `line` and the `text` after them;
+    // any other is all `text`.
     QVariantList entries() const;
     int count() const;
+    // Takes a `dismissable` entry off the list: one that only failed writes say.
+    Q_INVOKABLE void dismiss(const QString &message);
     void clear();
 
 signals:
@@ -70,6 +72,8 @@ signals:
 
 private:
     Problems() = default;
+    // Whether only failed writes say this: what a read found would be back with the next read.
+    bool dismissable(const QString &message) const;
 
     QList<Problem> m_failed;
     QList<std::pair<QString, QList<Problem>>> m_loaded;

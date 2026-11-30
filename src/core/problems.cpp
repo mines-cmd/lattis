@@ -162,7 +162,8 @@ QVariantList Problems::entries() const
                                {QStringLiteral("path"), at.captured(1)},
                                {QStringLiteral("line"), at.captured(2).toInt()},
                                {QStringLiteral("file"), text ? file : QString()},
-                               {QStringLiteral("sources"), sources[i]}});
+                               {QStringLiteral("sources"), sources[i]},
+                               {QStringLiteral("dismissable"), dismissable(merged[i].message)}});
     }
     return out;
 }
@@ -173,6 +174,23 @@ int Problems::count() const
     for (const Problem &problem : all())
         messages.insert(problem.message);
     return int(messages.size());
+}
+
+bool Problems::dismissable(const QString &message) const
+{
+    const auto says = [&](const Problem &problem) { return problem.message == message; };
+    return std::any_of(m_failed.cbegin(), m_failed.cend(), says)
+           && std::none_of(m_loaded.cbegin(), m_loaded.cend(), [&](const auto &loaded) {
+                  return std::any_of(loaded.second.cbegin(), loaded.second.cend(), says);
+              });
+}
+
+void Problems::dismiss(const QString &message)
+{
+    if (!dismissable(message))
+        return;
+    m_failed.removeIf([&](const Problem &problem) { return problem.message == message; });
+    emit changed();
 }
 
 void Problems::clear()

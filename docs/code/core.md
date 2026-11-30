@@ -126,7 +126,7 @@ A write that fails, or a file that doesn't parse, is told in one place: `Problem
 It holds two kinds, because they end differently.
 
 - **What a source found when it read its files** (`setLoaded`). Each read replaces what that source said before, so fixing the file takes the line off. This is where the `problems` lists of `General`, `Actions`, `Theme`, `GameRunner` and `Library` go, each class handing its list over when it changes; `LibraryVersion`'s are part of `Library`'s, and `SteamCollections`' are handed over by the import that reads the file. A message that starts `file.toml:3:` names that file, which the list can then open; `entries()` also splits such a message into `path`, `line` and `text`, so the list can show where it is under what it says.
-- **A write that failed** (`report`, or `saved` where the writer has only the reason). It is keyed by the source and the file, and stays whatever is read in the meantime, until the same source writes that file successfully. So every writer reports both outcomes: an empty message takes the failure off. A list that a `reload()` starts over can't hold these, which is why a failed shortcut save once reached only the log.
+- **A write that failed** (`report`, or `saved` where the writer has only the reason). It is keyed by the source and the file, and stays whatever is read in the meantime, until the same source writes that file successfully or the user dismisses it (`dismiss`). So every writer reports both outcomes: an empty message takes the failure off. Only these can be dismissed, as the next read would bring a finding back, so a source never puts a failed write's message in the list it hands to `setLoaded` too. A list that a `reload()` starts over can't hold these, which is why a failed shortcut save once reached only the log.
 
 A writer reports even when its caller shows the error too, as a dialog that closes or a page that is left would otherwise take the only trace with it. What a page shows has to name the file: a writer whose result goes straight to the screen returns `savedMessage`, not the bare reason. A refusal that wrote nothing on purpose (a bad value, a read-only library) is not a failed write and isn't reported. The writers of files in the cache dir don't report either: those are rebuilt when they're missing.
 
@@ -249,8 +249,9 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 
 | Property / method | Description |
 |---|---|
-| `entries` | One `{message, file, sources}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it |
+| `entries` | One `{message, text, path, line, file, sources, dismissable}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it. `dismissable` is true when only failed writes say it |
 | `count` | The number of entries |
+| `dismiss(message)` | Takes a `dismissable` entry off the list; the next failure of that write lists it again |
 | `setLoaded(source, messages, dataDir, file)` | C++: what `source` found in its files, in place of what it found before |
 | `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
 | `saved(source, file, error)` | C++: `report` with "Couldn't save <name>: <error>"; returns `error` |

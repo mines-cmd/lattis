@@ -387,8 +387,8 @@ void Theme::warn(const QString &message)
 
 bool Theme::wrote(const QString &path, const QString &failure)
 {
-    if (!failure.isEmpty())
-        warn(failure);
+    if (!failure.isEmpty() && !m_quiet)
+        qCWarning(lcTheme).noquote() << failure;
     Problems::report(QStringLiteral("theme"), path, failure);
     return failure.isEmpty();
 }

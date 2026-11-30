@@ -16,6 +16,7 @@ private slots:
     void failedWritesStayUntilTheFileIsWritten();
     void savedWordsTheReason();
     void everySaveThatDidNotHappenIsCounted();
+    void onlyFailedWritesCanBeDismissed();
     void namedFiles();
     void entriesMergeTheSameMessage();
     void entriesSplitOffTheFileAndLine();
@@ -111,6 +112,45 @@ void ProblemsTest::everySaveThatDidNotHappenIsCounted()
 
     std::thread([] { Problems::refused(); }).join();
     QTRY_COMPARE(problems->failedSaves(), before + 1);
+}
+
+void ProblemsTest::onlyFailedWritesCanBeDismissed()
+{
+    Problems *problems = Problems::instance();
+    Problems::report("general", "/data/settings.toml", "full disk");
+    Problems::report("theme", "/data/themes/a.toml", "full disk");
+    Problems::report("library", "/data/library/a.toml", "read only");
+    Problems::report("library", "/data/library/b.toml", "found and failed");
+    Problems::setLoaded("library", {"found and failed", "found"}, {});
+    const auto dismissable = [&] {
+        QStringList out;
+        for (const QVariant &entry : problems->entries()) {
+            if (entry.toMap().value("dismissable").toBool())
+                out.append(entry.toMap().value("message").toString());
+        }
+        return out;
+    };
+    // What a read also found would be back with the next read.
+    QCOMPARE(dismissable(), (QStringList{"read only", "full disk"}));
+
+    QSignalSpy changed(problems, &Problems::changed);
+    problems->dismiss("found");
+    problems->dismiss("found and failed");
+    problems->dismiss("no such message");
+    QCOMPARE(changed.size(), 0);
+    QCOMPARE(problems->count(), 4);
+
+    // Every failed write that says the same goes with its one row.
+    problems->dismiss("full disk");
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(problemsFrom("general"), QStringList());
+    QCOMPARE(problemsFrom("theme"), QStringList());
+    QCOMPARE(problems->count(), 3);
+
+    // The next failure is listed again.
+    Problems::report("general", "/data/settings.toml", "full disk");
+    QCOMPARE(problemsFrom("general"), QStringList{"full disk"});
+    QCOMPARE(dismissable().first(), QString("full disk"));
 }
 
 void ProblemsTest::namedFiles()

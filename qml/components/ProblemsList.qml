@@ -214,6 +214,17 @@ ColumnLayout {
                                     tip: qsTr("Open the file")
                                     onClicked: root.open(entry.modelData.file)
                                 }
+                                IconButton {
+                                    visible: entry.modelData.dismissable === true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    plain: true
+                                    implicitWidth: Theme.settingsWindow.problemsButtonSize
+                                    implicitHeight: Theme.settingsWindow.problemsButtonSize
+                                    iconSize: Theme.settingsWindow.problemsIconSize
+                                    icon: Icons.close
+                                    tip: qsTr("Dismiss")
+                                    onClicked: Problems.dismiss(entry.modelData.message)
+                                }
                             }
                         }
                     }

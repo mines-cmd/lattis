@@ -2665,6 +2665,13 @@ void ThemeTest::failedWritesStayInProblems()
     theme.setColors("Ember");
     QVERIFY(theme.problems().isEmpty());
     QCOMPARE(problemsFrom("theme", night).size(), 1);
+    // Dismissing it leaves nothing behind: a failed write isn't also one of the theme's warnings.
+    QVERIFY(!theme.renameColors("Night", "Dusk"));
+    const QStringList failed = problemsFrom("theme");
+    QVERIFY(!failed.isEmpty());
+    for (const QString &message : failed)
+        Problems::instance()->dismiss(message);
+    QCOMPARE(problemsFrom("theme"), QStringList());
     again.unlock();
     QVERIFY(theme.renameColors("Night", "Dusk"));
     QCOMPARE(problemsFrom("theme", night), QStringList());

@@ -6,6 +6,7 @@ from harness import Scenario, run_scenarios
 
 FIRST = "expect Mario Kart 8 Deluxe\nexpect Pikmin 4\nexpect Hades\n"
 OPEN = FIRST + "key Ctrl+Comma\nwait 800\nexpect General\n"
+MARIO_KART = "switch-mario-kart-8-deluxe.toml"
 
 
 def demo(dirs):
@@ -159,6 +160,15 @@ SCENARIOS = [
     Scenario("the style list goes back when the switch can't be saved",
              [(OPEN + "click Appearance\nwait 500\nclick Soft\nwait 500\nclick Sharp\nwait 800\n"
                + "expect Soft\nexpect-not Sharp\n", settings_lack("style"))], read_only("settings.toml")),
+    Scenario("a failed save can be dismissed from a page's problems popup, and comes back when it fails again",
+             [(OPEN + "toggle Show toolbar\nwait 400\nclick 1 problem\nwait 500\nclick Dismiss\nwait 500\n"
+               + "expect-not 1 problem\nexpect-not Dismiss\ntoggle Show toolbar\nwait 400\nexpect 1 problem\n",
+               None)], read_only("settings.toml")),
+    Scenario("the app menu's Problems dialog dismisses a failed save and nothing that a read found",
+             [(FIRST + "click Mario Kart 8 Deluxe\nkey Ctrl+D\nwait 600\nkey F10\nwait 600\nclick 3 problems\n"
+               + "wait 600\nexpect-has Could not save library/games\nclick Dismiss\nwait 4000\n"
+               + "expect-not Dismiss\nexpect-not-has Could not save library/games\nexpect-has Azahar isn't installed\n",
+               None)], read_only(f"library/games/{MARIO_KART}")),
     Scenario("every theme card applies its theme with no warnings, and the last one persists",
              [(OPEN + "click Appearance\nwait 500\n"
                + "".join(f"click {name}\nwait 600\nexpect This is the theme {name}\n" for name in THEMES)
