@@ -29,6 +29,11 @@ bool shownOnScreen(const QQuickItem *item)
     return true;
 }
 
+QPointF center(const QQuickItem *item)
+{
+    return item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+}
+
 void collect(QQuickItem *item, const std::function<void(QQuickItem *)> &visit)
 {
     visit(item);
@@ -138,6 +143,44 @@ bool UiDriver::tryCommand(const Command &command)
         settle();
         return true;
     }
+    if (command.name == u"hover") {
+        QQuickItem *item = find(command.argument);
+        if (!item)
+            return false;
+        m_pointer = center(item);
+        mouse(m_held ? m_held.data() : item->window(), QEvent::MouseMove, m_pointer, Qt::NoButton,
+              m_held ? Qt::LeftButton : Qt::NoButton);
+        qInfo().noquote() << "uitest: hover" << command.argument;
+        settle();
+        return true;
+    }
+    if (command.name == u"press") {
+        if (m_held) {
+            fail(QStringLiteral("line %1: press while the button is held").arg(command.line));
+            return false;
+        }
+        QQuickItem *item = find(command.argument);
+        if (!item)
+            return false;
+        m_held = item->window();
+        m_pointer = center(item);
+        mouse(m_held, QEvent::MouseMove, m_pointer, Qt::NoButton, Qt::NoButton);
+        mouse(m_held, QEvent::MouseButtonPress, m_pointer, Qt::LeftButton, Qt::LeftButton);
+        qInfo().noquote() << "uitest: press" << command.argument;
+        settle();
+        return true;
+    }
+    if (command.name == u"release") {
+        if (!m_held) {
+            fail(QStringLiteral("line %1: release without a press").arg(command.line));
+            return false;
+        }
+        mouse(m_held, QEvent::MouseButtonRelease, m_pointer, Qt::LeftButton, Qt::NoButton);
+        m_held = nullptr;
+        qInfo().noquote() << "uitest: release";
+        settle();
+        return true;
+    }
     if (command.name == u"drag") {
         const qsizetype by = command.argument.lastIndexOf(u" by ");
         const QStringList offset = by < 0 ? QStringList() : command.argument.sliced(by + 4).split(u' ');
@@ -189,6 +232,15 @@ bool UiDriver::tryCommand(const Command &command)
         return find(command.argument, true) != nullptr;
     if (command.name == u"expect-not-has")
         return find(command.argument, true) == nullptr;
+    if (command.name == u"expect-fits") {
+        const QQuickItem *item = find(command.argument);
+        if (!item || !item->property("contentWidth").isValid())
+            return false;
+        const double drawn = item->property("contentWidth").toDouble();
+        const double room = item->width() - item->property("leftPadding").toDouble()
+            - item->property("rightPadding").toDouble();
+        return drawn <= room + 0.5 && drawn <= item->parentItem()->width() + 0.5;
+    }
     if (command.name == u"shot") {
         keyTarget()->grabWindow().save(command.argument);
         return true;
@@ -267,36 +319,33 @@ QStringList UiDriver::visibleTexts() const
     return texts;
 }
 
+void UiDriver::mouse(QQuickWindow *window, QEvent::Type type, const QPointF &scene, Qt::MouseButton button,
+                     Qt::MouseButtons buttons, Qt::KeyboardModifiers modifiers)
+{
+    QMouseEvent event(type, scene, scene, window->mapToGlobal(scene.toPoint()), button, buttons, modifiers);
+    QCoreApplication::sendEvent(window, &event);
+}
+
 void UiDriver::click(QQuickItem *item, Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     QQuickWindow *window = item->window();
-    const QPointF scene = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
-    const QPointF global = window->mapToGlobal(scene.toPoint());
-    const auto send = [&](QEvent::Type type, Qt::MouseButtons buttons) {
-        QMouseEvent event(type, scene, scene, global,
-                          type == QEvent::MouseMove ? Qt::NoButton : button, buttons, modifiers);
-        QCoreApplication::sendEvent(window, &event);
-    };
-    send(QEvent::MouseMove, Qt::NoButton);
-    send(QEvent::MouseButtonPress, button);
-    send(QEvent::MouseButtonRelease, Qt::NoButton);
+    const QPointF scene = center(item);
+    mouse(window, QEvent::MouseMove, scene, Qt::NoButton, Qt::NoButton, modifiers);
+    mouse(window, QEvent::MouseButtonPress, scene, button, button, modifiers);
+    mouse(window, QEvent::MouseButtonRelease, scene, button, Qt::NoButton, modifiers);
 }
 
 void UiDriver::drag(QQuickItem *item, const QPointF &offset)
 {
     QQuickWindow *window = item->window();
-    const QPointF start = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
-    const auto send = [&](QEvent::Type type, const QPointF &scene, Qt::MouseButtons buttons) {
-        QMouseEvent event(type, scene, scene, window->mapToGlobal(scene.toPoint()),
-                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, buttons, Qt::NoModifier);
-        QCoreApplication::sendEvent(window, &event);
-    };
-    send(QEvent::MouseMove, start, Qt::NoButton);
-    send(QEvent::MouseButtonPress, start, Qt::LeftButton);
+    const QPointF start = center(item);
+    mouse(window, QEvent::MouseMove, start, Qt::NoButton, Qt::NoButton);
+    mouse(window, QEvent::MouseButtonPress, start, Qt::LeftButton, Qt::LeftButton);
     // A first short move gets past the drag distance, as a hand's would, then the rest in one.
-    send(QEvent::MouseMove, start + QPointF(2 * QGuiApplication::styleHints()->startDragDistance(), 0), Qt::LeftButton);
-    send(QEvent::MouseMove, start + offset, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, start + offset, Qt::NoButton);
+    mouse(window, QEvent::MouseMove, start + QPointF(2 * QGuiApplication::styleHints()->startDragDistance(), 0),
+          Qt::NoButton, Qt::LeftButton);
+    mouse(window, QEvent::MouseMove, start + offset, Qt::NoButton, Qt::LeftButton);
+    mouse(window, QEvent::MouseButtonRelease, start + offset, Qt::LeftButton, Qt::NoButton);
 }
 
 bool UiDriver::key(const QString &name)

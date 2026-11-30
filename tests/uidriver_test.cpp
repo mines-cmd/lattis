@@ -27,6 +27,10 @@ private slots:
     void dragWithoutAnOffset();
     void itemThatNeverShows();
     void scriptThatPasses();
+    void hoverMovesThePointerOverAnItem();
+    void pressHoldsTheButtonUntilRelease();
+    void releaseAndPressTakeTurns();
+    void textThatFits();
 
 private:
     // Runs `script` to its end and returns the app's exit code.
@@ -48,8 +52,10 @@ void UiDriverTest::init()
                       "Item {\n"
                       "    property string text: \"Hello\"\n"
                       "    property int clicks: 0\n"
+                      "    property bool hovered: area.containsMouse\n"
+                      "    property bool held: area.pressed\n"
                       "    width: 200; height: 100\n"
-                      "    MouseArea { anchors.fill: parent; onClicked: parent.clicks++ }\n"
+                      "    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicks++ }\n"
                       "}\n",
                       QUrl());
     auto *item = qobject_cast<QQuickItem *>(component.create());
@@ -123,6 +129,71 @@ void UiDriverTest::scriptThatPasses()
     QTest::ignoreMessage(QtInfoMsg, "uitest: done");
     QCOMPARE(run("expect Hello\nexpect-has ell\nexpect-not Goodbye\nexpect-not-has bye\nclick Hello\n"), 0);
     QCOMPARE(button()->property("clicks").toInt(), 1);
+}
+
+void UiDriverTest::hoverMovesThePointerOverAnItem()
+{
+    QTest::ignoreMessage(QtInfoMsg, "uitest: hover Hello");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QCOMPARE(run("hover Hello\n"), 0);
+    QVERIFY(button()->property("hovered").toBool());
+    QVERIFY(!button()->property("held").toBool());
+    QCOMPARE(button()->property("clicks").toInt(), 0);
+}
+
+void UiDriverTest::pressHoldsTheButtonUntilRelease()
+{
+    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QCOMPARE(run("press Hello\nwait 100\n"), 0);
+    QVERIFY(button()->property("held").toBool());
+    QCOMPARE(button()->property("clicks").toInt(), 0);
+
+    cleanup();
+    init();
+    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: hover Hello");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: release");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    // A hover while the button is held drags: the press stays on the item.
+    QCOMPARE(run("press Hello\nhover Hello\nrelease\n"), 0);
+    QVERIFY(!button()->property("held").toBool());
+    QCOMPARE(button()->property("clicks").toInt(), 1);
+}
+
+void UiDriverTest::releaseAndPressTakeTurns()
+{
+    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 1: release without a press");
+    QCOMPARE(run("release\n"), 1);
+    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 2: press while the button is held");
+    QCOMPARE(run("press Hello\npress Hello\n"), 1);
+}
+
+void UiDriverTest::textThatFits()
+{
+    QQmlComponent component(&m_engine);
+    component.setData("import QtQuick\n"
+                      "Item {\n"
+                      "    width: 300; height: 80; y: 100\n"
+                      "    Text { text: 'Short' }\n"
+                      "    Text { y: 20; width: 60; elide: Text.ElideRight; text: 'Shortened to fit its width' }\n"
+                      "    TextInput { y: 40; width: 30; clip: true; text: 'Clipped in its field' }\n"
+                      "    Item { y: 60; width: 20; height: 20; Text { text: 'Wider than its box' } }\n"
+                      "}\n",
+                      QUrl());
+    auto *item = qobject_cast<QQuickItem *>(component.create());
+    QVERIFY2(item, qPrintable(component.errorString()));
+    item->setParent(m_window.get());
+    item->setParentItem(m_window->contentItem());
+
+    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QCOMPARE(run("expect-fits Short\nexpect-fits Shortened to fit its width\n"), 0);
+    for (const char *clipped : {"Clipped in its field", "Wider than its box"}) {
+        QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-fits %1 "
+                                                                          "didn't happen\\.").arg(QLatin1String(clipped))));
+        QCOMPARE(run(QByteArray("expect-fits ") + clipped + "\n"), 1);
+    }
 }
 
 QTEST_MAIN(UiDriverTest)

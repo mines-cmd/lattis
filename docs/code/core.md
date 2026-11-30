@@ -267,17 +267,21 @@ Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it sta
 | `click-first <text>` | The same, on the first match in the tree instead of the last: the first of several rows' identical buttons. |
 | `shift-click <text>` / `ctrl-click <text>` | The same with Shift or Ctrl held (the modifier is on the mouse events themselves, so a shift-click range or a Ctrl+click added to a selection can be tested). |
 | `rightclick <text>` | The same with the right button, for a right-click menu. |
-| `drag <text> by <dx> <dy>` | Presses on the center of that item, moves the pointer `<dx> <dy>` pixels (a short first move gets past the drag distance) and releases, all at once: no timer runs while the pointer is down, so a drag that scrolls the page at its edge can't be tested. |
+| `drag <text> by <dx> <dy>` | Presses on the center of that item, moves the pointer `<dx> <dy>` pixels (a short first move gets past the drag distance) and releases, all at once: no timer runs while the pointer is down (`press`, `hover` and `release` hold it). |
+| `hover <text>` | Moves the pointer to the center of that item and leaves it there; with the button held by `press`, drags to it. |
+| `press <text>` | Moves there and presses the left button, which stays down: `wait`, `expect` and `shot` run while it is held. A second `press` fails. |
+| `release` | Lets the button go where the pointer last was; without a `press` it fails. |
 | `key <Name>` | Press and release of that `Qt::Key` (`Return`, `Escape`, `F10`…) to the window, with `Ctrl+`, `Shift+` and `Alt+` in front for a shortcut (`Shift+Down`, `Ctrl+A`). |
 | `type <text>` | A key press and release per character, as typing; goes to whatever has focus (the list starts a search). |
 | `expect <text>` / `expect-not <text>` | An item with exactly this text is / isn't visible. |
 | `expect-has <text>` / `expect-not-has <text>` | The same for text that contains `<text>`. |
+| `expect-fits <text>` | The item with exactly this text draws all of it: no wider than the item inside its paddings, nor than the item holding it. An elided text fits; a field that clips its text or a label spilling out of its box doesn't. |
 | `toggle <label>` | Clicks the switch or check box (it has no text) in the row of the visible item with that text. |
 | `expect-on <label>` / `expect-off <label>` | That switch or check box is / isn't checked. |
 | `shot <png>` | Saves the window. |
 | `quit` | Ends the script. |
 
-Items are found in the main window and in any other visible window (Settings); the last window opened gets the keys, and `shot` saves it. `click`, `expect` and `expect-not` retry every 50 ms for 2 s; `click`, `key` and `type` then pause 250 ms so the page can settle. A command that can't succeed logs `uitest: FAIL …` with the texts on screen and exits with 1; a finished script logs `uitest: done` and exits with 0. The whole script may take 60 s. `uidriver_test` runs the driver on a small offscreen window of its own and checks those lines and exit codes: a script that can't be read, an unknown command or key, a `drag` without its offset, an item that never shows.
+Items are found in the main window and in any other visible window (Settings); the last window opened gets the keys, and `shot` saves it. The commands that look for an item retry every 50 ms for 2 s; those that act (clicks, `hover`, `press`, `release`, `key`, `type`) then pause 250 ms so the page can settle. A command that can't succeed logs `uitest: FAIL …` with the texts on screen and exits with 1; a finished script logs `uitest: done` and exits with 0. The whole script may take 60 s. `uidriver_test` runs the driver on a small offscreen window of its own and checks those lines and exit codes: a script that can't be read, an unknown command or key, a `drag` without its offset, an item that never shows; and what `hover`, `press`, `release` and `expect-fits` do.
 
 ### AppPaths
 

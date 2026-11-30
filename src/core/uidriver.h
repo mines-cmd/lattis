@@ -2,7 +2,10 @@
 
 #include <QElapsedTimer>
 #include <QList>
+#include <QEvent>
 #include <QObject>
+#include <QPointF>
+#include <QPointer>
 #include <QStringList>
 #include <QTimer>
 
@@ -38,6 +41,8 @@ private:
     QStringList visibleTexts() const;
     void click(QQuickItem *item, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     void drag(QQuickItem *item, const QPointF &offset);
+    static void mouse(QQuickWindow *window, QEvent::Type type, const QPointF &scene, Qt::MouseButton button,
+                      Qt::MouseButtons buttons, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     bool key(const QString &name);
     void type(const QString &text);
 
@@ -45,6 +50,9 @@ private:
     QList<Command> m_commands;
     qsizetype m_index = 0;
     QElapsedTimer m_waiting;
+    // Where the left button is held down by `press`; null when it isn't.
+    QPointer<QQuickWindow> m_held;
+    QPointF m_pointer;
     QTimer m_poll;
     bool m_started = false;
 };
