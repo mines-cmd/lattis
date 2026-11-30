@@ -502,11 +502,87 @@ QString GameRunner::restartSteamAndLaunch(const QString &gameId)
     return closeSteamThen(gameId);
 }
 
+QString GameRunner::prefixBusy(const QString &gameId) const
+{
+    const Game *game = m_library->game(gameId);
+    if (!game)
+        return {};
+    // Steam may have started it without us.
+    const auto runs = [this](const QString &key, quint32 shortcut) {
+        return running().contains(key) || (shortcut != 0 && SteamLocate::gamePid(shortcut, m_procDir) > 0);
+    };
+    if (runs(gameId, game->shortcut))
+        return tr("%1 is running; close it first").arg(game->title);
+    for (const ModManager &manager : m_library->prefixManagers(gameId)) {
+        if (runs(ModManagers::kKeyPrefix + manager.id, manager.shortcut))
+            return tr("%1 is running; close it first").arg(manager.name);
+    }
+    return {};
+}
+
+QString GameRunner::prefixUnavailable(const QString &gameId) const
+{
+    return m_library->store().prefixUnavailable(gameId);
+}
+
+QString GameRunner::steamGameRunning() const
+{
+    if (!m_steamSessions.isEmpty())
+        return runningTitle(m_steamSessions.constBegin().key());
+    const quint64 appId = SteamLocate::runningGame(m_procDir);
+    if (appId == 0)
+        return {};
+    for (const Game &game : m_library->allGames()) {
+        if (steamRefOf(game).reaperId == appId)
+            return game.title;
+    }
+    return tr("A Steam game");
+}
+
+QString GameRunner::closeSteamForMove()
+{
+    if (m_steamClosing)
+        return tr("Steam is already closing; try again once it has");
+    if (const QString game = steamGameRunning(); !game.isEmpty())
+        return tr("%1 is running; close it first").arg(game);
+    if (!steamRunning()) {
+        QTimer::singleShot(0, this, &GameRunner::steamClosedForMove);
+        return {};
+    }
+    m_holdSteam = true;
+    const QString error = closeSteamThen({});
+    if (!m_steamClosing) {
+        m_holdSteam = false;
+        // It couldn't be watched, so it was never asked to close.
+        return error.isEmpty() ? tr("Couldn't close Steam; close it and save again") : error;
+    }
+    return error;
+}
+
+void GameRunner::cancelCloseSteamForMove()
+{
+    m_holdSteam = false;
+    startSteamAgain();
+}
+
+void GameRunner::startSteamAgain()
+{
+    if (!std::exchange(m_steamHeld, false))
+        return;
+    const QString error = m_library->store().applySteamQueue();
+    if (const QString started = runSteam({QStringLiteral("-silent")}); !started.isEmpty())
+        emit message(started);
+    if (!error.isEmpty())
+        emit message(error);
+}
+
 QString GameRunner::closeSteamThen(const QString &gameId)
 {
     const Game *game = gameId.isEmpty() ? nullptr : m_library->game(gameId);
     const SteamRef steam = game ? steamRefOf(*game) : SteamRef();
     if (m_steamClosing) {
+        if (m_holdSteam && !gameId.isEmpty())
+            return tr("A prefix is being moved; try again once it's done");
         if (gameId.isEmpty() || gameId == m_launchAfterClose)
             return {};
         if (!m_launchAfterClose.isEmpty())
@@ -579,6 +655,12 @@ void GameRunner::onSteamClosed(bool closed)
     m_steamClosing = nullptr;
     emit closingSteamChanged();
     const QString launchId = std::exchange(m_launchAfterClose, QString());
+    const bool hold = std::exchange(m_holdSteam, false);
+    if (hold && closed) {
+        m_steamHeld = true;
+        emit steamClosedForMove();
+        return;
+    }
     if (!closed) {
         qCWarning(lcLaunch) << "Steam didn't close in time; nothing was applied";
         if (m_steamSessions.remove(launchId)) {
@@ -937,6 +1019,12 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
           this)
 {
     s_instance = this;
+    m_library->setPrefixGuard([this](const QString &gameId) {
+        if (const QString busy = prefixBusy(gameId); !busy.isEmpty())
+            return busy;
+        // The shortcut can't change while it runs, and a launch in between would make a new prefix.
+        return steamRunning() ? tr("Steam is running; close it first") : QString();
+    });
     connect(&m_legendaryJobs, &LegendaryJobs::finished, this, &GameRunner::onLegendaryFinished);
     connect(&m_legendaryJobs, &LegendaryJobs::infoReady, this, &GameRunner::onInfoReady);
     connect(&m_legendaryJobs, &LegendaryJobs::jobsChanged, this,
@@ -1110,6 +1198,9 @@ QString GameRunner::launch(const QString &gameId)
     const Game *game = m_library->game(gameId);
     if (!game)
         return {};
+    // Steam started now would write the shortcut late, or take the move for nothing.
+    if (m_library->prefixMove()->running() && steamRefOf(*game))
+        return tr("A prefix is being moved; try again once it's done");
     // Not with a folder change still waiting for a running Steam: the game then starts where Steam's
     // shortcut says, not in the folder the game file has.
     if (game->platform == kProtonPlatform && game->shortcut != 0 && game->installed
@@ -1355,6 +1446,8 @@ QString GameRunner::launchProtonManager(const ModManager &manager, const QString
 {
     if (manager.shortcut == 0 || !manager.inSteam)
         return tr("%1 isn't in Steam; locate it in Settings → Mod managers").arg(manager.name);
+    if (m_library->prefixMove()->running())
+        return tr("A prefix is being moved; try again once it's done");
     LibraryStore &store = m_library->store();
     QStringList queued = store.snapshot().steamQueued.value(key);
     const bool running = steamRunning();

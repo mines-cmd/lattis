@@ -17,11 +17,28 @@ SettingsPage {
         root.errorText = Library.setSteamValue(key, value)
     }
 
+    // Why the folder picked was refused, shown under it.
+    property string prefixRefusal
+
+    function setPrefixFolder(path) {
+        prefixRefusal = Library.setSteamValue("prefix_folder", path)
+    }
+
+    function choosePrefixFolder() {
+        const path = Library.prefixFolderState(steam.prefixFolder).path
+        prefixDialog.startFolder = path === "" ? "" : path.slice(0, path.lastIndexOf("/"))
+        prefixDialog.active = true
+    }
+
     function reveal(item) {
         if (item === "shortcuts")
             openPicker()
         else if (item === "signin")
             Qt.callLater(openSignIn)
+        else if (item === "prefix")
+            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(
+                                   prefixField.mapToItem(root.flickable.contentItem, 0, 0).y - root.flickable.height / 2,
+                                   root.flickable.contentHeight - root.flickable.height)))
         else if (item === "whole")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(wholeHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -96,6 +113,11 @@ SettingsPage {
         LazyFolderDialog {
             id: folderDialog
             onPicked: path => root.set("path", path)
+        },
+        LazyFolderDialog {
+            id: prefixDialog
+            title: qsTr("Choose the default prefixes folder")
+            onPicked: path => root.setPrefixFolder(path)
         }
     ]
 
@@ -263,6 +285,45 @@ SettingsPage {
                                    ?? qsTr("%1 (not installed)").arg(name))
                 currentIndex: Math.max(0, names.indexOf(root.steam.defaultProton))
                 onActivated: index => root.set("default_proton", names[index])
+            }
+        }
+
+        Field {
+            id: prefixField
+            label: qsTr("Default prefixes folder")
+            readonly property var shown: { void root.steam; return Library.prefixFolderState(root.steam.prefixFolder) }
+
+            PathField {
+                Layout.fillWidth: true
+                path: prefixField.shown.path
+                missingText: qsTr("Steam's folder")
+                onCopied: root.message(qsTr("Copied"), null)
+
+                SettingsButton {
+                    visible: root.steam.prefixFolder !== ""
+                    text: qsTr("Use Steam's folder")
+                    onClicked: root.setPrefixFolder("")
+                }
+                SettingsButton {
+                    text: qsTr("Change")
+                    tip: qsTr("Choose the folder new games' prefixes go in")
+                    onClicked: root.choosePrefixFolder()
+                }
+            }
+            SettingsNote {
+                Layout.fillWidth: true
+                visible: text !== ""
+                textFormat: Text.PlainText
+                color: Theme.controls.problemsText
+                text: root.prefixRefusal !== "" ? root.prefixRefusal
+                    : root.steam.prefixFolder === "" ? ""
+                    : !prefixField.shown.there
+                      ? qsTr("The folder isn't available. Games added now can't launch until its drive is connected.")
+                    : prefixField.shown.warning
+            }
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("New games get their own folder in it. Games already in the library keep their prefix; move one in its Properties.")
             }
         }
     }

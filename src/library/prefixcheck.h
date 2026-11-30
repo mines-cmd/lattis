@@ -25,6 +25,8 @@ struct Context
     // Tests stand in for these.
     uint user = ::geteuid();
     std::function<QByteArray(const QString &)> fileSystem;
+    bool noLinks = false; // as on FAT and exFAT
+    bool noColons = false;
 };
 
 enum class Content {
@@ -55,6 +57,10 @@ Result check(const QString &written, const Context &context);
 Result checkParent(const QString &written, const Context &context);
 
 bool isPrefix(const QString &folder);
+// What to say about a folder on a drive a prefix may stop working on; empty for any other.
+QString driveWarning(const QString &folder, const Context &context, bool keepsPrefixes);
+// The user folder linkForProton() would link users/steamuser to; empty when it makes no such link.
+QString userToLink(const QString &folder, const QString &systemUser);
 
 // Makes the folder, parents included. `made` gets what wasn't there, the folder itself last.
 QString create(const QString &folder, QStringList *made = nullptr);

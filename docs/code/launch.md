@@ -28,7 +28,9 @@ When a Steam game has launch option edits queued and Steam is running, those edi
 
 A Proton game is a non-Steam shortcut — it runs through Steam the same way as a Steam game, but using its shortcut's 64-bit game ID rather than an app ID. The game must be located (its `install_dir` set, or its program file found) before it can launch; a game that isn't installed says so and points the user to locate it.
 
-A game with a [chosen prefix folder](library.md#a-chosen-prefix-folder) has it checked first, by `launch()` and by `restartSteamAndLaunch()` before it closes Steam (`LibraryStore::preparePrefix()`): a missing folder under a parent that's there is made, since Proton stops without a word when it is missing; with the parent missing too the launch is refused with "<game>'s prefix folder isn't available: <path>". A launch while Steam runs with a folder change still waiting ("Launch with old options") isn't checked, as it runs in the folder Steam has.
+A game with a [chosen prefix folder](library.md#a-chosen-prefix-folder) has it checked first, by `launch()` and by `restartSteamAndLaunch()` before it closes Steam (`LibraryStore::preparePrefix()`): a missing folder under a parent that's there is made, since Proton stops without a word when it is missing; with the parent missing too the launch is refused with "<game>'s prefix folder isn't available: <path>" (`prefixUnavailable(gameId)`, for the toast's Properties link). A launch while Steam runs with a folder change still waiting ("Launch with old options") isn't checked, as it runs in the folder Steam has.
+
+**Moving a prefix** ([library.md](library.md#moving-a-prefix)) needs the game, the managers in its prefix and Steam closed. `prefixBusy(gameId)` says which of the first two runs (started here or by Steam itself); the runner gives `Library` that and a running Steam as the move's guard. While a move or copy runs, launches that go through Steam are refused. `closeSteamForMove()` closes Steam without applying anything, unless a game runs in it (`steamGameRunning()`, its title), and emits `steamClosedForMove()`; Steam stays closed until `startSteamAgain()`, which writes the queue and starts it. `cancelCloseSteamForMove()` before then starts it as soon as it has closed. A Steam that doesn't close in time gives the usual message.
 
 ## Linux games
 
@@ -171,6 +173,10 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `missingPrefixGame(managerId)` | `string` | The game whose prefix a Proton manager shares, if that prefix doesn't exist yet, else `""` |
 | `missingEmulator(gameId)` | `string` | Emulator ID to install for a ROM game with none installed, or `""` |
 | `closeSteamAndApply()` | `string` | Close Steam, apply queued edits, restart it; toast or `""` |
+| `prefixBusy(gameId)` | `string` | "<name> is running; close it first" for the game or a manager in its prefix, else `""` |
+| `prefixUnavailable(gameId)` | `string` | The launch error of a game whose prefix folder isn't available, else `""` |
+| `steamGameRunning()` | `string` | The title of a game Steam runs now, else `""` |
+| `closeSteamForMove()`, `cancelCloseSteamForMove()`, `startSteamAgain()` | `string` / none | Steam closed for a prefix move and started again after it |
 | `closeHeroicAndApply()` | `string` | Close Heroic (SIGTERM to its main processes, polled every 500 ms for up to `kHeroicCloseSeconds`, 15 s), then `Library::applyHeroicPending()`; refused while an Epic game runs (its own session or one Heroic started); doesn't restart Heroic; toast or `""` |
 | `steamRunning()` | `bool` | Whether Steam is running |
 | `update(gameId)` | `string` | Steam: opens what updates the game; Epic: queues `legendary update` (a problem comes as `message`) |

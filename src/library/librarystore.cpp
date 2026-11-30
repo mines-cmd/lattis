@@ -1883,6 +1883,9 @@ void LibraryStore::updateSteamQueue()
                                            m_steamRecord->grid, m_snapshot.steam.install))
               .queued
         : QHash<QString, QStringList>();
+    m_movedPrefixes.removeIf([this](const QString &id) {
+        return !m_snapshot.steamQueued.value(id).contains(SteamSync::kShortcutPrefix);
+    });
 }
 
 void LibraryStore::changedHere()
@@ -2366,6 +2369,15 @@ PrefixCheck::Context LibraryStore::prefixContext(const QString &proton) const
     context.dataDir = m_dataDir;
     context.steamRoot = steam.install.root;
     context.steamLibraries = steam.libraries;
+    // LATTIS_PREFIX_DRIVE stands in for drives a scratch folder can't be on.
+    if (const QString drive = qEnvironmentVariable("LATTIS_PREFIX_DRIVE"); !drive.isEmpty()) {
+        if (drive == QLatin1String("ntfs"))
+            context.fileSystem = [](const QString &) { return QByteArray("ntfs3"); };
+        context.noLinks = drive == QLatin1String("fat");
+        context.noColons = drive == QLatin1String("colon");
+        if (drive == QLatin1String("owner"))
+            context.user += 1;
+    }
     if (!proton.isEmpty()) {
         context.protonName = proton;
         for (const CompatTool &tool : steam.tools()) {
@@ -2414,6 +2426,18 @@ QString LibraryStore::newPrefixFolder(const QString &title) const
     return PrefixCheck::freeFolder(parent, name, used);
 }
 
+QString LibraryStore::prefixUnavailable(const QString &gameId) const
+{
+    const GameFile game = m_snapshot.content.games.value(gameId);
+    // With no Proton version the shortcut doesn't point there.
+    if (game.platform != kProtonPlatform || game.proton.isEmpty())
+        return {};
+    const QString folder = GamePrefix::customFolder(game.prefixDir, m_installLocations.home);
+    if (folder.isEmpty() || GamePrefix::available(folder))
+        return {};
+    return tr("%1's prefix folder isn't available: %2").arg(game.title, writtenPath(folder));
+}
+
 QString LibraryStore::preparePrefix(const QString &gameId)
 {
     const GameFile game = m_snapshot.content.games.value(gameId);
@@ -2424,7 +2448,9 @@ QString LibraryStore::preparePrefix(const QString &gameId)
     if (folder.isEmpty() || QFileInfo(folder).isDir())
         return {};
     // Only the folder itself: with its parent missing too, it would be made on an empty mount point.
-    if (!GamePrefix::available(folder) || !QDir().mkdir(folder))
+    if (const QString why = prefixUnavailable(gameId); !why.isEmpty())
+        return why;
+    if (!QDir().mkdir(folder))
         return tr("%1's prefix folder isn't available: %2").arg(game.title, writtenPath(folder));
     qCInfo(lcLibrary).noquote() << QStringLiteral("%1: made its prefix folder %2").arg(gameId, folder);
     if (!m_versionStatus.readOnly) {
@@ -3014,19 +3040,18 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
     const bool setsOwn = LaunchOptions::setsPrefix(textOf(QLatin1String("launch_options")));
     // A prefix_dir given, even an empty one (Steam's), is the choice. Otherwise the default folder's, for a
     // game with a Proton version whose launch options don't pick a prefix themselves.
+    bool driveAway = false;
     if (indexOf(QLatin1String("prefix_dir")) < 0 && !textOf(QLatin1String("proton")).isEmpty() && !setsOwn) {
         if (const QString folder = newPrefixFolder(title.trimmed()); !folder.isEmpty()) {
-            if (const QString parent = QFileInfo(folder).path(); !QFileInfo(parent).isDir()) {
-                out.error = tr("The game wasn't added: the default prefix folder isn't available: %1")
-                                .arg(writtenPath(parent));
-                return out;
-            }
+            // With the default folder gone, as with a drive not mounted, nothing is made there: the game
+            // gets the path, and can't launch until the folder is back (preparePrefix()).
+            driveAway = !QFileInfo(QFileInfo(folder).path()).isDir();
             all.append({QStringLiteral("prefix_dir"), writtenPath(folder)});
         }
     }
     QStringList made;
     auto takeBack = qScopeGuard([&made] { PrefixCheck::removeCreated(made); });
-    if (const QString folder = textOf(QLatin1String("prefix_dir")); !folder.isEmpty()) {
+    if (const QString folder = textOf(QLatin1String("prefix_dir")); !folder.isEmpty() && !driveAway) {
         QString value;
         const QString error = setsOwn ? tr("Remove STEAM_COMPAT_DATA_PATH from the launch options first")
                                       : takePrefixFolder(folder, &value, &made);
@@ -3381,6 +3406,11 @@ QString LibraryStore::undoSteamQueue(const QString &key)
     } else if (queued.contains(SteamSync::kRemoveShortcut)) {
         return setGameValues(key, {{QStringLiteral("installed"), QVariant()}});
     } else {
+        // Going back would point the game at the folder its prefix was moved out of.
+        if (m_movedPrefixes.contains(key)
+            && (queued.contains(SteamSync::kShortcutPrefix) || queued.contains(QStringLiteral("launch_options")))) {
+            return tr("This game's prefix was moved, so the change can't be undone; it's applied when Steam closes");
+        }
         // The record takes the game file's values, so the next scan sees Steam's as changed
         // there and copies them into the game file (see SteamSync).
         const GameFile file = m_snapshot.content.games.value(key);

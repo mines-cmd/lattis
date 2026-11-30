@@ -126,6 +126,7 @@ void PrefixCheckTest::winePrefixIsLinked()
     QVERIFY(QDir().mkpath(folder + u"/drive_c/users/Public"_s));
     writeFile(folder + u"/system.reg"_s, "#arch=win64\n");
     QVERIFY(PrefixCheck::check(folder, m_context).wine());
+    QCOMPARE(PrefixCheck::userToLink(folder, u"alice"_s), u"alice"_s);
 
     QCOMPARE(PrefixCheck::linkForProton(folder, u"alice"_s), QString());
     QCOMPARE(QFile::symLinkTarget(folder + u"/pfx"_s), folder);
@@ -141,6 +142,7 @@ void PrefixCheckTest::winePrefixIsLinked()
     const QString own = home(u"own"_s);
     makePrefix(own, Layout::Wine);
     QVERIFY(QDir().mkpath(own + u"/drive_c/users/alice"_s));
+    QCOMPARE(PrefixCheck::userToLink(own, u"alice"_s), QString());
     QCOMPARE(PrefixCheck::linkForProton(own, u"alice"_s), QString());
     QVERIFY(!QFileInfo(own + u"/drive_c/users/steamuser"_s).isSymLink());
     QVERIFY(QFileInfo(own + u"/pfx"_s).isSymLink());
@@ -150,11 +152,11 @@ void PrefixCheckTest::refusedPaths()
 {
     for (const QString &path : {QString(), u"prefixes/x"_s, u"./x"_s, u"~other/x"_s})
         QCOMPARE(PrefixCheck::check(path, m_context).problem, u"Give the folder's full path, or one starting with ~/"_s);
-    QCOMPARE(PrefixCheck::check(home(u"a\nb"_s), m_context).problem, u"The path can't have a line break in it"_s);
-    QCOMPARE(PrefixCheck::check(home(u"a %command%"_s), m_context).problem,
-             u"The path can't have %command% in it"_s);
+    const QString broken = u"A prefix folder's path can't contain %command% or a line break."_s;
+    QCOMPARE(PrefixCheck::check(home(u"a\nb"_s), m_context).problem, broken);
+    QCOMPARE(PrefixCheck::check(home(u"a %command%"_s), m_context).problem, broken);
     writeFile(home(u"file"_s), "x");
-    QCOMPARE(PrefixCheck::check(u"~/file"_s, m_context).problem, u"~/file isn't a folder"_s);
+    QCOMPARE(PrefixCheck::check(u"~/file"_s, m_context).problem, u"~/file isn't a folder."_s);
     QVERIFY(!PrefixCheck::check(u"~/file/under"_s, m_context).ok());
     writeFile(home(u"used/notes.txt"_s), "x");
     QCOMPARE(PrefixCheck::check(u"~/used"_s, m_context).problem, u"Choose an empty folder or an existing prefix"_s);
@@ -164,7 +166,7 @@ void PrefixCheckTest::refusedPaths()
 
 void PrefixCheckTest::refusedPlaces()
 {
-    const QString steam = u"That's one of Steam's own folders"_s;
+    const QString steam = u"That's one of Steam's own folders. To use Steam's folder, reset the prefix instead."_s;
     for (const QString &path : {u"~/.local/share/Steam"_s, u"~/.local/share/Steam/mine"_s,
                                 u"~/.local/share/Steam/steamapps/compatdata/5"_s, u"~/Library"_s,
                                 u"~/Library/steamapps/common/x"_s})
@@ -175,30 +177,45 @@ void PrefixCheckTest::refusedPlaces()
     QVERIFY(QFile::link(m_context.steamRoot, home(u"steam"_s)));
     QCOMPARE(PrefixCheck::check(u"~/steam/mine"_s, m_context).problem, steam);
 
-    const QString data = u"That's the launcher's library folder"_s;
-    for (const QString &path : {u"~/.local/share/lattis"_s, u"~/.local/share/lattis/prefix"_s, u"~/.local/share"_s})
+    const QString data = u"That's inside Lattis's data folder. Choose a folder outside it."_s;
+    for (const QString &path : {u"~/.local/share/lattis"_s, u"~/.local/share/lattis/prefix"_s})
         QCOMPARE(PrefixCheck::check(path, m_context).problem, data);
+    QCOMPARE(PrefixCheck::check(u"~/.local/share"_s, m_context).problem,
+             u"That folder holds Lattis's data folder. Choose another one."_s);
 
     const QString outer = home(u"outer"_s);
     makePrefix(outer, Layout::Wine);
-    const QString inside = u"It's inside another prefix: ~/outer"_s;
+    const QString inside = u"That folder is inside another prefix: ~/outer"_s;
     QCOMPARE(PrefixCheck::check(outer + u"/drive_c/new"_s, m_context).problem, inside);
     QVERIFY(QFile::link(outer + u"/drive_c"_s, home(u"link"_s)));
     QCOMPARE(PrefixCheck::check(u"~/link/new"_s, m_context).problem, inside);
+    // The prefix, not the pfx folder in it.
+    makePrefix(home(u"steam-layout"_s), Layout::Steam);
+    QCOMPARE(PrefixCheck::check(u"~/steam-layout/pfx/drive_c/new"_s, m_context).problem,
+             u"That folder is inside another prefix: ~/steam-layout"_s);
 }
 
 void PrefixCheckTest::refusedPrefixes()
 {
     makePrefix(home(u"old"_s), Layout::Wine, "win32");
     QCOMPARE(PrefixCheck::check(u"~/old"_s, m_context).problem,
-             u"It's a 32-bit prefix, which Proton can't run"_s);
+             u"That's a 32-bit prefix. Proton needs a 64-bit one."_s);
 
     makePrefix(home(u"theirs"_s), Layout::Steam);
     m_context.user = ::geteuid() + 1;
     QCOMPARE(PrefixCheck::check(u"~/theirs"_s, m_context).problem,
-             u"~/theirs belongs to another user, which Wine refuses"_s);
+             u"That folder belongs to another user."_s);
     // A new folder on a drive mounted as someone else's.
-    QVERIFY(PrefixCheck::check(u"~/new"_s, m_context).problem.contains(u"another user"_s));
+    QCOMPARE(PrefixCheck::check(u"~/new"_s, m_context).problem,
+             u"Files made there aren't owned by you, so Wine would refuse the prefix. Check how the drive is mounted."_s);
+    m_context.user = ::geteuid();
+    m_context.noLinks = true;
+    QCOMPARE(PrefixCheck::check(u"~/new"_s, m_context).problem,
+             u"That drive has no symbolic links (FAT and exFAT drives don't), so a prefix can't work there."_s);
+    m_context.noLinks = false;
+    m_context.noColons = true;
+    QCOMPARE(PrefixCheck::check(u"~/new"_s, m_context).problem,
+             u"That drive doesn't allow \u201c:\u201d in file names, which a prefix needs."_s);
     QCOMPARE(entries(m_home), (QStringList{u"old"_s, u"theirs"_s}));
 }
 
@@ -208,7 +225,9 @@ void PrefixCheckTest::warnings()
     PrefixCheck::Result r = PrefixCheck::check(u"~/new"_s, m_context);
     QVERIFY(r.ok());
     QCOMPARE(r.warnings.size(), 1);
-    QVERIFY(r.warnings.first().contains(u"NTFS"_s));
+    QCOMPARE(r.warnings.first(), u"This drive is NTFS. The prefix works there only as long as it stays mounted "
+                                 "this way; a Linux file system is safer."_s);
+    QVERIFY(PrefixCheck::checkParent(u"~/new"_s, m_context).warnings.first().contains(u"Prefixes work there"_s));
     m_context.fileSystem = [](const QString &) { return QByteArray("ntfs3"); };
     QCOMPARE(PrefixCheck::check(u"~/new"_s, m_context).warnings.size(), 1);
 
@@ -221,10 +240,23 @@ void PrefixCheckTest::warnings()
     m_context.protonVersion = u"GE-Proton10-4"_s;
     r = PrefixCheck::check(u"~/run"_s, m_context);
     QVERIFY(r.ok());
-    QCOMPARE(r.warnings, QStringList{u"It was last run with another Proton (9.0-200); running it with "
-                                     "GE-Proton10-4 changes it"_s});
+    QCOMPARE(r.warnings,
+             QStringList{u"This prefix was last used with Proton 9.0-200. Running it with GE-Proton10-4 rewrites it."_s});
     m_context.protonVersion = u"9.0-200"_s;
     QVERIFY(PrefixCheck::check(u"~/run"_s, m_context).warnings.isEmpty());
+
+    // A newer release than the game's is said to be one; another build of the same release isn't.
+    m_context.protonName = u"Proton 9.0-4"_s;
+    writeFile(home(u"run/version"_s), "10.0-100\n");
+    QCOMPARE(PrefixCheck::check(u"~/run"_s, m_context).warnings,
+             QStringList{u"This prefix was last used with a newer Proton (10.0) than Proton 9.0-4. Running it "
+                         "rewrites it, and the game may not start."_s});
+    writeFile(home(u"run/version"_s), "9.0-300\n");
+    QCOMPARE(PrefixCheck::check(u"~/run"_s, m_context).warnings,
+             QStringList{u"This prefix was last used with Proton 9.0-300. Running it with Proton 9.0-4 rewrites it."_s});
+    writeFile(home(u"run/version"_s), "GE-Proton10-4\n");
+    QCOMPARE(PrefixCheck::check(u"~/run"_s, m_context).warnings,
+             QStringList{u"This prefix was last used with GE-Proton10-4. Running it with Proton 9.0-4 rewrites it."_s});
 }
 
 void PrefixCheckTest::parentFolder()
@@ -240,7 +272,7 @@ void PrefixCheckTest::parentFolder()
     QVERIFY(!PrefixCheck::checkParent(u"~/.local/share/Steam/p"_s, m_context).ok());
     makePrefix(home(u"one"_s), Layout::Steam);
     QCOMPARE(PrefixCheck::checkParent(u"~/one"_s, m_context).problem,
-             u"That's a prefix; choose a folder to keep prefixes in"_s);
+             u"That folder is a prefix itself. Choose the folder to keep prefixes in."_s);
     QVERIFY(!PrefixCheck::checkParent(u"~/one/pfx/drive_c/p"_s, m_context).ok());
 }
 

@@ -6472,47 +6472,6 @@ QString existingPrefix(const GamePrefix::Owner &owner, const QStringList &steamL
 }
 }
 
-namespace {
-QVariantMap prefixMap(const PrefixCheck::Result &r, const LibraryStore &store)
-{
-    const bool existing = r.content == PrefixCheck::Content::Prefix;
-    return {{QStringLiteral("folder"), r.folder.isEmpty() ? QString() : store.writtenPath(r.folder)},
-            {QStringLiteral("problem"), r.problem},
-            {QStringLiteral("warnings"), r.warnings},
-            {QStringLiteral("content"), existing ? QStringLiteral("prefix")
-                                        : r.content == PrefixCheck::Content::Empty ? QStringLiteral("empty")
-                                                                                   : QStringLiteral("missing")},
-            {QStringLiteral("layout"), !existing || r.layout == GamePrefix::Layout::Steam ? QStringLiteral("steam")
-                                       : r.layout == GamePrefix::Layout::Umu ? QStringLiteral("umu")
-                                                                             : QStringLiteral("wine")},
-            {QStringLiteral("wine"), r.wine()}};
-}
-}
-
-QVariantMap Library::checkPrefix(const QString &folder, const QString &proton) const
-{
-    return prefixMap(PrefixCheck::check(localPath(folder), m_store.prefixContext(proton)), m_store);
-}
-
-QVariantMap Library::checkPrefixFolder(const QString &folder) const
-{
-    return prefixMap(PrefixCheck::checkParent(localPath(folder), m_store.prefixContext()), m_store);
-}
-
-QString Library::prepareWinePrefix(const QString &folder)
-{
-    const PrefixCheck::Result r = PrefixCheck::check(localPath(folder), m_store.prefixContext());
-    if (!r.ok())
-        return r.problem;
-    return r.wine() ? PrefixCheck::linkForProton(r.folder, qEnvironmentVariable("USER")) : QString();
-}
-
-QString Library::newPrefixFolder(const QString &title) const
-{
-    const QString folder = m_store.newPrefixFolder(title);
-    return folder.isEmpty() ? QString() : m_store.writtenPath(folder);
-}
-
 QString Library::protonPrefix(const QString &gameId) const
 {
     const GameFile game = m_store.snapshot().content.games.value(gameId);

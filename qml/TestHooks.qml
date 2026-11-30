@@ -3,6 +3,8 @@ import QtQuick
 
 // What the LATTIS_* hooks call (src/app/testhooks.cpp). Main.qml makes it only for a run that has one.
 Item {
+    id: root
+
     // The parts of Main.qml the hooks reach, given by its testHooks().
     required property var window
     required property var rail
@@ -133,6 +135,36 @@ Item {
         const [id, tab] = spec.split("/")
         window.browser.selectGame(id)
         window.editGame(id, Math.max(0, ["general", "images", "launch", "saves"].indexOf(tab)))
+    }
+
+    // ";"-joined steps on the editor's prefix, 600 ms apart: "show" (scrolls to the end), "pick=<folder>",
+    // "reset", "copy", "asis", "proton=<version>", "save", "apply" (Close Steam and apply), "move", "keep",
+    // "cancel", "launch=<game id>", "manager=<mod manager id>".
+    function prefixStepsInEditor(spec) {
+        prefixSteps.queue = spec.split(";")
+        prefixSteps.start()
+    }
+
+    Timer {
+        id: prefixSteps
+        property var queue: []
+        interval: 600
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            const editor = root.editorLoader.item
+            if (queue.length === 0 || !editor) {
+                stop()
+                return
+            }
+            const step = queue[0]
+            queue = queue.slice(1)
+            editor.prefixStep(step)
+        }
+    }
+
+    function prefixFolderInSettings(path) {
+        window.settingsWindow.pickPrefixFolderForScreenshot(path)
     }
 
     function lookUpInEditor() {

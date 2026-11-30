@@ -236,6 +236,8 @@ private slots:
     void steamGameRunning();
     void steamCommand();
     void closeSteamAndApply();
+    void steamClosedForAMove();
+    void prefixBusyWhileItRuns();
     void steamForceClose();
     void killTreeEndsOnlyItsTree();
     void launchWithQueuedEdits();
@@ -1800,6 +1802,69 @@ void LaunchTest::steamCommand()
     m_runner->setSteamProgram({});
     m_library->setInstalledOnly(false);
     QCOMPARE(m_runner->launch(QStringLiteral("steam-1145360")), QStringLiteral("Steam isn't found"));
+}
+
+void LaunchTest::steamClosedForAMove()
+{
+    const QString root = copyFakeSteam();
+    QProcess steam;
+    startFakeSteam(root, steam);
+    qputenv("FAKE_STEAM_PID", QByteArray::number(steam.processId())); // closes on -shutdown
+    openLibrary("[steam]\npath = \"" + QFile::encodeName(root) + "\"\n");
+    const QString steamLog = fakeDir() + "/steam.txt";
+    QSignalSpy closed(m_runner.get(), &GameRunner::steamClosedForMove);
+
+    // A game Steam runs keeps Steam open.
+    listProcess(4242, {"reaper", "SteamLaunch", "AppId=2231450", "--", "game"});
+    const QString title = m_library->game(QStringLiteral("steam-2231450"))->title;
+    QCOMPARE(m_runner->steamGameRunning(), title);
+    QCOMPARE(m_runner->closeSteamForMove(), title + QStringLiteral(" is running; close it first"));
+    QVERIFY(!QFile::exists(steamLog));
+    QVERIFY(QDir(procDir() + QStringLiteral("/4242")).removeRecursively());
+    QCOMPARE(m_runner->steamGameRunning(), QString());
+
+    // Closed, and left closed until the move says it's done.
+    QCOMPARE(m_runner->closeSteamForMove(), QString());
+    QVERIFY(m_runner->closingSteam());
+    QTRY_COMPARE_WITH_TIMEOUT(closed.size(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(readFile(steamLog), QByteArray("--prefix -shutdown\n"), 5000);
+    QTest::qWait(200);
+    QCOMPARE(readFile(steamLog), QByteArray("--prefix -shutdown\n"));
+    m_runner->startSteamAgain();
+    QTRY_COMPARE_WITH_TIMEOUT(readFile(steamLog), QByteArray("--prefix -shutdown\n--prefix -silent\n"), 5000);
+    // Once only.
+    m_runner->startSteamAgain();
+    QTest::qWait(200);
+    QCOMPARE(readFile(steamLog).count('\n'), 2);
+    steam.waitForFinished();
+
+    // Cancelled while it closes: it's started again as soon as it has.
+    qunsetenv("FAKE_STEAM_PID");
+    QProcess slow;
+    startFakeSteam(root, slow);
+    QCOMPARE(m_runner->closeSteamForMove(), QString());
+    m_runner->cancelCloseSteamForMove();
+    slow.kill();
+    slow.waitForFinished();
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(steamLog).endsWith("--prefix -shutdown\n--prefix -silent\n"), 5000);
+    QCOMPARE(closed.size(), 1);
+}
+
+void LaunchTest::prefixBusyWhileItRuns()
+{
+    const QString ffxiv = QStringLiteral("proton-final-fantasy-xiv-online");
+    const QString exe = m_data + "/mods/MO2/ModOrganizer.exe";
+    writeFile(exe, {});
+    writeFile(m_data + "/library/mod-managers/mo2.toml",
+              "name = \"Mod Organizer 2\"\nexe = \"" + QFile::encodeName(exe) + "\"\n"
+              "games = [\"" + ffxiv.toUtf8() + "\"]\nprefix = \"game\"\nshortcut = 3193880877\n");
+    openLibrary();
+    QCOMPARE(m_runner->prefixBusy(ffxiv), QString());
+    // The manager in its prefix, started by Steam itself.
+    listProcess(4242, {"reaper", "SteamLaunch", "AppId=3193880877", "--", "manager"});
+    QCOMPARE(m_runner->prefixBusy(ffxiv), QStringLiteral("Mod Organizer 2 is running; close it first"));
+    listProcess(4243, {"reaper", "SteamLaunch", "AppId=2458135266", "--", "game"});
+    QCOMPARE(m_runner->prefixBusy(ffxiv), QStringLiteral("Final Fantasy XIV Online is running; close it first"));
 }
 
 void LaunchTest::closeSteamAndApply()

@@ -162,6 +162,10 @@ public:
     // Before a Proton game runs: makes its prefix folder when only that is missing. An error when it isn't
     // available (a drive not mounted).
     QString preparePrefix(const QString &gameId);
+    // Why a game whose prefix folder isn't available can't launch; empty while it is, or with none chosen.
+    QString prefixUnavailable(const QString &gameId) const;
+    // A move put the prefix where the game file now says; while that waits for Steam, undoing it is refused.
+    void notePrefixMoved(const QString &gameId) { m_movedPrefixes.insert(gameId); }
     void beginBatch() { ++m_batching; }
     void endBatch();
 
@@ -330,6 +334,7 @@ private:
     quint64 m_generation = 0;
     quint64 m_scanGeneration = 0;
     int m_batching = 0;
+    QSet<QString> m_movedPrefixes;
     bool m_batchChanged = false;
 
     QFileSystemWatcher m_watcher;

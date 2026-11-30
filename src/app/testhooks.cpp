@@ -170,7 +170,8 @@ QVariantList bulkChoices()
 //     app/services.cpp), LATTIS_UPDATE_RELEASE and LATTIS_UPDATE_APPIMAGE (install/appupdate.cpp),
 //     LATTIS_METADATA_FIXTURES (metadata/, library/romdbfetch.cpp), LATTIS_ROMDB_URL (library/romdbfetch.cpp),
 //     LATTIS_SAVES_MANIFEST_URL (saves/savesmanifest.cpp), LATTIS_BACKUP_TO, LATTIS_IMPORT_FROM and
-//     LATTIS_IMPORT_START (backup/backups.cpp)
+//     LATTIS_IMPORT_START (backup/backups.cpp), LATTIS_PREFIX_DRIVE (library/librarystore.cpp, prefixmovejob.cpp),
+//     LATTIS_PREFIX_HOLD and LATTIS_PREFIX_FAIL (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too)
 const Hook kHooks[] = {
     // Selects the game and launches it, as a click would.
     {"LATTIS_SCREENSHOT_LAUNCH", {4}, "selectAndLaunch"},
@@ -205,6 +206,8 @@ const Hook kHooks[] = {
     {"LATTIS_EDIT_TAB", {5}, "tabInEditor", Argument::Number},
     // Makes pending changes in the editor's Copies tab.
     {"LATTIS_COPY_CHANGES", {6}, "copyChangesInEditor"},
+    // Does these ";"-joined things to the editor's prefix (pick, save, answer the question).
+    {"LATTIS_PREFIX", {6}, "prefixStepsInEditor"},
     // Opens the editor's media folders list.
     {"LATTIS_MEDIA_FOLDERS", {6}, "mediaFoldersInEditor", Argument::One},
     // The same variable again: any value also checks for a newer Lattis, and "update" installs it.
@@ -273,6 +276,8 @@ const Hook kSettingsHooks[] = {
     {"LATTIS_DRAG_PLATFORM", {4}, "dragPlatformInSettings"},
     // Opens a Customize dialog.
     {"LATTIS_THEME_DIALOG", {4}, "themeDialogInSettings"},
+    // Picks the default prefixes folder, as its folder dialog would.
+    {"LATTIS_PREFIX_FOLDER", {4}, "prefixFolderInSettings"},
     // Opens the shown page's problems button.
     {"LATTIS_SETTINGS_PROBLEMS", {4}, "problemsInSettings", Argument::Presence},
 };

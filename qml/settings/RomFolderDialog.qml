@@ -8,10 +8,13 @@ FolderDialog {
 
     signal picked(string path)
     signal closed()
+    // Where it opens; empty = home.
+    property string startFolder
 
     readonly property string home: decodeURIComponent(new URL(StandardPaths.writableLocation(StandardPaths.HomeLocation)).pathname)
 
-    currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+    currentFolder: startFolder === "" ? StandardPaths.writableLocation(StandardPaths.HomeLocation)
+                                      : "file://" + startFolder.split("/").map(encodeURIComponent).join("/")
 
     Component.onCompleted: open()
     onAccepted: {

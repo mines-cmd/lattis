@@ -128,10 +128,19 @@ Item {
         next[key] = value
         heroicDraft = next
     }
+    // A Proton game has a prefix of its own to choose only while a Proton version runs it.
+    readonly property string prefixProton: protonChoices[protonBox.currentIndex]?.name ?? ""
+    readonly property bool prefixShown: protonGame && prefixProton !== ""
+    // Close Steam and apply was clicked, and the Save it makes still has the prefix to sort out.
+    property bool applyWhenSaved: false
+    property bool prefixSettled: false
+    readonly property PrefixSave prefixFlow: prefixSave.item as PrefixSave
+
     property bool steamPending: false
     readonly property bool steamEdited: onSteam
         && (launchOptionsField.text.trim() !== (game.launchOptions ?? "").trim()
-            || (protonChoices[protonBox.currentIndex]?.name ?? "") !== (game.proton ?? "")
+            || prefixProton !== (game.proton ?? "")
+            || (prefixShown && !adding && prefixField.needsSteps)
             || (protonGame && (titleField.text.trim() !== game.title || newExe !== ""
                                || startDirShown !== (game.startDir ?? ""))))
     property bool steamRunning: false
@@ -174,6 +183,7 @@ Item {
     readonly property alias protonBox: launchPage.protonBox
     readonly property alias launchOptionsField: launchPage.launchOptionsField
     readonly property alias wineBox: launchPage.wineBox
+    readonly property alias prefixField: launchPage.prefixField
     readonly property alias makeExecutableBox: launchPage.makeExecutableBox
     readonly property alias autoBackupBox: savesPage.autoBackupBox
     readonly property alias noSavesSwitch: savesPage.noSavesSwitch
@@ -359,6 +369,7 @@ Item {
         status: 0, tags: 0, igdb: 0, steamgriddb: 0, steam_app: 0,
         media_folders: 1,
         emulator: 2, args: 2, rom: 2, launch_options: 2, proton: 2, exe: 2, installed: 2, start_dir: 2, install_dir: 2,
+        prefix_dir: 2, prefix_made: 2,
         update_source: 2, update_asset: 2, update_prereleases: 2,
         save_folder: 3, save_paths: 3, auto_backup: 3, no_saves: 3
     })
@@ -426,6 +437,27 @@ Item {
         mediaMenu.open()
     }
 
+    // LATTIS_PREFIX's steps (TestHooks.qml), each what a click would do.
+    function prefixStep(step) {
+        const [name, value] = step.split("=")
+        const flow = prefixFlow
+        switch (name) {
+        case "show": scroll.ScrollBar.vertical.position = 1 - scroll.ScrollBar.vertical.size; break
+        case "pick": prefixField.pick(value); break
+        case "reset": prefixField.useSteamFolder(); break
+        case "copy":
+        case "asis": prefixField.chooseWineForScreenshot(name); break
+        case "proton": protonBox.currentIndex = protonChoices.findIndex(c => c.name === value); break
+        case "save": save(); break
+        case "apply": closeSteamAndApply(); break
+        case "move": flow?.move(); break
+        case "keep": flow?.keepForScreenshot(); break
+        case "cancel": flow?.cancelForScreenshot(); break
+        case "launch": GameRunner.launch(value); break
+        case "manager": GameRunner.launchModManager(value); break
+        }
+    }
+
     function openForFile(file) {
         const p = Library.inspectRom(file)
         if (p.existing !== "") {
@@ -468,6 +500,8 @@ Item {
         newStartDir = ""
         startDirCleared = false
         newInstallDir = ""
+        prefixField.clear()
+        applyWhenSaved = false
         newSavePaths = null
         newMediaFolders = null
         managerLinks = ({})
@@ -832,6 +866,12 @@ Item {
             if (proton !== (game.proton ?? ""))
                 out.proton = proton
         }
+        if (prefixShown && prefixField.pending !== null && (adding || prefixField.folder !== (game.prefixDir ?? ""))) {
+            out.prefix_dir = prefixField.folder
+            // A copy made just now is a folder Lattis created.
+            if (prefixField.pending.made)
+                out.prefix_made = prefixField.pending.made
+        }
         if (programGame) {
             if (newExe !== "") {
                 out.exe = newExe
@@ -869,12 +909,67 @@ Item {
     }
 
     function closeSteamAndApply() {
+        applyWhenSaved = true
         save()
-        if (dialog.opened) // it said why it didn't save
+        if (!dialog.opened)
+            applySteam()
+        else if (!(prefixFlow?.busy ?? false)) // it said why it didn't save
+            applyWhenSaved = false
+    }
+
+    function applySteam() {
+        if (!applyWhenSaved)
             return
+        applyWhenSaved = false
         const e = GameRunner.closeSteamAndApply()
         if (e !== "")
             message(e)
+    }
+
+    // The prefix's question, move or copy come before the rest of the Save, which prefixReady() goes on with.
+    function savePrefix() {
+        const busy = adding ? "" : GameRunner.prefixBusy(game.id)
+        const refused = busy !== "" ? busy
+                      : prefixField.folder !== "" && Library.setsPrefix(launchOptionsField.text)
+                        ? qsTr("Remove STEAM_COMPAT_DATA_PATH from the launch options first") : ""
+        if (refused !== "") {
+            error.text = refused
+            tab = 2
+            return
+        }
+        error.text = ""
+        prefixSave.active = true
+        prefixFlow.begin({ id: game.id ?? "", title: adding ? titleField.text.trim() : game.title,
+                           folder: prefixField.folder, kind: prefixField.pending.kind,
+                           source: prefixField.pending.source ?? "", launchOptions: launchOptionsField.text,
+                           adding: adding })
+    }
+
+    function prefixReady(done) {
+        if (done.copied !== undefined)
+            prefixField.settle(done.copied)
+        const title = game.title
+        if (done.moved) {
+            // Written already; the rest of the form stays as it is.
+            const now = Library.gameForEditing(game.id)
+            prefixField.clear()
+            // A new game object rebuilds the lists made from it, which would drop what's picked in them.
+            const boxes = [protonBox, autoBackupBox]
+            const picked = boxes.map(box => box.currentIndex)
+            game = Object.assign({}, game, { prefixDir: now.prefixDir, prefixMade: now.prefixMade,
+                                             launchOptions: now.launchOptions })
+            boxes.forEach((box, i) => box.currentIndex = picked[i])
+            applyWhenSaved = false
+        }
+        const others = done.moved && dirtyTabs.some(d => d)
+        prefixSettled = true
+        save()
+        prefixSettled = false
+        // With more to save, its own message and Undo stay.
+        if (done.moved && !others)
+            message(qsTr("%1's prefix moved").arg(title))
+        if (!dialog.opened)
+            applySteam()
     }
 
     function closeHeroicAndApply() {
@@ -905,6 +1000,10 @@ Item {
             error.text = qsTr("Choose the game's platform")
             tab = 2
             platformBox.forceActiveFocus()
+            return
+        }
+        if (prefixShown && prefixField.needsSteps && !prefixSettled) {
+            savePrefix()
             return
         }
         // New tags and colors first, so the game's tags have their colors when it's saved.
@@ -1031,6 +1130,7 @@ Item {
         onClosed: {
             confirmRemove.close()
             confirmSwitch.close()
+            root.prefixFlow?.close()
             confirmUninstall.close()
             if (protonUninstall.item)
                 protonUninstall.item.close()
@@ -1444,6 +1544,20 @@ Item {
                 }
             }
         ]
+    }
+
+    Loader {
+        id: prefixSave
+        active: false
+        sourceComponent: PrefixSave {
+            onReady: done => root.prefixReady(done)
+            onAbandoned: text => {
+                root.applyWhenSaved = false
+                root.tab = root.adding ? root.tab : 2
+                error.text = text
+            }
+            onMessage: text => root.message(text)
+        }
     }
 
     ModManagerMenu {

@@ -67,6 +67,8 @@ QString accountId(const QString &steamId64);
 qint64 runningPid(const SteamInstall &install, const SteamLocations &where);
 
 qint64 gamePid(quint64 appId,const QString &procDir = QStringLiteral("/proc"));
+// The AppId of a game Steam runs now, whoever launched it; 0 when it runs none.
+quint64 runningGame(const QString &procDir = QStringLiteral("/proc"));
 }
 
 class SteamExitWatch : public QObject

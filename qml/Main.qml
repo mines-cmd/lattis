@@ -386,7 +386,7 @@ ApplicationWindow {
     }
     Connections {
         target: steamPrompt.item
-        function onMessage(text) { toast.show(text) }
+        function onMessage(text) { window.showEmulatorMessage(text, steamPrompt.item.game.id) }
         function onClosed() { browser.focusList() }
     }
 
@@ -458,7 +458,12 @@ ApplicationWindow {
         locatePicker.active = true
     }
 
+    // A launch's error, with the way to what fixes it where there is one.
     function showEmulatorMessage(text, gameId) {
+        if (text === GameRunner.prefixUnavailable(gameId)) {
+            toast.show(text, { text: qsTr("Properties"), run: () => editGame(gameId, 2) })
+            return
+        }
         const emulator = GameRunner.missingEmulator(gameId)
         toast.show(text, emulator === "" ? null
                    : { text: qsTr("Emulators"), run: () => openSettingsAt("emulators", emulator) })

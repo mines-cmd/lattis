@@ -8,6 +8,8 @@
 #include <QFileInfo>
 #include <QSocketNotifier>
 
+#include <functional>
+
 #include <sys/syscall.h>
 #include <unistd.h>
 
@@ -193,11 +195,10 @@ qint64 runningPid(const SteamInstall &install, const SteamLocations &where)
     return 0;
 }
 
-qint64 gamePid(quint64 appId, const QString &procDir)
+namespace {
+// The first process Steam started a game with whose arguments `matches` accepts.
+qint64 launcherProcess(const QString &procDir, const std::function<bool(const QList<QByteArray> &)> &matches)
 {
-    if (appId == 0)
-        return 0;
-    const QByteArray wanted = "AppId=" + QByteArray::number(appId);
     const QStringList pids = QDir(procDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &name : pids) {
         bool ok = false;
@@ -211,10 +212,32 @@ qint64 gamePid(quint64 appId, const QString &procDir)
         // Only up to "--": what follows is the game's own command line.
         const qsizetype end = args.indexOf("--");
         const QList<QByteArray> steams = end < 0 ? args : args.mid(0, end);
-        if (steams.contains("SteamLaunch") && steams.contains(wanted))
+        if (steams.contains("SteamLaunch") && matches(steams))
             return pid;
     }
     return 0;
+}
+}
+
+qint64 gamePid(quint64 appId, const QString &procDir)
+{
+    if (appId == 0)
+        return 0;
+    const QByteArray wanted = "AppId=" + QByteArray::number(appId);
+    return launcherProcess(procDir, [&](const QList<QByteArray> &args) { return args.contains(wanted); });
+}
+
+quint64 runningGame(const QString &procDir)
+{
+    quint64 appId = 0;
+    launcherProcess(procDir, [&](const QList<QByteArray> &args) {
+        for (const QByteArray &arg : args) {
+            if (arg.startsWith("AppId="))
+                appId = arg.mid(6).toULongLong();
+        }
+        return appId != 0;
+    });
+    return appId;
 }
 }
 

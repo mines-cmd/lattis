@@ -93,6 +93,9 @@ set(LIBRARY_SOURCES
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
     ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
+    ../src/library/prefixmove.h ../src/library/prefixmove.cpp
+    ../src/library/prefixmovejob.h ../src/library/prefixmovejob.cpp
+    ../src/library/libraryprefix.cpp
     ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
     ../src/library/libraryundo.h ../src/library/libraryundo.cpp
     ../src/library/playhistory.h ../src/library/playhistory.cpp
@@ -633,6 +636,9 @@ lattis_test(prefixcheck_test
     SOURCES ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
             ../src/library/gameprefix.h ../src/library/gameprefix.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp)
+lattis_test(prefixmove_test
+    SOURCES ../src/library/prefixmove.h ../src/library/prefixmove.cpp
+            ../src/core/uninstall.h ../src/core/uninstall.cpp)
 lattis_test(protonsaves_test
     SOURCES ../src/backup/protonsaves.h ../src/backup/protonsaves.cpp
             ../src/library/gameprefix.h ../src/library/gameprefix.cpp

@@ -837,6 +837,10 @@ ApplicationWindow {
         customizePage.item?.dialogForScreenshot(kind)
     }
 
+    function pickPrefixFolderForScreenshot(path) {
+        (steam.item as SteamPage)?.setPrefixFolder(path)
+    }
+
     function openProblemsForScreenshot() {
         const stack = [currentPage]
         while (stack.length > 0) {

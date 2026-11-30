@@ -14,6 +14,8 @@ AbstractButton {
     property bool danger: false
     property color fillOverride: "transparent"
     property string tip
+    // Looks disabled and doesn't press, but still shows its tip; the caller ignores the click.
+    property bool unavailable: false
     property int cornerRadius: Theme.controls.inputRadius
     property color borderColor: Theme.controls.inputBorder
     property int borderWidth: Theme.controls.inputBorderWidth
@@ -31,15 +33,16 @@ AbstractButton {
     ToolTip.visible: tip !== "" && hovered
     ToolTip.delay: Theme.tooltip.delay
     ToolTip.text: tip
-    opacity: enabled ? 1 : 0.45
+    opacity: enabled && !unavailable ? 1 : 0.45
     hoverEnabled: true
     // The dip scales what's drawn, not the button: a popup follows its parent's scale, so a menu
     // opened from the button would shift as it springs back.
-    property real dip: down ? Theme.motion.pressScale : 1
+    property real dip: down && !unavailable ? Theme.motion.pressScale : 1
+    readonly property bool lit: hovered && !unavailable
     Behavior on dip { enabled: Motion.on; MotionNumber {} }
     Binding { target: root.contentItem; property: "scale"; value: root.dip }
 
-    HoverHandler { cursorShape: Qt.PointingHandCursor }
+    HoverHandler { cursorShape: root.unavailable ? Qt.ArrowCursor : Qt.PointingHandCursor }
 
     contentItem: Item {
         implicitWidth: content.implicitWidth
@@ -77,13 +80,13 @@ AbstractButton {
             : root.fillOverride.a > 0 ? root.fillOverride
             : root.primary ? Theme.controls.buttonPrimaryBackground
             : root.danger ? Theme.controls.buttonDangerBackground
-            : root.hovered ? Theme.controls.buttonHoverBackground
+            : root.lit ? Theme.controls.buttonHoverBackground
             : Theme.controls.buttonBackground
         fillEnd: root.flat ? "transparent"
                : root.fillOverride.a > 0 ? root.fillOverride
                : root.primary ? Theme.controls.buttonPrimaryBackgroundEnd
                : root.danger ? Theme.controls.buttonDangerBackground
-               : root.hovered ? Theme.controls.buttonHoverBackgroundEnd
+               : root.lit ? Theme.controls.buttonHoverBackgroundEnd
                : Theme.controls.buttonBackgroundEnd
         direction: Theme.controls.gradientDirection
         border.color: root.borderColor
@@ -94,7 +97,7 @@ AbstractButton {
 
         Rectangle {
             visible: root.filled || root.flat || root.fillOverride.a > 0
-            opacity: root.hovered ? 1 : 0
+            opacity: root.lit ? 1 : 0
             anchors.fill: parent
             radius: parent.radius
             color: Theme.palette.hoverOverlay

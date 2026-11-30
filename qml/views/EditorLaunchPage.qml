@@ -13,6 +13,7 @@ ColumnLayout {
     property alias emulatorBox: emulatorBox
     property alias argsField: argsField
     property alias protonBox: protonBox
+    property alias prefixField: prefixField
     property alias wineBox: wineBox
     property alias launchOptionsField: launchOptionsField
     property alias makeExecutableBox: makeExecutableBox
@@ -340,6 +341,19 @@ ColumnLayout {
                 id: protonBox
                 Layout.fillWidth: true
                 model: root.editor.protonChoices.map(c => c.displayName)
+            }
+        }
+
+        Unfold {
+            open: root.editor.prefixShown
+            visible: open || progress > 0
+            Layout.fillWidth: true
+
+            PrefixField {
+                id: prefixField
+                editor: root.editor
+                proton: root.editor.prefixProton
+                launchOptions: launchOptionsField.text
             }
         }
 

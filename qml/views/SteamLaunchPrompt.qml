@@ -23,10 +23,6 @@ AppDialog {
             message(e)
     }
 
-    function option(name, text) {
-        return "<font color='%1'>%2</font> %3".arg(Theme.gameEditor.headingColor).arg(name).arg(text)
-    }
-
     carded: false
     title: qsTr("Restart Steam to launch?")
 
@@ -52,53 +48,12 @@ AppDialog {
               : qsTr("Launch options or the Proton version changed here. Steam only takes them while it's closed.")
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-        implicitHeight: choices.height
-        color: "transparent"
-        radius: Theme.radius.small
-        border.color: Theme.controls.inputBorder
-        border.width: Theme.layout.borderWidth
-
-        Column {
-            id: choices
-            width: parent.width
-            spacing: 0
-
-            Label {
-                x: 2 * Theme.layout.spacing
-                width: choices.width - 4 * Theme.layout.spacing
-                topPadding: Theme.layout.spacing
-                bottomPadding: Theme.layout.spacing
-                wrapMode: Text.WordWrap
-                textFormat: Text.StyledText
-                color: Theme.gameEditor.hintColor
-                text: root.option(qsTr("Restart Steam"),
-                                  root.queued ? qsTr("closes it, adds the shortcut, starts the game.")
-                                              : qsTr("closes it, applies the changes, starts the game."))
-            }
-
-            Rectangle {
-                visible: !root.queued
-                width: choices.width
-                height: Theme.layout.borderWidth
-                color: Theme.controls.inputBorder
-            }
-
-            Label {
-                visible: !root.queued
-                x: 2 * Theme.layout.spacing
-                width: choices.width - 4 * Theme.layout.spacing
-                topPadding: Theme.layout.spacing
-                bottomPadding: Theme.layout.spacing
-                wrapMode: Text.WordWrap
-                textFormat: Text.StyledText
-                color: Theme.gameEditor.hintColor
-                text: root.option(qsTr("Old options"),
-                                  qsTr("keeps Steam open; the changes wait for the next restart."))
-            }
-        }
+    ChoiceList {
+        choices: [{ name: qsTr("Restart Steam"),
+                    text: root.queued ? qsTr("closes it, adds the shortcut, starts the game.")
+                                      : qsTr("closes it, applies the changes, starts the game.") }]
+            .concat(root.queued ? [] : [{ name: qsTr("Old options"),
+                                          text: qsTr("keeps Steam open; the changes wait for the next restart.") }])
     }
 
     footerStart: [

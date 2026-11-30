@@ -331,6 +331,7 @@ Factory methods: `Node::string(key, value)`, `Node::int32(key, v)`, `Node::uint6
 | `SteamLocate::accountId(steamId64)` | The account ID (userdata folder name) for a SteamID64; empty if not one |
 | `SteamLocate::runningPid(install, where)` | The PID of the running Steam, or 0 |
 | `SteamLocate::gamePid(appId, procDir)` | The PID of the reaper Steam launched for `appId`, or 0 |
+| `SteamLocate::runningGame(procDir)` | The AppId of a game Steam runs now, whoever launched it, or 0 |
 | `SteamInstall::userDataDir()` | `<root>/userdata/<userId>`, or empty without a user |
 
 `SteamInstall`:

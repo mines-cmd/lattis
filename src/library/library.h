@@ -11,6 +11,7 @@
 #include "libraryundo.h"
 #include "listsettings.h"
 #include "lookupgame.h"
+#include "prefixmovejob.h"
 #include "steamdownloads.h"
 #include "uninstall.h"
 
@@ -101,6 +102,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QStringList missingDefaultTags READ missingDefaultTags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList hiddenGames READ hiddenGames NOTIFY hiddenGamesChanged)
     Q_PROPERTY(QVariantMap steam READ steam NOTIFY steamChanged)
+    Q_PROPERTY(PrefixMoveJob *prefixMove READ prefixMove CONSTANT)
     Q_PROPERTY(QVariantMap heroic READ heroic NOTIFY heroicChanged)
     Q_PROPERTY(QVariantList steamWaiting READ steamWaiting NOTIFY steamWaitingChanged)
     Q_PROPERTY(QVariantList heroicWaiting READ heroicWaiting NOTIFY heroicWaitingChanged)
@@ -472,6 +474,20 @@ public:
     // linkForProton() on a plain Wine prefix: only once the user chose to use it, or a copy of it.
     Q_INVOKABLE QString prepareWinePrefix(const QString &folder);
     Q_INVOKABLE QString newPrefixFolder(const QString &title) const;
+    // Where "Use a copy" puts a Wine prefix's copy.
+    Q_INVOKABLE QString wineCopyTarget(const QString &source, const QString &title) const;
+    Q_INVOKABLE bool setsPrefix(const QString &launchOptions) const;
+    Q_INVOKABLE QVariantMap prefixInfo(const QString &gameId, const QString &folder) const;
+    Q_INVOKABLE QVariantMap prefixFolderState(const QString &folder) const;
+    Q_INVOKABLE QVariantMap prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix) const;
+    // Both start prefixMove(), whose finished() has the result; an error means nothing was started.
+    Q_INVOKABLE QString movePrefix(const QString &id, const QString &folder, const QString &launchOptions);
+    Q_INVOKABLE QString copyPrefix(const QString &source, const QString &target);
+    PrefixMoveJob *prefixMove() { return &m_prefixMove; }
+    // The mod managers that run in the game's prefix.
+    QList<ModManager> prefixManagers(const QString &id) const;
+    // Why a game's prefix can't be moved right now; empty = it can.
+    void setPrefixGuard(std::function<QString(const QString &id)> guard) { m_prefixGuard = std::move(guard); }
     // The prefix folder of a Proton game, or of a mod manager's own; empty while there's none.
     QString protonPrefix(const QString &gameId) const;
     QString protonPrefix(const ModManager &manager) const;
@@ -644,6 +660,9 @@ private:
 
     LibraryStore m_store;
     LibraryUndo m_undo;
+    // After the store, which its commits write to, so it stops first.
+    PrefixMoveJob m_prefixMove;
+    std::function<QString(const QString &)> m_prefixGuard;
     std::function<void()> m_afterUndo;
     Uninstall::Trash m_trash = Uninstall::systemTrash;
     Uninstall::CanTrash m_canTrash = Uninstall::systemCanTrash;

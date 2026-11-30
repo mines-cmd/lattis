@@ -82,6 +82,8 @@ MotionPopup {
             Label {
                 visible: root.header === null
                 Layout.fillWidth: true
+                // A title may hold a game's name.
+                textFormat: Text.PlainText
                 text: root.title
                 color: Theme.gameEditor.headingColor
                 font.pixelSize: root.windowLike ? Theme.gameEditor.headingFontSize : Theme.font.headingSize
@@ -107,10 +109,12 @@ MotionPopup {
         RowLayout {
             visible: root.footerVisible && (footerRow.children.length > 0 || footerStartRow.children.length > 0)
             Layout.fillWidth: true
-            spacing: Theme.layout.spacing
+            // The gaps are footerStartRow's margin, so an empty one adds nothing to the footer's width.
+            spacing: 0
 
             RowLayout {
                 id: footerStartRow
+                Layout.rightMargin: implicitWidth > 0 ? 2 * Theme.layout.spacing : 0
                 spacing: Theme.layout.spacing
             }
             Item { Layout.fillWidth: true }

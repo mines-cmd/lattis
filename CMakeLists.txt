@@ -132,6 +132,7 @@ qt_add_qml_module(lattis
         qml/components/Unfold.qml
         qml/components/LogoScrim.qml
         qml/components/AppDialog.qml
+        qml/components/ChoiceList.qml
         qml/components/DialogCard.qml
         qml/components/DialogColumnCard.qml
         qml/components/DialogFieldLabel.qml
@@ -206,6 +207,9 @@ qt_add_qml_module(lattis
         qml/views/EditorGeneralPage.qml
         qml/views/EditorImagesPage.qml
         qml/views/EditorLaunchPage.qml
+        qml/views/PrefixField.qml
+        qml/views/PrefixSave.qml
+        qml/views/PrefixWineDialog.qml
         qml/views/EditorUpdatesCard.qml
         qml/views/EditorSavesPage.qml
         qml/views/EditorField.qml
@@ -445,6 +449,9 @@ qt_add_qml_module(lattis
         src/library/gamefile.h src/library/gamefile.cpp
         src/library/gameprefix.h src/library/gameprefix.cpp
         src/library/prefixcheck.h src/library/prefixcheck.cpp
+        src/library/prefixmove.h src/library/prefixmove.cpp
+        src/library/prefixmovejob.h src/library/prefixmovejob.cpp
+        src/library/libraryprefix.cpp
         src/library/collection.h src/library/collection.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp
         src/library/managericon.h src/library/managericon.cpp

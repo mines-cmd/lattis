@@ -90,6 +90,18 @@ public:
     Q_INVOKABLE QString runningTitle(const QString &id) const;
     Q_INVOKABLE QString missingEmulator(const QString &gameId) const;
     Q_INVOKABLE QString closeSteamAndApply();
+    // Why the game's prefix can't change now: it, or a mod manager in its prefix, is running.
+    Q_INVOKABLE QString prefixBusy(const QString &gameId) const;
+    // The launch error of a game whose prefix folder isn't available; empty otherwise.
+    Q_INVOKABLE QString prefixUnavailable(const QString &gameId) const;
+    // What a game Steam runs now is called; empty when it runs none. Steam isn't closed over one.
+    Q_INVOKABLE QString steamGameRunning() const;
+    // Closes Steam for a prefix move: steamClosedForMove() says it's gone, and it stays closed until
+    // startSteamAgain(), which writes what waits and starts it. A cancel before that starts it as soon
+    // as it has closed.
+    Q_INVOKABLE QString closeSteamForMove();
+    Q_INVOKABLE void cancelCloseSteamForMove();
+    Q_INVOKABLE void startSteamAgain();
     // Heroic has no quit command, so it gets SIGTERM; refused while an Epic game runs, which it could take down.
     // Library applies the waiting edits once it's gone.
     Q_INVOKABLE QString closeHeroicAndApply();
@@ -172,6 +184,7 @@ signals:
     void epicInstallInfo(const QString &appName, const QVariantMap &plan);
     void runningChanged();
     void closingSteamChanged();
+    void steamClosedForMove();
     void closingHeroicChanged();
     void settingsChanged();
     void sessionStarted(const QString &gameId);
@@ -267,6 +280,8 @@ private:
     SteamExitWatch *m_steamClosing = nullptr;
     QTimer m_steamCloseTimer;
     QString m_launchAfterClose;
+    bool m_holdSteam = false; // the close under way is for a move
+    bool m_steamHeld = false; // closed for one, and not started again yet
     HeroicProgram m_heroicProgram;
     std::optional<QString> m_legendary;
     struct EpicUninstall

@@ -14,6 +14,11 @@ private slots:
     void shortcutFollowsTheGameFile();
     void waitsForSteamAndUndoes();
     void uninstallLeavesAChosenFolder();
+    void asksAboutTheOldPrefix();
+    void movesAPrefix_data();
+    void movesAPrefix();
+    void aMoveThatCantBeWrittenGoesBack();
+    void copiesAWinePrefix();
 
 private:
     QString home(const QString &relative) const { return m_installs.home + u'/' + relative; }
@@ -94,13 +99,22 @@ void LibraryPrefixTest::newGamesGetAFolderInTheDefault()
              QStringLiteral("The game wasn't added: Choose an empty folder or an existing prefix"));
     QCOMPARE(refused.value("id").toString(), QString());
 
-    // The default folder gone, as with a drive that isn't mounted: nothing is made on it.
+    // The default folder gone, as with a drive that isn't mounted: the game gets its path, nothing is made
+    // there, and it can't launch until the folder is back.
     QVERIFY(QDir().rmdir(home(QStringLiteral("Other"))));
     const QVariantMap gone = add(*library, QStringLiteral("Gone"), kGe);
-    QCOMPARE(gone.value("error").toString(),
-             QStringLiteral("The game wasn't added: the default prefix folder isn't available: ~/Other"));
-    QCOMPARE(gone.value("id").toString(), QString());
+    QCOMPARE(gone.value("error").toString(), QString());
+    const QString away = gone.value("id").toString();
+    QCOMPARE(fileOf(*library, away).prefixDir, QStringLiteral("~/Other/Gone"));
+    QCOMPARE(fileOf(*library, away).prefixMade, QString());
     QVERIFY(!QFileInfo::exists(home(QStringLiteral("Other"))));
+    const QString why = QStringLiteral("Gone's prefix folder isn't available: ~/Other/Gone");
+    QCOMPARE(library->store().prefixUnavailable(away), why);
+    QCOMPARE(library->store().preparePrefix(away), why);
+    QVERIFY(QDir().mkpath(home(QStringLiteral("Other"))));
+    QCOMPARE(library->store().prefixUnavailable(away), QString());
+    QCOMPARE(library->store().preparePrefix(away), QString());
+    QCOMPARE(fileOf(*library, away).prefixMade, QStringLiteral("~/Other/Gone"));
 }
 
 void LibraryPrefixTest::defaultFolderIsChecked()
@@ -109,7 +123,7 @@ void LibraryPrefixTest::defaultFolderIsChecked()
     auto library = openLibrary();
     const QString key = QStringLiteral("prefix_folder");
     QCOMPARE(library->setSteamValue(key, root + QStringLiteral("/prefixes")),
-             QStringLiteral("That's one of Steam's own folders"));
+             QStringLiteral("That's one of Steam's own folders. To use Steam's folder, reset the prefix instead."));
     QCOMPARE(library->setSteamValue(key, QStringLiteral("relative")),
              QStringLiteral("Give the folder's full path, or one starting with ~/"));
     QVERIFY(!readFile(m_data + "/settings.toml").contains("prefix_folder"));
@@ -137,7 +151,7 @@ void LibraryPrefixTest::savingChecksTheFolder()
     QCOMPARE(save(*library, id, kPrefixDir, QStringLiteral("~/used")),
              QStringLiteral("Choose an empty folder or an existing prefix"));
     QCOMPARE(save(*library, id, kPrefixDir, root + QStringLiteral("/steamapps/compatdata/5")),
-             QStringLiteral("That's one of Steam's own folders"));
+             QStringLiteral("That's one of Steam's own folders. To use Steam's folder, reset the prefix instead."));
     QCOMPARE(library->saveGame(id, {{kPrefixDir, "~/new"},
                                     {"launch_options", "STEAM_COMPAT_DATA_PATH=/mine %command%"}}),
              variable);
@@ -326,6 +340,146 @@ void LibraryPrefixTest::uninstallLeavesAChosenFolder()
              QStringLiteral("Belmont's Wine prefix is in a folder you chose, which isn't deleted here"));
     QVERIFY(trashed.isEmpty());
     QVERIFY(QFileInfo::exists(home(QStringLiteral("mine/pfx/drive_c/save"))));
+}
+
+void LibraryPrefixTest::asksAboutTheOldPrefix()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    const QString id = add(*library, QStringLiteral("Belmont"), kGe).value("id").toString();
+    const auto ask = [&](const QString &folder, bool becomes = false) {
+        return library->prefixQuestion(id, folder, becomes).value("ask").toString();
+    };
+    // No prefix yet: nothing to ask.
+    QCOMPARE(ask(QStringLiteral("~/new")), QString());
+    QCOMPARE(save(*library, id, kPrefixDir, QStringLiteral("~/old")), QString());
+    QCOMPARE(ask(QStringLiteral("~/new")), QString());
+    writeFile(home(QStringLiteral("old/pfx/drive_c/save")), "saved");
+    QCOMPARE(ask(QStringLiteral("~/new")), QStringLiteral("move"));
+    QCOMPARE(ask(QString()), QStringLiteral("move"));
+    // The same folder, another way.
+    QCOMPARE(ask(home(QStringLiteral("old"))), QString());
+    // Into a prefix, or a folder about to be one.
+    writeFile(home(QStringLiteral("other/pfx/drive_c/x")), "x");
+    QCOMPARE(ask(QStringLiteral("~/other")), QStringLiteral("other"));
+    QCOMPARE(ask(QStringLiteral("~/new"), true), QStringLiteral("other"));
+    QVERIFY(library->prefixQuestion(id, QString(), false).value("toSteam").toBool());
+
+    // Where a copy of a Wine prefix goes: the default folder, else beside it.
+    QCOMPARE(library->wineCopyTarget(QStringLiteral("~/lutris/hades"), QStringLiteral("Belmont")),
+             QStringLiteral("~/lutris/hades-proton"));
+    QCOMPARE(library->setSteamValue(QStringLiteral("prefix_folder"), QStringLiteral("~/p")), QString());
+    QCOMPARE(library->wineCopyTarget(QStringLiteral("~/lutris/hades"), QStringLiteral("Belmont")),
+             QStringLiteral("~/p/Belmont"));
+}
+
+void LibraryPrefixTest::movesAPrefix_data()
+{
+    QTest::addColumn<bool>("otherDrive");
+    QTest::newRow("same drive") << false;
+    QTest::newRow("another drive") << true;
+}
+
+void LibraryPrefixTest::movesAPrefix()
+{
+    QFETCH(bool, otherDrive);
+    struct Elsewhere : PrefixMove::Files
+    {
+        bool sameDrive(const std::filesystem::path &, const std::filesystem::path &) const override { return false; }
+    };
+    installFakeSteam();
+    auto library = openLibrary();
+    if (otherDrive)
+        library->prefixMove()->setFiles(std::make_shared<Elsewhere>());
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/old"}}).value("id").toString();
+    writeFile(home(QStringLiteral("old/pfx/drive_c/save")), "saved");
+    QSignalSpy finished(library->prefixMove(), &PrefixMoveJob::finished);
+
+    // Refused by what the runner knows: nothing moves.
+    library->setPrefixGuard([](const QString &) { return QStringLiteral("Belmont is running; close it first"); });
+    QCOMPARE(library->movePrefix(id, QStringLiteral("~/new"), QString()), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QCOMPARE(finished.takeFirst().first().toMap().value("error").toString(),
+             QStringLiteral("Belmont is running; close it first"));
+    QCOMPARE(fileOf(*library, id).prefixDir, QStringLiteral("~/old"));
+    QVERIFY(!QFileInfo::exists(home(QStringLiteral("new"))));
+    library->setPrefixGuard({});
+
+    // An Undo from before would point back at a folder that's gone.
+    QSignalSpy undo(library.get(), &Library::undoOffered);
+    QCOMPARE(save(*library, id, QStringLiteral("title"), QStringLiteral("Belmont II")), QString());
+    const quint64 token = undo.takeFirst().first().toULongLong();
+
+    QCOMPARE(library->movePrefix(id, QStringLiteral("~/new"), QString()), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    const QVariantMap result = finished.takeFirst().first().toMap();
+    QCOMPARE(result.value("error").toString(), QString());
+    QVERIFY(result.value("ok").toBool());
+    QCOMPARE(fileOf(*library, id).prefixDir, QStringLiteral("~/new"));
+    QCOMPARE(fileOf(*library, id).prefixMade, QStringLiteral("~/new"));
+    QCOMPARE(readFile(home(QStringLiteral("new/pfx/drive_c/save"))), QByteArray("saved"));
+    QCOMPARE(trashed.size(), otherDrive ? 1 : 0);
+    QVERIFY(!QFileInfo::exists(home(QStringLiteral("old"))));
+    QCOMPARE(library->undo(token), QStringLiteral("Nothing to undo"));
+
+    // Back to Steam's folder, whose empty folder counts as free.
+    const QString steams = library->prefixInfo(id, QString()).value("path").toString();
+    QVERIFY(QDir().mkpath(steams));
+    QCOMPARE(library->movePrefix(id, QString(), QString()), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QVERIFY(finished.takeFirst().first().toMap().value("ok").toBool());
+    QCOMPARE(fileOf(*library, id).prefixDir, QString());
+    QCOMPARE(fileOf(*library, id).prefixMade, QString());
+    QCOMPARE(readFile(steams + QStringLiteral("/pfx/drive_c/save")), QByteArray("saved"));
+}
+
+void LibraryPrefixTest::aMoveThatCantBeWrittenGoesBack()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/old"}}).value("id").toString();
+    writeFile(home(QStringLiteral("old/pfx/drive_c/save")), "saved");
+    QSignalSpy finished(library->prefixMove(), &PrefixMoveJob::finished);
+    const QByteArray file = readFile(gamePath(id));
+    if (::geteuid() == 0)
+        QSKIP("permissions don't stop this user");
+    const QString folder = QFileInfo(gamePath(id)).path();
+    const QFileDevice::Permissions writable = QFile::permissions(folder);
+    QVERIFY(QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    const QString started = library->movePrefix(id, QStringLiteral("~/deep/new"), QString());
+    QVERIFY(QFile::setPermissions(folder, writable));
+    QCOMPARE(started, QString());
+    // On the same drive the result comes at once.
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.first().first().toMap().value("error").toString().isEmpty());
+    QCOMPARE(readFile(gamePath(id)), file);
+    QCOMPARE(readFile(home(QStringLiteral("old/pfx/drive_c/save"))), QByteArray("saved"));
+    QVERIFY(!QFileInfo::exists(home(QStringLiteral("deep"))));
+}
+
+void LibraryPrefixTest::copiesAWinePrefix()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    writeFile(home(QStringLiteral("lutris/drive_c/users/alice/save")), "saved");
+    writeFile(home(QStringLiteral("lutris/system.reg")), "#arch=win64\n");
+    QSignalSpy finished(library->prefixMove(), &PrefixMoveJob::finished);
+
+    QCOMPARE(library->copyPrefix(QStringLiteral("~/lutris"), QStringLiteral("~/copies/hades")), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QVERIFY(finished.first().first().toMap().value("ok").toBool());
+    // The copy takes Proton's links; the original is as it was.
+    QVERIFY(QFileInfo(home(QStringLiteral("copies/hades/pfx"))).isSymLink());
+    QCOMPARE(readFile(home(QStringLiteral("copies/hades/drive_c/users/steamuser/save"))), QByteArray("saved"));
+    QVERIFY(!QFileInfo::exists(home(QStringLiteral("lutris/pfx"))));
+    QVERIFY(!QFileInfo(home(QStringLiteral("lutris/drive_c/users/steamuser"))).isSymLink());
+    // A folder that holds a prefix is never copied over.
+    QCOMPARE(library->copyPrefix(QStringLiteral("~/lutris"), QStringLiteral("~/copies/hades")),
+             QStringLiteral("Choose an empty folder or an existing prefix"));
 }
 
 QTEST_GUILESS_MAIN(LibraryPrefixTest)
