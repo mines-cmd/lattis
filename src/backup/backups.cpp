@@ -31,6 +31,7 @@ QString skippedName(ProtonSaves::Skipped skipped)
     case ProtonSaves::Skipped::NeverLaunched: return QStringLiteral("neverLaunched");
     case ProtonSaves::Skipped::Uninstalled: return QStringLiteral("uninstalled");
     case ProtonSaves::Skipped::Unlisted: return QStringLiteral("unlisted");
+    case ProtonSaves::Skipped::NotRun: return QStringLiteral("notRun");
     }
     return {};
 }
@@ -283,6 +284,7 @@ void Backups::updateSavesMap()
             {QStringLiteral("id"), part.gameId},
             {QStringLiteral("title"), part.title},
             {QStringLiteral("skipped"), skippedName(part.saves.skipped)},
+            {QStringLiteral("leftOut"), ProtonSaves::leftOutText(part.saves.leftOut)},
             {QStringLiteral("bytes"), part.measured ? part.saves.bytes : -1},
             {QStringLiteral("take"), part.take && m_saves.proton},
         });

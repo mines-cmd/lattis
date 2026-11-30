@@ -80,6 +80,9 @@ private slots:
     void copiesAreOneGame();
     void noMatchNoPaths();
     void anEpicSaveFolderThatGoesUpIsRefused();
+    void aliasedUserFoldersCountOnce_data();
+    void aliasedUserFoldersCountOnce();
+    void aPlainWinePrefixFindsSavesThroughItsLinks();
 };
 
 void SavesFinderTest::matchesBySteamIdThenTitle()
@@ -368,8 +371,10 @@ void SavesFinderTest::wineUserPicksTheUserFolder()
     Query q;
     q.title = "Wined";
     q.prefix = m_prefix;
+    // Both user folders are real, so both are searched.
     QCOMPARE(find(matcher, {q}, m_env).paths,
-             (QStringList{steam + "/AppData/Roaming/Wined", steam + "/Documents/Wined"}));
+             (QStringList{real + "/AppData/Roaming/Wined", real + "/Documents/Wined",
+                          steam + "/AppData/Roaming/Wined", steam + "/Documents/Wined"}));
 
     q.wineUser = "someone";
     QCOMPARE(find(matcher, {q}, m_env).paths,
@@ -428,6 +433,55 @@ void SavesFinderTest::storeFolderStaysInsideItsPrefix()
 
     q.storeFolders = {m_prefix + "/drive_c/users/steamuser", m_prefix + "/drive_c/../x", "relative/path"};
     QVERIFY(find(matcher, {q}, m_env).paths.isEmpty());
+}
+
+void SavesFinderTest::aliasedUserFoldersCountOnce_data()
+{
+    QTest::addColumn<QString>("real");
+    QTest::addColumn<QString>("alias");
+    QTest::newRow("umu") << "steamuser" << "someone";
+    QTest::newRow("Wine, linked") << "someone" << "steamuser";
+}
+
+void SavesFinderTest::aliasedUserFoldersCountOnce()
+{
+    QFETCH(QString, real);
+    QFETCH(QString, alias);
+    const QString folder = m_dir.filePath("flat");
+    const QString user = folder + "/drive_c/users/" + real;
+    touch(user + "/AppData/Roaming/Wined/a.sav");
+    QVERIFY(QFile::link(real, folder + "/drive_c/users/" + alias));
+    QVERIFY(QFile::link(".", folder + "/pfx"));
+    SavesIndex index;
+    index.games << game("Wined", {"<winAppData>/Wined"});
+    const Matcher matcher(index);
+
+    Query q;
+    q.title = "Wined";
+    q.prefix = folder;
+    // The user's own paths, through both aliases.
+    q.savePaths = {folder + "/drive_c/users/" + alias + "/AppData/Roaming/Wined",
+                   folder + "/pfx/drive_c/users/" + real + "/AppData/Roaming/Wined",
+                   folder + "/drive_c/users/" + alias};
+    QCOMPARE(find(matcher, {q}, m_env).paths, QStringList{user + "/AppData/Roaming/Wined"});
+}
+
+void SavesFinderTest::aPlainWinePrefixFindsSavesThroughItsLinks()
+{
+    const QString folder = m_dir.filePath("wine");
+    const QString user = folder + "/drive_c/users/someone";
+    QVERIFY(QDir().mkpath(user));
+    touch(m_env.home + "/Documents/Wined/a.sav");
+    QVERIFY(QFile::link(m_env.home + "/Documents", user + "/Documents"));
+    SavesIndex index;
+    index.games << game("Wined", {"<winDocuments>/Wined", "<winDocuments>"});
+    const Matcher matcher(index);
+
+    Query q;
+    q.title = "Wined";
+    q.prefix = folder;
+    // The link itself is the whole real Documents: never a game's saves.
+    QCOMPARE(find(matcher, {q}, m_env).paths, QStringList{user + "/Documents/Wined"});
 }
 
 // Epic's CloudSaveFolder is a store folder the finder doesn't write itself: one that climbs out of the install

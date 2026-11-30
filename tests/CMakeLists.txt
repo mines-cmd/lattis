@@ -592,14 +592,18 @@ lattis_test(heroicwines_test
             ../src/heroic/heroicgameconfig.h ../src/heroic/heroicgameconfig.cpp
     LIBS Qt6::Core)
 lattis_test(savesfinder_test
-    SOURCES ../src/saves/savesindex.h ../src/saves/savesindex.cpp
+    SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
+            ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
             ../src/core/searchtext.h ../src/core/searchtext.cpp ../src/core/parsed.h
     LIBS yaml-cpp::yaml-cpp
     DEFINES ${SAVES_FIXTURE})
 lattis_test(savesbackup_test
-    SOURCES ${HTTP_SOURCES} ../src/saves/savesindex.h ../src/saves/savesindex.cpp
+    SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
+            ${HTTP_SOURCES} ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp

@@ -233,11 +233,13 @@ Result backUp(const Input &input)
     for (const QString &path : found.paths)
         sources.append({path, {}, false});
     if (sources.isEmpty() && !input.protonPrefix.isEmpty()) {
-        if (const std::optional<ProtonSaves::Prefix> prefix = ProtonSaves::Prefix::read(input.protonPrefix))
+        if (const std::optional<ProtonSaves::Prefix> prefix = ProtonSaves::Prefix::read(input.protonPrefix, input.installDirs))
             sources.append({prefix->path, ProtonSaves::skip(*prefix), true});
     }
-    if (sources.isEmpty())
+    if (sources.isEmpty()) {
+        result.notCovered = input.notCovered;
         return result;
+    }
 
     const QList<Entry> entries = collect(sources);
     if (entries.isEmpty())
@@ -304,7 +306,8 @@ Result run(const Input &input)
     const Result result = backUp(input);
     const QString folder = input.options.folder + u'/' + result.gameId;
     const QString marker = folder + u'/' + kNothingFound;
-    if (result.status == Status::Nothing) {
+    // A prefix that isn't covered gets no marker: the overview keeps counting it as never backed up.
+    if (result.status == Status::Nothing && result.notCovered.isEmpty()) {
         if (QDir().mkpath(folder))
             if (QFile file(marker); !file.open(QIODevice::WriteOnly))
                 qCWarning(lcBackup).noquote() << QStringLiteral("Can't write %1").arg(marker);
@@ -389,6 +392,8 @@ void Service::start(const QString &gameId)
             break;
         case Status::Nothing:
             qCInfo(lcBackup).noquote() << QStringLiteral("No saves found for %1; nothing backed up").arg(result.gameId);
+            if (!result.notCovered.isEmpty())
+                emit message(tr("No saves found for %1. %2").arg(result.title, result.notCovered));
             break;
         }
         emit finished(result);

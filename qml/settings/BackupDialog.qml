@@ -445,6 +445,7 @@ AppDialog {
                 Repeater {
                     model: root.library ? [] : (root.plan.proton ?? [])
                     PartRow {
+                        id: protonEntry
                         required property var modelData
                         name: modelData.title
                         skipped: modelData.skipped !== ""
@@ -455,7 +456,14 @@ AppDialog {
                         detail: modelData.skipped === "neverLaunched" ? qsTr("Never launched")
                               : modelData.skipped === "uninstalled" ? qsTr("Not installed")
                               : modelData.skipped === "unlisted" ? qsTr("Its Proton doesn't list its files")
+                              : modelData.skipped === "notRun" ? qsTr("Not covered: Proton hasn't run its prefix")
                               : root.sizeText(modelData.bytes)
+                        DialogHint {
+                            indented: false
+                            visible: protonEntry.modelData.leftOut !== ""
+                            text: protonEntry.modelData.leftOut
+                            textFormat: Text.PlainText
+                        }
                     }
                 }
             }

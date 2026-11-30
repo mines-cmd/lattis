@@ -83,6 +83,7 @@ ColumnLayout {
             font.pixelSize: Theme.gameEditor.hintFontSize
             text: root.noSaves ? qsTr("Marked as having none, in Backup options below.")
                 : root.emulator !== "" ? qsTr("%1 hasn't made any saves on this computer yet.").arg(root.emulator)
+                : (root.saves.notCovered ?? "") !== "" ? qsTr("%1 Add a save location to back one up.").arg(root.saves.notCovered)
                 : root.saves.match === "epic" ? qsTr("Epic's save folder for this game doesn't exist on this computer yet. Add a save location to back up another one.")
                 : root.matched ? qsTr("None of its save files exist on this computer yet. Pick another game from the Ludusavi list, or add a save location.")
                 : qsTr("Pick this game from the Ludusavi list, or add a save location.")
@@ -151,6 +152,14 @@ ColumnLayout {
         color: Theme.gameEditor.hintColor
         font.pixelSize: Theme.gameEditor.hintFontSize
         text: qsTr("No save folders are known for this game, so its whole Proton prefix is backed up, without Proton's own files.")
+    }
+    PlainLabel {
+        visible: root.fallback && text !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: Theme.gameEditor.hintColor
+        font.pixelSize: Theme.gameEditor.hintFontSize
+        text: root.saves.leftOut ?? ""
     }
 
     Label {

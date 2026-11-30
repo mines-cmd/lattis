@@ -152,6 +152,8 @@ private slots:
     void savedGamesOldArchive();
     void oldBackupRestores();
     void movedPrefixRestores();
+    void restoresAcrossLayouts_data();
+    void restoresAcrossLayouts();
 
 private:
     // A saves backup holding two games: a Linux one (a folder in the home) and Cave Story (its
@@ -1488,6 +1490,53 @@ void RestoreTest::movedPrefixRestores()
     QCOMPARE(result.movedAside, QStringList({is + save + kAside}));
     QCOMPARE(readFile(is + save + QStringLiteral("/slot.sav")), QByteArray("backed up"));
     QVERIFY(!QFileInfo::exists(was));
+}
+
+void RestoreTest::restoresAcrossLayouts_data()
+{
+    QTest::addColumn<bool>("fromSteam");
+    QTest::newRow("Steam into Wine") << true;
+    QTest::newRow("Wine into Steam") << false;
+}
+
+void RestoreTest::restoresAcrossLayouts()
+{
+    QFETCH(bool, fromSteam);
+    const QString steam = m_home + QStringLiteral("/Games/prefixes/Steam");
+    const QString wine = m_home + QStringLiteral("/Games/prefixes/Wine");
+    const QString inSteam = QStringLiteral("/pfx/drive_c/users/steamuser/Documents/Cave/slot.sav");
+    const QString inWine = QStringLiteral("/drive_c/users/alice/Documents/Cave/slot.sav");
+    writeFile(steam + inSteam, "steam");
+    writeFile(wine + inWine, "wine");
+    const QString was = fromSteam ? steam : wine;
+    const QString is = fromSteam ? wine : steam;
+    const QString save = was + (fromSteam ? inSteam : inWine);
+
+    BackupPlan::Sources now = sources();
+    now.savesEnv.home = m_home;
+    now.savesEnv.user = QStringLiteral("alice");
+    SavesFinder::Query cave;
+    cave.id = QStringLiteral("proton-cave-story");
+    cave.title = QStringLiteral("Cave Story");
+    cave.prefix = fromSteam ? was + QStringLiteral("/pfx") : was;
+    cave.prefixFolder = was;
+    cave.savePaths = {save};
+    now.saveGames = {{cave.id, cave.title, {cave}}};
+    BackupPlan::SavesPlan saves = BackupPlan::planSaves(now, {});
+    BackupPlan::measure(saves);
+    const QString archive = path(QStringLiteral("layouts.tar.zst"));
+    QCOMPARE(Backup::write(saves, archive, kCreated, QStringLiteral("0.1")), QString());
+
+    now.prefixOf = [is](const Game &game) { return game.platform == kProtonPlatform ? is : QString(); };
+    Restore::Plan plan = planFor(archive, now);
+    const Part *part = findPart(plan, Part::Kind::GameSaves, QStringLiteral("proton-cave-story"));
+    QVERIFY(part);
+    QVERIFY2(part->restorable(), qPrintable(part->targets.first().problem));
+    const QString target = is + (fromSteam ? inWine : inSteam);
+    QCOMPARE(part->targets.first().path, target);
+    checkOnly(plan, Part::Kind::GameSaves);
+    QCOMPARE(Restore::apply(plan, kToday).error, QString());
+    QCOMPARE(readFile(target), QByteArray(fromSteam ? "steam" : "wine"));
 }
 
 void RestoreTest::gameSavesPaths()

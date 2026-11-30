@@ -38,6 +38,11 @@ private slots:
     void skipReasons();
     void onlyProtonGames();
     void archiveHoldsTheSaves();
+    void flatPrefix_data();
+    void flatPrefix();
+    void winePrefixNotRun();
+    void gameInsidePrefix();
+    void restoreAcrossLayouts();
 };
 
 void ProtonSavesTest::fakePrefix()
@@ -229,6 +234,144 @@ void ProtonSavesTest::archiveHoldsTheSaves()
         expected.append(file.path);
     QCOMPARE(extracted, expected);
     QVERIFY(QFileInfo(out + QStringLiteral("/pfx/drive_c/users/steamuser/My Documents")).isSymLink());
+}
+
+namespace {
+// A prefix without pfx/ (umu's has it as a link to itself), whose user folder is `user`.
+void makeFlatPrefix(const QString &folder, const QString &user, const QString &alias, bool pfxLink)
+{
+    const QString home = folder + QStringLiteral("/drive_c/users/") + user;
+    writeFile(home + QStringLiteral("/AppData/Roaming/Game/save.dat"), "save");
+    writeFile(home + QStringLiteral("/AppData/Local/Temp/a.log"), "log");
+    writeFile(folder + QStringLiteral("/drive_c/windows/system32/kernel32.dll"), "dll");
+    writeFile(folder + QStringLiteral("/drive_c/Games/Game/game.exe"), "exe");
+    writeFile(folder + QStringLiteral("/system.reg"), "system");
+    writeFile(folder + QStringLiteral("/user.reg.old"), "old");
+    writeFile(folder + QStringLiteral("/version"), "GE-Proton11-1");
+    writeFile(folder + QStringLiteral("/tracked_files"), "drive_c/windows/system32/kernel32.dll\n");
+    writeFile(folder + QStringLiteral("/installed_games"), "x");
+    writeFile(folder + QStringLiteral("/shadercache/cache"), "x");
+    writeFile(folder + QStringLiteral("/pfx.lock"), "");
+    QVERIFY(QDir().mkpath(folder + QStringLiteral("/dosdevices")));
+    QVERIFY(QFile::link(QStringLiteral("/"), folder + QStringLiteral("/dosdevices/z:")));
+    if (!alias.isEmpty())
+        QVERIFY(QFile::link(user, folder + QStringLiteral("/drive_c/users/") + alias));
+    if (pfxLink)
+        QVERIFY(QFile::link(QStringLiteral("."), folder + QStringLiteral("/pfx")));
+}
+
+QStringList pathsOf(const ProtonSaves::GameSaves &saves)
+{
+    QStringList out;
+    for (const ProtonSaves::SaveFile &file : saves.files)
+        out.append(file.path);
+    return out;
+}
+}
+
+void ProtonSavesTest::flatPrefix_data()
+{
+    QTest::addColumn<QString>("user");
+    QTest::addColumn<QString>("alias");
+    QTest::addColumn<bool>("pfxLink");
+    QTest::newRow("umu") << "steamuser" << "alice" << true;
+    QTest::newRow("Wine, run by Proton") << "alice" << "steamuser" << true;
+    QTest::newRow("Wine with Proton's list") << "alice" << "" << false;
+}
+
+void ProtonSavesTest::flatPrefix()
+{
+    QFETCH(QString, user);
+    QFETCH(QString, alias);
+    QFETCH(bool, pfxLink);
+    QTemporaryDir dir;
+    const QString folder = dir.filePath(QStringLiteral("prefix"));
+    makeFlatPrefix(folder, user, alias, pfxLink);
+
+    ProtonSaves::GameSaves saves = ProtonSaves::locate(protonGame(QStringLiteral("g"), 1), folder);
+    ProtonSaves::addFiles(saves);
+    QCOMPARE(saves.skipped, ProtonSaves::Skipped::No);
+    // Each file once: the alias of the user folder is not followed.
+    QCOMPARE(pathsOf(saves), QStringList({QStringLiteral("drive_c/Games/Game/game.exe"),
+                                          QStringLiteral("drive_c/users/%1/AppData/Roaming/Game/save.dat").arg(user),
+                                          QStringLiteral("system.reg"), QStringLiteral("version")}));
+    QVERIFY(saves.leftOut.isEmpty());
+}
+
+void ProtonSavesTest::winePrefixNotRun()
+{
+    QTemporaryDir dir;
+    writeFile(dir.filePath(QStringLiteral("prefix/drive_c/users/alice/save")), "save");
+    ProtonSaves::GameSaves saves =
+        ProtonSaves::locate(protonGame(QStringLiteral("g"), 1), dir.filePath(QStringLiteral("prefix")));
+    ProtonSaves::addFiles(saves);
+    QCOMPARE(saves.skipped, ProtonSaves::Skipped::NotRun);
+    QVERIFY(saves.files.isEmpty());
+    QVERIFY(!ProtonSaves::notCoveredText(saves.skipped).isEmpty());
+}
+
+void ProtonSavesTest::gameInsidePrefix()
+{
+    using Why = ProtonSaves::LeftOut::Why;
+    QTemporaryDir dir;
+    const QString folder = dir.filePath(QStringLiteral("prefix"));
+    makeFlatPrefix(folder, QStringLiteral("alice"), {}, true);
+    const QString documents = dir.filePath(QStringLiteral("home/Documents"));
+    writeFile(documents + QStringLiteral("/save"), "home");
+    QVERIFY(QFile::link(documents, folder + QStringLiteral("/drive_c/users/alice/Documents")));
+
+    Game game = protonGame(QStringLiteral("g"), 1);
+    // Through the pfx link, as Steam would name it.
+    game.installDir = folder + QStringLiteral("/pfx/drive_c/Games/Game");
+    ProtonSaves::GameSaves saves = ProtonSaves::locate(game, folder, ProtonSaves::installDirs({game}));
+    ProtonSaves::addFiles(saves);
+    QVERIFY(!pathsOf(saves).contains(QStringLiteral("drive_c/Games/Game/game.exe")));
+    const QList<ProtonSaves::LeftOut> expected{
+        {Why::Game, QStringLiteral("drive_c/Games/Game")},
+        {Why::LinkedOut, QStringLiteral("drive_c/users/alice/Documents")}};
+    QCOMPARE(saves.leftOut, expected);
+    const auto prefix = ProtonSaves::Prefix::read(folder, ProtonSaves::installDirs({game}));
+    QVERIFY(prefix);
+    QCOMPARE(ProtonSaves::leftOut(*prefix), expected);
+    QVERIFY(ProtonSaves::carryOver(*prefix).contains(QStringLiteral("drive_c/Games/Game")));
+
+    // A folder that holds saves too is not left out as a game.
+    for (const char *broad : {"/drive_c", "/drive_c/users/alice", "/drive_c/users/alice/AppData/Roaming"}) {
+        game.installDir = folder + QLatin1String(broad);
+        QVERIFY(ProtonSaves::Prefix::read(folder, ProtonSaves::installDirs({game}))->gameFolders.isEmpty());
+    }
+}
+
+void ProtonSavesTest::restoreAcrossLayouts()
+{
+    QTemporaryDir dir;
+    const QString steam = dir.filePath(QStringLiteral("steam"));
+    writeFile(steam + QStringLiteral("/pfx/drive_c/users/steamuser/save"), "now");
+    writeFile(steam + QStringLiteral("/tracked_files"), "");
+    const QString linked = dir.filePath(QStringLiteral("linked"));
+    makeFlatPrefix(linked, QStringLiteral("alice"), QStringLiteral("steamuser"), true);
+
+    // A Steam backup into the linked Wine prefix.
+    const QString toFlat = dir.filePath(QStringLiteral("to-flat"));
+    writeFile(toFlat + QStringLiteral("/pfx/drive_c/users/steamuser/save"), "old");
+    writeFile(toFlat + QStringLiteral("/pfx/user.reg"), "user");
+    writeFile(toFlat + QStringLiteral("/version"), "9");
+    QCOMPARE(ProtonSaves::adapt(toFlat, *ProtonSaves::Prefix::read(linked), QStringLiteral("alice")), QString());
+    QCOMPARE(readFile(toFlat + QStringLiteral("/drive_c/users/alice/save")), QByteArray("old"));
+    QVERIFY(QFile::exists(toFlat + QStringLiteral("/user.reg")));
+    QVERIFY(QFile::exists(toFlat + QStringLiteral("/version")));
+    QVERIFY(!QFile::exists(toFlat + QStringLiteral("/pfx")));
+
+    // And back.
+    const QString toSteam = dir.filePath(QStringLiteral("to-steam"));
+    writeFile(toSteam + QStringLiteral("/drive_c/users/alice/save"), "old");
+    writeFile(toSteam + QStringLiteral("/user.reg"), "user");
+    writeFile(toSteam + QStringLiteral("/version"), "9");
+    QCOMPARE(ProtonSaves::adapt(toSteam, *ProtonSaves::Prefix::read(steam), QStringLiteral("alice")), QString());
+    QCOMPARE(readFile(toSteam + QStringLiteral("/pfx/drive_c/users/steamuser/save")), QByteArray("old"));
+    QVERIFY(QFile::exists(toSteam + QStringLiteral("/pfx/user.reg")));
+    QVERIFY(QFile::exists(toSteam + QStringLiteral("/version")));
+    QVERIFY(!QFile::exists(toSteam + QStringLiteral("/drive_c")));
 }
 
 QTEST_GUILESS_MAIN(ProtonSavesTest)

@@ -202,6 +202,28 @@ bool copyMissing(const QString &from, const QString &to, const std::atomic_bool 
     return true;
 }
 
+// Where a path a backup found `inside` a prefix folder (starting with /) is in the one at `prefix`:
+// the two may differ in layout (pfx/drive_c or drive_c) and in the user folder's name.
+QString movedInto(const QString &prefix, const QString &inside, const QString &systemUser, bool *remapped)
+{
+    static const QRegularExpression inWine(
+        QStringLiteral("^(?:/pfx(?=/|$)|(?=/drive_c(?:/|$))|(?=/[^/]+\\.reg$))(.*)$"));
+    const QRegularExpressionMatch match = inWine.match(inside);
+    if (!match.hasMatch())
+        return prefix + inside;
+    QString rest = match.captured(1);
+    static const QRegularExpression user(QStringLiteral("^/drive_c/users/([^/]+)"));
+    if (const QRegularExpressionMatch found = user.match(rest); found.hasMatch()) {
+        const QString name = found.captured(1);
+        const QString to = GamePrefix::userFor(GamePrefix::driveC(prefix), name, systemUser);
+        if (to != name) {
+            *remapped = true;
+            rest.replace(found.capturedStart(1), name.size(), to);
+        }
+    }
+    return GamePrefix::winePrefix(prefix) + rest;
+}
+
 QString libraryRelative(const QString &dataDir, const QString &path)
 {
     return QDir(dataDir).relativeFilePath(path);
@@ -380,6 +402,8 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
     p.sameLibrary = !manifest.libraryId.isEmpty() && manifest.libraryId == now.library.id;
     p.dataDir = QDir::cleanPath(QFileInfo(now.dataDir).absoluteFilePath());
     p.games = int(now.games.size());
+    p.user = now.savesEnv.user;
+    const QStringList installDirs = ProtonSaves::installDirs(now.games);
     const auto tilde = [&](const QString &path) { return Paths::tilde(path, now.home); };
     const auto findGame = [&](const QString &id) -> const Game * {
         const auto it = std::find_if(now.games.cbegin(), now.games.cend(), [&](const Game &g) { return g.id == id; });
@@ -421,12 +445,16 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
         };
         // Older backups don't record the prefix: theirs were all in Steam's compatdata.
         static const QRegularExpression inCompatdata(QStringLiteral("^.*/compatdata/\\d+(/pfx(?:/.*)?)$"));
+        QList<qsizetype> moved; // targets whose user folder changed
         for (const Manifest::SavePath &saved : saves) {
+            bool remapped = false;
             Target t;
             t.source = QStringLiteral("%1/%2").arg(sourceFolder).arg(saved.n);
             t.gameId = id;
             t.label = saved.from;
             t.wholePrefix = saved.prefix;
+            if (saved.prefix)
+                t.installDirs = installDirs;
             QString from = saved.from;
             const QString expanded = expand(from);
             const QString recorded = expand(saved.inPrefix);
@@ -445,7 +473,7 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
                     } else if (prefix.isEmpty()) {
                         t.problem = tr("%1 isn't a Steam or Proton game in your library now").arg(part.name);
                     } else {
-                        from = prefix + inside;
+                        from = movedInto(prefix, inside, now.savesEnv.user, &remapped);
                         if (!QFileInfo(GamePrefix::driveC(prefix)).isDir())
                             t.problem = tr("Launch %1 once first; its saves stay in the backup").arg(part.name);
                     }
@@ -462,7 +490,21 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
                         t.problem = tr("Launch %1 once first; its saves stay in the backup").arg(part.name);
                 }
             }
+            if (remapped)
+                moved.append(part.targets.size());
             part.targets.append(t);
+        }
+        // Two user folders of a backup can map to one here; the one that moved stays behind.
+        for (const qsizetype i : std::as_const(moved)) {
+            Target &t = part.targets[i];
+            const bool clash = t.problem.isEmpty()
+                && std::any_of(part.targets.cbegin(), part.targets.cend(), [&](const Target &other) {
+                       return &other != &t && other.problem.isEmpty()
+                              && (other.path == t.path || other.path.startsWith(t.path + u'/')
+                                  || t.path.startsWith(other.path + u'/'));
+                   });
+            if (clash)
+                t.problem = tr("Another of its saves goes to %1; this one stays in the backup").arg(t.label);
         }
         p.parts.append(part);
     };
@@ -564,7 +606,10 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
         } else {
             part.name = t.label = game->title;
             const ProtonSaves::GameSaves located = ProtonSaves::locate(*game, now.prefixOf(*game));
-            if (located.skipped == ProtonSaves::Skipped::Unlisted) {
+            t.installDirs = installDirs;
+            if (located.skipped == ProtonSaves::Skipped::NotRun) {
+                part.problem = tr("Proton hasn't run its Wine prefix; launch %1 once first").arg(game->title);
+            } else if (located.skipped == ProtonSaves::Skipped::Unlisted) {
                 part.problem = tr("Its Proton doesn't list its own files");
             } else if (located.skipped != ProtonSaves::Skipped::No) {
                 part.problem = tr("Launch %1 once first; its saves stay in the backup").arg(game->title);
@@ -714,9 +759,12 @@ Result apply(const Plan &plan, const QDate &date, const Archive::Control &contro
         if (step.seen == Archive::Seen::Nothing)
             continue;
         if (step.kind == Part::Kind::Proton || step.target.wholePrefix) {
-            const std::optional<ProtonSaves::Prefix> prefix = ProtonSaves::Prefix::read(step.target.path);
+            const std::optional<ProtonSaves::Prefix> prefix =
+                ProtonSaves::Prefix::read(step.target.path, step.target.installDirs);
             if (!prefix)
                 return fail(tr("%1 doesn't list Proton's files now").arg(step.target.path));
+            if (error = ProtonSaves::adapt(step.staging, *prefix, plan.user); !error.isEmpty())
+                return fail(error);
             for (const QString &relative : ProtonSaves::carryOver(*prefix)) {
                 const QString to = step.staging + u'/' + relative;
                 if (!QDir().mkpath(QFileInfo(to).path()))

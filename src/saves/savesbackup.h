@@ -47,6 +47,9 @@ struct Input
     // A launcher Proton game's prefix folder: backed up whole (as the saves backup does) when
     // nothing else is found.
     QString protonPrefix;
+    QStringList installDirs; // games inside that prefix are left out of it
+    // Why a Proton game's prefix can't be backed up whole, for the user; empty when it can or isn't one.
+    QString notCovered;
     // An emulated game's backup is its emulator's whole save places (no manifest lookup): `title` is
     // the emulator's name and `copies` stays empty.
     QString emulatorId;
@@ -77,6 +80,7 @@ struct Result
     QString title;
     QString archive;
     QString error;
+    QString notCovered; // with Status::Nothing
     qint64 bytes = 0;
     int files = 0;
 };

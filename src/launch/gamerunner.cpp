@@ -1529,7 +1529,9 @@ QString GameRunner::guessedSaveFolder(const QString &gameId) const
     for (const QString &prefix : prefixes) {
         if (prefix.isEmpty())
             continue;
-        if (const QString path = GamePrefix::driveC(prefix) + QStringLiteral("/users/steamuser"); isDir(path))
+        const QString drive = GamePrefix::driveC(prefix);
+        const QString user = GamePrefix::user(drive, qEnvironmentVariable("USER"));
+        if (const QString path = drive + QStringLiteral("/users/") + user; isDir(path))
             return path;
     }
     return {};

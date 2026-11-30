@@ -372,13 +372,14 @@ SavesPlan planSaves(const Sources &sources, const Settings &settings)
         plan.emulators.append(part);
     }
 
+    const QStringList installDirs = ProtonSaves::installDirs(sources.games);
     for (const Game &game : sources.games) {
         if (game.platform != kProtonPlatform)
             continue;
         ProtonPart part;
         part.gameId = game.id;
         part.title = game.title;
-        part.saves = ProtonSaves::locate(game, sources.prefixOf(game));
+        part.saves = ProtonSaves::locate(game, sources.prefixOf(game), installDirs);
         if (!part.saves.prefix.isEmpty())
             part.proton = firstLine(part.saves.prefix + QStringLiteral("/version"));
         plan.protonGames.append(part);

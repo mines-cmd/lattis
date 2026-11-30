@@ -180,7 +180,7 @@ QString write(BackupPlan::SavesPlan plan, const QString &path, const QDateTime &
         for (const BackupPlan::ProtonPart &part : std::as_const(plan.protonGames)) {
             if (!part.take || part.superseded || part.saves.skipped != ProtonSaves::Skipped::No)
                 continue;
-            const std::optional<ProtonSaves::Prefix> prefix = ProtonSaves::Prefix::read(part.saves.prefix);
+            const std::optional<ProtonSaves::Prefix> prefix = ProtonSaves::Prefix::read(part.saves.prefix, part.saves.installDirs);
             if (!prefix) {
                 qCInfo(lcBackup).noquote() << part.saves.prefix << "is gone; not backed up";
                 continue;

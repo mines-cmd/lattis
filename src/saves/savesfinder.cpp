@@ -1,5 +1,6 @@
 #include "savesfinder.h"
 
+#include "gameprefix.h"
 #include "heroicsaves.h"
 #include "paths.h"
 #include "searchtext.h"
@@ -114,11 +115,28 @@ QStringList expand(const QString &path, const Context &ctx)
     return results;
 }
 
+// A user folder of the prefix, whoever's, or a link in one that leads out of the prefix (a plain Wine
+// prefix's Documents, Desktop… are the real ones): too much to take as a game's saves.
+bool userFolderOrLinkOut(const QString &path, const Context &ctx)
+{
+    if (!ctx.windows)
+        return false;
+    const QString users = ctx.drive + QStringLiteral("/users");
+    const QFileInfo info(path);
+    if (info.path() == users)
+        return info.fileName().compare(QLatin1String("Public"), Qt::CaseInsensitive) != 0;
+    if (!info.isSymLink() || QFileInfo(info.path()).path() != users)
+        return false;
+    const QString prefix = QFileInfo(QFileInfo(ctx.drive).path()).canonicalFilePath() + u'/';
+    return !info.canonicalFilePath().startsWith(prefix);
+}
+
 bool tooBroad(const QString &path, const Env &env, const Context &ctx)
 {
     const QString clean = QDir::cleanPath(path);
     const QStringList roots{QStringLiteral("/"), env.home, env.xdgData, env.xdgConfig, ctx.drive, ctx.user};
-    return std::any_of(roots.cbegin(), roots.cend(), [&](const QString &r) { return !r.isEmpty() && clean == r; });
+    return std::any_of(roots.cbegin(), roots.cend(), [&](const QString &r) { return !r.isEmpty() && clean == r; })
+           || userFolderOrLinkOut(clean, ctx);
 }
 
 QString caseInsensitiveChild(const QString &dir, const QString &name)
@@ -332,34 +350,42 @@ Found find(const Matcher &matcher, const QList<Query> &copies, const Env &env)
             found.match = Match::Epic;
         }
 
-        Context ctx{env, query, game, !query.prefix.isEmpty(), {}, {}, {}};
-        if (ctx.windows) {
-            ctx.drive = QDir::cleanPath(query.prefix) + QStringLiteral("/drive_c");
-            ctx.wineUserName = query.wineUser.isEmpty() ? kDefaultWineUser : query.wineUser;
-            ctx.user = ctx.drive + QStringLiteral("/users/") + ctx.wineUserName;
+        const bool windows = !query.prefix.isEmpty();
+        const QString prefix = windows ? QDir::cleanPath(query.prefix) : QString();
+        const QString drive = windows ? prefix + QStringLiteral("/drive_c") : QString();
+        // Without a given user, every user folder the prefix really has is searched: a Wine prefix's
+        // is the Linux user's, and one Proton has run may hold both.
+        QStringList users{query.wineUser};
+        if (windows && query.wineUser.isEmpty()) {
+            users = GamePrefix::users(drive);
+            if (users.isEmpty())
+                users = {kDefaultWineUser};
         }
-        for (const QString &folder : query.storeFolders) {
-            if (!tooBroad(folder, env, ctx))
-                addPaths(paths, folder, ctx.windows);
-        }
-        if (game) {
-            for (const SavesPath &entry : game->paths) {
-                const bool applies = entry.when.isEmpty()
-                    || std::any_of(entry.when.cbegin(), entry.when.cend(), [&](const SavesWhen &w) {
-                           return w.os.isEmpty() || w.os == (ctx.windows ? QLatin1String("windows") : QLatin1String("linux"));
-                       });
-                if (!applies)
-                    continue;
-                for (const QString &path : expand(entry.path, ctx)) {
-                    if (!tooBroad(path, env, ctx))
-                        addPaths(paths, path, ctx.windows);
+        for (const QString &wineUser : std::as_const(users)) {
+            Context ctx{env, query, game, windows, drive, wineUser, {}};
+            if (windows)
+                ctx.user = GamePrefix::realPath(prefix, drive + QStringLiteral("/users/") + wineUser);
+            const auto add = [&](const QString &path, bool caseBlind) {
+                const QString real = windows ? GamePrefix::realPath(prefix, path) : path;
+                if (!tooBroad(real, env, ctx))
+                    addPaths(paths, real, caseBlind);
+            };
+            for (const QString &folder : query.storeFolders)
+                add(folder, windows);
+            if (game) {
+                for (const SavesPath &entry : game->paths) {
+                    const bool applies = entry.when.isEmpty()
+                        || std::any_of(entry.when.cbegin(), entry.when.cend(), [&](const SavesWhen &w) {
+                               return w.os.isEmpty() || w.os == (windows ? QLatin1String("windows") : QLatin1String("linux"));
+                           });
+                    if (!applies)
+                        continue;
+                    for (const QString &path : expand(entry.path, ctx))
+                        add(path, windows);
                 }
             }
-        }
-        for (const QString &path : query.savePaths) {
-            const QString expanded = Paths::expandHome(path, env.home);
-            if (!tooBroad(expanded, env, ctx))
-                addPaths(paths, expanded, false);
+            for (const QString &path : query.savePaths)
+                add(Paths::expandHome(path, env.home), false);
         }
     }
     found.paths = withoutNested(paths);

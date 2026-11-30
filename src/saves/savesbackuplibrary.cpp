@@ -202,8 +202,11 @@ std::optional<Input> inputFor(const Library &library, const QString &gameId, con
 
         if (game->platform == kProtonPlatform) {
             const ProtonSaves::GameSaves saves = ProtonSaves::locate(*game, library.protonPrefix(game->id));
-            if (saves.skipped == ProtonSaves::Skipped::No)
+            if (saves.skipped == ProtonSaves::Skipped::No) {
                 input.protonPrefix = saves.prefix;
+                input.installDirs = ProtonSaves::installDirs(library.allGames());
+            }
+            input.notCovered = ProtonSaves::notCoveredText(saves.skipped);
         }
     }
 

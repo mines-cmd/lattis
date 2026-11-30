@@ -95,6 +95,7 @@ struct Target
     bool exists = false;
     QString problem;
     bool wholePrefix = false;
+    QStringList installDirs; // of a whole prefix: games inside the current one are carried over
 };
 
 // Why a save path from a backup can't be written, or nothing. `roots` are where it may lead besides
@@ -124,6 +125,7 @@ struct Plan
     Manifest manifest;
     QString warning;
     bool sameLibrary = false;
+    QString user; // the Linux user, whose name a Wine prefix's user folder has
     QString dataDir;
     int games = 0;
     // Paths relative to the data dir that aren't in the backup but are the user's now, and go
