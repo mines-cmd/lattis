@@ -752,7 +752,9 @@ Item {
 
                 // A cell the view just created or reused takes its first position without sliding there.
                 property bool settled: false
-                Component.onCompleted: Qt.callLater(() => settled = true)
+                // A method, not an arrow function: callLater() drops a call to a destroyed object's method.
+                function settle() { settled = true }
+                Component.onCompleted: Qt.callLater(cell.settle)
                 GridView.onPooled: {
                     settled = false
                     slide.stop()
@@ -764,7 +766,7 @@ Item {
                     growFrom = 1
                     opacity = 1
                 }
-                GridView.onReused: Qt.callLater(() => settled = true)
+                GridView.onReused: Qt.callLater(cell.settle)
 
                 // The view places cells from C++, which a Behavior on x or y never sees: a cell that
                 // moves while the layout changes size is drawn at its old place and slides to the new one.
