@@ -15,6 +15,8 @@ MenuItem {
     // width and icon column are worked out.
     property var want: undefined
     visible: want !== false
+    // Qt's arrow keys stop on a hidden entry unless it takes no focus.
+    focusPolicy: visible ? Qt.StrongFocus : Qt.NoFocus
     signal activated()
     property string iconPath: ""
     readonly property string effectiveIconPath: iconPath !== "" ? iconPath : (item.subMenu?.iconPath ?? "")

@@ -60,6 +60,10 @@ SCENARIOS = [
     Scenario("tagging a selection from the game menu, then undoing it",
              [(FIRST + THREE + "key Menu\nwait 500\nclick Tags\nwait 400\nclick Platformer\nwait 600\n"
                + "expect-has Tag Platformer added to 3 game\nkey Escape\nkey Escape\nwait 400\nkey Ctrl+Z\nwait 600\nexpect-not-has Tag Platformer added to 3 game\nexpect 3 selected\n", None)], demo),
+    # Launch and Update are hidden for a selection, so the first Down is Add to favorites.
+    Scenario("the arrow keys pass over the entries a selection's menu hides",
+             [(FIRST + THREE + "key Menu\nwait 500\nkey Down\nkey Return\nwait 600\n"
+               + "expect 3 games added to favorites\n", None)], demo),
     Scenario("Properties Save can be undone",
              [(FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\n"
                + "click Mario Kart 8 Deluxe\nkey Ctrl+A\ntype Mario Kart 9 Deluxe\nclick Save\n"
