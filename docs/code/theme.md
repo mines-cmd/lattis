@@ -119,7 +119,7 @@ typeName(type)          → "Color", "Int", …
 | `availableColors`, `availableStyles`, `availableThemes` | Built-ins, then the user's files |
 | `builtInColors`, `builtInStyles`, `builtInThemes` | Built-in names (constant) |
 | `problems` | Validation warnings from the last load, and failed writes since; in [`Problems`](core.md#problems) as `theme`, where a failed write also stays across loads |
-| `unknownSetting(problem)` | `{setting, file}` when that problem is an unknown setting in a user's theme file, else empty |
+| `unknownSetting(problem)` | `{setting, file}` when that problem is an unknown setting in a user's theme file, else empty. A setting in `kRemovedSettings` (`theme.cpp`: one an earlier version had; add to it when a setting is deleted) counts too; its warning says it was removed and suggests nothing |
 | `removeUnknownSettings(problems)` | Delete those settings from their files and reload; `{removed, error}`, the error naming the first that failed |
 | `undoRemoveUnknownSettings()` | Put back the files the last removal changed, skipping any changed since; the error, or empty |
 | `colorsSchema`, `styleSchema` | `ThemeSettingsModel` of each half's settings |

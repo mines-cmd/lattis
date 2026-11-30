@@ -104,6 +104,7 @@ private slots:
     void schemaModelGroups();
     void schemaModelKeepsEditedFollowers();
     void unknownSettingsCanBeDeletedAndPutBack();
+    void removedSettingsAreSaidToBeRemoved();
     void aFailedDeletionIsReportedAndLeavesTheFile();
     void schemaModelFilterCombinations();
 
@@ -2582,6 +2583,31 @@ void ThemeTest::unknownSettingsCanBeDeletedAndPutBack()
     QVERIFY2(error.contains("themes/colors/Ember.toml"), qPrintable(error));
     QCOMPARE(read(colorsPath), QStringLiteral("[rail]\nbackground = \"#202020\"\n"));
     QCOMPARE(read(stylePath), QString::fromUtf8(style));
+}
+
+// Settings an earlier version had: no lookalike is suggested, and they delete like any unknown one.
+void ThemeTest::removedSettingsAreSaidToBeRemoved()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString dataDir = writeDataDir(dir);
+    const QString stylePath = dataDir + "/themes/styles/Soft.toml";
+    write(stylePath, "[game_editor]\ncheck_size = 18\ncheck_mark = \"#ffffff\"\nchecker_sise = 4\n");
+    Theme theme(dataDir);
+
+    const QStringList problems = theme.problems();
+    QCOMPARE(problems.size(), 3);
+    QCOMPARE(problems.at(0), QStringLiteral("themes/styles/Soft.toml:3: the setting game_editor.check_mark was removed"));
+    QCOMPARE(problems.at(1), QStringLiteral("themes/styles/Soft.toml:2: the setting game_editor.check_size was removed"));
+    // A misspelled name is still told what it may have meant.
+    QVERIFY2(problems.at(2).contains(QStringLiteral("unknown setting game_editor.checker_sise — did you mean")),
+             qPrintable(problems.at(2)));
+    QCOMPARE(theme.unknownSetting(problems.at(1)).value("setting").toString(),
+             QStringLiteral("game_editor.check_size"));
+
+    QCOMPARE(theme.removeUnknownSettings(problems).value("removed").toInt(), 3);
+    QCOMPARE(theme.problems(), QStringList());
+    QCOMPARE(read(stylePath), QStringLiteral("[game_editor]\n"));
 }
 
 void ThemeTest::aFailedDeletionIsReportedAndLeavesTheFile()

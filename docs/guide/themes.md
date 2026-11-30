@@ -66,7 +66,7 @@ If your settings name colors or a style that no longer exists, Lattis uses Ember
 
 ### Unknown settings
 
-A theme file can name a setting Lattis doesn't have: a typo, or one an update removed. The **problems** button on Appearance and Customize lists each with its file and line, as does the list in the app menu. The trash button beside it deletes that line from the file, and with more than one, either list starts with **Delete … unknown settings?** and a **Delete** button that deletes them all. The rest of the file, comments included, stays as it was. A message offers **Undo** (or Ctrl+Z) for 15 seconds, which puts the lines back unless the file has changed since. Check a "did you mean" suggestion before deleting: you may want to correct the name in the file instead.
+A theme file can name a setting Lattis doesn't have: a typo, or one an update removed. A setting Lattis knows an update removed is listed as removed; any other unknown name may come with a "did you mean" suggestion. The **problems** button on Appearance and Customize lists each with its file and line, as does the list in the app menu. The trash button beside it deletes that line from the file, and with more than one, either list starts with **Delete … unknown settings?** and a **Delete** button that deletes them all. The rest of the file, comments included, stays as it was. A message offers **Undo** (or Ctrl+Z) for 15 seconds, which puts the lines back unless the file has changed since. Check a "did you mean" suggestion before deleting: you may want to correct the name in the file instead.
 
 ## Editing the files
 
@@ -117,7 +117,7 @@ style = "Boxy"
 
 ### Mistakes
 
-A value Lattis can't use falls back to its default, and an unknown setting is reported with a "did you mean" suggestion. A file with a syntax error leaves the current look as it is until the error is fixed.
+A value Lattis can't use falls back to its default, and an unknown setting is reported, with a "did you mean" suggestion when a name is close (a removed setting is reported as removed). A file with a syntax error leaves the current look as it is until the error is fixed.
 
 ## Tag colors
 

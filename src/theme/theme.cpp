@@ -29,6 +29,9 @@ using ThemeSchema::Type;
 namespace {
 constexpr Setting kColorProto{"palette", "", Type::Color, "", ""};
 
+// Settings an earlier version had. A theme that still sets one is told so, rather than offered the nearest name.
+const QStringList kRemovedSettings{QStringLiteral("game_editor.check_mark"), QStringLiteral("game_editor.check_size")};
+
 QString fullKey(const Setting &s)
 {
     return toQString(s.section) + u'.' + toQString(s.key);
@@ -746,8 +749,11 @@ bool Theme::applyHalfFile(Half half, const QString &name, bool builtInOnly, QHas
                     && GamePageMigration::legacyKeys().contains(keyName))
                     m_legacyGamePage.insert(keyName, nodeToVariant(node));
                 if (section != QLatin1String("palette")) {
-                    const QString problem = QStringLiteral("%1: unknown setting %2.%3%4")
-                                                .arg(line, section, keyName, suggestion(keyName, keys));
+                    const bool removed = kRemovedSettings.contains(section + u'.' + keyName);
+                    const QString problem = removed
+                        ? QStringLiteral("%1: the setting %2.%3 was removed").arg(line, section, keyName)
+                        : QStringLiteral("%1: unknown setting %2.%3%4")
+                              .arg(line, section, keyName, suggestion(keyName, keys));
                     warn(problem);
                     if (m_loadingActive && user)
                         m_unknown.insert(problem, {path, section, keyName});
