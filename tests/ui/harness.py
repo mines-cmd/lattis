@@ -19,7 +19,7 @@ KNOWN_WARNINGS = []
 
 WARNING_PATTERN = re.compile(
     r"TypeError|ReferenceError|Unable to assign|Binding loop|is not a type|Cannot (read|assign|anchor)"
-    r"|(qrc:|file://)\S*\.qml:\d+:\d+|^QQml|^qt\.qml|^qml:"
+    r"|(qrc:|file://)\S*\.qml:\d+|^QQml|^qt\.qml|^qml:"
 )
 FRAME_PATTERN = re.compile(r"first frame after (\d+) ms")
 
