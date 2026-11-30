@@ -215,6 +215,7 @@ private slots:
     void menuEntryFromAnAppImage();
     void menuEntryFollowsLinks();
     void installerAsksTheReleaseApi();
+    void installerReportsAMenuEntryItCantMake();
     void installerRefusesARedirectToHttp();
     void installerTimesOut();
     void appUpdateAsksTheReleaseApi();
@@ -3192,6 +3193,60 @@ void InstallTest::installerAsksTheReleaseApi()
     QCOMPARE(fileText(h.home + "/Applications/mGBA-0.10.5-appimage-x64.appimage"), image);
     // A fresh answer is kept for the quiet checks.
     QCOMPARE(fileText(h.cache + "/releases/github-mgba-emu-mgba.json"), answer);
+}
+
+void InstallTest::installerReportsAMenuEntryItCantMake()
+{
+    Problems::instance()->clear();
+    FakeHttpServer github;
+    QVERIFY(github.useTls(TLS_FIXTURE, true));
+    ProxyThrough proxy(github.proxyAddress());
+    InstallerHome h;
+    const QString data = h.home + "/.local/share";
+    const QString file = h.home + "/Applications/mGBA-0.10.5-appimage-x64.appimage";
+    // A menu entry is only made outside fixture mode, so the download comes from the server.
+    InstallSetup setup = h.setup();
+    setup.locations = [locations = setup.locations, data] {
+        InstallLocations where = locations();
+        where.xdgDirs.insert(QStringLiteral("data"), data);
+        return where;
+    };
+    Installer installer(setup);
+    const auto row = [&] { return installer.emulators().value("mgba").toMap(); };
+    const auto serve = [&](const QByteArray &image) {
+        h.release(image);
+        github.clear(kMgbaApi);
+        github.on(kMgbaApi, {200, readFile(h.fixtures + "/github-mgba-emu-mgba.json")});
+        github.clear(kMgbaAsset);
+        github.on(kMgbaAsset, {200, image});
+    };
+
+    // An AppImage that gives no menu entry is installed all the same.
+    serve("#!/bin/sh\nexit 1\n");
+    installer.install("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool() || row().value("state").toString() == "failed", 10000);
+    QVERIFY2(row().value("installedByApp").toBool(), qPrintable(row().value("error").toString()));
+    QCOMPARE(row().value("state").toString(), QStringLiteral("idle"));
+    QVERIFY(row().value("error").toString().isEmpty());
+    const QStringList report{"No menu entry for " + file
+                             + ": couldn't read the menu entry out of mGBA-0.10.5-appimage-x64.appimage"};
+    QCOMPARE(problemsFrom(QStringLiteral("install"), file), report);
+    QCOMPARE(seriousFrom(QStringLiteral("install")), report);
+    QVERIFY(!QFileInfo::exists(data + "/applications"));
+    QVERIFY(InstallRecords::read(InstallRecords::path(h.state)).value.value("mgba").desktop.isEmpty());
+
+    // The same file installed with an entry to give: the report goes.
+    installer.uninstall("mgba");
+    QVERIFY(!row().value("installedByApp").toBool());
+    serve("#!/bin/sh\nmkdir -p squashfs-root\n"
+          "printf '[Desktop Entry]\\nName=mGBA\\nExec=mgba\\n' > squashfs-root/mgba.desktop\n");
+    installer.install("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool() || row().value("state").toString() == "failed", 10000);
+    QVERIFY2(row().value("installedByApp").toBool(), qPrintable(row().value("error").toString()));
+    QCOMPARE(problemsFrom(QStringLiteral("install")), QStringList());
+    QCOMPARE(InstallRecords::read(InstallRecords::path(h.state)).value.value("mgba").desktop,
+             data + "/applications/lattis-mgba.desktop");
+    QVERIFY(readFile(data + "/applications/lattis-mgba.desktop").contains(("Exec=\"" + file + "\"").toUtf8()));
 }
 
 void InstallTest::installerRefusesARedirectToHttp()
