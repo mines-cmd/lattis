@@ -123,33 +123,37 @@ SettingsMenu {
         keys: Actions.label(Actions.keys[actionName] ?? [])
         onTriggered: Qt.callLater(() => root.chosen(actionName))
     }
+    // Both rows are made by count, not from the list: a tick reloads the list, and rebuilding the rows would
+    // drop the one the keyboard is on.
     component CollectionRow: MenuCheckRow {
-        required property var modelData
+        required property int index
+        // Empty for the moment between the list shrinking and the row going.
+        readonly property var collection: Library.collections[index] ?? ({ id: "", name: "" })
 
-        text: modelData.name
+        text: collection.name
         textFormat: Text.PlainText
-        checked: root.collectionStates[modelData.id] === 1
-        partial: root.collectionStates[modelData.id] === 2
-        // After the tap: the change reloads the collections, which rebuilds these rows.
-        onToggled: Qt.callLater(root.toggleCollection, modelData.id)
+        checked: root.collectionStates[collection.id] === 1
+        partial: root.collectionStates[collection.id] === 2
+        onToggled: Qt.callLater(root.toggleCollection, collection.id)
     }
     component TagRow: MenuCheckRow {
         id: tagRow
 
-        required property var modelData
+        required property int index
+        readonly property var entry: Library.tags[index] ?? ({ name: "", color: 0 })
 
-        text: modelData.name
-        checked: root.tagStates[modelData.name] === 1
-        partial: root.tagStates[modelData.name] === 2
+        text: entry.name
+        checked: root.tagStates[entry.name] === 1
+        partial: root.tagStates[entry.name] === 2
         leading: Rectangle {
             implicitWidth: 10
             implicitHeight: 10
             radius: height / 2
-            color: Theme.tags.palette.length > 0 ? Theme.tags.palette[tagRow.modelData.color % Theme.tags.palette.length]
+            color: Theme.tags.palette.length > 0 ? Theme.tags.palette[tagRow.entry.color % Theme.tags.palette.length]
                                                  : Theme.filters.chipBackground
         }
-        // After the tap: the change reloads the tags, which rebuilds these rows.
-        onToggled: Qt.callLater(root.toggleTag, modelData.name)
+        // After the tick: a tag no other game has leaves the list, and the last row with it.
+        onToggled: Qt.callLater(root.toggleTag, entry.name)
     }
 
     Entry {
@@ -190,7 +194,7 @@ SettingsMenu {
         checkColumn: true
 
         Instantiator {
-            model: root.multi ? Library.tags : []
+            model: root.multi ? Library.tags.length : 0
             delegate: TagRow {}
             onObjectAdded: (index, object) => tagsMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => tagsMenu.removeItem(object)
@@ -210,7 +214,7 @@ SettingsMenu {
         checkColumn: true
 
         Instantiator {
-            model: Library.collections
+            model: Library.collections.length
             delegate: CollectionRow {}
             onObjectAdded: (index, object) => collectionsMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => collectionsMenu.removeItem(object)

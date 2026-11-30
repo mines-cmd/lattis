@@ -21,7 +21,6 @@ SettingsMenu {
         // What Steam says, not what was clicked: the check moves when the file changes.
         checked: SteamStatus.status === name
         enabled: SteamStatus.running
-        opacity: enabled ? 1 : 0.45
         onToggled: {
             root.close()
             root.report(SteamStatus.setStatus(name))

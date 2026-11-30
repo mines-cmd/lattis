@@ -41,6 +41,19 @@ def with_collections(dirs):
     dirs.write("library/collections.toml", COLLECTIONS)
 
 
+def memberships(mix, nothing):
+    """Whether Pikmin 4 was added to each of the two collections."""
+    def check(result, dirs):
+        with open(os.path.join(dirs.data, "library", "collections.toml")) as f:
+            blocks = f.read().split("[[collection]]")[1:]
+        found = []
+        for block, name, wanted in zip(blocks, ("Mix", "Nothing yet"), (mix, nothing)):
+            if ("switch-pikmin-4" in block.split("removed")[0]) != wanted:
+                found.append(f"Pikmin 4 should{'' if wanted else ' not'} be in {name}: {block.strip()}")
+        return found
+    return check
+
+
 SCENARIOS = [
     Scenario("a collection in the filter panel opens with its games, uninstalled ones too, and a banner",
              [(FIRST + OPEN_COLL + "expect Mix\nexpect Nothing yet\nclick Mix\nwait 500\n" + MIX
@@ -100,6 +113,12 @@ SCENARIOS = [
                + "expect 2 games\n"
                + "expect-not Hades\nexpect Pikmin 4\nkey Escape\nkey Ctrl+Z\nwait 600\nexpect 3 games\n"
                + "expect Hades\n", None)], with_collections),
+    # Three Downs reach Collections; Right opens it on Mix. Pikmin 4 is in Mix and not in Nothing yet.
+    Scenario("the keyboard ticks collections in a game's menu, which stays open",
+             [(FIRST + "click Pikmin 4\nkey Menu\nwait 500\nkey Down\nkey Down\nkey Down\nkey Right\nwait 500\n"
+               + "key Down\nkey Space\nwait 600\nexpect-has 1 game added to Nothing yet\nexpect New collection\n"
+               + "key Up\nkey Return\nwait 600\nexpect-has 1 game removed from Mix\nexpect New collection\n",
+               memberships(mix=False, nothing=True))], with_collections),
     Scenario("New collection in the filter panel makes an empty one that stays",
              [(FIRST + OPEN_COLL + "click New collection\nwait 400\nexpect Name of the collection\n"
                + "type Fresh\nkey Return\nwait 600\n" + OPEN_COLL + "expect Fresh\n", None),

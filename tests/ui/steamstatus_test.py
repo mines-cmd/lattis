@@ -54,6 +54,10 @@ SCENARIOS = [
              "wait 500\nexpect Steam friends: Online\nclick Steam friends: Online\nwait 400\nclick Away\nwait 1500\n"
              "wait 500\nexpect Steam friends: Away\n",
              expect_urls=["steam://friends/status/away"]),
+    scenario("the keyboard chooses a status in the menu, which closes as a click closes it",
+             "wait 500\nexpect Steam friends: Online\nclick Steam friends: Online\nwait 400\nkey Down\nkey Down\n"
+             "key Return\nwait 600\nexpect-not Open friends list\nwait 900\nexpect Steam friends: Away\n",
+             expect_urls=["steam://friends/status/away"]),
     scenario("no friends button while Steam is off",
              "wait 500\nexpect Tetris\nexpect-not Steam friends\nexpect-not Steam friends: Online\n",
              steam_enabled=False),

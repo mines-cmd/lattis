@@ -21,6 +21,24 @@ def favorites_of(*games):
     return "".join(f"expect {g}\n" for g in games) + "expect-not Pikmin 4\nexpect Hades\n"
 
 
+THREE_FILES = ["switch-kirby-and-the-forgotten-land", "switch-mario-kart-8-deluxe", "switch-metroid-dread"]
+
+
+def tagged(added, removed):
+    """The three selected games have the tag `added` and not `removed`."""
+    def check(result, dirs):
+        found = []
+        for game in THREE_FILES:
+            with open(os.path.join(dirs.data, "library", "games", game + ".toml")) as f:
+                tags = next((line for line in f if line.startswith("tags")), "")
+            if f'"{added}"' not in tags:
+                found.append(f"{game} lacks the tag {added}: {tags.strip()}")
+            if f'"{removed}"' in tags:
+                found.append(f"{game} still has the tag {removed}: {tags.strip()}")
+        return found
+    return check
+
+
 SCENARIOS = [
     Scenario("favoriting a selection marks every game and keeps the selection",
              [(FIRST + THREE + "key Ctrl+D\nexpect 3 games added to favorites\nexpect 3 selected\n"
@@ -64,6 +82,13 @@ SCENARIOS = [
     Scenario("the arrow keys pass over the entries a selection's menu hides",
              [(FIRST + THREE + "key Menu\nwait 500\nkey Down\nkey Return\nwait 600\n"
                + "expect 3 games added to favorites\n", None)], demo),
+    # Two Downs reach Tags; Right opens it on its first tag. The menu stays open after each, on the row ticked.
+    Scenario("the keyboard ticks tags in the selection's menu, which stays open",
+             [(FIRST + THREE + "key Menu\nwait 500\nkey Down\nkey Down\nkey Right\nwait 500\nkey Space\nwait 600\n"
+               + "expect-has Tag Adventure added to 3 game\nexpect New tag\nkey Down\nkey Return\nwait 600\n"
+               + "expect-has Tag Co-op added to 3 game\nexpect New tag\nkey Return\nwait 600\n"
+               + "expect-has Tag Co-op removed from 3 game\nexpect New tag\n",
+               tagged("Adventure", "Co-op"))], demo),
     Scenario("Properties Save can be undone",
              [(FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\n"
                + "click Mario Kart 8 Deluxe\nkey Ctrl+A\ntype Mario Kart 9 Deluxe\nclick Save\n"

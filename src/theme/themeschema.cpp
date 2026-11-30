@@ -276,6 +276,8 @@ constexpr Setting kSettings[] = {
     integer("menu", "dialog_padding", "12", 0, 100, "Space inside the small dialogs (New theme, Add platform, Find from one folder)"),
     integer("menu", "item_height", "30", 16, 100, "Height of each entry in a dropdown list"),
     integer("menu", "item_radius", "@radius.tiny", 0, 100, "Corner radius of the highlight on a menu entry (about the panel radius minus its padding, so the corners line up)"),
+    color("menu", "focus_ring", "@filters.focus_ring", "Outline of the menu entry the arrow keys are on"),
+    integer("menu", "focus_ring_width", "@filters.focus_ring_width", 0, 20, "Thickness of that outline; 0 = none"),
     integer("menu", "padding", "4", 0, 50, "Space between a menu's edge and its entries"),
     integer("menu", "item_padding", "10", 0, 50, "Space either side of an entry's content"),
     integer("menu", "item_spacing", "6", 0, 50, "Space between an entry's parts (icon, text, tag dot)"),

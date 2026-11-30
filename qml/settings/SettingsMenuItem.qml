@@ -20,7 +20,13 @@ MenuItem {
     signal activated()
     property string iconPath: ""
     readonly property string effectiveIconPath: iconPath !== "" ? iconPath : (item.subMenu?.iconPath ?? "")
-    readonly property bool iconColumnActive: item.menu?.iconColumn ?? false
+    // For a row that is only about its check: it keeps the check column in a menu that shows icons.
+    property bool checkRow: false
+    property bool partial: false
+    property Component leading: null
+    property int textFormat: Text.AutoText
+    readonly property bool iconColumnActive: !checkRow && (item.menu?.iconColumn ?? false)
+    readonly property bool checkShown: !iconColumnActive && (checkRow || checkable || (item.menu?.checkColumn ?? false))
 
     implicitHeight: visible ? Theme.menu.itemHeight : 0
     leftPadding: Theme.menu.itemPadding
@@ -83,11 +89,11 @@ MenuItem {
     TextMetrics { id: keysMetrics; font: keysLabel.font; text: item.keys }
     readonly property real naturalWidth: {
         const spacing = iconColumnActive ? Theme.menu.iconSpacing : Theme.menu.itemSpacing
-        const showCheck = !iconColumnActive && (checkable || (menu?.checkColumn ?? false))
         let width = leftPadding + rightPadding + Math.ceil(textMetrics.advanceWidth)
         let parts = 1
-        if (showCheck) { width += 16; ++parts }
+        if (checkShown) { width += 16; ++parts }
         if (iconColumnActive) { width += Theme.menu.iconSize; ++parts }
+        if (leadingLoader.item) { width += leadingLoader.item.implicitWidth; ++parts }
         if (keys !== "") { width += Theme.menu.keysSpacing + Math.ceil(keysMetrics.advanceWidth); ++parts }
         if (subMenu !== null) { width += Theme.menu.keysSpacing + 16; ++parts }
         return width + spacing * (parts - 1)
@@ -98,7 +104,7 @@ MenuItem {
     contentItem: RowLayout {
         spacing: item.iconColumnActive ? Theme.menu.iconSpacing : Theme.menu.itemSpacing
         Item {
-            visible: !item.iconColumnActive && (item.checkable || (item.menu?.checkColumn ?? false))
+            visible: item.checkShown
             implicitWidth: 16
             Layout.fillHeight: true
             MarkPop {
@@ -111,6 +117,13 @@ MenuItem {
                     size: 16
                     color: Theme.controls.inputText
                 }
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                visible: item.partial
+                width: 8
+                height: 2
+                color: Theme.controls.inputText
             }
         }
         Item {
@@ -125,11 +138,18 @@ MenuItem {
                 color: item.danger ? Theme.menu.dangerText : Theme.menu.iconColor
             }
         }
+        Loader {
+            id: leadingLoader
+            active: item.leading !== null
+            visible: active
+            sourceComponent: item.leading
+        }
         Label {
             id: textLabel
             Layout.fillWidth: true
             Layout.fillHeight: true
             text: item.text
+            textFormat: item.textFormat
             color: item.danger ? Theme.menu.dangerText : (item.menu?.textColor ?? Theme.controls.inputText)
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -154,6 +174,9 @@ MenuItem {
     background: Rectangle {
         radius: Theme.menu.itemRadius
         color: item.highlighted ? Theme.controls.hover : Qt.alpha(Theme.controls.hover, 0)
+        // The fill alone can be see-through (Ember's), which would leave the keyboard's place unmarked.
+        border.color: Theme.menu.focusRing
+        border.width: item.visualFocus ? Theme.menu.focusRingWidth : 0
 
         Behavior on color { enabled: Motion.fades; MotionColor {} }
     }

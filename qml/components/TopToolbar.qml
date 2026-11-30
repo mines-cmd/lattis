@@ -314,13 +314,13 @@ Rectangle {
                     }
                 }
 
+                readonly property string tip: button.info.friends ? (face.item?.text ?? button.info.tip)
+                    : Actions.tip(button.info.gridTip && General.view === "grid" ? button.info.gridTip : button.info.tip,
+                                  Actions.keys[button.info.action] ?? [])
                 ToolTip.visible: mouse.containsMouse && !mouse.dragging && !root.dragging
                     && !(button.info.friends && statusMenu.item?.visible)
                 ToolTip.delay: Theme.tooltip.delay
-                ToolTip.text: button.info.friends ? (face.item?.text ?? button.info.tip)
-                                                  : Actions.tip(button.info.gridTip && General.view === "grid" ? button.info.gridTip
-                                                                                                              : button.info.tip,
-                                                                Actions.keys[button.info.action] ?? [])
+                ToolTip.text: tip
             }
         }
     }

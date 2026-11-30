@@ -20,6 +20,21 @@ def with_managers(dirs):
                'name = "Vortex"\nexe = "/usr/bin/true"\ngames = ["linux-supertuxkart"]\n')
 
 
+def with_toolbar(dirs):
+    dirs.use_demo()
+    with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
+        # No rail, so the toolbar's buttons are the only ones a script finds by their tips.
+        f.write("\n[general]\ntoolbar = true\nrail_hidden = true\n")
+
+
+def file_has(relative, times, text):
+    def check(result, dirs):
+        with open(os.path.join(dirs.data, relative)) as f:
+            found = f.read().count(text)
+        return [] if found == times else [f"{relative} has {text!r} {found} times, not {times}"]
+    return check
+
+
 def search(text):
     return "type " + text + "\nwait 400\n"
 
@@ -159,6 +174,15 @@ SCENARIOS = [
     Scenario("the app menu lists the rail's buttons with their own labels",
              [(FIRST + "key F10\nwait 600\nexpect Add game\nexpect Library overview\nexpect Play statistics\n"
                + "expect Gallery\nexpect Settings\nexpect Grid view\n", None)], demo),
+    # A right-click on a bottom button reaches the rail behind it. The menu opens on no row, so one Down is Switch.
+    Scenario("the keyboard ticks rows in the rail's menu, which stays open",
+             [(FIRST + "rightclick Settings (Ctrl+,)\nwait 500\nexpect Show toolbar\nkey Down\nkey Space\nwait 600\n"
+               + "expect Show toolbar\nkey Down\nkey Return\nwait 600\nexpect Show toolbar\n",
+               file_has("library/platforms.toml", 2, "in_rail = false"))], demo),
+    Scenario("the keyboard ticks rows in the toolbar's menu, which stays open",
+             [(FIRST + "rightclick Add game (Ctrl+N)\nwait 500\nexpect Hide toolbar\nkey Down\nkey Space\nwait 600\n"
+               + "expect Hide toolbar\n",
+               file_has("settings.toml", 1, "toolbar_hidden_buttons"))], with_toolbar),
     Scenario("a linked game's menu opens its mod managers, another game's only offers to add one",
              [(FIRST + "click SuperTuxKart\nkey Menu\nwait 400\nexpect Open Mod Organizer 2\nexpect Open Vortex\n"
                + "expect Add a mod manager\nkey Escape\nwait 400\nclick Hades\nkey Menu\nwait 400\n"

@@ -93,6 +93,12 @@ Scan ROM folders now, Sync Steam library, Close Steam and apply, Close Heroic an
 
 Open the data folder, Back up the library, Back up saves and Import a backup have no keys at first.
 
+## Menus
+
+In a menu, Up and Down move between the entries, Right opens a submenu and Left closes it, Enter or Space picks the entry, and Escape closes the menu. The entry the arrows are on is outlined.
+
+Rows with a check mark tick the same way, and the menu stays open: the game menu's Tags and Collections, and the rail's and the toolbar's right-click menus. In the Steam friends menu, picking a status closes it.
+
 ## Properties
 
 | Keys | Action |
