@@ -766,8 +766,10 @@ Item {
             Connections {
                 target: root
                 function onKindChanged() {
-                    if (Motion.on && popup.opened)
-                        tabFade.restart()
+                    if (Motion.on && popup.opened) {
+                        tabFade.running = false
+                        tabFade.running = true
+                    }
                 }
             }
 

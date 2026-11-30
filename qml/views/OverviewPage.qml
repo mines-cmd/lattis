@@ -348,10 +348,13 @@ FocusScope {
         Library.overview()
         revealed = false
         revealed = true
-        if (loaded)
-            regrowIn.restart()
-        sinkOut.stop()
-        riseIn.restart()
+        if (loaded) {
+            regrowIn.running = false
+            regrowIn.running = true
+        }
+        sinkOut.running = false
+        riseIn.running = false
+        riseIn.running = true
         forceActiveFocus()
     }
 
@@ -393,8 +396,9 @@ FocusScope {
         cancelDrag()
         editing = false
         stopAskingProtonDb()
-        riseIn.stop()
-        sinkOut.restart()
+        riseIn.running = false
+        sinkOut.running = false
+        sinkOut.running = true
     }
 
     function hoursText(minutes: int): string {

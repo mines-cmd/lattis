@@ -337,9 +337,9 @@ Item {
             lastPickId = game.id
         }
         if (rapid && game.id !== undefined && textGame.id !== undefined && textGame.id !== game.id) {
-            textExitAnimation.stop()
-            textInAnimation.stop()
-            leavingExitAnimation.stop()
+            textExitAnimation.running = false
+            textInAnimation.running = false
+            leavingExitAnimation.running = false
             textExiting = false
             textExit = 0
             textIn = 1
@@ -355,12 +355,13 @@ Item {
         if (textGame.id === undefined || game.id === undefined || textGame.id === game.id
                 || Motion.duration(Theme.motion.fast) === 0) {
             textExiting = false
-            textExitAnimation.stop()
+            textExitAnimation.running = false
             textExit = 0
         } else if (!textExiting) {
             textExiting = true
             textExitAnimation.from = 1 - textIn
-            textExitAnimation.restart()
+            textExitAnimation.running = false
+            textExitAnimation.running = true
         }
     }
 
@@ -405,16 +406,17 @@ Item {
             leavingText.heldMediaHeight = textColumn.mediaShown ? textColumn.mediaRow.height : 0
             leavingExit = textExit
             leavingExitAnimation.duration = Motion.duration(Theme.motion.fast) * (1 - textExit)
-            leavingExitAnimation.restart()
+            leavingExitAnimation.running = false
+            leavingExitAnimation.running = true
         } else {
             leavingText.game = ({})
         }
         textExiting = false
-        textInAnimation.stop()
+        textInAnimation.running = false
         textIn = switching ? 0 : 1
         textGame = shownHeroGame
         if (switching)
-            textInAnimation.start()
+            textInAnimation.running = true
     }
 
     property string openingId: ""
@@ -1253,11 +1255,12 @@ Item {
             const scrolled = flick.contentY !== avoidScroll
             avoidScroll = flick.contentY
             if (avoid >= narrow || scrolled || !Motion.on) {
-                widen.stop()
+                widen.running = false
                 narrow = avoid
             } else {
                 widen.to = avoid
-                widen.restart()
+                widen.running = false
+                widen.running = true
             }
         }
         MotionNumber {

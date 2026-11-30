@@ -335,7 +335,8 @@ Item {
                     root.settling = game.id !== undefined && !root.still &&(Theme.hero.animateArt || Theme.hero.animateLogo) && Motion.duration(Theme.hero.fadeDuration) > 0
                     if (root.settling) {
                         arrival = 0
-                        arrivalAnimation.restart()
+                        arrivalAnimation.running = false
+                        arrivalAnimation.running = true
                     } else {
                         arrival = 1
                     }

@@ -362,11 +362,11 @@ ColumnLayout {
         }
 
         onWantedChanged: {
-            closeAnimation.stop()
+            closeAnimation.running = false
             if (wanted === 1 || !Motion.on || !root.ready)
                 space = wanted
             else
-                closeAnimation.start()
+                closeAnimation.running = true
         }
         MotionNumber {
             id: closeAnimation

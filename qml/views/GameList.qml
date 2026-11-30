@@ -51,7 +51,7 @@ Rectangle {
         detailsHeld = stepKeyDown
         stepKeyDown = true
         const row = Library.nextGameRow(list.currentIndex, direction)
-        scrollGlide.stop()
+        scrollGlide.running = false
         // A held key repeats too fast for a glide to keep up: it jumps.
         if (detailsHeld || !ready || !Motion.on || row === list.currentIndex) {
             select(row)
@@ -64,7 +64,7 @@ Rectangle {
         if (list.contentY !== from) {
             scrollGlide.from = from
             scrollGlide.to = list.contentY
-            scrollGlide.start()
+            scrollGlide.running = true
         }
     }
 

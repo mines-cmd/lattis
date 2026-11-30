@@ -291,8 +291,10 @@ Item {
                     Connections {
                         target: root
                         function onCurrentChanged() {
-                            if (Motion.on && popup.opened)
-                                detailsFade.restart()
+                            if (Motion.on && popup.opened) {
+                                detailsFade.running = false
+                                detailsFade.running = true
+                            }
                         }
                     }
 

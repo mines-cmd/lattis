@@ -185,17 +185,13 @@ Surface {
                         color: Theme.achievements.countColor
                         font.pixelSize: parent.height * 0.5
                     }
-                    Connections {
-                        target: root
-                        function onSettledCountChanged() { tile.start() }
-                    }
-                    Component.onCompleted: start()
+                    // A property and its handler, not a method called as settledCount grows: Qt 6.11's compiled
+                    // QML can throw on the first call of a method on an object (FadeImage has the same note).
+                    readonly property bool due: index < root.settledCount + 3
                     // Deferred: a cached icon is Ready as soon as its source is set, so starting synchronously
                     // nests one tile's source binding inside another's and Qt drops it as a binding loop.
-                    function start() {
-                        if (!started && index < root.settledCount + 3)
-                            Qt.callLater(() => { started = true })
-                    }
+                    onDueChanged: if (due && !started) Qt.callLater(() => { tile.started = true })
+                    Component.onCompleted: if (due) Qt.callLater(() => { tile.started = true })
                     onSettledChanged: {
                         if (settled === counted)
                             return

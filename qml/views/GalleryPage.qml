@@ -137,8 +137,9 @@ FocusScope {
             entrance = true
             Library.allMedia()
         }
-        sinkOut.stop()
-        riseIn.restart()
+        sinkOut.running = false
+        riseIn.running = false
+        riseIn.running = true
         forceActiveFocus()
     }
 
@@ -179,8 +180,9 @@ FocusScope {
 
     function leave() {
         isOpen = false
-        riseIn.stop()
-        sinkOut.restart()
+        riseIn.running = false
+        sinkOut.running = false
+        sinkOut.running = true
     }
 
     MotionNumber {

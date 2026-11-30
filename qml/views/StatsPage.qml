@@ -107,8 +107,9 @@ FocusScope {
         yearStats = {}
         resetting = false
         reload()
-        sinkOut.stop()
-        riseIn.restart()
+        sinkOut.running = false
+        riseIn.running = false
+        riseIn.running = true
         forceActiveFocus()
     }
 
@@ -122,8 +123,9 @@ FocusScope {
     }
 
     function leave() {
-        riseIn.stop()
-        sinkOut.restart()
+        riseIn.running = false
+        sinkOut.running = false
+        sinkOut.running = true
     }
 
     // Not riseIn reversed: that saves its movement for the end, when the page has all but faded,
