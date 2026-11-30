@@ -760,7 +760,9 @@ Rectangle {
                 // Off from when a row is pooled until its new data is in, so a reused row doesn't
                 // fade from the previous game's color.
                 property bool fading: false
-                Component.onCompleted: Qt.callLater(() => { fading = true })
+                // A method, not an arrow function: callLater() drops a call to a destroyed object's method.
+                function startFading() { fading = true }
+                Component.onCompleted: Qt.callLater(row.startFading)
                 // A removed row is pooled, not destroyed, after its remove transition: still showing
                 // at its old place, and faded out and slid aside by that transition.
                 ListView.onPooled: {
@@ -774,7 +776,7 @@ Rectangle {
                 }
                 ListView.onReused: {
                     visible = true
-                    Qt.callLater(() => { fading = true })
+                    Qt.callLater(row.startFading)
                 }
 
                 property bool foldingOut: false
