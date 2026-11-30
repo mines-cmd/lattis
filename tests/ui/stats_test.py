@@ -90,6 +90,9 @@ SCENARIOS = [
 ]
 
 SCENARIOS += [
+    Scenario("Play statistics and the Library overview swap from the Year view with nothing in the log",
+             [(OPEN + YEAR + "key F7\nwait 1500\nexpect Library overview\nkey F9\nwait 1500\nexpect November 2026\n"
+               + YEAR + "key F7\nwait 1500\nexpect Library overview\n", None)], history),
     Scenario("Play statistics opened again after midnight is on the new day's month",
              [("wait 1500\nkey F9\nwait 1500\nexpect November 2026\nkey Escape\nwait 300\n"
                + f"wait {JUMP_AFTER * 1000}\nkey F9\nwait 1500\nexpect December 2026\nexpect-not November 2026\n", None)],

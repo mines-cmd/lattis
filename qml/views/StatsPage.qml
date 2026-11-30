@@ -304,9 +304,10 @@ FocusScope {
     }
 
     readonly property var tiles: {
-        if (!ready)
-            return []
         const s = stats
+        // `ready` follows `stats`, so while start() empties it this can run before `ready` has turned false.
+        if (!ready || s.platforms === undefined)
+            return []
         const primary = Theme.stats.tilePrimaryValue
         const platformCount = s.platforms.length
         const todayMonth = today.getMonth() + 1
