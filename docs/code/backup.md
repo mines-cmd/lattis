@@ -77,19 +77,18 @@ A restore maps backed-up saves back to where the ROM now is (`BesideRom::restore
 
 ## Proton saves
 
-A Proton game's saves live in its Wine prefix, its [prefix folder](library.md#prefix-folders). The prefix is not all saves, though. Proton owns a large portion of it: `tracked_files` lists the files Proton put there (DLLs, runtimes, the Windows filesystem skeleton), and GE-Proton lists its upscaler DLLs in `upscaler_files`. Everything else in the Wine prefix (`pfx/`, or the prefix folder itself in the [umu and Wine layouts](library.md#prefix-folders)) is the game's, the registry included (games store settings and sometimes progress there even though Proton listed it).
+A Proton game's saves live in the Wine prefix in its [prefix folder](library.md#prefix-folders): in `pfx/`, or in the folder itself in the umu and Wine layouts. The prefix is not all saves, though. Proton owns a large portion of it: `tracked_files` lists the files Proton put there (DLLs, runtimes, the Windows filesystem skeleton), and GE-Proton lists its upscaler DLLs in `upscaler_files`. Everything else in the Wine prefix is the game's, the registry included (games store settings and sometimes progress there even though Proton listed it).
 
-`ProtonSaves::Prefix::read()` reads both lists. `classify()` then sorts each entry into `Save` (backed up), `Proton` (left out, carried over on restore) or `Drop` (locks, old registry copies, temporary files). The registry gets `Save` even though Proton tracks it, because games use it.
+`ProtonSaves::Prefix::read()` reads both lists, and `Prefix::root` is `pfx/` or empty, by `GamePrefix::layout()`. `classify()` then sorts each entry into `Save` (backed up), `Proton` (left out, carried over on restore) or `Drop` (locks, old registry copies, temporary files). The registry gets `Save` even though Proton tracks it, because games use it. Where the root is empty, the top of the folder holds both kinds: `drive_c`, the registry, `version` and `config_info` are saved, and the rest (the `pfx` link, `dosdevices`, Proton's bookkeeping) is Proton's. In every layout a user folder that is a link directly under `drive_c/users` is Proton's, so it is never followed or archived and a restore keeps the current prefix's.
 
-On a restore, the backed-up saves go into a prefix Proton has already made on this machine. `carryOver()` lists the Proton-owned entries from the current prefix, and `apply()` copies them in first, before the backup's files land on top. This way the prefix keeps the Proton version installed now — its DLLs and runtime files — while the game's saves overwrite whatever the current game state is.
+**What is left out, and says so.** `Prefix::read(path, installDirs)` also takes where the Proton games are installed (`installDirs(games)`). Those inside the prefix are `gameFolders`: not backed up, and carried over on a restore. A folder that holds more than a game (`drive_c`, `windows`, `Program Files`, a user's `Documents` or `AppData`…) is never left out as one. `leftOut(prefix)` (and `GameSaves::leftOut` after `addFiles()`) lists what may be the user's and isn't taken: a game's folder (`Why::Game`), a link under `drive_c/users` to a folder outside the prefix, such as a Wine prefix's `Documents` (`LinkedOut`), and a `drive_c` beside the `pfx` in use (`OldDriveC`). `leftOutText()` is that for the user: the Back up saves row and the Saves card of a whole-prefix backup show it.
 
-`Prefix::root` is `pfx/` or empty, by `GamePrefix::layout()`. In a flat prefix the top of the folder holds both: `drive_c`, the registry, `version` and `config_info` are saved, the rest (the `pfx` link, `dosdevices`, Proton's bookkeeping) is Proton's. In every layout a user folder that is a link directly under `drive_c/users` is Proton's, so it is never followed or archived and a restore keeps the current prefix's.
+A game with no prefix folder yet (`Skipped::NeverLaunched`, or `Skipped::Uninstalled` when it isn't installed), a folder without `tracked_files` (`Skipped::Unlisted`) or a Wine prefix Proton hasn't run (`Skipped::NotRun`) is listed in the plan but skipped in the archive. `Unlisted` goes by the missing file alone, so it is also what a chosen folder that Lattis made and Proton hasn't filled gets. For the last two, `notCoveredText()` is what an automatic backup and Back up now say when no saves are found either.
 
-**What is left out, and says so.** `Prefix::read(path, installDirs)` also takes where the games are installed (`installDirs(games)`); those inside the prefix are `gameFolders`: not backed up, carried over on a restore. A folder that holds more than a game (the prefix, `drive_c`, `windows`, `Program Files`, a user's `Documents` or `AppData`…) is never left out as one. `leftOut(prefix)` (and `GameSaves::leftOut` after `addFiles()`) lists what may be the user's and isn't taken: a game's folder (`Why::Game`), a link under `drive_c/users` to a folder outside the prefix, such as a Wine prefix's `Documents` (`LinkedOut`), and a `drive_c` beside the `pfx` in use (`OldDriveC`). `leftOutText()` is that for the user: the Back up saves row and the Saves card of a whole-prefix backup show it.
+On a restore, the backed-up saves go into a prefix Proton has already made on this machine. `apply()` works on the extracted staging folder, in two steps:
 
-A game whose prefix folder doesn't exist yet (`Skipped::NeverLaunched`), isn't installed (`Skipped::Uninstalled`), whose Proton doesn't write `tracked_files` (`Skipped::Unlisted`) or whose prefix is a Wine one Proton hasn't run (`Skipped::NotRun`) is listed in the plan but skipped in the archive. For the last two `notCoveredText()` is what an automatic backup and Back up now say when no saves are found either.
-
-`adapt(staging, current, systemUser)` runs before `carryOver()`'s copy: it moves what the archive extracted from `pfx/` up to the top, or the reverse, to match the current prefix, renames its user folders as `GamePrefix::userFor()` says (one that would collide keeps its name), and drops an extracted folder with no files where the current prefix has a link, so the link survives.
+1. `adapt(staging, current, systemUser)` fits it to the current prefix: it moves what came from `pfx/` up to the top, or the reverse, renames the user folders as `GamePrefix::userFor()` says (one that would collide keeps its name), and drops an extracted folder with no files where the current prefix has a link under `drive_c/users`, so the link survives.
+2. The entries `carryOver()` lists (Proton's own, in the current prefix) are copied in. The prefix so keeps the Proton installed now, its DLLs and runtime files, with the backup's saves.
 
 ## Import: reading and planning
 
@@ -100,7 +99,12 @@ A game whose prefix folder doesn't exist yet (`Skipped::NeverLaunched`), isn't i
 - Saves beside ROMs map to each game's ROM's current location.
 - Each Proton game's prefix maps to the game's prefix folder now.
 
-- Each `[[saved]]` of a saves backup is a `Part::Kind::GameSaves` part like the one below, read from `games/<id>/files/<n>` (`Manifest::SavedGame`), checked by default. It needs neither the saves manifest nor the game in the library: a path inside a prefix is moved to the prefix folder the game has now, so a changed shortcut or a moved prefix still works. Which part of the path is inside is read from the path's `in_prefix` (the folder it was in); the layout and the user folder are translated to the current prefix's (`pfx/drive_c/users/steamuser` ↔ `drive_c/users/<name>`), and where two of a backup's paths would land on one, the translated one gets a `problem` and stays in the backup; a backup without it has its prefix found as `compatdata/<id>/pfx`, "Launch X once first; its saves stay in the backup" is the `problem` while that prefix has no `drive_c` yet, and a game not in the library gets "not in your library" for those paths. A format-1 saves backup, with `proton/<id>` parts, restores as before.
+- Each `[[saved]]` of a saves backup is a `Part::Kind::GameSaves` part like the one below, read from `games/<id>/files/<n>` (`Manifest::SavedGame`), checked by default. It needs neither the saves manifest nor the game in the library. A path that was inside a prefix is moved to the prefix folder the game has now (`Sources::prefixOf`), so a changed shortcut or a moved prefix still works:
+  - Which part of the path is inside the prefix comes from the path's `in_prefix` (the folder it was in). A backup made without that key has it found as what follows `compatdata/<id>`, from `pfx` on.
+  - The layout and the user folder are translated to the current prefix's (`pfx/drive_c/users/steamuser` ↔ `drive_c/users/<name>`). Where two of a backup's paths would land on one, the one whose user folder changed gets a `problem` and stays in the backup.
+  - Such a path has a `problem` when the game isn't in the library ("not in your library"), has no prefix folder to give, or its prefix has no `drive_c` yet ("Launch X once first; its saves stay in the backup").
+
+  A format-1 saves backup, with `proton/<id>` parts, restores each into the game's prefix folder now, and needs that prefix to list Proton's files.
 - A `game-saves` archive (see [saves](saves.md#savesbackup)) is one part, `Part::Kind::GameSaves`, named after the game in the library (else the manifest's title). Each `[[path]]` is a target: its `from` with `~` filled in with the home, and its `files/<n>` source in the archive. `Restore::checkSavePath(from, home, roots, &absolute)` checks each one first and puts a `problem` on a target that fails: not a full path, a `..` in it, outside the home (and outside `roots`, the game's own prefix folder), or leading out of them through a link on the way (the place itself is moved aside, never followed). The home itself is refused. A `prefix = true` path (a launcher Proton game's whole prefix, backed up without Proton's files) needs a prefix that lists its own files, and gets the current prefix's Proton files carried over like a Proton part; with an `in_prefix` it goes to the game's prefix folder now. The other paths of the part still restore when one fails.
 
 Each mapping produces a `Target` with where the restored content goes (`path`) and whether something is already there (`exists`). A target that can't be restored — because its path is missing, or a link is in the way — gets a `problem` string explaining why.
@@ -113,7 +117,7 @@ Each mapping produces a `Target` with where the restored content goes (`path`) a
 
 1. **Extract.** Every checked part is extracted into a staging folder next to where it will go (e.g. `data.import-<stamp>` next to the data dir). All parts are staged before anything is moved, so a failure at this step changes nothing.
 
-2. **Carry over.** Proton prefixes get the current prefix's Proton-owned files copied in, and the data dir gets the user's ROMs and credentials.toml moved or copied in (if the backup doesn't have them) — these are the `carriedOver` paths.
+2. **Carry over.** A staged Proton prefix is fitted to the current one and gets its Proton-owned files copied in ([Proton saves](#proton-saves)), and the data dir gets the user's ROMs and credentials.toml moved or copied in (if the backup doesn't have them) — these are the `carriedOver` paths.
 
 3. **Rename into place.** Each staged folder is renamed to its destination. What was there first is renamed aside as `<path>.before-import-<date>`. The renames happen one at a time; if any fails, everything already moved is reversed. A failure changes nothing.
 
@@ -155,7 +159,7 @@ A failed or cancelled extract removes the folders it created.
 | `backup.*` | `Backup::write()`, `BackupJob`: writing the archive and tracking the last backup of each kind |
 | `restore.*` | `Restore::plan()`, `apply()`, `RestoreJob`: Import planning and applying |
 | `backups.*` | `Backups`: the QML singleton |
-| `protonsaves.*` | `ProtonSaves::Prefix`, `classify()`, `skip()`, `carryOver()`: sorting a Proton prefix into saves and Proton's own files |
+| `protonsaves.*` | `ProtonSaves::Prefix`, `classify()`, `skip()`, `carryOver()`, `adapt()`, `leftOut()`: sorting a Proton prefix into saves and Proton's own files, and fitting a backup to another layout |
 | `besiderom.*` | `BesideRom::find()`, `restorePath()`: saves next to ROMs |
 | `movedaside.*` | `MovedAside::Import`, `record()`, `present()`, `remove()`: what each Import renamed aside |
 
@@ -223,7 +227,8 @@ measured
 emulators   [{id, name, describe, skipped ("", "notInstalled", "noSaves"),
               saves: [path], keys: [path],
               savesBytes, keysBytes, besideRoms (count), besideBytes}]
-proton      [{id, title, skipped ("", "neverLaunched", "uninstalled", "unlisted"), bytes}]   superseded games are left out
+proton      [{id, title, skipped ("", "neverLaunched", "uninstalled", "unlisted", "notRun"),
+              leftOut (leftOutText(), once measured), bytes, take}]   superseded games are left out
 games       [{id, title, matched, paths: [path], tooBig, bytes, take}]   empty until measured
 hasManifest false once measured when the saves list isn't downloaded (the dialog offers to download it)
 ```

@@ -127,7 +127,7 @@ The record lives in the state dir, not the data dir, and includes the library's 
 - **Changed or dropped in Steam's Properties** with nothing else changed: the game file is right, so it is queued and written back, with nothing copied. Other options changed along with it are copied (without the variable), and the next pass queues the variable.
 - **No record**, and a game file with a folder but no launch options: Steam's options are copied rather than written over.
 - **The queue** names `prefix_dir` when the variable differs and `launch_options` when the rest does. Both are written as the launch options. Settings → Steam shows the first as **Prefix** with the two folders.
-- **Undo** (`undoSteamQueue()`) puts a game's `prefix_dir` back to the record's when it differs: the folder was changed here since Steam last matched.
+- **Undo** (`undoSteamQueue()`) puts a game's `prefix_dir` back to the record's when it differs: the folder was changed here since Steam last matched. After a [move](library.md#moving-a-prefix) it is refused, as the record's folder is no longer there.
 
 The record keeps `prefix_dir` per shortcut: the game's folder the last time the launch options matched.
 

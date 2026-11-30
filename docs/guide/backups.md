@@ -10,6 +10,8 @@ Your mod managers come along too. A Windows mod manager's Steam shortcut isn't i
 
 ROMs are never included, even ones you keep inside the data folder.
 
+A Windows game's [prefix folder](windows-games.md#prefix-folder), if you chose one, comes along as a path, as does the default prefixes folder in your settings. What is in those folders isn't part of this backup.
+
 ## Back up saves
 
 Your games' saves, which live outside the data folder:
@@ -17,13 +19,13 @@ Your games' saves, which live outside the data folder:
 - **Every configured emulator's saves**, from wherever that emulator keeps them (save states included), and saves kept next to the ROM, as mGBA and melonDS do.
 - **Keys and firmware** for the emulators that need them.
 - **Games' saves**: for each Linux, Steam, Epic and Proton game that the [saves list](#automatic-save-backups) knows (or that you gave a save location in Properties), just that game's saves, wherever it keeps them. This is the same search automatic save backups use, whether or not automatic backup is on for the game.
-- **Windows games' saves the saves list doesn't know**: for a launcher Proton game, its Wine prefix without the files Proton itself put there, about 8 MB a game. A game installed inside its own prefix is left out of that copy, and so is anything behind a link that leads out of the prefix (a prefix made by plain Wine links Documents, Desktop and others to your own folders); the game's row says what wasn't included. Add a save location in Properties for saves kept there. A Wine prefix that Proton has never run can't be copied this way and is listed as not covered, though saves the list knows are still found in it.
+- **Windows games' saves the saves list doesn't know**: for a Windows game you added to Lattis, its Wine prefix without the files Proton itself put there, about 8 MB a game (the [whole-prefix copy](#windows-games-prefixes)).
 
 Each emulator and each game has its own checkbox: uncheck a row to leave it out. The checkbox on a section's heading checks or unchecks all its rows, and shows a dash when only some are checked. What you uncheck is remembered for the next backup; emulators and games added later start checked.
 
 Each game row shows its size and where its saves were found. A game whose saves come to more than the automatic backups' size limit (1 GB unless you changed it) is listed as "Too big, skipped" and left out, so a wrong match never fills your disk.
 
-The games are found with the saves list, which is only downloaded once you turn on automatic backup for something. Until then the dialog says "Update the saves list to include Linux and Steam games" with a button that downloads it; nothing is downloaded without that click. Without the list, a game with a save location of its own is still found, an Epic game whose save folder Epic gives is too, and launcher Proton games still get the whole-prefix copy.
+The games are found with the saves list, which is only downloaded once you turn on automatic backup for something. Until then the dialog says "Update the saves list to include Linux and Steam games" with a button that downloads it; nothing is downloaded without that click. Without the list, a game with a save location of its own is still found, an Epic game whose save folder Epic gives is too, and Windows games you added to Lattis still get the [whole-prefix copy](#windows-games-prefixes).
 
 An emulator that isn't installed, or one Lattis doesn't know where it keeps saves, is skipped and named in the dialog.
 
@@ -31,12 +33,24 @@ Every backup file (library, saves and the automatic save backups) is created rea
 
 Each dialog shows how big the backup will be, what the other backup covers, and what neither does.
 
+### Windows games' prefixes
+
+A Windows game's saves are looked for in its Wine prefix, wherever that is: Steam's folder or the [one you chose](windows-games.md#prefix-folder), as Steam's Proton, another launcher's Proton or plain Wine laid it out.
+
+The whole-prefix copy, made when no saves are known for a game, leaves out some things that may be yours, and the game's row says which:
+
+- a game installed inside the prefix,
+- what is behind a link that leads out of the prefix (a prefix made by plain Wine links Documents, Desktop and other folders to your own),
+- a `drive_c` left beside the `pfx` folder that Proton uses.
+
+Add a save location in Properties for saves kept in any of those. A plain Wine prefix that Proton has never run can't be copied this way and is listed as not covered, though saves the list knows are still found in it.
+
 ## What isn't backed up
 
 - ROMs.
 - Steam itself. Steam Cloud keeps many Steam games' saves; the saves backup takes only what is on your disk.
 - Steam games' own Proton prefixes, whole.
-- Saves of games the saves list doesn't know, unless you gave them a save location (a launcher Proton game still gets the whole-prefix copy).
+- Saves of games the saves list doesn't know, unless you gave them a save location (a Windows game you added to Lattis still gets the whole-prefix copy).
 - Registry saves of Windows games, cloud saves (Steam Cloud, GOG, Epic; an Epic game's own save folder on disk is backed up, but Epic's cloud copy isn't), and an emulator's keys and firmware in automatic backups (use Back up saves for those).
 
 A backup can't be made while a game you launched from Lattis is running, since it may be writing its saves.
@@ -57,7 +71,7 @@ It covers Steam, Epic, Proton, Linux and emulated games. It's off until you turn
 
 The first time you turn it on, Lattis downloads the manifest. Settings → Library → **Game saves** shows its state and has **Update now**; while backup is on, Lattis checks for a newer list about once a day. Quitting doesn't wait for the download: it stops, the list you had stays, and Lattis fetches it another time. That section also holds the backup folder (default `~/.local/share/lattis-saves/`, outside the data folder so a library backup stays small; point it at a synced folder to share saves between computers; a save folder that is itself a link, moved to another drive, is backed up with what it points to) and how many backups to keep (default 5; older ones go to the trash).
 
-**What is backed up.** Lattis matches a game to the list by its Steam ID, or else by its title. Linux games' save paths are expanded from your home and the game's folder; Steam and Proton games' Windows save paths are looked for inside the game's Proton prefix. What isn't on disk is skipped. The save locations you add in Properties are backed up too. A launcher Proton game with no match gets the slim whole-prefix copy instead, and Properties → Saves says what that copy leaves out. A restore puts saves where the game's prefix keeps them now, even if the prefix is laid out differently or its Windows user folder has another name. Nothing is written for a game with no match and no save location.
+**What is backed up.** Lattis matches a game to the list by its Steam ID, or else by its title. Linux games' save paths are expanded from your home and the game's folder; Steam and Proton games' Windows save paths are looked for inside the game's Proton prefix. What isn't on disk is skipped. The save locations you add in Properties are backed up too. A Windows game you added to Lattis with no match gets the [whole-prefix copy](#windows-games-prefixes) instead, and Properties → Saves says what that copy leaves out. Nothing is written for any other game with no match and no save location.
 
 **Epic games** (run through [Heroic](heroic.md#automatic-save-backups)) are found from Epic's own save folder when Heroic knows it for the game, which is exact; the saves list is used only for a game Epic gives no folder for, by its title. The folder is looked for in the game's Wine prefix, as Heroic set it for that game. Properties → Saves then says "Epic's save folder" where other games show the matched game, and Change match is hidden, as the list isn't used. An Epic game with neither gets nothing, not its whole prefix, since a Heroic prefix can be shared by many games. Restoring one of these backups while Heroic's cloud sync is on for the game shows a warning: Heroic may download Epic's copy over the restored saves, so turn sync off in Heroic first.
 
@@ -65,7 +79,7 @@ A game played for less than the minimum session length makes no backup, and neit
 
 **In a game's Properties,** the **Saves** card (on the Saves, or Saves & mods, tab) has two sections. **Backups** comes first: **Back up now** makes one at once, the folder button opens the backups folder (a message says so when there is none yet, as before the first backup, or when it can't be opened), and the list shows every backup. The ? beside **Backups** says how many are kept and that backing up, renaming, deleting and restoring happen at once, and Cancel doesn't undo them (mod manager links wait for Save). In the list: a backup shows its date, or its name once it has one; the pencil names one to keep it (a named backup, marked with a disk icon, is never deleted to make room, and doesn't count toward the number kept), the bin moves one to the trash, and **Restore** asks first, then puts it back. **Save locations** comes second: every folder or file a backup takes, each with a copy button. The ones you added come first, with × to remove them; **Add** adds another. The ones Lattis found follow under the matched game, the first three shown and the rest behind a "more" button. **Change match** there picks the right game from the list when the match is missing or wrong (Lattis remembers it). For a backup without opening Properties, add the **Back up saves now** button (the floppy disk) to the game's page in Settings → Game page, or `backup` in `[game_page] buttons`: it backs the game up at once and a toast says what came of it. To see the newest one on the game's page, tick the **Last backup** chip in Settings → Game page; it is off by default. Under the Saves card, the **Backup options** card holds **This game has no saves** (click the switch or its name) and **Backup when the game closes**.
 
-**Restore** puts the files back where they came from, after moving the ones there now aside to `<name>.before-import-<date>` (a notice names them). It won't run while the game is running. Import opens these backups too, so one copied to another computer restores there.
+**Restore** puts the files back where they came from (a Windows game's saves into [the prefix it uses now](#windows-games-saves-go-to-the-current-prefix)), after moving the ones there now aside to `<name>.before-import-<date>` (a notice names them). It won't run while the game is running. Import opens these backups too, so one copied to another computer restores there.
 
 ## Restoring
 
@@ -79,11 +93,17 @@ A game played for less than the minimum session length makes no backup, and neit
 
 A part that can't be restored yet (an emulator that isn't installed, a Windows game that hasn't been launched on this computer yet) says why and stays in the backup for a later Import.
 
+### Windows games' saves go to the current prefix
+
+A Windows game's saves are restored into the prefix the game uses now, wherever the backed-up one was. The two may be laid out differently, or name the Windows user folder differently, and Lattis puts each save where the current prefix keeps it. If two saves from the backup would then land in the same place, the one Lattis had to redirect stays in the backup.
+
+Restoring a whole-prefix copy replaces the prefix, keeping the files of the Proton installed now and any game installed inside it. If [several games share the prefix](windows-games.md#sharing-a-prefix), the others' saves in it are replaced too, by what the backup holds; as always, what was there is moved aside.
+
 ### On a new computer
 
 1. Install Lattis, and Steam and your emulators.
 2. Restore the library: from the setup guide's Welcome step, or Import.
-3. Point any ROM folders that moved at their new place, on Settings → Platforms.
+3. Point any ROM folders that moved at their new place, on Settings → Platforms. A Windows game with a [prefix folder](windows-games.md#prefix-folder) you chose keeps that path: connect its drive, or choose another folder in the game's Properties.
 4. Restore the saves with Import.
 5. Launch each Windows game once, then Import the saves again for them, if they were skipped.
 

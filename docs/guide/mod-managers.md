@@ -11,7 +11,7 @@ Settings → **Mod managers**, then **+**. The dialog asks for:
 - **Name** and **Program.** A `.exe` makes a Windows manager, run through Proton; anything else (a program, a script, an AppImage, or a Flatpak app id such as `org.example.App`) is a native one that Lattis runs itself.
 - **From Steam** (next to Browse). Fills Name and Program from a Windows non-Steam game Steam already has and Lattis doesn't. It keeps its Steam entry, Proton version, launch options and its own prefix, so those fields hide.
 - **Games.** The Steam, Windows and Linux games it serves (the header counts the games and how many you ticked; with more than five a search appears, with **Selected** to show only the ticked ones, and **Select all** ticks every game shown, so searching first ticks just the matches; Shift-click ticks a range, and Up, Down, Space and Ctrl+A work from the keyboard). A manager can serve several games, and a game can have several managers. Emulator games can't be linked.
-- **Prefix** (a Windows manager linked to exactly one Steam or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own.
+- **Prefix** (a Windows manager linked to exactly one Steam or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. Its own prefix is in Steam's folder: only games let you [choose a prefix folder](windows-games.md#prefix-folder).
 - **Proton version** (own prefix only). With the game's prefix, the manager uses the game's version and the field is off: another version would upgrade or downgrade the game's prefix.
 - **Launch options** and **Start in** (the program's folder unless you change it).
 
@@ -30,9 +30,13 @@ On Settings → Mod managers each row shows the manager's own icon. A Windows ma
 - The **Open mod manager** shortcut has no key at first (Settings → Keyboard).
 - On Settings → Mod managers, each row has **Open**.
 
-If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" and offers **Launch**. It never lets the manager create a fresh prefix in the game's place.
+If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" and offers **Launch**. It never lets the manager create a fresh prefix in the game's place. If the game's prefix is in a folder you chose and that folder [isn't there](windows-games.md#a-folder-that-isnt-there) (its drive isn't mounted), Lattis says so instead of opening the manager.
 
-Nothing is blocked while a manager runs: the game's Launch still works, since a manager often starts the game itself. A game can't be uninstalled while one of its managers is running.
+Nothing is blocked while a manager runs: the game's Launch still works, since a manager often starts the game itself. A game can't be uninstalled while one of its managers is running, and the prefix of a game can't be changed while a manager in it runs.
+
+## When the game's prefix changes
+
+A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager's shortcut is pointed there too, once Steam is closed. If the manager's program was installed inside a prefix you moved, point it at its new place with **Edit**.
 
 ## Links and missing games
 
@@ -50,7 +54,7 @@ If you delete a Windows manager's shortcut in Steam, its row says **Not in Steam
 - **Its own prefix** (off; never offered for a game's prefix).
 - **Its folder** (off; to the trash, and refused for folders like your home).
 
-A game's prefix is never touched.
+Removing a manager never touches a game's prefix. Uninstalling the game is different: while a manager uses the prefix folder you chose for the game, Lattis [won't delete that folder](windows-games.md#deleting-a-folder-you-chose). A prefix in Steam's folder can be deleted with the game's Uninstall as usual, along with anything the manager keeps in it.
 
 ## Playing and backups
 
