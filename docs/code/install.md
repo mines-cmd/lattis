@@ -67,6 +67,8 @@ An emulator with `release` and `release_asset` can be installed as an AppImage. 
 
 `setPace(bytes, tickMs)` reads that many bytes per tick instead of everything that has arrived, so a screenshot can catch the progress.
 
+`progress(done, total)` is emitted after every read, far more often than a bar can show. `AppImageInstall::takeProgress(done, total, &shown)` turns it into what a `progress` property holds (0 to 1, -1 when the total is unknown) and returns true when `shown` changed enough to tell the view: by half a percent or more, and always at 1 and at -1. `AppUpdate` and `FfmpegTool` use it.
+
 `AppImageInstall::targetFolder(applicationsDirs, home)` is the first of `~/Applications` and `~/AppImages` that exists, else `~/Applications`. Both are already searched by detection, so nothing is written to `emulators.toml`. An update goes to the folder the old file is in.
 
 ## The menu entry
@@ -257,7 +259,7 @@ Tests and screenshots set `HOME` to a scratch folder, so nothing is installed fo
 | `archiveunpacker.*` | `ArchiveUnpacker` |
 | `tomlrecords.h` | `TomlRecords<T>` |
 | `appimageupdateinfo.*` | `AppImageUpdateInfo`: `readSection()`, `parse()`, `read()` |
-| `appimageinstall.*` | `AppImageDownload`; `targetFolder()`, `isArchive()`, `extractOne()` |
+| `appimageinstall.*` | `AppImageDownload`; `targetFolder()`, `isArchive()`, `takeProgress()`, `extractOne()` |
 | `applocation.*` | `AppLocation` and `AppLocations::moveInto()`, `moveBlocker()`: moving Lattis's own AppImage into the applications folder |
 | `appicon.*` | `AppIcon::Colors`, `ember()`, `fromMap()`, `imageId()`, `fromImageId()`, `fill()`, `drawing()`, `render()`, `key()`, `fileName()`, `write()`, `cleanUp()`: the app icon in a theme's dog colors |
 | `appiconimage.*` | `AppIconImageProvider`: `image://appicon/<colors>`, the app icon in those colors at any size; `wordmark/...` the logo with the name |

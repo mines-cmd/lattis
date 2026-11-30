@@ -23,6 +23,7 @@ namespace AppImageInstall {
 QString noChecksumText();
 QString targetFolder(const QStringList &applicationsDirs, const QString &home);
 bool isArchive(const QString &fileName);
+bool takeProgress(qint64 done, qint64 total, double *shown);
 
 // Where an update moves the file it replaces: `.<name>.replaced/<name>`, or the first of `<name>.2`, `<name>.3`…
 // in that folder that is free. Never a path that exists.

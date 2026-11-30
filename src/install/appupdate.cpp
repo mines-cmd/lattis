@@ -291,13 +291,8 @@ void AppUpdate::update()
     if (m_paceBytes > 0)
         transfer->setPace(m_paceBytes, m_paceTickMs);
     connect(transfer, &AppImageDownload::progress, this, [this, serial](qint64 done, qint64 total) {
-        if (serial != m_serial)
-            return;
-        const double progress = total > 0 ? double(done) / double(total) : -1;
-        if (qAbs(progress - m_progress) >= 0.005 || progress < 0 || progress == 1) {
-            m_progress = progress;
+        if (serial == m_serial && AppImageInstall::takeProgress(done, total, &m_progress))
             emit changed();
-        }
     });
     connect(transfer, &AppImageDownload::finished, this,
             [this, serial](const AppImageDownload::Result &result) { downloadFinished(serial, result); });

@@ -123,6 +123,7 @@ private slots:
     void assetPreference();
     void targetFolder();
     void archiveNames();
+    void downloadProgress();
 
     void extractsOneFile();
     void extractRefuses_data();
@@ -190,6 +191,7 @@ private slots:
     void ffmpegRemoves();
     void ffmpegPrefersTheOwnCopy();
     void ffmpegRefusesOversizedAnswers();
+    void ffmpegProgressRunsFromStartToEnd();
 
     void versionCompare_data();
     void versionCompare();
@@ -202,6 +204,7 @@ private slots:
     void appUpdateWrongChecksumKeepsTheOldFile();
     void appUpdateReplacesKeepingThePath();
     void appUpdateCancels();
+    void appUpdateProgressMovesInSteps();
     void appUpdateCantReplace();
     void appUpdateSkipsAVersion();
     void appUpdateRestart();
@@ -463,6 +466,28 @@ void InstallTest::archiveNames()
         QVERIFY2(AppImageInstall::isArchive(QString::fromLatin1(name)), name);
     for (const char *name : {"a.AppImage", "a.appimage", "zip", "a.zip.sig", "a.7z"})
         QVERIFY2(!AppImageInstall::isArchive(QString::fromLatin1(name)), name);
+}
+
+void InstallTest::downloadProgress()
+{
+    double shown = -1;
+    const auto take = [&](qint64 done) { return AppImageInstall::takeProgress(done, 1000, &shown); };
+    QVERIFY(take(0));
+    QCOMPARE(shown, 0.0);
+    QVERIFY(!take(4));
+    QCOMPARE(shown, 0.0);
+    QVERIFY(take(5));
+    QCOMPARE(shown, 0.005);
+    QVERIFY(take(998));
+    // The end shows however small the step, and again if reported again.
+    QVERIFY(take(1000));
+    QVERIFY(take(1000));
+    QCOMPARE(shown, 1.0);
+
+    // An unknown size is told every time.
+    QVERIFY(AppImageInstall::takeProgress(10, 0, &shown));
+    QVERIFY(AppImageInstall::takeProgress(20, -1, &shown));
+    QCOMPARE(shown, -1.0);
 }
 
 void InstallTest::extractsOneFile()
@@ -2198,6 +2223,32 @@ void InstallTest::ffmpegInstalls()
              h.tools + "/ffmpeg/lib/libavutil.so.61.20.100");
 }
 
+void InstallTest::ffmpegProgressRunsFromStartToEnd()
+{
+    PathOverride path("/nonexistent");
+    FfmpegHome h;
+    h.release(makeTarXz(ffmpegArchive()));
+    FfmpegTool tool({h.tools, {}});
+    h.setUp(tool);
+
+    QList<double> shown;
+    QObject::connect(&tool, &FfmpegTool::changed, [&] {
+        if (tool.state() == QLatin1String("downloading"))
+            shown.append(tool.progress());
+    });
+    tool.install();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(tool), 10000);
+    QCOMPARE(tool.state(), QStringLiteral("idle"));
+    QCOMPARE(tool.progress(), -1.0);
+
+    QVERIFY(shown.size() >= 3);
+    QCOMPARE(shown.at(0), -1.0);
+    QCOMPARE(shown.at(1), 0.0);
+    QCOMPARE(shown.last(), 1.0);
+    for (qsizetype i = 2; i < shown.size(); ++i)
+        QVERIFY2(shown.at(i) == 1 || shown.at(i) - shown.at(i - 1) >= 0.005, qPrintable(QString::number(i)));
+}
+
 void InstallTest::ffmpegRefusesWrongChecksum()
 {
     PathOverride path("/nonexistent");
@@ -2744,6 +2795,35 @@ void InstallTest::appUpdateCancels()
     QCOMPARE(names(h.folder), QStringList{"lattis.appimage"});
     QVERIFY(h.trashed.isEmpty());
     QVERIFY(update.hasUpdate());
+}
+
+void InstallTest::appUpdateProgressMovesInSteps()
+{
+    UpdateHome h;
+    h.release(QByteArray(2000, 'x'));
+    AppUpdate update(h.setup());
+    h.use(update);
+    // 500 reads, each a fifth of a percent.
+    update.setPace(4, 1);
+    update.check();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+
+    QList<double> shown;
+    QObject::connect(&update, &AppUpdate::changed, [&] {
+        if (update.state() == QLatin1String("downloading"))
+            shown.append(update.progress());
+    });
+    update.update();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 30000);
+    QCOMPARE(update.state(), QStringLiteral("ready"));
+    QCOMPARE(update.progress(), -1.0);
+
+    QVERIFY(shown.size() > 150 && shown.size() < 200);
+    QCOMPARE(shown.at(0), -1.0);
+    QCOMPARE(shown.at(1), 0.0);
+    QCOMPARE(shown.last(), 1.0);
+    for (qsizetype i = 2; i < shown.size(); ++i)
+        QVERIFY2(shown.at(i) == 1 || shown.at(i) - shown.at(i - 1) >= 0.005, qPrintable(QString::number(i)));
 }
 
 void InstallTest::appUpdateCantReplace()

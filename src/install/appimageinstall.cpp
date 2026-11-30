@@ -66,6 +66,17 @@ bool isArchive(const QString &fileName)
                        [&](const QString &e) { return fileName.endsWith(e, Qt::CaseInsensitive); });
 }
 
+bool takeProgress(qint64 done, qint64 total, double *shown)
+{
+    const double progress = total > 0 ? double(done) / double(total) : -1;
+    // A download reports after every read, far more often than a bar can show.
+    if (qAbs(progress - *shown) >= 0.005 || progress < 0 || progress == 1) {
+        *shown = progress;
+        return true;
+    }
+    return false;
+}
+
 Extracted extractOne(const QString &archivePath, const QString &inside, const QString &folder,
                      const std::atomic_bool *cancel)
 {
