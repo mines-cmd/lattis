@@ -466,7 +466,9 @@ public:
     const QList<EmulatorDef> &emulators() const { return m_emulators; }
     const QList<Game> &allGames() const { return m_games; }
     const QHash<QString, EmulatorInstall> &installs() const { return m_store.snapshot().installs; }
-    QString protonPrefix(quint32 appId) const;
+    // The prefix folder of a Proton game, or of a mod manager's own; empty while there's none.
+    QString protonPrefix(const QString &gameId) const;
+    QString protonPrefix(const ModManager &manager) const;
     // The folder saves are backed up into, for the overview's "never backed up"; without it that row is left out.
     void setBackupFolder(std::function<QString()> folder) { m_backupFolder = std::move(folder); }
     // The overview's Compatibility card: the cached ProtonDB tier of each app id, and the ids with no fresh entry

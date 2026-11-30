@@ -6,6 +6,7 @@
 #include "dateformat.h"
 #include "emulatorscreenshots.h"
 #include "gameid.h"
+#include "gameprefix.h"
 #include "heroicpresets.h"
 #include "heroicsaves.h"
 #include "heroicwines.h"
@@ -6432,13 +6433,27 @@ QString Library::retagGames(const QStringList &ids, const QStringList &add, cons
     });
 }
 
-QString Library::protonPrefix(quint32 appId) const
+namespace {
+QString existingPrefix(const GamePrefix::Owner &owner, const QStringList &steamLibraries)
 {
-    const QStringList &libraries = m_store.snapshot().steam.libraries;
-    if (appId == 0 || libraries.isEmpty())
+    const QString folder = GamePrefix::folder(owner, steamLibraries);
+    return !folder.isEmpty() && QFileInfo(folder).isDir() ? folder : QString();
+}
+}
+
+QString Library::protonPrefix(const QString &gameId) const
+{
+    const GameFile game = m_store.snapshot().content.games.value(gameId);
+    if (game.platform != kProtonPlatform)
         return {};
-    const QString prefix = libraries.first() + QStringLiteral("/compatdata/%1").arg(appId);
-    return QFileInfo(prefix).isDir() ? prefix : QString();
+    return existingPrefix({gameId, game.platform, quint32(game.shortcut)}, m_store.snapshot().steam.libraries);
+}
+
+QString Library::protonPrefix(const ModManager &manager) const
+{
+    if (!manager.isProton())
+        return {};
+    return existingPrefix({{}, kProtonPlatform, quint32(manager.shortcut)}, m_store.snapshot().steam.libraries);
 }
 
 Uninstall::Places Library::uninstallPlaces(const QString &id) const
@@ -6481,7 +6496,7 @@ QVariantMap Library::uninstallChoices(const QString &id)
     QString installDir = programFiles.files();
     if (programFiles.singleFile ? !QFileInfo(installDir).isFile() : !QFileInfo(installDir).isDir())
         installDir.clear();
-    const QString prefix = game.platform == kProtonPlatform ? protonPrefix(quint32(game.shortcut)) : QString();
+    const QString prefix = protonPrefix(id);
     const QString refused = installDir.isEmpty() ? QString() : Uninstall::refusal(installDir, uninstallPlaces(id));
 
     // Added up away from the UI: a prefix alone is some 750 MB of small files.
@@ -6545,7 +6560,7 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
             return withError(tr("%1's files are gone already").arg(game.title));
     }
     if (prefix) {
-        const QString dir = protonPrefix(quint32(game.shortcut));
+        const QString dir = protonPrefix(id);
         if (dir.isEmpty())
             return withError(tr("%1 has no Wine prefix").arg(game.title));
         if (const QString why = Uninstall::refusal(dir, places); !why.isEmpty())
@@ -6981,7 +6996,7 @@ QVariantMap Library::modManagerUninstallChoices(const QString &id)
         return {};
     const bool shortcut = it->isProton() && it->shortcut > 0 && it->inSteam;
     const QString folder = managerFolder(*it);
-    const QString prefix = it->isProton() && !m_store.modManagerPrefix(id) ? protonPrefix(it->shortcut) : QString();
+    const QString prefix = !m_store.modManagerPrefix(id) ? protonPrefix(*it) : QString();
     const QString refused = folder.isEmpty() ? QString() : Uninstall::refusal(folder, uninstallPlaces({}));
 
     const QString files = refused.isEmpty() ? folder : QString();
@@ -7029,7 +7044,7 @@ QVariantMap Library::uninstallModManager(const QString &id, bool files, bool pre
     if (prefix) {
         if (m_store.modManagerPrefix(id))
             return withError(tr("%1 runs in a game's prefix; that one isn't deleted here").arg(manager.name));
-        const QString dir = manager.isProton() ? protonPrefix(manager.shortcut) : QString();
+        const QString dir = protonPrefix(manager);
         if (dir.isEmpty())
             return withError(tr("%1 has no Wine prefix").arg(manager.name));
         if (const QString why = Uninstall::refusal(dir, places); !why.isEmpty())

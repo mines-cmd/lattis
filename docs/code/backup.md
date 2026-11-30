@@ -37,7 +37,7 @@ Both backups land in a single `.tar.zst` file chosen by the user (a `QUrl` from 
 
 Planning is a two-step process: make the plan (cheap), then measure it (slow, off the main thread).
 
-`BackupPlan::planLibrary()` and `BackupPlan::planSaves()` read the library sources — every game, every emulator definition and install, Steam's `compatdata` folder — and build a `LibraryPlan` or `SavesPlan`. This is cheap: it stats a handful of files and records which folders and files will go in, but does not walk any of them.
+`BackupPlan::planLibrary()` and `BackupPlan::planSaves()` read the library sources — every game, every emulator definition and install, each game's prefix folder (`Sources::prefixOf`, see [prefix folders](library.md#prefix-folders)) — and build a `LibraryPlan` or `SavesPlan`. This is cheap: it stats a handful of files and records which folders and files will go in, but does not walk any of them.
 
 `BackupPlan::measure()` then adds up the sizes. It walks each folder and fills in each `Place::bytes`. A place that is itself a link to a folder is followed (a save folder moved to another drive; its manifest `type` is `folder`); a link inside a folder counts for 0 and is never entered. It runs on a worker thread. `Backups` drives both steps from QML and exposes the in-progress plan as `libraryPlan` and `savesPlan`, so the dialog can show sizes as they arrive. The `bytes` fields start at −1 and become non-negative as each part is measured.
 
@@ -63,7 +63,7 @@ Every archive starts with a `manifest.toml` entry written by `BackupPlan::manife
 - the format version, bumped when an older app can't restore the archive: `BackupPlan::kFormat` is 2 for a saves backup (it can hold `games/<id>/` parts), `kLibraryFormat` stays 1 for a library backup, which an older app still opens,
 - the library id (so Import can tell whether the backup came from this library or another),
 - the library format version,
-- for saves: which emulators were included, with their install type at backup, their save and key source folders, and how many bytes each part held; which Proton games, with their shortcut app ID and Proton version; and a `[[saved]]` per found game (`id`, `title`, `matched`, `bytes`) with a `[[saved.path]]` per place that existed (`n`, `from` with `~` for the home, `type` `folder` or `file`), the same fields as a `game-saves` archive's `[[path]]`.
+- for saves: which emulators were included, with their install type at backup, their save and key source folders, and how many bytes each part held; which Proton games, with their shortcut app ID and Proton version; and a `[[saved]]` per found game (`id`, `title`, `matched`, `bytes`) with a `[[saved.path]]` per place that existed (`n`, `from` with `~` for the home, `type` `folder` or `file`), the same fields as a `game-saves` archive's `[[path]]`. A path inside a Steam or Proton game's prefix also has `in_prefix`, that prefix folder (`~` for the home); it is optional, so the format number didn't change.
 
 `Restore::open()` reads only this first entry — cheap — and hands back a `Manifest`. It returns an error for a file that isn't a backup or a newer format, and a warning for a library backup whose format version is newer than this app can read (it opens, but only for viewing; writes stay blocked).
 
@@ -77,7 +77,7 @@ A restore maps backed-up saves back to where the ROM now is (`BesideRom::restore
 
 ## Proton saves
 
-A Proton game's saves live in its Wine prefix: `steamapps/compatdata/<shortcut>/`. The prefix is not all saves, though. Proton owns a large portion of it: `tracked_files` lists the files Proton put there (DLLs, runtimes, the Windows filesystem skeleton), and GE-Proton lists its upscaler DLLs in `upscaler_files`. Everything else in `pfx/` is the game's, the registry included (games store settings and sometimes progress there even though Proton listed it).
+A Proton game's saves live in its Wine prefix, its [prefix folder](library.md#prefix-folders). The prefix is not all saves, though. Proton owns a large portion of it: `tracked_files` lists the files Proton put there (DLLs, runtimes, the Windows filesystem skeleton), and GE-Proton lists its upscaler DLLs in `upscaler_files`. Everything else in `pfx/` is the game's, the registry included (games store settings and sometimes progress there even though Proton listed it).
 
 `ProtonSaves::Prefix::read()` reads both lists. `classify()` then sorts each entry into `Save` (backed up), `Proton` (left out, carried over on restore) or `Drop` (locks, old registry copies, temporary files). The registry gets `Save` even though Proton tracks it, because games use it.
 
@@ -92,10 +92,10 @@ A game whose prefix folder doesn't exist yet (`Skipped::NeverLaunched`), isn't i
 - The library part maps to the current data dir.
 - Each emulator's n-th save folder maps to that emulator's n-th folder for its install now. The emulator may have moved from Flatpak to AppImage between backup and restore; the folder numbers still match because they follow the definition's order.
 - Saves beside ROMs map to each game's ROM's current location.
-- Each Proton game's prefix maps to its shortcut's `compatdata` folder now.
+- Each Proton game's prefix maps to the game's prefix folder now.
 
-- Each `[[saved]]` of a saves backup is a `Part::Kind::GameSaves` part like the one below, read from `games/<id>/files/<n>` (`Manifest::SavedGame`), checked by default. It needs neither the saves manifest nor the game in the library: a path inside a `compatdata/<id>/pfx` is moved to the prefix the game has now (its shortcut's or Steam app ID's folder, so a changed shortcut still works), "Launch X once first; its saves stay in the backup" is the `problem` while that prefix has no `drive_c` yet, and a game not in the library gets "not in your library" for those paths. A format-1 saves backup, with `proton/<id>` parts, restores as before.
-- A `game-saves` archive (see [saves](saves.md#savesbackup)) is one part, `Part::Kind::GameSaves`, named after the game in the library (else the manifest's title). Each `[[path]]` is a target: its `from` with `~` filled in with the home, and its `files/<n>` source in the archive. `Restore::checkSavePath(from, home, roots, &absolute)` checks each one first and puts a `problem` on a target that fails: not a full path, a `..` in it, outside the home (and outside `roots`, the game's own `compatdata/<shortcut or app ID>` folder), or leading out of them through a link on the way (the place itself is moved aside, never followed). The home itself is refused. A `prefix = true` path (a launcher Proton game's whole prefix, backed up without Proton's files) needs a prefix that lists its own files, and gets the current prefix's Proton files carried over like a Proton part. The other paths of the part still restore when one fails.
+- Each `[[saved]]` of a saves backup is a `Part::Kind::GameSaves` part like the one below, read from `games/<id>/files/<n>` (`Manifest::SavedGame`), checked by default. It needs neither the saves manifest nor the game in the library: a path inside a prefix is moved to the prefix folder the game has now, so a changed shortcut or a moved prefix still works. Which part of the path is inside is read from the path's `in_prefix` (the folder it was in); a backup without it has its prefix found as `compatdata/<id>/pfx`, "Launch X once first; its saves stay in the backup" is the `problem` while that prefix has no `drive_c` yet, and a game not in the library gets "not in your library" for those paths. A format-1 saves backup, with `proton/<id>` parts, restores as before.
+- A `game-saves` archive (see [saves](saves.md#savesbackup)) is one part, `Part::Kind::GameSaves`, named after the game in the library (else the manifest's title). Each `[[path]]` is a target: its `from` with `~` filled in with the home, and its `files/<n>` source in the archive. `Restore::checkSavePath(from, home, roots, &absolute)` checks each one first and puts a `problem` on a target that fails: not a full path, a `..` in it, outside the home (and outside `roots`, the game's own prefix folder), or leading out of them through a link on the way (the place itself is moved aside, never followed). The home itself is refused. A `prefix = true` path (a launcher Proton game's whole prefix, backed up without Proton's files) needs a prefix that lists its own files, and gets the current prefix's Proton files carried over like a Proton part; with an `in_prefix` it goes to the game's prefix folder now. The other paths of the part still restore when one fails.
 
 Each mapping produces a `Target` with where the restored content goes (`path`) and whether something is already there (`exists`). A target that can't be restored — because its path is missing, or a link is in the way — gets a `problem` string explaining why.
 
@@ -117,7 +117,7 @@ A library Import restarts the app. After restart, the new library is loaded from
 
 ## What moves aside
 
-Every renamed-aside path (and for Proton, `compatdata.before-import-<date>/<shortcut>`) is recorded in `imports-<data dir key>.toml` in the state dir. `MovedAside` reads and writes this file and is the source of truth for:
+Every renamed-aside path (a Proton prefix's is beside it, like any other; older Imports used `compatdata.before-import-<date>/<shortcut>`, which is still cleaned up) is recorded in `imports-<data dir key>.toml` in the state dir. `MovedAside` reads and writes this file and is the source of truth for:
 
 - the notice shown on the main window after an Import, until the user dismisses it,
 - the list in Settings → Library where the user can see and delete what moved aside.

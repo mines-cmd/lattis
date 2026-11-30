@@ -29,6 +29,7 @@ struct Query
     QString savesGame;  // the manifest name the user chose
     QString baseDir;    // the game's install folder
     QString prefix;     // its Wine prefix (a Proton one ends in /pfx); empty = it runs natively
+    QString prefixFolder; // a Steam or Proton game's prefix folder, which a backup records for the paths in it
     QString wineUser;   // the prefix's user folder; empty = steamuser
     QStringList savePaths; // the user's own, `~` allowed
     QStringList storeFolders; // the store's own save folders, absolute globs already expanded; used instead of the manifest
@@ -63,6 +64,9 @@ private:
     QHash<QString, qsizetype> m_names;
     QHash<QString, qsizetype> m_exact;
 };
+
+// The prefixFolder of the copy that `path` is in, or nothing.
+QString prefixFolderOf(const QList<Query> &copies, const QString &path);
 
 // The first copy is the group's main one; all copies' paths are found together.
 Found find(const Matcher &matcher, const QList<Query> &copies, const Env &env);

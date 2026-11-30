@@ -73,6 +73,7 @@ set(LIBRARY_FILE_SOURCES
     ../src/library/rominfo.h ../src/library/rominfo.cpp
     ../src/library/romdb.h ../src/library/romdb.cpp
     ../src/library/gamefile.h ../src/library/gamefile.cpp
+    ../src/library/gameprefix.h ../src/library/gameprefix.cpp
     ../src/library/collection.h ../src/library/collection.cpp
     ../src/library/listsettings.h ../src/library/listsettings.cpp
     ../src/library/modmanagers.h ../src/library/modmanagers.cpp
@@ -620,8 +621,13 @@ lattis_test(archive_test
     SOURCES ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
     LIBS LibArchive::LibArchive)
 lattis_test(besiderom_test SOURCES ../src/backup/besiderom.h ../src/backup/besiderom.cpp)
+lattis_test(gameprefix_test
+    SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp)
 lattis_test(protonsaves_test
     SOURCES ../src/backup/protonsaves.h ../src/backup/protonsaves.cpp
+            ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
     LIBS LibArchive::LibArchive
     DEFINES ${STEAM_DATA})

@@ -184,7 +184,7 @@ QString remove(const QStringList &paths, const Trash &trash)
             failed.append(QCoreApplication::translate("MovedAside", "Couldn't move %1 to the trash: %2").arg(path, error));
             continue;
         }
-        // A Proton prefix went from compatdata.before-import-<date>/<shortcut>.
+        // Older Imports moved a Proton prefix to compatdata.before-import-<date>/<shortcut>.
         const QString parent = QFileInfo(path).path();
         if (QFileInfo(parent).fileName().contains(kAside))
             QDir().rmdir(parent);

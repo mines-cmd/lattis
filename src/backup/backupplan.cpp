@@ -378,7 +378,7 @@ SavesPlan planSaves(const Sources &sources, const Settings &settings)
         ProtonPart part;
         part.gameId = game.id;
         part.title = game.title;
-        part.saves = ProtonSaves::locate(game, sources.compatdata);
+        part.saves = ProtonSaves::locate(game, sources.prefixOf(game));
         if (!part.saves.prefix.isEmpty())
             part.proton = firstLine(part.saves.prefix + QStringLiteral("/version"));
         plan.protonGames.append(part);
@@ -440,9 +440,11 @@ void findSavedGames(SavesPlan &plan)
         for (const SavesFinder::Query &copy : game.copies)
             prefixes.append(copy.prefix);
         for (const QString &path : found.paths) {
-            if (restorable(path, plan.savesEnv.home, prefixes))
-                part.places.append(place(path));
-            else
+            if (restorable(path, plan.savesEnv.home, prefixes)) {
+                Place found = place(path);
+                found.inPrefix = SavesFinder::prefixFolderOf(game.copies, path);
+                part.places.append(found);
+            } else
                 qCInfo(lcBackup).noquote() << path << "is outside the home and the game's prefix; not backed up";
         }
         if (part.places.isEmpty())
@@ -584,6 +586,8 @@ QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QStri
                        .arg(n)
                        .arg(tomlString(Paths::tilde(p.path, plan.home)),
                             tomlString(info.isDir() ? QStringLiteral("folder") : QStringLiteral("file")));
+            if (!p.inPrefix.isEmpty())
+                out += QStringLiteral("in_prefix = %1\n").arg(tomlString(Paths::tilde(p.inPrefix, plan.home)));
         }
     }
     return out.toUtf8();

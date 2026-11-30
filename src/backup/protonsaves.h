@@ -2,6 +2,7 @@
 
 #include "backuparchive.h"
 #include "game.h"
+#include "gameprefix.h"
 
 #include <QList>
 #include <QSet>
@@ -57,9 +58,9 @@ struct GameSaves
     qint64 bytes = 0;
 };
 
-GameSaves locate(const Game &game, const QString &compatdata);
+GameSaves locate(const Game &game, const QString &folder);
 
 void addFiles(GameSaves &saves);
 
-QList<GameSaves> find(const QList<Game> &games, const QString &compatdata);
+QList<GameSaves> find(const QList<Game> &games, const GamePrefix::Lookup &prefixOf);
 }

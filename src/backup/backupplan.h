@@ -4,6 +4,7 @@
 #include "besiderom.h"
 #include "emulators.h"
 #include "game.h"
+#include "gameprefix.h"
 #include "libraryfiles.h"
 #include "parsed.h"
 #include "protonsaves.h"
@@ -53,6 +54,7 @@ struct Place
     QString path;
     bool exists = false;
     qint64 bytes = -1;
+    QString inPrefix; // the game's prefix folder the path is in, or empty
 
     bool operator==(const Place &) const = default;
 };
@@ -74,7 +76,7 @@ struct Sources
     QList<Game> games;
     QList<EmulatorDef> emulators;
     QHash<QString, EmulatorInstall> installs;
-    QString compatdata;
+    GamePrefix::Lookup prefixOf = [](const Game &) { return QString(); };
     QList<GameQueries> saveGames;
     SavesFinder::Env savesEnv;
     QString manifestDir;

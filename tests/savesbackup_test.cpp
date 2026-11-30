@@ -301,6 +301,7 @@ void SavesBackupTest::aProtonGameWithNoMatchFallsBackToItsPrefix()
     QVERIFY(bytes);
     QVERIFY(bytes->contains("prefix = true"));
     QVERIFY(bytes->contains("compatdata/77"));
+    QVERIFY(bytes->contains("in_prefix = "));
 
     QProcess tar;
     tar.start("tar", {"--zstd", "-tf", result.archive});

@@ -3,6 +3,7 @@
 #include "besiderom.h"
 #include "emulators.h"
 #include "gameid.h"
+#include "gameprefix.h"
 #include "library.h"
 #include "libraryfiles.h"
 #include "paths.h"
@@ -41,12 +42,11 @@ bool autoBackupOn(const LibrarySnapshot &snapshot, const Game &game)
     return autoBackupResolved(own, platformOn);
 }
 
-QString steamPrefix(const QStringList &libraries, int appId)
+QString steamPrefix(const Game &game, const QStringList &libraries)
 {
-    for (const QString &steamapps : libraries) {
-        const QString prefix = steamapps + QStringLiteral("/compatdata/%1/pfx").arg(appId);
-        if (QFileInfo(prefix + QStringLiteral("/drive_c")).isDir())
-            return prefix;
+    for (const QString &folder : GamePrefix::folders(GamePrefix::owner(game), libraries)) {
+        if (QFileInfo(GamePrefix::driveC(folder)).isDir())
+            return folder;
     }
     return {};
 }
@@ -89,11 +89,11 @@ QList<SavesFinder::Query> copiesOf(const Library &library, const LibrarySnapshot
         query.savesGame = gameFile.savesGame;
         query.baseDir = copy->installDir;
         query.savePaths = gameFile.savePaths;
-        if (copy->platform == kProtonPlatform && copy->shortcut != 0) {
-            if (const QString prefix = library.protonPrefix(copy->shortcut); !prefix.isEmpty())
-                query.prefix = prefix + QStringLiteral("/pfx");
-        } else if (query.steamAppId > 0) {
-            query.prefix = steamPrefix(snapshot.steam.libraries, query.steamAppId);
+        if (copy->platform == kProtonPlatform || query.steamAppId > 0) {
+            query.prefixFolder = copy->platform == kProtonPlatform
+                ? library.protonPrefix(copy->id)
+                : steamPrefix(*copy, snapshot.steam.libraries);
+            query.prefix = GamePrefix::winePrefix(query.prefixFolder);
         } else if (copy->platform == kEpicPlatform && snapshot.heroic.install.found()) {
             query.heroicRoot = snapshot.heroic.install.root;
             query.heroicApp = heroicAppName(snapshot, id);
@@ -200,9 +200,8 @@ std::optional<Input> inputFor(const Library &library, const QString &gameId, con
         if (input.copies.isEmpty())
             return std::nullopt;
 
-        if (game->platform == kProtonPlatform && !snapshot.steam.libraries.isEmpty()) {
-            const ProtonSaves::GameSaves saves =
-                ProtonSaves::locate(*game, snapshot.steam.libraries.first() + QStringLiteral("/compatdata"));
+        if (game->platform == kProtonPlatform) {
+            const ProtonSaves::GameSaves saves = ProtonSaves::locate(*game, library.protonPrefix(game->id));
             if (saves.skipped == ProtonSaves::Skipped::No)
                 input.protonPrefix = saves.prefix;
         }

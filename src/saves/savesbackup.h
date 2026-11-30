@@ -44,7 +44,7 @@ struct Input
     QList<SavesFinder::Query> copies;
     SavesFinder::Env env;
     QString manifestDir;
-    // A launcher Proton game's compatdata folder: backed up whole (as the saves backup does) when
+    // A launcher Proton game's prefix folder: backed up whole (as the saves backup does) when
     // nothing else is found.
     QString protonPrefix;
     // An emulated game's backup is its emulator's whole save places (no manifest lookup): `title` is

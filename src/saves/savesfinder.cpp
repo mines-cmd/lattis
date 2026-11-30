@@ -300,6 +300,18 @@ const SavesGame *Matcher::find(const Query &query, Match *how) const
     return nullptr;
 }
 
+QString prefixFolderOf(const QList<Query> &copies, const QString &path)
+{
+    for (const Query &copy : copies) {
+        if (copy.prefixFolder.isEmpty())
+            continue;
+        const QString folder = QDir::cleanPath(copy.prefixFolder);
+        if (path == folder || path.startsWith(folder + u'/'))
+            return folder;
+    }
+    return {};
+}
+
 Found find(const Matcher &matcher, const QList<Query> &copies, const Env &env)
 {
     Found found;

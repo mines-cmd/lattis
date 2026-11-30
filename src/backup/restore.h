@@ -43,6 +43,7 @@ struct Manifest
         QString from; // with `~` for the home
         bool folder = true;
         bool prefix = false;
+        QString inPrefix; // the prefix folder it was in, with `~`; older backups don't say
     };
 
     // A game's saves in a saves backup: games/<id>/files/<n>.
@@ -130,7 +131,6 @@ struct Plan
     // credentials.toml when the backup has none (copied).
     QStringList carriedOver;
     QList<Part> parts;
-    QString compatdata;
 
     qint64 bytes() const;
 };

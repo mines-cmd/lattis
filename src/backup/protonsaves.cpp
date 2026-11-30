@@ -121,18 +121,17 @@ QStringList carryOver(const Prefix &prefix)
     return out;
 }
 
-GameSaves locate(const Game &game, const QString &compatdata)
+GameSaves locate(const Game &game, const QString &folder)
 {
     GameSaves saves;
     saves.gameId = game.id;
     saves.shortcut = game.shortcut;
-    const QString path = compatdata + QStringLiteral("/%1").arg(game.shortcut);
-    if (game.shortcut == 0 || compatdata.isEmpty() || !QFileInfo(path).isDir()) {
+    if (folder.isEmpty() || !QFileInfo(folder).isDir()) {
         saves.skipped = game.installed && !game.uninstalled ? Skipped::NeverLaunched : Skipped::Uninstalled;
         return saves;
     }
-    saves.prefix = path;
-    if (!QFileInfo::exists(path + QStringLiteral("/tracked_files")))
+    saves.prefix = folder;
+    if (!QFileInfo::exists(folder + QStringLiteral("/tracked_files")))
         saves.skipped = Skipped::Unlisted;
     return saves;
 }
@@ -162,13 +161,13 @@ void addFiles(GameSaves &saves)
               [](const SaveFile &a, const SaveFile &b) { return a.path < b.path; });
 }
 
-QList<GameSaves> find(const QList<Game> &games, const QString &compatdata)
+QList<GameSaves> find(const QList<Game> &games, const GamePrefix::Lookup &prefixOf)
 {
     QList<GameSaves> out;
     for (const Game &game : games) {
         if (game.platform != kProtonPlatform)
             continue;
-        GameSaves saves = locate(game, compatdata);
+        GameSaves saves = locate(game, prefixOf(game));
         addFiles(saves);
         out.append(saves);
     }

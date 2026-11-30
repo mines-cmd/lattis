@@ -150,6 +150,8 @@ private slots:
     void savedGamesRefusedPaths();
     void savedGamesRunning();
     void savedGamesOldArchive();
+    void oldBackupRestores();
+    void movedPrefixRestores();
 
 private:
     // A saves backup holding two games: a Linux one (a folder in the home) and Cave Story (its
@@ -210,7 +212,7 @@ BackupPlan::Sources RestoreTest::sources() const
     s.dataDir = m_data;
     s.home = m_home;
     s.library = {1, QStringLiteral("ea9d5f1e-9ab9-42f0-b1b6-fba7c0552362")};
-    s.compatdata = m_compatdata;
+    s.prefixOf = GamePrefix::lookup({path(QStringLiteral("steam/steamapps"))});
 
     EmulatorDef ryubing;
     ryubing.id = QStringLiteral("ryubing");
@@ -535,7 +537,7 @@ void RestoreTest::savesPartAlone()
         QCOMPARE(QDir(m_home + QStringLiteral("/Games")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size(), 5);
         break;
     case Part::Kind::Proton:
-        aside = {m_compatdata + kAside + QStringLiteral("/2900000001")};
+        aside = {m_prefix + kAside};
         QCOMPARE(readFile(aside.first() + profile), "played");
         break;
     default:
@@ -550,8 +552,6 @@ void RestoreTest::savesPartAlone()
     QStringList roots = aside;
     for (const QString &a : std::as_const(aside))
         roots.append(a.chopped(kAside.size()));
-    if (kind == Part::Kind::Proton)
-        roots = {m_prefix, m_compatdata + kAside};
     const auto untouched = [&](const QStringList &list) {
         QStringList out;
         for (const QString &entry : list) {
@@ -591,7 +591,7 @@ void RestoreTest::allParts()
     QCOMPARE(readFile(m_home + QStringLiteral("/.local/share/Cemu/keys.txt")), "cemu keys");
     QCOMPARE(readFile(m_home + QStringLiteral("/Games/Emerald.sav")), "emerald save");
     QCOMPARE(readFile(m_home + QStringLiteral("/Games/Emerald.ss0")), "emerald state");
-    QVERIFY(!QFile::exists(m_compatdata + QStringLiteral(".import-2026-09-30")));
+    QVERIFY(!QFile::exists(m_prefix + QStringLiteral(".import-2026-09-30")));
 }
 
 void RestoreTest::movedAsideFoundAndDeleted()
@@ -624,7 +624,6 @@ void RestoreTest::movedAsideFoundAndDeleted()
     QCOMPARE(n, 7);
     for (const QString &aside : std::as_const(result.movedAside))
         QVERIFY2(!QFileInfo::exists(aside), qPrintable(aside));
-    QVERIFY(!QFileInfo::exists(m_compatdata + kAside));
     QVERIFY(MovedAside::present(MovedAside::read(file)).isEmpty());
     // What was restored stays.
     QCOMPARE(readFile(m_home + QStringLiteral("/.config/Ryujinx/system/prod.keys")), "keys");
@@ -791,13 +790,13 @@ void RestoreTest::protonOverNewerPrefix()
     };
     QCOMPARE(names(restored), names(original));
 
-    // The one before is outside compatdata/, whole.
-    const QString aside = m_compatdata + kAside + QStringLiteral("/2900000001");
+    // The one before is beside the prefix, whole.
+    const QString aside = m_prefix + kAside;
     QCOMPARE(result.movedAside, QStringList({aside}));
     QCOMPARE(readFile(aside + QStringLiteral("/version")), "GE-Proton12-1\n");
     QVERIFY(QFile::exists(aside + QStringLiteral("/pfx.lock")));
-    QCOMPARE(QDir(m_compatdata).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList({QStringLiteral("2900000001")}));
-    QVERIFY(!QFile::exists(m_compatdata + QStringLiteral(".import-2026-09-30")));
+    QCOMPARE(QDir(m_compatdata).entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name),
+             QStringList({QStringLiteral("2900000001"), QStringLiteral("2900000001") + kAside}));
 }
 
 void RestoreTest::protonChangedShortcut()
@@ -816,7 +815,7 @@ void RestoreTest::protonChangedShortcut()
     checkOnly(plan, Part::Kind::Proton);
     const Restore::Result result = Restore::apply(plan, kToday);
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.movedAside, QStringList({m_compatdata + kAside + QStringLiteral("/2900000002")}));
+    QCOMPARE(result.movedAside, QStringList({newPrefix + kAside}));
     QCOMPARE(readFile(newPrefix + QStringLiteral("/pfx/drive_c/users/steamuser/AppData/Roaming/CaveStory/Profile.dat")),
              readFile(kFakeCompatdata + QStringLiteral("/2900000001/pfx/drive_c/users/steamuser/AppData/Roaming/CaveStory/Profile.dat")));
     QVERIFY(!QFile::exists(m_prefix));
@@ -1217,6 +1216,7 @@ QString RestoreTest::backUpSavedGames()
     cave.id = QStringLiteral("proton-cave-story");
     cave.title = QStringLiteral("Cave Story");
     cave.prefix = m_prefix + QStringLiteral("/pfx");
+    cave.prefixFolder = m_prefix;
     cave.savePaths = {m_prefix + QStringLiteral("/pfx/drive_c/users/steamuser/AppData/Roaming/CaveStory")};
     now.saveGames = {{linuxGame.id, linuxGame.title, {linuxGame}}, {cave.id, cave.title, {cave}}};
 
@@ -1419,6 +1419,75 @@ void RestoreTest::savedGamesOldArchive()
     // A format newer than this app's is refused.
     const Restore::Opened newer = Restore::parseManifest(QByteArray("kind = \"saves\"\nformat = 3\n"), QStringLiteral("new"));
     QVERIFY(!newer.manifest);
+}
+
+void RestoreTest::oldBackupRestores()
+{
+    // As written before backups recorded the prefix: paths under another machine's compatdata, with the
+    // shortcut it had there.
+    const QString save = QStringLiteral("/pfx/drive_c/users/steamuser/AppData/Roaming/CaveStory");
+    writeFile(path(QStringLiteral("made/Profile.dat")), "from the old backup");
+    const QString archive = path(QStringLiteral("old.tar.zst"));
+    const QString manifest = QStringLiteral(
+                                 "kind = \"saves\"\nformat = 2\napp_version = \"0.1\"\ncreated = 2026-09-28T21:04:00-03:00\n"
+                                 "keys = false\nproton = false\n"
+                                 "[[saved]]\nid = \"proton-cave-story\"\ntitle = \"Cave Story\"\n"
+                                 "[[saved.path]]\nn = 0\nfrom = \"/old/steamapps/compatdata/123%1\"\ntype = \"folder\"\n")
+                                 .arg(save);
+    Archive::Writer writer;
+    QVERIFY(writer.open(archive));
+    QVERIFY(writer.addData(QStringLiteral("manifest.toml"), manifest.toUtf8()));
+    QVERIFY(writer.addTree(path(QStringLiteral("made")), QStringLiteral("games/proton-cave-story/files/0")));
+    QVERIFY(writer.finish());
+
+    Restore::Plan plan = planFor(archive, sources());
+    const Part *cave = findPart(plan, Part::Kind::GameSaves, QStringLiteral("proton-cave-story"));
+    QVERIFY(cave);
+    QVERIFY2(cave->restorable(), qPrintable(cave->targets.first().problem));
+    QCOMPARE(cave->targets.first().path, m_prefix + save);
+    const Restore::Result result = Restore::apply(plan, kToday);
+    QCOMPARE(result.error, QString());
+    QCOMPARE(readFile(m_prefix + save + QStringLiteral("/Profile.dat")), QByteArray("from the old backup"));
+}
+
+void RestoreTest::movedPrefixRestores()
+{
+    // A prefix outside compatdata: only the recorded root says which part of the path is inside it.
+    const QString was = m_home + QStringLiteral("/Games/prefixes/Cave");
+    const QString is = m_home + QStringLiteral("/Elsewhere/Cave");
+    const QString save = QStringLiteral("/pfx/drive_c/users/steamuser/Documents/CaveStory");
+    writeFile(was + save + QStringLiteral("/slot.sav"), "backed up");
+    BackupPlan::Sources now = sources();
+    now.savesEnv.home = m_home;
+    SavesFinder::Query cave;
+    cave.id = QStringLiteral("proton-cave-story");
+    cave.title = QStringLiteral("Cave Story");
+    cave.prefix = was + QStringLiteral("/pfx");
+    cave.prefixFolder = was;
+    cave.savePaths = {was + save};
+    now.saveGames = {{cave.id, cave.title, {cave}}};
+    BackupPlan::SavesPlan saves = BackupPlan::planSaves(now, {});
+    BackupPlan::measure(saves);
+    const QByteArray text = BackupPlan::manifest(saves, kCreated, QStringLiteral("0.1"));
+    QVERIFY(text.contains("in_prefix = \"~/Games/prefixes/Cave\"\n"));
+    const QString archive = path(QStringLiteral("moved.tar.zst"));
+    QCOMPARE(Backup::write(saves, archive, kCreated, QStringLiteral("0.1")), QString());
+
+    QVERIFY(QDir().mkpath(QFileInfo(is).path()));
+    QVERIFY(QDir().rename(was, is));
+    writeFile(is + save + QStringLiteral("/slot.sav"), "played");
+    now.prefixOf = [is](const Game &game) { return game.platform == kProtonPlatform ? is : QString(); };
+    Restore::Plan plan = planFor(archive, now);
+    const Part *part = findPart(plan, Part::Kind::GameSaves, QStringLiteral("proton-cave-story"));
+    QVERIFY(part);
+    QVERIFY2(part->restorable(), qPrintable(part->targets.first().problem));
+    QCOMPARE(part->targets.first().path, is + save);
+    checkOnly(plan, Part::Kind::GameSaves);
+    const Restore::Result result = Restore::apply(plan, kToday);
+    QCOMPARE(result.error, QString());
+    QCOMPARE(result.movedAside, QStringList({is + save + kAside}));
+    QCOMPARE(readFile(is + save + QStringLiteral("/slot.sav")), QByteArray("backed up"));
+    QVERIFY(!QFileInfo::exists(was));
 }
 
 void RestoreTest::gameSavesPaths()

@@ -411,7 +411,7 @@ BackupPlan::Sources BackupPlanTest::savesSources() const
     s.dataDir = m_data;
     s.home = m_home;
     s.library = {1, QStringLiteral("ea9d5f1e-9ab9-42f0-b1b6-fba7c0552362")};
-    s.compatdata = kCompatdata;
+    s.prefixOf = GamePrefix::lookup({QStringLiteral(STEAM_DATA_DIR "/steamapps")});
 
     const QString native = QStringLiteral("native");
     const QString flatpak = QStringLiteral("flatpak");
@@ -596,7 +596,7 @@ void BackupPlanTest::protonGames()
     BackupPlan::measure(plan);
     QVERIFY(!plan.protonGames.at(0).saves.files.isEmpty());
     QCOMPARE(plan.protonGames.at(0).saves.bytes,
-             ProtonSaves::find({plan.games.first()}, kCompatdata).first().bytes);
+             ProtonSaves::find({plan.games.first()}, savesSources().prefixOf).first().bytes);
 }
 
 void BackupPlanTest::protonChoice()

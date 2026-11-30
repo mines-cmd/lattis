@@ -247,7 +247,7 @@ These three kinds of game share a lot of the library's code. Their file formats 
 - **Steam games** come from the Steam import during each scan. New ones are added to `steam.toml` (with ids like `steam-<appid>`), and Steam's art is copied into `art/<id>/` unless the game file's `skip_steam_art` lists that kind. A Steam game is installed only when Steam says so. Its play time and last played are Steam's and read-only. A game with an update has `update` (`GameUpdate`, in `gameupdate.h`; Epic games get `Waiting` from Heroic's files, see [heroic.md](heroic.md)), `updateBytes` and `updatePercent` (`-1` unknown), set from its manifest; for a game whose update has started, `Library` overlays what `SteamDownloads` finds (running or paused, the percentage), see [steam.md](steam.md#updates). The selected game's map has `steamUpdate` (the key keeps its name for QML; `"none"`, `"waiting"`, `"downloading"`, `"paused"`, `"queued"`), `steamUpdateText` (the chip's value: "Waiting · 1.2 GB", "Downloading · 45%", "Paused · 45%") and `steamUpdatePercent`; `launchTip` says what the Launch button does in each state. The list model has an `updating` role.
 - **The whole Steam library** (owned games that are not installed, and a Steam Family's) is merged into `steam.toml` by the scan, from the Web API's cache (see [steam.md](steam.md#the-whole-library)); see [below](#the-whole-steam-library).
 - **Epic games** come from Heroic's files during each scan; see [below](#games-from-heroic).
-- **Proton games** are Windows programs run through a non-Steam shortcut in Steam. Each has a game file with its `exe`, `install_dir` and `shortcut` app ID; `protonPrefix(shortcut)` is its prefix in the first Steam library's `compatdata`, or empty. "+" with an `.exe` creates one and queues its shortcut to be added to Steam. "Add existing shortcuts" brings in Steam's own shortcuts as Proton games. Play time comes from Steam's shortcut.
+- **Proton games** are Windows programs run through a non-Steam shortcut in Steam. Each has a game file with its `exe`, `install_dir` and `shortcut` app ID; `protonPrefix(gameId)` is its [prefix folder](#prefix-folders), or empty while it doesn't exist (the other overload does the same for a mod manager's own). "+" with an `.exe` creates one and queues its shortcut to be added to Steam. "Add existing shortcuts" brings in Steam's own shortcuts as Proton games. Play time comes from Steam's shortcut.
 - **Linux games** are native programs (an ELF, an AppImage or a script) the launcher runs directly. Each has a game file with its `exe`, and its play time is recorded like a ROM game's. Whether a file is a Linux program is decided by its content, not its name (`linuxProgramKind()`): an ELF for this computer's processor, an AppImage (marked in its ELF header), or a script starting with `#!`. A PS3 ELF, say, is not one. A program picked that isn't executable yet is made executable.
 
 <a id="linux-games-update-source"></a>**Update source of an AppImage game.** Three game-file keys give where the AppImage's releases are, in the emulators' formats: `update_source` (`github:<owner>/<repo>` or `gitlab:<host>/<group>/<project>`, checked with `ReleaseSources::parse()`), `update_asset` (a file name pattern, no `/`; a trailing `.zsync` is dropped on reading and writing) and `update_prereleases` (`true`; false is the default and removes the key; GitHub only, so a `gitlab:` source with it warns and ignores it). A value that doesn't parse is a warning and is ignored. They are written through `setGameValues()` (so `saveGame()`, one Undo) like any key. `findProgramFiles()` fills `ProgramFiles::updateSource` for a Linux game whose program is an AppImage: the game's own keys when `update_source` is set (`fromAppImage` false), else the AppImage's `.upd_info` read through `AppImageUpdateInfo` (`fromAppImage` true). The AppImage's reading stays in `ProgramFiles::embedded` (for "Use the AppImage's" while own keys are set) and is reused while the file's size and modified time (`exeSize`, `exeModified`) match the previous scan's, so the file is read once per change, on the scan's thread. Both are in the library cache (format 44). A Proton game, a script and an AppImage with no usable info have none.
@@ -255,6 +255,14 @@ These three kinds of game share a lot of the library's code. Their file formats 
 For Proton and Linux games, the **install folder** is the program's folder, climbing out of generic ones like `bin`, `Binaries/Win64` or `x86_64` (never up to the home folder or `/`): `Game/Binaries/Win64/Game.exe` → `Game`. An AppImage is the whole game and often sits in a folder of other AppImages, so its files are the AppImage alone. Each scan stats the programs, and adds up an install folder's size once, while the folder stays the same.
 
 **Edits for Steam** (launch options, Proton versions, a Proton game's shortcut) can only be written while Steam is closed, since Steam overwrites its files on exit. The store queues them. `applySteamQueue()` writes them when Steam isn't running, and otherwise a `SteamExitWatch` writes them when Steam exits. The queue shows in the UI as `Library.steamWaiting`, and `undoSteamQueue()` drops an entry, leaving Steam as it is.
+
+### Prefix folders
+
+`GamePrefix` (`gameprefix.*`) is the one answer to where a Steam or Proton game's Wine prefix is: the folder that holds `pfx/` or `drive_c/`. Nothing else builds a `compatdata` path.
+
+- `folders(owner, steamLibraries)` is every folder it may be, best first, and `folder()` the first; `Owner` is a game's `id`, `platform` and `shortcut` (`owner(game)`), or a mod manager's shortcut with no id. A Proton game's is `compatdata/<shortcut>` in the first library; a Steam game's is `compatdata/<app id>`, in any library, so a caller takes the first that has what it needs. Other games have none. These only join paths: nothing touches the disk.
+- `lookup(steamLibraries)` is `folder()` as a function of a `Game`, which the backup plan and Import take (`BackupPlan::Sources::prefixOf`).
+- `layout(folder)` looks at the disk: `Steam` (`pfx/drive_c`, and a folder not made yet), `Umu` (`drive_c`, with `pfx` a link to the folder) or `Wine` (`drive_c`, no `pfx`). `winePrefix(folder)` is the folder that holds `drive_c` and the registry, and `driveC(folder)` its `drive_c`.
 
 ### Games from Heroic
 
@@ -503,6 +511,7 @@ Folders go to the trash. Where there's no trash for a folder (another drive, say
 | `steamwebmerge.*` | `SteamWebMerge::merge()`: the Web API's cache into the `steam.toml` entries |
 | `heroicmerge.*` | `HeroicMerge::merge()`: Heroic's games into the `heroic.toml` entries, and which are installed or gone |
 | `gamefile.*` | The game file: `GameFields` (the key table), parsing, validation, formatting |
+| `gameprefix.*` | `GamePrefix`: a game's Wine prefix folder and its layout |
 | `modmanagers.*` | `ModManager`: parsing and formatting `mod-managers/<id>.toml`, and which linked games are missing |
 | `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none |
 | `game.h` | `Game`: a game as the UI shows it |
@@ -703,7 +712,7 @@ choices     [{id, name, icon, takes: ".nsp, .xci", runs}]: every platform with a
 ```
 installDir          with ~; "" without one, or when it's gone
 installDirRefused   why it can't be deleted, or ""
-prefix              compatdata/<shortcut>, "" when there's none
+prefix              the prefix folder with ~, "" when there's none
 ```
 
 `uninstallProtonGame(id, files, prefix, shortcut, action, permanent)` returns `{}` when done, `{trashless: "path, path"}` when a folder has no trash (every such folder, nothing moved yet; call again with `permanent` to delete them for good), or `{error}`. `action` is `"keep"`, `"hide"` or `"remove"`.

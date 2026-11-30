@@ -133,7 +133,7 @@ BackupPlan::Sources BackupTest::sources() const
     s.dataDir = m_data;
     s.home = m_home;
     s.library = {1, QStringLiteral("ea9d5f1e-9ab9-42f0-b1b6-fba7c0552362")};
-    s.compatdata = kCompatdata;
+    s.prefixOf = GamePrefix::lookup({QStringLiteral(STEAM_DATA_DIR "/steamapps")});
 
     const QString native = QStringLiteral("native");
     EmulatorDef ryubing;

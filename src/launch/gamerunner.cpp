@@ -2,6 +2,7 @@
 #include "detachedprocess.h"
 #include "emulators.h"
 #include "gameid.h"
+#include "gameprefix.h"
 #include "heroicscan.h"
 #include "apppaths.h"
 #include "launchcommand.h"
@@ -1520,16 +1521,16 @@ QString GameRunner::guessedSaveFolder(const QString &gameId) const
         }
         return {};
     }
-    const QString user = QStringLiteral("/pfx/drive_c/users/steamuser");
-    if (game->platform == kProtonPlatform) {
-        const QString prefix = m_library->protonPrefix(game->shortcut);
-        return prefix.isEmpty() || !isDir(prefix + user) ? QString() : prefix + user;
-    }
-    if (const int appId = GameId::steamAppId(game->id); game->platform == kSteamPlatform && appId > 0) {
-        for (const QString &steamapps : store.snapshot().steam.libraries) {
-            if (const QString path = steamapps + QStringLiteral("/compatdata/%1").arg(appId) + user; isDir(path))
-                return path;
-        }
+    const QStringList prefixes = game->platform == kProtonPlatform
+        ? QStringList{m_library->protonPrefix(game->id)}
+        : game->platform == kSteamPlatform
+            ? GamePrefix::folders(GamePrefix::owner(*game), store.snapshot().steam.libraries)
+            : QStringList();
+    for (const QString &prefix : prefixes) {
+        if (prefix.isEmpty())
+            continue;
+        if (const QString path = GamePrefix::driveC(prefix) + QStringLiteral("/users/steamuser"); isDir(path))
+            return path;
     }
     return {};
 }

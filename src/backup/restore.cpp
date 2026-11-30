@@ -89,7 +89,7 @@ QList<Manifest::SavePath> savePathsOf(const toml::table &table)
             if (!t || string(*t, "from").isEmpty())
                 continue;
             out.append({int(integer(*t, "n", -1)), string(*t, "from"), string(*t, "type") != QLatin1String("file"),
-                        boolean(*t, "prefix")});
+                        boolean(*t, "prefix"), string(*t, "in_prefix")});
         }
     }
     return out;
@@ -380,7 +380,6 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
     p.sameLibrary = !manifest.libraryId.isEmpty() && manifest.libraryId == now.library.id;
     p.dataDir = QDir::cleanPath(QFileInfo(now.dataDir).absoluteFilePath());
     p.games = int(now.games.size());
-    p.compatdata = now.compatdata;
     const auto tilde = [&](const QString &path) { return Paths::tilde(path, now.home); };
     const auto findGame = [&](const QString &id) -> const Game * {
         const auto it = std::find_if(now.games.cbegin(), now.games.cend(), [&](const Game &g) { return g.id == id; });
@@ -414,17 +413,14 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
         part.id = id;
         part.name = game ? game->title : title.isEmpty() ? id : title;
         part.bytes = bytes;
-        // The prefix the game has now: its saves were found under compatdata/<id>/pfx, and the
-        // id changes with the shortcut.
-        QString prefixId;
-        if (game && !now.compatdata.isEmpty()) {
-            if (game->platform == kProtonPlatform && game->shortcut != 0)
-                prefixId = QString::number(game->shortcut);
-            else if (game->platform == kSteamPlatform && GameId::steamAppId(game->id) > 0)
-                prefixId = QString::number(GameId::steamAppId(game->id));
-        }
-        const QStringList roots = prefixId.isEmpty() ? QStringList() : QStringList{now.compatdata + u'/' + prefixId};
-        static const QRegularExpression inPrefix(QStringLiteral("^.*/compatdata/\\d+/(pfx(?:/.*)?)$"));
+        // The prefix the game has now, wherever the backed up one was.
+        const QString prefix = game ? now.prefixOf(*game) : QString();
+        const QStringList roots = prefix.isEmpty() ? QStringList() : QStringList{prefix};
+        const auto expand = [&](const QString &path) {
+            return path.startsWith(QLatin1String("~/")) ? now.home + path.mid(1) : path;
+        };
+        // Older backups don't record the prefix: theirs were all in Steam's compatdata.
+        static const QRegularExpression inCompatdata(QStringLiteral("^.*/compatdata/\\d+(/pfx(?:/.*)?)$"));
         for (const Manifest::SavePath &saved : saves) {
             Target t;
             t.source = QStringLiteral("%1/%2").arg(sourceFolder).arg(saved.n);
@@ -432,16 +428,25 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
             t.label = saved.from;
             t.wholePrefix = saved.prefix;
             QString from = saved.from;
-            if (!saved.prefix) {
-                const QString expanded = from.startsWith(QLatin1String("~/")) ? now.home + from.mid(1) : from;
-                if (const QRegularExpressionMatch inside = inPrefix.match(expanded); inside.hasMatch()) {
+            const QString expanded = expand(from);
+            const QString recorded = expand(saved.inPrefix);
+            if (saved.prefix) {
+                if (!recorded.isEmpty() && expanded == recorded && !prefix.isEmpty())
+                    from = prefix;
+            } else {
+                QString inside; // from the prefix folder, starting with /
+                if (!recorded.isEmpty() && expanded.startsWith(recorded + u'/'))
+                    inside = expanded.mid(recorded.size());
+                else
+                    inside = inCompatdata.match(expanded).captured(1);
+                if (!inside.isEmpty()) {
                     if (!game) {
                         t.problem = notInLibrary;
-                    } else if (prefixId.isEmpty()) {
+                    } else if (prefix.isEmpty()) {
                         t.problem = tr("%1 isn't a Steam or Proton game in your library now").arg(part.name);
                     } else {
-                        from = now.compatdata + u'/' + prefixId + u'/' + inside.captured(1);
-                        if (!QFileInfo(now.compatdata + u'/' + prefixId + QStringLiteral("/pfx/drive_c")).isDir())
+                        from = prefix + inside;
+                        if (!QFileInfo(GamePrefix::driveC(prefix)).isDir())
                             t.problem = tr("Launch %1 once first; its saves stay in the backup").arg(part.name);
                     }
                 }
@@ -558,7 +563,7 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
             part.problem = tr("Not a Proton game in your library now");
         } else {
             part.name = t.label = game->title;
-            const ProtonSaves::GameSaves located = ProtonSaves::locate(*game, now.compatdata);
+            const ProtonSaves::GameSaves located = ProtonSaves::locate(*game, now.prefixOf(*game));
             if (located.skipped == ProtonSaves::Skipped::Unlisted) {
                 part.problem = tr("Its Proton doesn't list its own files");
             } else if (located.skipped != ProtonSaves::Skipped::No) {
@@ -597,7 +602,7 @@ QString asideName(const QString &stamp)
     return QStringLiteral(".before-import-") + stamp;
 }
 
-void place(Step &step, const Plan &plan, const QString &stamp)
+void place(Step &step, const QString &stamp)
 {
     const QString &path = step.target.path;
     switch (step.kind) {
@@ -605,12 +610,6 @@ void place(Step &step, const Plan &plan, const QString &stamp)
         const QFileInfo rom(path);
         step.staging = rom.absolutePath() + u'/' + rom.completeBaseName() + importName(stamp);
         step.aside.clear();
-        break;
-    }
-    case Part::Kind::Proton: {
-        const QString shortcut = QFileInfo(path).fileName();
-        step.staging = plan.compatdata + importName(stamp) + u'/' + shortcut;
-        step.aside = plan.compatdata + asideName(stamp) + u'/' + shortcut;
         break;
     }
     default:
@@ -673,7 +672,7 @@ Result apply(const Plan &plan, const QDate &date, const Archive::Control &contro
             n == 1 ? date.toString(Qt::ISODate) : QStringLiteral("%1-%2").arg(date.toString(Qt::ISODate)).arg(n);
         bool free = true;
         for (Step &step : steps) {
-            place(step, plan, candidate);
+            place(step, candidate);
             free = free && !present(step.staging) && (step.aside.isEmpty() || !present(step.aside));
         }
         if (free)
@@ -818,8 +817,6 @@ Result apply(const Plan &plan, const QDate &date, const Archive::Control &contro
                 leftovers.append(step.staging);
                 break;
             }
-            if (!makePath(QFileInfo(step.aside).path(), undo.created))
-                return fail(tr("Can't create %1").arg(QFileInfo(step.aside).path()));
             if (!undo.move(path, step.aside, &error) || !undo.move(step.staging, path, &error))
                 return fail(error);
             movedAside.append(step.aside);

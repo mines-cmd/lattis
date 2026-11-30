@@ -3,6 +3,7 @@
 #include "apppaths.h"
 #include "artimage.h"
 #include "gameid.h"
+#include "gameprefix.h"
 #include "metadatasettings.h"
 #include "offereddefaults.h"
 #include "problems.h"
@@ -565,18 +566,19 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
 
     const QString id = candidates.first();
     const GameFile file = c.games.value(id);
-    if (file.platform == kProtonPlatform) {
-        const QString path = steam.libraries.first() + QStringLiteral("/compatdata/%1").arg(file.shortcut);
-        return SharedPrefix{path, file.proton.isEmpty() ? steam.compatTools.value(file.shortcut) : file.proton, id};
-    }
-    const qint64 appId = GameId::steamAppId(id);
-    QString path = steam.libraries.first() + QStringLiteral("/compatdata/%1").arg(appId);
-    for (const QString &library : steam.libraries) {
-        if (const QString candidate = library + QStringLiteral("/compatdata/%1").arg(appId); QFileInfo(candidate).isDir()) {
-            path = candidate;
-            break;
+    const QStringList folders =
+        GamePrefix::folders({id, file.platform, quint32(file.shortcut)}, steam.libraries);
+    // A Steam game's may be in any library; before it exists, the first stands for it.
+    QString path = folders.value(0);
+    if (folders.size() > 1) {
+        for (const QString &folder : folders) {
+            if (QFileInfo(folder).isDir()) {
+                path = folder;
+                break;
+            }
         }
     }
+    const qint64 appId = file.platform == kProtonPlatform ? file.shortcut : GameId::steamAppId(id);
     return SharedPrefix{path, file.proton.isEmpty() ? steam.compatTools.value(appId) : file.proton, id};
 }
 

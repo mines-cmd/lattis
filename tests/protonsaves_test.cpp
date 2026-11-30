@@ -13,6 +13,7 @@ using ProtonSaves::Entry;
 namespace {
 
 const QString kCompatdata = QStringLiteral(STEAM_DATA_DIR "/steamapps/compatdata");
+const GamePrefix::Lookup kPrefixOf = GamePrefix::lookup({QStringLiteral(STEAM_DATA_DIR "/steamapps")});
 const quint32 kCaveStory = 2900000001u; // the fake Steam's prefix
 
 Game protonGame(const QString &id, quint32 shortcut)
@@ -42,7 +43,7 @@ private slots:
 void ProtonSavesTest::fakePrefix()
 {
     const QList<ProtonSaves::GameSaves> found =
-        ProtonSaves::find({protonGame(QStringLiteral("proton-cave-story"), kCaveStory)}, kCompatdata);
+        ProtonSaves::find({protonGame(QStringLiteral("proton-cave-story"), kCaveStory)}, kPrefixOf);
     QCOMPARE(found.size(), 1);
     const ProtonSaves::GameSaves &saves = found.first();
     QCOMPARE(saves.gameId, QStringLiteral("proton-cave-story"));
@@ -161,7 +162,7 @@ void ProtonSavesTest::skipReasons()
 
     using ProtonSaves::Skipped;
     const QList<ProtonSaves::GameSaves> found =
-        ProtonSaves::find({neverLaunched, noShortcut, notFound, uninstalled, unlisted}, compatdata);
+        ProtonSaves::find({neverLaunched, noShortcut, notFound, uninstalled, unlisted}, GamePrefix::lookup({dir.path()}));
     QCOMPARE(found.size(), 5);
     QCOMPARE(found.at(0).skipped, Skipped::NeverLaunched);
     QCOMPARE(found.at(1).skipped, Skipped::NeverLaunched);
@@ -175,7 +176,7 @@ void ProtonSavesTest::skipReasons()
     }
 
     // No Steam at all.
-    QCOMPARE(ProtonSaves::find({neverLaunched}, QString()).first().skipped, Skipped::NeverLaunched);
+    QCOMPARE(ProtonSaves::find({neverLaunched}, GamePrefix::lookup({})).first().skipped, Skipped::NeverLaunched);
     QVERIFY(!ProtonSaves::Prefix::read(compatdata + QStringLiteral("/100")));
     QVERIFY(!ProtonSaves::Prefix::read(QString()));
 }
@@ -189,7 +190,7 @@ void ProtonSavesTest::onlyProtonGames()
     Game rom;
     rom.id = QStringLiteral("gba-metroid-fusion");
     rom.platform = QStringLiteral("gba");
-    QVERIFY(ProtonSaves::find({steam, rom}, kCompatdata).isEmpty());
+    QVERIFY(ProtonSaves::find({steam, rom}, kPrefixOf).isEmpty());
 }
 
 void ProtonSavesTest::archiveHoldsTheSaves()
@@ -223,7 +224,7 @@ void ProtonSavesTest::archiveHoldsTheSaves()
 
     QStringList expected;
     const QList<ProtonSaves::GameSaves> found =
-        ProtonSaves::find({protonGame(QStringLiteral("proton-cave-story"), kCaveStory)}, kCompatdata);
+        ProtonSaves::find({protonGame(QStringLiteral("proton-cave-story"), kCaveStory)}, kPrefixOf);
     for (const ProtonSaves::SaveFile &file : found.first().files)
         expected.append(file.path);
     QCOMPARE(extracted, expected);

@@ -116,6 +116,10 @@ QByteArray manifest(const Input &input, const QString &matched, const QList<Sour
                         tomlQuote(isSourceFolder(QFileInfo(source.path)) ? QStringLiteral("folder") : QStringLiteral("file")));
         if (source.wholePrefix)
             out += QStringLiteral("prefix = true   # a Proton prefix without Proton's own files\n");
+        const QString inPrefix =
+            source.wholePrefix ? source.path : SavesFinder::prefixFolderOf(input.copies, source.path);
+        if (!inPrefix.isEmpty())
+            out += QStringLiteral("in_prefix = %1\n").arg(tomlQuote(Paths::tilde(inPrefix, input.env.home)));
     }
     return out.toUtf8();
 }
