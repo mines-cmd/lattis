@@ -4,6 +4,7 @@
 #include "paths.h"
 #include "protonsaves.h"
 #include "savesmanifest.h"
+#include "tomlstring.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -88,45 +89,31 @@ QString signature(const QList<Entry> &entries)
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QString quote(const QString &text)
-{
-    QString out = QStringLiteral("\"");
-    for (const QChar c : text) {
-        if (c == u'\\' || c == u'"')
-            out += u'\\' + QString(c);
-        else if (c.unicode() < 0x20 || c.unicode() == 0x7f)
-            out += QStringLiteral("\\u") + QString::number(c.unicode(), 16).rightJustified(4, u'0');
-        else
-            out += c;
-    }
-    return out + u'"';
-}
-
 QByteArray manifest(const Input &input, const QString &matched, const QList<Source> &sources,
                     const QList<Entry> &entries, qint64 bytes, const QString &sig)
 {
     QString out = QStringLiteral(
         "# A Lattis game saves backup. Restore it with Import in the app, or by hand:\n"
         "# tar --zstd -xf <this file>, then copy each files/<n>/ to the place its [[path]] says it came from.\n");
-    out += QStringLiteral("kind = %1\nformat = %2\n").arg(quote(kKind)).arg(kFormat);
-    out += QStringLiteral("app_version = %1\n").arg(quote(input.appVersion));
+    out += QStringLiteral("kind = %1\nformat = %2\n").arg(tomlQuote(kKind)).arg(kFormat);
+    out += QStringLiteral("app_version = %1\n").arg(tomlQuote(input.appVersion));
     out += QStringLiteral("created = %1\n")
                .arg(input.now.toOffsetFromUtc(input.now.offsetFromUtc()).toString(Qt::ISODate));
-    out += QStringLiteral("game = %1\ntitle = %2\n").arg(quote(input.gameId), quote(input.title));
+    out += QStringLiteral("game = %1\ntitle = %2\n").arg(tomlQuote(input.gameId), tomlQuote(input.title));
     if (!input.emulatorId.isEmpty() && !input.ownSaves)
-        out += QStringLiteral("emulator = %1   # every game of this emulator shares the backup\n").arg(quote(input.emulatorId));
+        out += QStringLiteral("emulator = %1   # every game of this emulator shares the backup\n").arg(tomlQuote(input.emulatorId));
     if (!matched.isEmpty())
-        out += QStringLiteral("matched = %1   # the game in the Ludusavi manifest\n").arg(quote(matched));
+        out += QStringLiteral("matched = %1   # the game in the Ludusavi manifest\n").arg(tomlQuote(matched));
     out += QStringLiteral("files = %1\nbytes = %2\nsignature = %3\n")
                .arg(entries.size())
                .arg(bytes)
-               .arg(quote(sig));
+               .arg(tomlQuote(sig));
     for (qsizetype n = 0; n < sources.size(); ++n) {
         const Source &source = sources.at(n);
         out += QStringLiteral("\n[[path]]\nn = %1\nfrom = %2\ntype = %3\n")
                    .arg(n)
-                   .arg(quote(Paths::tilde(source.path, input.env.home)),
-                        quote(isSourceFolder(QFileInfo(source.path)) ? QStringLiteral("folder") : QStringLiteral("file")));
+                   .arg(tomlQuote(Paths::tilde(source.path, input.env.home)),
+                        tomlQuote(isSourceFolder(QFileInfo(source.path)) ? QStringLiteral("folder") : QStringLiteral("file")));
         if (source.wholePrefix)
             out += QStringLiteral("prefix = true   # a Proton prefix without Proton's own files\n");
     }
