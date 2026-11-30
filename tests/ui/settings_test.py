@@ -51,6 +51,27 @@ def unknown_settings(dirs):
     dirs.write("themes/styles/Soft.toml", "[rail]\nnope_one = 1\nnope_two = 2\nnope_three = 3\n")
 
 
+PLATFORM_COLORS = ["#dddddd80", "#3c94d0", "#b06ab3", "#8d7be0", "#3a9f84", "#d65a8f", "#7bb43f", "#c9c04a"]
+# Search leaves the one setting; its cells show the eight codes.
+COLOR_LIST = (CUSTOMIZE + "click Search settings\ntype platform_colors\nwait 800\nexpect-not Text muted\n"
+              + "".join(f"expect-fits {color}\n" for color in PLATFORM_COLORS))
+LARGE_VALUES = "[layout]\nspacing = 14\nspacing_small = 8\n[font]\nsize = 18\nsmall_size = 15\n[controls]\ninput_height = 44\n"
+
+
+def platform_colors(dirs, style=""):
+    dirs.use_demo()
+    colors = ", ".join(f'"{color}"' for color in PLATFORM_COLORS)
+    dirs.write("themes/colors/Ember.toml", f"[overview]\nplatform_colors = [{colors}]\n")
+    if style:
+        dirs.write("themes/styles/Soft.toml", style)
+
+
+def tooltip_border(dirs):
+    dirs.use_demo()
+    dirs.write("themes/colors/Ember.toml", '[tooltip]\nborder = "#dddddd80"\n')
+    dirs.write("themes/styles/Soft.toml", LARGE_VALUES)
+
+
 def missing_rom_folder(dirs):
     dirs.use_demo()
     path = os.path.join(dirs.data, "library", "platforms.toml")
@@ -175,6 +196,13 @@ SCENARIOS = [
                settings_has('app_icon = "Moss"')),
               (OPEN + "expect Moss\nexpect-not Match theme\nclick Moss\nwait 500\nclick Match theme\nwait 600\n"
                + "expect-not Catppuccin\nexpect Match theme\n", settings_lack("app_icon"))], demo),
+    Scenario("a color list's cells show their whole code",
+             [(COLOR_LIST, None)], platform_colors),
+    Scenario("a color list's cells show their whole code with large theme values",
+             [(COLOR_LIST, None)], lambda dirs: platform_colors(dirs, LARGE_VALUES)),
+    Scenario("a color setting's field shows its whole code with large theme values",
+             [(CUSTOMIZE + "click Search settings\ntype tooltip\nwait 800\nexpect-fits #dddddd80\n", None)],
+             tooltip_border),
     Scenario("the minimum session length persists",
              [(OPEN + "click 30\nkey Ctrl+A\ntype 45\nkey Return\nwait 800\n",
                settings_has("min_session_seconds = 45")),

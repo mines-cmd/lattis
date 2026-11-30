@@ -305,7 +305,7 @@ constexpr Setting kSettings[] = {
 
     integer("color_picker", "swatch_size", "24", 8, 100, "Color swatch size"),
     integer("color_picker", "editor_swatch_radius", "@radius.tiny", 0, 100, "Corner radius of color swatches in the color editors"),
-    integer("color_picker", "palette_columns", "8", 1, 12, "Colors per row in color lists (Tags palette)"),
+    integer("color_picker", "palette_columns", "8", 1, 12, "Colors per row in color lists (the Tags palette, platform colors); fewer where their codes would not fit"),
     color("color_picker", "background", "@popover.background", "Background of the color picker"),
     color("color_picker", "border", "@popover.border", "Outline of the color picker"),
     integer("color_picker", "border_width", "@popover.border_width", 0, 20, "Outline thickness of the color picker; 0 = none"),

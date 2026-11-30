@@ -172,7 +172,7 @@ The picker that opens from a color swatch in Customize, on the tag palette and o
 - `swatch_radius`, `swatch_border`, `swatch_border_width`: those palette colors' corners and outline.
 - `swatch_size`: the size of color swatches in general (the ones beside each color setting, the tag palette).
 - `editor_swatch_radius`: the roundness of the swatch beside each color setting in Customize.
-- `palette_columns`: colors per row in color lists such as the tag palette.
+- `palette_columns`: colors per row in color lists such as the tag palette. A row never makes its cells narrower than their color codes: where that many don't fit (large text or spacing), it takes fewer.
 - `checker_light`, `checker_dark`, `checker_size`: the checkerboard behind see-through colors, so you can tell how transparent they are.
 
 ## Tooltips (`[tooltip]`)

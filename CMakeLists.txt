@@ -401,6 +401,7 @@ qt_add_qml_module(lattis
         qml/settings/editors/StringEditor.qml
         qml/settings/editors/EnumEditor.qml
         qml/settings/editors/StringListEditor.qml
+        qml/settings/editors/ColorCodeMetrics.qml
         qml/settings/editors/ColorListEditor.qml
         qml/settings/editors/ColorPickerPopup.qml
     SOURCES

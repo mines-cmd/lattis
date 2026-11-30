@@ -47,13 +47,17 @@ Rectangle {
 
     HoverHandler { id: hover }
 
-    RowLayout {
+    GridLayout {
         id: content
+        // A color list needs the row's whole width for its cells, so it goes under the name.
+        readonly property bool stacked: root.type === "ColorList"
+        columns: stacked ? 1 : 2
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.margins: Theme.settingsWindow.rowPadding
-        spacing: Theme.settingsWindow.rowLabelSpacing
+        columnSpacing: Theme.settingsWindow.rowLabelSpacing
+        rowSpacing: Theme.layout.spacing
 
         // Takes the space the editor doesn't, down to label_min_width; preferredWidth 0 so its
         // unwrapped description doesn't claim space the editor needs.
@@ -183,9 +187,9 @@ Rectangle {
                 id: editorLoader
                 Layout.fillWidth: true
                 Layout.preferredWidth: Theme.settingsWindow.editorWidth
-                Layout.maximumWidth: Theme.settingsWindow.editorWidth
-                Layout.minimumWidth: Math.min(Theme.settingsWindow.editorWidth,
-                                              item?.minimumWidth ?? item?.implicitWidth ?? 0)
+                Layout.maximumWidth: content.stacked ? Number.POSITIVE_INFINITY : Theme.settingsWindow.editorWidth
+                Layout.minimumWidth: content.stacked ? 0 : Math.min(Theme.settingsWindow.editorWidth,
+                                                                    item?.minimumWidth ?? item?.implicitWidth ?? 0)
                 Layout.alignment: Qt.AlignVCenter
                 sourceComponent: {
                     switch (root.type) {
@@ -223,7 +227,7 @@ Rectangle {
                 id: moreButton
                 Layout.preferredWidth: Theme.settingsWindow.smallButtonSize
                 Layout.preferredHeight: Theme.settingsWindow.smallButtonSize
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: content.stacked ? Qt.AlignTop : Qt.AlignVCenter
                 plain: true
                 hoverTint: Theme.search.hoverTint
                 iconSize: Theme.settingsWindow.smallIconSize

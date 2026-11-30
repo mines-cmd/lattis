@@ -11,8 +11,12 @@ GridLayout {
     property var value
 
     readonly property int cellWidth: Math.floor((width - columnSpacing * (columns - 1)) / columns)
+    // A field's narrowest that still shows a whole code, with room for the text cursor.
+    readonly property real narrowestCell: root.codeMetrics.codeWidth + 2 * Theme.layout.spacingSmall
+        + 2 * Math.max(Theme.controls.inputBorderWidth, Theme.controls.inputBorderFocusWidth) + 2
 
-    columns: Math.max(1, Theme.colorPicker.paletteColumns)
+    columns: Math.max(1, Math.min(Theme.colorPicker.paletteColumns,
+                                  Math.floor((width + columnSpacing) / (narrowestCell + columnSpacing))))
     columnSpacing: Theme.layout.spacingSmall
     rowSpacing: Theme.layout.spacingSmall
 
@@ -43,6 +47,11 @@ GridLayout {
         const list = root.value.slice()
         list.splice(i, 1)
         commit(list)
+    }
+
+    // Not an item, so it takes no cell.
+    readonly property ColorCodeMetrics codeMetrics: ColorCodeMetrics {
+        font.pixelSize: Theme.controls.descriptionFontSize
     }
 
     Repeater {

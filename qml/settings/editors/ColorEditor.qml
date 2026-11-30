@@ -45,9 +45,15 @@ RowLayout {
 
     SettingsTextField {
         id: field
-        Layout.preferredWidth: 90
+        Layout.preferredWidth: Math.max(90, codeMetrics.codeWidth + leftPadding + rightPadding
+                                            + 2 * Math.max(Theme.controls.inputBorderWidth, Theme.controls.inputBorderFocusWidth) + 2)
         leftPadding: Theme.layout.spacing
         rightPadding: Theme.layout.spacing
+
+        ColorCodeMetrics {
+            id: codeMetrics
+            font.pixelSize: field.font.pixelSize
+        }
 
         Connections {
             target: root
