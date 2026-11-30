@@ -135,7 +135,7 @@ SettingsPage {
             PathField {
                 Layout.fillWidth: true
                 path: root.steam.found ? root.steam.root : root.steam.path
-                onCopied: root.message(qsTr("Copied"))
+                onCopied: root.message(qsTr("Copied"), null)
                 missingText: root.steam.enabled ? qsTr("Not found") : qsTr("Not looked for")
                 missingColor: root.steam.problem ? Theme.controls.problemsText
                                                  : Theme.controls.descriptionColor
@@ -200,7 +200,7 @@ SettingsPage {
         PathField {
             Layout.fillWidth: true
             path: FfmpegTool.path
-            onCopied: root.message(qsTr("Copied"))
+            onCopied: root.message(qsTr("Copied"), null)
 
             SettingsButton {
                 text: qsTr("Remove")
@@ -485,7 +485,7 @@ SettingsPage {
             onClicked: {
                 const err = GameRunner.openFile(Actions.settingsFile())
                 if (err !== "")
-                    root.message(qsTr("Could not open — path: %1").arg(err))
+                    root.message(qsTr("Could not open — path: %1").arg(err), null)
             }
         }
     }

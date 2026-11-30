@@ -62,13 +62,14 @@ RowLayout {
                 id: copyButton
                 visible: root.copyable
                 property bool copied: false
+                readonly property string tip: qsTr("Copy the full path")
                 Layout.fillHeight: true
                 Layout.preferredWidth: box.height
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 ToolTip.visible: hovered
                 ToolTip.delay: Theme.tooltip.delay
-                ToolTip.text: copied ? qsTr("Copied") : qsTr("Copy the full path")
+                ToolTip.text: copied ? qsTr("Copied") : tip
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 background: null
                 property bool copyShown: true

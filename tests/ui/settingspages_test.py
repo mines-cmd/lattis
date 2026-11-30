@@ -116,6 +116,23 @@ def linux_moved_up(result, dirs):
 DEMO_PLATFORMS = ["switch", "3ds", "steam", "proton", "linux"]
 
 
+STEAM = OPEN + "click-first Steam\nwait 800\nexpect Import Steam games\n"
+
+
+def quiet_tooltips(dirs):
+    dirs.use_demo()
+    # The copy button's tooltip also reads "Copied"; held back, the text can only be the toast.
+    dirs.write("themes/styles/Soft.toml", "[tooltip]\ndelay = 5000\n")
+
+
+def no_xdg_open(dirs):
+    dirs.use_demo()
+    # Tall enough for the page's last button: a click below the window's edge reaches nothing.
+    dirs.write("themes/styles/Soft.toml", "[settings_window]\nremember_size = false\nheight = 2400\n")
+    # Only the scenario's own empty bin folder: opening a file finds no xdg-open, so nothing real opens.
+    dirs.env["PATH"] = dirs.bin
+
+
 SCENARIOS = [
     Scenario("Keyboard: a recorded shortcut is saved and works in the main window, the old one doesn't",
              [(KEYBOARD + "expect Add to / remove from favorites\nclick Ctrl+D\nwait 300\nexpect Press keys…\n"
@@ -245,6 +262,10 @@ SCENARIOS = [
              [(APPEARANCE + "rightclick Mine\nwait 400\nclick Delete\nwait 500\nexpect Delete Mine?\n"
                + "expect-has This moves\nclick Delete\nwait 800\nexpect-not Mine\nexpect-has Moved Mine to the trash\n",
                both(exists("themes/Mine.toml", False), trashed("Mine.toml")))], own_theme),
+    Scenario("Steam: copying the folder's path says so",
+             [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
+    Scenario("Steam: settings.toml that can't be opened says so",
+             [(STEAM + "click Open settings.toml\nexpect-has Could not open\n", None)], no_xdg_open),
 ]
 
 if __name__ == "__main__":
