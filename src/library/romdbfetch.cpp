@@ -1,4 +1,5 @@
 #include "romdbfetch.h"
+#include "atomicwrite.h"
 #include "http.h"
 
 #include <QDir>
@@ -60,14 +61,13 @@ bool download(const QString &base, const QString &platform, const QString &path,
     if (RomDb::parse(body).isEmpty())
         return false;
 
-    QFile out(path + QStringLiteral(".partial"));
-    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate) || out.write(body) != body.size()) {
-        out.remove();
+    if (const QString error = writeAtomically(path, body); !error.isEmpty()) {
+        qCDebug(lcRomDbFetch).noquote() << "could not write" << path << error;
         return false;
     }
-    out.close();
-    QFile::remove(path);
-    return out.rename(path);
+    // Earlier versions downloaded into this file first, and could leave it behind.
+    QFile::remove(path + QStringLiteral(".partial"));
+    return true;
 }
 
 RomDbOptions options(const QString &cacheDir, bool allowDownload, std::function<bool()> cancelled)

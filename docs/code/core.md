@@ -117,7 +117,7 @@ When running as an AppImage, `Restart::command()` uses `$APPIMAGE` as the progra
 
 It returns an empty string, or why it failed in Qt's words. Each caller puts that in its own message, as the callers differ in what they name and whether they tell the user at all. It doesn't make folders; a caller that may be the first to write there makes the folder itself. A third argument sets the file's permissions before the first byte is written.
 
-Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `QSaveFile` of its own, because it asks whether Steam is running between the write and the rename. Writers that stream something large (archives, downloads, made images) and `RomDbFetch` write a `.partial` file and rename it.
+Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `QSaveFile` of its own, because it asks whether Steam is running between the write and the rename. Writers that stream something large (archives, downloads, made images) write a `.partial` file and rename it.
 
 ## Problems
 
