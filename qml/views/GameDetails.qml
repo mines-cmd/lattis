@@ -130,18 +130,18 @@ Item {
         // The description's last line carries the room its line height leaves under the text; a section
         // after anything else gets that room as margin, so every gap between sections looks the same.
         FontMetrics { id: descMetrics; font: desc.font }
-        function gapBefore(name) {
+        function gapBefore(name, moreShown) {
             const at = shownSections.indexOf(name)
             if (at <= 0)
                 return 0
-            const afterText = shownSections[at - 1] === "description" && desc.visible && !more.visible
+            const afterText = shownSections[at - 1] === "description" && desc.visible && !moreShown
             return 14 + (afterText ? 0 : descMetrics.height * (desc.lineHeight - 1))
         }
 
         CollapseHeading {
             id: heading
             Layout.row: block.rowOf("description", 0)
-            Layout.topMargin: block.gapBefore("description")
+            Layout.topMargin: block.gapBefore("description", more.visible)
             opacity: block.descriptionHeadingOpacity
             visible: General.showDescription && desc.text.trim() !== ""
             text: qsTr("Description")
@@ -187,7 +187,7 @@ Item {
             transform: Translate { y: block.tagsShift }
             visible: General.showTags && tags.count > 0
             Layout.row: block.rowOf("tags", 0)
-            Layout.topMargin: block.gapBefore("tags")
+            Layout.topMargin: block.gapBefore("tags", more.visible)
             text: qsTr("Tags")
             section: "tags"
             onFailed: text => block.failed(text)
@@ -271,7 +271,7 @@ Item {
             id: media
             active: block.liveMedia
             Layout.row: block.rowOf("clips", 0)
-            Layout.topMargin: block.gapBefore("clips")
+            Layout.topMargin: block.gapBefore("clips", more.visible)
             Layout.fillWidth: true
             opacity: block.contentOpacity * block.mediaIn
             game: block.game
@@ -286,7 +286,7 @@ Item {
         Item {
             visible: (!block.liveMedia && block.heldMediaHeight > 0) || block.holdingOpeningMedia
             Layout.row: block.rowOf("clips", 0)
-            Layout.topMargin: block.gapBefore("clips")
+            Layout.topMargin: block.gapBefore("clips", more.visible)
             Layout.preferredHeight: block.holdingOpeningMedia ? block.openingMediaHeight : block.heldMediaHeight
         }
     }
@@ -1060,23 +1060,28 @@ Item {
                     // details.fit_description: how many lines of the description fit the window.
                     // Worked out from the whole text (fullText) and the heights of everything else,
                     // never from the description as shown, which the result changes.
-                    readonly property real room: {
+                    // The gap above Tags depends on whether Show more is there, which the cut decides: each
+                    // room is worked out for its own case, not from the gap on screen, or the two would loop.
+                    function roomFor(moreShown: bool): real {
                         let others = 0
                         for (const item of [descriptionHeading, tagsHeading, tagsFlow]) {
                             if (item.visible)
-                                others += item.implicitHeight + item.Layout.topMargin + spacing
+                                others += item.implicitHeight + spacing
+                                    + (item === tagsHeading ? gapBefore("tags", moreShown)
+                                       : item === descriptionHeading ? gapBefore("description", moreShown)
+                                       : item.Layout.topMargin)
                         }
                         return flick.height - content.y - Theme.details.marginBottom - body.y - Layout.topMargin - others
                             - (root.compact && side.visible ? body.rowSpacing + side.implicitHeight : 0)
                     }
                     readonly property real lineHeightPx: fullText.lineCount > 0 ? fullText.contentHeight / fullText.lineCount : 1
                     readonly property int fittingLines: Math.max(Theme.details.descriptionMinLines,
-                        Math.floor((room - moreLink.implicitHeight - spacing) / lineHeightPx))
+                        Math.floor((roomFor(true) - moreLink.implicitHeight - spacing) / lineHeightPx))
                     // One fewer when the last line kept is the blank one between two paragraphs,
                     // so "…" doesn't sit on a line of its own.
                     readonly property int shownLines: fittingLines > 1 && fullText.blankLines.includes(fittingLines - 1)
                                                       ? fittingLines - 1 : fittingLines
-                    readonly property bool needsCut: Theme.details.fitDescription && fullText.contentHeight > room
+                    readonly property bool needsCut: Theme.details.fitDescription && fullText.contentHeight > roomFor(false)
                                                      && fullText.lineCount > fittingLines
 
                     Text {

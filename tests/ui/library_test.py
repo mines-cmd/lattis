@@ -20,6 +20,20 @@ def with_managers(dirs):
                'name = "Vortex"\nexe = "/usr/bin/true"\ngames = ["linux-supertuxkart"]\n')
 
 
+PARAGRAPH = "Kart racing across 48 tracks, with items, gliders and underwater sections. " * 6
+
+
+def long_description(dirs):
+    dirs.use_demo()
+    path = os.path.join(dirs.data, "library", "games", "switch-mario-kart-8-deluxe.toml")
+    with open(path) as f:
+        text = f.read()
+    start = text.index('description = """')
+    end = text.index('"""', start + len('description = """')) + 3
+    with open(path, "w") as f:
+        f.write(text[:start] + 'description = """\n' + "\n\n".join([PARAGRAPH] * 12) + '"""' + text[end:])
+
+
 def with_toolbar(dirs):
     dirs.use_demo()
     with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
@@ -174,6 +188,11 @@ SCENARIOS = [
     Scenario("the app menu lists the rail's buttons with their own labels",
              [(FIRST + "key F10\nwait 600\nexpect Add game\nexpect Library overview\nexpect Play statistics\n"
                + "expect Gallery\nexpect Settings\nexpect Grid view\n", None)], demo),
+    Scenario("a long description is cut to fit and opens with nothing in the log",
+             [(FIRST + "click Mario Kart 8 Deluxe\nwait 1500\nexpect Show more\nclick Pikmin 4\nwait 800\n"
+               + "click Mario Kart 8 Deluxe\nwait 800\nexpect Show more\nkey Ctrl+G\nwait 800\nkey Ctrl+Return\n"
+               + "wait 1000\nexpect Show more\nclick Show more\nwait 600\nexpect Show less\n", None)],
+             long_description),
     # A right-click on a bottom button reaches the rail behind it. The menu opens on no row, so one Down is Switch.
     Scenario("the keyboard ticks rows in the rail's menu, which stays open",
              [(FIRST + "rightclick Settings (Ctrl+,)\nwait 500\nexpect Show toolbar\nkey Down\nkey Space\nwait 600\n"
