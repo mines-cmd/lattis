@@ -47,6 +47,11 @@ public:
     static QString saved(const QString &source, const QString &file, const QString &error);
     // saved() for a writer whose caller shows the result as it is: gives back the message, which names the file.
     static QString savedMessage(const QString &source, const QString &file, const QString &error);
+    // A save turned down on purpose (a read-only library): nothing to list, but the change didn't happen.
+    static void refused();
+    // How many saves failed or were refused so far. A control reads it around a change to tell whether it was
+    // saved.
+    Q_INVOKABLE int failedSaves() const { return m_failedSaves; }
     // The existing file a "file.toml:3: ..." message names, relative to `dataDir`, or an empty string.
     static QString fileNamed(const QString &dataDir, const QString &message);
 
@@ -68,4 +73,5 @@ private:
 
     QList<Problem> m_failed;
     QList<std::pair<QString, QList<Problem>>> m_loaded;
+    int m_failedSaves = 0;
 };

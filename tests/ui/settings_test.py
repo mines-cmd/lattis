@@ -12,6 +12,21 @@ def demo(dirs):
     dirs.use_demo()
 
 
+def read_only(*files):
+    """The demo with these files read-only, so every change to them fails to save."""
+    def setup(dirs):
+        dirs.use_demo()
+        for relative in files:
+            os.chmod(os.path.join(dirs.data, relative), 0o444)
+    return setup
+
+
+def both(*checks):
+    def check(result, dirs):
+        return [problem for c in checks for problem in (c(result, dirs) or [])]
+    return check
+
+
 def settings_has(*lines):
     def check(result, dirs):
         try:
@@ -128,6 +143,22 @@ SCENARIOS = [
                + "toggle Use system locale\nwait 600\n", None),
               (OPEN + "expect-off Show toolbar\nexpect-on Show rail\nexpect-off Reduce motion\n"
                + "expect-off Start in fullscreen\nexpect-on Use system locale\n", None)], demo),
+    Scenario("General switches go back when settings.toml can't be written, every time",
+             [(OPEN + "expect-off Show toolbar\ntoggle Show toolbar\nexpect-off Show toolbar\n"
+               + "expect-has Couldn't save settings.toml\ntoggle Show toolbar\nexpect-off Show toolbar\n"
+               + "expect-on Show rail\ntoggle Show rail\nexpect-on Show rail\n",
+               settings_lack("toolbar"))], read_only("settings.toml")),
+    Scenario("the General list and session length go back when they can't be saved",
+             [(OPEN + "click Keep the launcher open\nwait 500\nclick Minimize the launcher\nwait 600\n"
+               + "expect Keep the launcher open\nexpect-not Minimize the launcher\n"
+               # Saved by the timer while still in the field, then by Return.
+               + "click 30\nkey Ctrl+A\ntype 45\nwait 900\nexpect 30\nexpect-not 45\n"
+               + "key Ctrl+A\ntype 50\nkey Return\nwait 300\nexpect 30\nexpect-not 50\n",
+               both(settings_lack("while_running"), settings_lack("min_session_seconds")))],
+             read_only("settings.toml")),
+    Scenario("the style list goes back when the switch can't be saved",
+             [(OPEN + "click Appearance\nwait 500\nclick Soft\nwait 500\nclick Sharp\nwait 800\n"
+               + "expect Soft\nexpect-not Sharp\n", settings_lack("style"))], read_only("settings.toml")),
     Scenario("every theme card applies its theme with no warnings, and the last one persists",
              [(OPEN + "click Appearance\nwait 500\n"
                + "".join(f"click {name}\nwait 600\nexpect This is the theme {name}\n" for name in THEMES)

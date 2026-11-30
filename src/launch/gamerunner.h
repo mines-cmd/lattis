@@ -250,6 +250,7 @@ private:
     void pollHeroicGames();
     void endHeroicSession(const QString &gameId);
     void loadSettings();
+    QString finishSave(const QString &error);
     QString settingsFile() const { return m_dataDir + QStringLiteral("/settings.toml"); }
 
     static inline GameRunner *s_instance = nullptr;

@@ -185,6 +185,7 @@ SettingsPage {
                 implicitHeight: Theme.controls.inputHeight
                 rightPadding: unit.width + 2 * Theme.layout.spacing
                 text: GameRunner.minSessionSeconds.toString()
+                savedText: GameRunner.minSessionSeconds.toString()
                 horizontalAlignment: TextInput.AlignRight
                 inputMethodHints: Qt.ImhDigitsOnly
                 onTextChanged: saveTimer.restart()
@@ -354,6 +355,10 @@ SettingsPage {
             sessionField.text = GameRunner.minSessionSeconds.toString()
             return
         }
+        // Writing what is saved already would take the failed save of another value off Problems.
+        if (val === GameRunner.minSessionSeconds)
+            return
+        sessionField.watchSave()
         const err = GameRunner.setLaunchValue("min_session_seconds", val.toString())
         error.text = err
     }

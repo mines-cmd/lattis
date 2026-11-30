@@ -141,7 +141,9 @@ A writer reports even when its caller shows the error too, as a dialog that clos
 | `steam_collections` | What the collections import couldn't read |
 | `metadata`, `backup`, `install`, `window` | The API keys and lookup switch; backup choices and records; install records, menu entries and update markers; window sizes |
 
-`Problems` is a QML singleton made on first use, from C++ or QML, and never destroyed, since destructors write files too. `report` and `setLoaded` may be called from any thread. A new writer calls one of them with the outcome; a new source needs a row here and, if a Settings page should show it, a place in that page's `ProblemsButton.sources`.
+`failedSaves` counts every save that didn't happen: each failed write, even one already listed, and each refusal a writer announces with `refused()` (an edit of a read-only library's files). A control that saves on a change reads it before and after, to tell whether to show the saved value again ([qml](qml.md#files), `FailedSaves`). A writer that refuses what such a control asked calls `refused()`.
+
+`Problems` is a QML singleton made on first use, from C++ or QML, and never destroyed, since destructors write files too. `report`, `setLoaded` and `refused` may be called from any thread. A new writer calls one of them with the outcome; a new source needs a row here and, if a Settings page should show it, a place in that page's `ProblemsButton.sources`.
 
 ## Network requests
 
@@ -253,6 +255,8 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
 | `saved(source, file, error)` | C++: `report` with "Couldn't save <name>: <error>"; returns `error` |
 | `savedMessage(source, file, error)` | C++: the same report, but returns that message (empty if the write worked), for a caller that shows it as it is |
+| `refused()` | C++: a save turned down on purpose: counted in `failedSaves`, not listed |
+| `failedSaves()` | How many saves failed or were refused so far |
 | `fileNamed(dataDir, message)` | C++: the existing file a `file.toml:3:` message names |
 | `all()`, `clear()` | C++: every problem, unmerged; empties the list (tests) |
 

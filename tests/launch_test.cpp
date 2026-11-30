@@ -1933,6 +1933,12 @@ void LaunchTest::setLaunchValue()
         return;
     }
 
+    // Read back before it returns, so the settings page shows the saved value at once.
+    if (key == QLatin1String("while_running"))
+        QCOMPARE(m_runner->minimizeWhileRunning(), value == QLatin1String("minimize"));
+    else
+        QCOMPARE(m_runner->minSessionSeconds(), value.toInt());
+
     // Watcher fires; wait a moment for settingsChanged.
     QCoreApplication::processEvents();
     QTest::qWait(200);

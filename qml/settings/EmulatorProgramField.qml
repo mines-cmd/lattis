@@ -27,6 +27,7 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: Theme.controls.inputHeight
             text: root.emulator.path
+            savedText: root.emulator.path
             placeholderText: root.emulator.found && root.emulator.install !== "" ? root.emulator.install
                            : root.emulator.found ? qsTr("Found automatically")
                                                  : qsTr("Not found; choose the program")

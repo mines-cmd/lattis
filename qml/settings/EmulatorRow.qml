@@ -324,6 +324,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: Theme.controls.inputHeight
                             text: root.emulator.extensions.join(" ")
+                            savedText: root.emulator.extensions.join(" ")
                             placeholderText: qsTr("e.g. 3ds cci cxi")
                             onEditingFinished: {
                                 const extensions = text.split(/[\s,]+/).filter(e => e !== "")
@@ -365,6 +366,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: Theme.controls.inputHeight
                         text: root.emulator.flatpak
+                        savedText: root.emulator.flatpak
                         placeholderText: qsTr("e.g. org.citra_emu.citra")
                         onEditingFinished: if (text.trim() !== root.emulator.flatpak) root.save("flatpak", text)
                         Connections {
@@ -446,6 +448,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: Theme.controls.inputHeight
                             text: Args.join(root.emulator.args)
+                            savedText: Args.join(root.emulator.args)
                             placeholderText: qsTr("None")
                             onEditingFinished: {
                                 const args = Args.split(text)

@@ -23,6 +23,7 @@ ComboBox {
     hoverEnabled: true
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    onCurrentIndexChanged: FailedSaves.reread(root, ["currentIndex"])
 
     contentItem: Item {
         implicitWidth: label.x + label.implicitWidth

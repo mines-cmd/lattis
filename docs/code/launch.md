@@ -189,7 +189,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `verifyEpic(gameId)` | `string` | Queue `legendary repair`; the error, or `""`; the result comes as `message` |
 | `epicJob(gameId)` | `map` | The game's Legendary job (`appName`, `kind`, `percent`, `state`, `error`), empty when it has none |
 | `openSteamUrl(url)` | error | C++ only: hands a `steam://` URL to Steam, bare (`SteamStatus` uses it) |
-| `setLaunchValue(key, value)` | `string` | Write a `[launch]` key to settings.toml; error or `""` |
+| `setLaunchValue(key, value)` | `string` | Write a `[launch]` key to settings.toml; error or `""`. A written value is read back before it returns |
 
 #### `setLaunchValue` keys
 

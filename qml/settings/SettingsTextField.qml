@@ -9,6 +9,15 @@ TextField {
     property color textColor: Theme.controls.inputText
     property color placeholderColor: Theme.controls.placeholderColor
     property bool invalid: false
+    // What a field that saves as it's left shows of the saved value, put back when the save fails.
+    property var savedText
+
+    // Called before a save; editingFinished does it for a field that saves on that.
+    function watchSave() {
+        if (savedText !== undefined)
+            FailedSaves.watch(root, () => root.text = Qt.binding(() => root.savedText))
+    }
+    onEditingFinished: watchSave()
 
     implicitHeight: Theme.controls.inputHeight
     selectByMouse: true

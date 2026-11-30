@@ -15,6 +15,7 @@ private slots:
     void loadedReplacesWhatTheSourceHad();
     void failedWritesStayUntilTheFileIsWritten();
     void savedWordsTheReason();
+    void everySaveThatDidNotHappenIsCounted();
     void namedFiles();
     void entriesMergeTheSameMessage();
     void entriesSplitOffTheFileAndLine();
@@ -85,6 +86,31 @@ void ProblemsTest::savedWordsTheReason()
              QStringList{"Couldn't save settings.toml: No space left"});
     QCOMPARE(Problems::saved("general", "/data/settings.toml", {}), QString());
     QCOMPARE(Problems::instance()->count(), 0);
+}
+
+void ProblemsTest::everySaveThatDidNotHappenIsCounted()
+{
+    const Problems *problems = Problems::instance();
+    int before = problems->failedSaves();
+    const auto added = [&] { return problems->failedSaves() - std::exchange(before, problems->failedSaves()); };
+
+    Problems::report("general", "/data/settings.toml", {});
+    Problems::setLoaded("general", {"a warning"}, {});
+    QCOMPARE(added(), 0);
+
+    Problems::report("general", "/data/settings.toml", "full disk");
+    QCOMPARE(added(), 1);
+    // The same failure again changes nothing in the list, but it is another save that didn't happen.
+    Problems::report("general", "/data/settings.toml", "full disk");
+    QCOMPARE(added(), 1);
+
+    // A refusal wrote nothing on purpose: counted, not listed.
+    Problems::refused();
+    QCOMPARE(added(), 1);
+    QCOMPARE(problems->count(), 2);
+
+    std::thread([] { Problems::refused(); }).join();
+    QTRY_COMPARE(problems->failedSaves(), before + 1);
 }
 
 void ProblemsTest::namedFiles()

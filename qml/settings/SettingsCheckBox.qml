@@ -12,6 +12,8 @@ CheckBox {
     property bool partial: false
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    // checkState, not checked: a click on a partial tick changes only the first.
+    onCheckStateChanged: FailedSaves.reread(root, ["checkState", "checked"])
 
     indicator: SettingsCheckMark {
         x: root.leftPadding

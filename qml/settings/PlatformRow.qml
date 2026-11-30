@@ -239,6 +239,7 @@ ColumnLayout {
                 horizontalAlignment: TextInput.AlignHCenter
                 validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}/ }
                 text: root.position
+                savedText: root.position
                 ToolTip.visible: hovered && !activeFocus
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: qsTr("Place in the rail: type another to move it there")
@@ -252,10 +253,13 @@ ColumnLayout {
 
                 function apply() {
                     const to = Math.max(1, Math.min(root.count, parseInt(text)))
-                    if (isNaN(to) || to === root.position)
+                    if (isNaN(to) || to === root.position) {
                         text = root.position
-                    else
+                    } else {
+                        // Enter gets here without editingFinished.
+                        positionField.watchSave()
                         root.moveToRequested(to)
+                    }
                 }
                 onEditingFinished: apply()
                 // Handled here, so Enter doesn't reach the row, which it would expand.
@@ -380,6 +384,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: Theme.controls.inputHeight
                             text: root.platform.name
+                            savedText: root.platform.name
                             onEditingFinished: if (text.trim() !== root.platform.name) root.save("name", text)
                         }
                         SettingsButton {

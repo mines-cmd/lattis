@@ -1877,8 +1877,10 @@ void LibraryStore::changedHere()
 QString LibraryStore::editFile(const QString &relative, const QString &header,
                                const std::function<TomlPatch::Result(const QString &)> &patch)
 {
-    if (m_versionStatus.readOnly)
+    if (m_versionStatus.readOnly) {
+        Problems::refused();
         return tr("Not saved: %1").arg(m_versionStatus.reason);
+    }
 
     const QString path = m_dataDir + u'/' + relative;
     QString original;
@@ -3397,8 +3399,10 @@ QString LibraryStore::setArt(const QString &id, const QString &kind, const QStri
 QString LibraryStore::patchAndLoad(const QString &relative, const QString &header,
                                    const std::function<TomlPatch::Result(const QString &)> &patch)
 {
-    if (m_versionStatus.readOnly)
+    if (m_versionStatus.readOnly) {
+        Problems::refused();
         return tr("Not saved: %1").arg(m_versionStatus.reason);
+    }
     const QString path = m_dataDir + u'/' + relative;
     const bool exists = QFileInfo::exists(path);
     QString before = header;

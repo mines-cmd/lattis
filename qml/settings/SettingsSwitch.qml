@@ -12,6 +12,7 @@ Switch {
     hoverEnabled: true
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    onCheckedChanged: FailedSaves.reread(root, ["checked"])
 
     indicator: Rectangle {
         implicitWidth: Theme.controls.switchWidth

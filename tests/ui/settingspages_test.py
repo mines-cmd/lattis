@@ -133,7 +133,54 @@ def no_xdg_open(dirs):
     dirs.env["PATH"] = dirs.bin
 
 
+TALL = "[settings_window]\nremember_size = false\nheight = 2400\n"
+OWN_EMULATOR = ('[[emulator]]\nid = "my-emu"\nname = "My Emu"\nextensions = ["iso"]\nflatpak = "org.example.MyEmu"\n'
+                'path = "/opt/my-emu"\nargs = ["--windowed"]\ncommand = ["{exe}", "{args}", "{rom}"]\n')
+
+
+def read_only(*files, writes=None):
+    """The demo with these files read-only, so every change to them fails to save; `writes` first, by path."""
+    def setup(dirs):
+        dirs.use_demo()
+        dirs.write("themes/styles/Soft.toml", TALL)
+        for relative, content in (writes or {}).items():
+            dirs.write(relative, content)
+        for relative in files:
+            os.chmod(os.path.join(dirs.data, relative), 0o444)
+    return setup
+
+
+def retype(old, new):
+    """Types over a field that saves, and expects the saved value back."""
+    return f"click {old}\nkey Ctrl+A\ntype {new}\nkey Return\nwait 500\nexpect {old}\nexpect-not {new}\n"
+
+
 SCENARIOS = [
+    Scenario("Steam, Heroic, Metadata and Game page switches go back when settings.toml can't be written",
+             [(STEAM + "toggle Import Steam games\nexpect-on Import Steam games\n"
+               + "click-first Heroic\nwait 600\ntoggle Import Epic games\nexpect-on Import Epic games\n"
+               + "click Metadata\nwait 600\ntoggle Look up new games\nexpect-on Look up new games\n"
+               + "click Game page\nwait 600\ntoggle Show screenshots\nexpect-on Show screenshots\n",
+               has("settings.toml", absent=("enabled", "look_up_new_games", "show_screenshots")))],
+             read_only("settings.toml")),
+    Scenario("Platforms: a row's switch, check box and place go back when platforms.toml can't be written",
+             [(PLATFORMS + "click 3DS\nwait 500\ntoggle Show in the rail\nexpect-on Show in the rail\n"
+               + "toggle Back up saves\nexpect-off Back up saves\n"
+               # Switch is 1, so only 3DS's own place can read 2 again.
+               + "click 2\nkey Ctrl+A\ntype 1\nkey Return\nwait 500\nexpect 2\n",
+               both(has("library/platforms.toml", absent=("in_rail", "auto_backup")), platform_ids(*DEMO_PLATFORMS)))],
+             read_only("library/platforms.toml")),
+    Scenario("Platforms: a row's switch and check box go back in a library that is read-only",
+             [(PLATFORMS + "click 3DS\nwait 500\ntoggle Show in the rail\nexpect-on Show in the rail\n"
+               + "toggle Back up saves\nexpect-off Back up saves\n",
+               has("library/platforms.toml", absent=("in_rail", "auto_backup")))],
+             read_only(writes={"library/library.toml": 'version = 99\nid = "newer"\n'})),
+    Scenario("Emulators: an emulator's fields go back when emulators.toml can't be written",
+             [(OPEN + "click Emulators\nwait 600\nclick My Emu\nwait 500\n" + retype("iso", "cso")
+               + retype("org.example.MyEmu", "org.other") + retype("--windowed", "--borderless")
+               + retype("/opt/my-emu", "/opt/other"),
+               has("library/emulators.toml", 'extensions = ["iso"]', "org.example.MyEmu", "--windowed", "/opt/my-emu"))],
+             read_only("library/emulators.toml", writes={"library/emulators.toml": OWN_EMULATOR})),
     Scenario("Keyboard: a recorded shortcut is saved and works in the main window, the old one doesn't",
              [(KEYBOARD + "expect Add to / remove from favorites\nclick Ctrl+D\nwait 300\nexpect Press keys…\n"
                + "expect Press the new keys; Escape cancels\nkey Ctrl+Alt+F\nwait 600\nexpect Ctrl+Alt+F\n"

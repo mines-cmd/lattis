@@ -1003,7 +1003,7 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       u'"' + value + u'"', &error);
-        return Problems::savedMessage(QStringLiteral("launch"), settingsFile(), error);
+        return finishSave(error);
     }
     if (key == kMinSession) {
         bool ok = false;
@@ -1016,9 +1016,17 @@ QString GameRunner::setLaunchValue(const QString &key, const QString &value)
         else
             TomlPatch::setValueInFile(settingsFile(), QStringLiteral("launch"), key,
                                       QString::number(seconds), &error);
-        return Problems::savedMessage(QStringLiteral("launch"), settingsFile(), error);
+        return finishSave(error);
     }
     return QStringLiteral("unknown key %1").arg(key);
+}
+
+// A written change is read back at once, not when the watcher catches it: the settings page shows the saved value.
+QString GameRunner::finishSave(const QString &error)
+{
+    if (error.isEmpty())
+        loadSettings();
+    return Problems::savedMessage(QStringLiteral("launch"), settingsFile(), error);
 }
 
 void GameRunner::loadSettings()

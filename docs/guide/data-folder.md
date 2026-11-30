@@ -45,7 +45,7 @@ Lattis tells you when something is wrong with your files: a mistake in one of th
 
 Settings shows each page its own part, under a **problems** button: Library, Platforms, Emulators and Mod managers for the library's files, Appearance and Customize for themes, General, Game page and Keyboard for theirs. Settings → Library also lists the library's under **Problems**.
 
-For a mistake in a file, Lattis uses the default for that value and names the file and line; a file with a syntax error keeps its last good version until it's fixed. Either line goes once the file is right. A line about a change that wasn't saved stays until Lattis manages to write that file, or until you quit: make the change again once you've fixed the cause.
+For a mistake in a file, Lattis uses the default for that value and names the file and line; a file with a syntax error keeps its last good version until it's fixed. Either line goes once the file is right. A change that can't be saved isn't made: the switch, list or field goes back to the saved value. A line about it stays until Lattis manages to write that file, or until you quit: make the change again once you've fixed the cause.
 
 ## A read-only library
 

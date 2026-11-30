@@ -77,6 +77,8 @@ void Problems::report(const QString &source, const QString &file, const QString 
         return;
     }
 
+    if (!message.isEmpty())
+        ++self->m_failedSaves;
     const QString path = QDir::cleanPath(file);
     const auto old = std::find_if(self->m_failed.begin(), self->m_failed.end(), [&](const Problem &p) {
         return p.source == source && p.file == path;
@@ -105,6 +107,16 @@ QString Problems::savedMessage(const QString &source, const QString &file, const
         error.isEmpty() ? QString() : tr("Couldn't save %1: %2").arg(QFileInfo(file).fileName(), error);
     report(source, file, message);
     return message;
+}
+
+void Problems::refused()
+{
+    Problems *self = instance();
+    if (QThread::currentThread() != self->thread()) {
+        QMetaObject::invokeMethod(self, [] { refused(); }, Qt::QueuedConnection);
+        return;
+    }
+    ++self->m_failedSaves;
 }
 
 QList<Problems::Problem> Problems::all() const
