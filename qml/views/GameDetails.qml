@@ -1141,6 +1141,7 @@ Item {
                         Layout.fillWidth: true
                         game: root.game
                         onMenuRequested: point => root.openPageMenu("friends", friends, point)
+                        onMessage: text => root.message(text)
                     }
                     AchievementsPanel {
                         id: achievements

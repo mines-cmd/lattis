@@ -404,6 +404,7 @@ Rectangle {
                         game: root.game
                         panels: General.gamePageGridPanels
                         onMenuRequested: point => root.openPageMenu("grid_panels", friends, point)
+                        onMessage: text => root.message(text)
                     }
                     AchievementsPanel {
                         id: achievements

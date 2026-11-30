@@ -42,6 +42,12 @@ Surface {
     readonly property string topGroup: playing.length > 0 ? "playing" : recent.length > 0 ? "recent" : "previous"
 
     signal menuRequested(point position)
+    signal message(string text)
+
+    function report(error) {
+        if (error !== "")
+            message(error)
+    }
 
     visible: shown
     implicitHeight: column.implicitHeight + 2 * Theme.friends.padding
@@ -127,7 +133,7 @@ Surface {
             cursorShape: Qt.PointingHandCursor
         }
         TapHandler {
-            onTapped: FriendsActivity.openChat(row.modelData.steamId)
+            onTapped: root.report(FriendsActivity.openChat(row.modelData.steamId))
         }
 
         RowLayout {
@@ -196,7 +202,7 @@ Surface {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: FriendsActivity.openFriendsWhoPlay(root.appId)
+                    onClicked: root.report(FriendsActivity.openFriendsWhoPlay(root.appId))
                 }
             }
         }
@@ -272,6 +278,8 @@ Surface {
                         id: tile
                         required property int index
                         readonly property var friendData: root.previous[index]
+                        // A UI test finds the picture by this: it has no text.
+                        readonly property string tip: qsTr("Chat with %1").arg(friendData?.name ?? "")
                         person: friendData
                         faceSize: faces.size
                         x: (index % faces.perRow) * (faces.size + faces.gap)
@@ -282,7 +290,7 @@ Surface {
                             cursorShape: Qt.PointingHandCursor
                         }
                         TapHandler {
-                            onTapped: FriendsActivity.openChat(tile.friendData.steamId)
+                            onTapped: root.report(FriendsActivity.openChat(tile.friendData.steamId))
                         }
                         ToolTip.visible: tileHover.hovered
                         ToolTip.delay: Theme.tooltip.delay

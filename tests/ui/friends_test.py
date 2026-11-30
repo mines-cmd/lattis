@@ -56,6 +56,24 @@ def setup(key=True, steam="", game_page=""):
     return run
 
 
+def broken_steam(**options):
+    """A `steam` on PATH that can't be started: opening a steam:// URL fails, and the real client is never run."""
+    base = setup(**options)
+
+    def run(dirs):
+        base(dirs)
+        program = os.path.join(dirs.bin, "steam")
+        with open(program, "w") as f:
+            f.write("#!/nonexistent/sh\n")
+        os.chmod(program, 0o755)
+    return run
+
+
+NO_STEAM = "wait 300\nexpect-has Could not start Steam\n"
+GRID = ('\n[general]\nview = "grid"\ngrid_show_titles = true\ngrid_cover_width = 100\n'
+        '\n[game_page]\ngrid_panels = ["info", "friends"]\n')
+
+
 def settings_has(*lines):
     def check(result, dirs):
         with open(os.path.join(dirs.data, "settings.toml")) as f:
@@ -107,6 +125,19 @@ SCENARIOS = [
                "expect-not Playing now\nexpect-not Played previously  2\n", None),
               ("click Hades\nwait 800\nexpect Played recently  3\nexpect-not Playing now\n", None)],
              setup(game_page='\n[game_page]\nfriends_groups = ["recent"]\n')),
+    Scenario("a click on a friend's row says why when Steam can't open the chat",
+             [("click Hades\n" + FETCHED + "expect View all\nexpect-not-has Could not start Steam\nclick Ben\n" + NO_STEAM,
+               None)],
+             broken_steam()),
+    Scenario("a click on an earlier friend's picture says why when Steam can't open the chat",
+             [("click Hades\n" + FETCHED + "expect View all\nclick Chat with Noor\n" + NO_STEAM, None)],
+             broken_steam()),
+    Scenario("View all says why when Steam can't open the page",
+             [("click Hades\n" + FETCHED + "expect View all\nclick View all\n" + NO_STEAM, None)],
+             broken_steam()),
+    Scenario("the grid's panel says it too",
+             [("click Hades\n" + FETCHED + "expect View all\nclick Ben\n" + NO_STEAM, None)],
+             broken_steam(game_page=GRID)),
 ]
 
 sys.exit(run_scenarios(SCENARIOS))
