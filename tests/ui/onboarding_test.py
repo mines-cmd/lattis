@@ -48,7 +48,7 @@ def fake_heroic(dirs):
     return root
 
 
-# A Heroic on the machine running the tests would otherwise count as installed.
+# The harness's stand-in, or a Heroic on the machine running the tests, would otherwise count as installed.
 def hide_heroic(dirs):
     dirs.env["PATH"] = dirs.bin
 

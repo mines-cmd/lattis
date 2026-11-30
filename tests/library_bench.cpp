@@ -337,7 +337,8 @@ void LibraryBench::measure()
     options.presets = Emulators::presets();
     options.installs.home = QDir::homePath(); // no install folders: detection costs nothing here
     options.steam = {m_root + "/steam-home", {}};
-    options.heroic = {m_root + "/heroic-home", m_root + "/heroic-home/.config", {}, {}};
+    // An empty PATH list would search this computer's, so it names a folder that isn't there.
+    options.heroic = {m_root + "/heroic-home", m_root + "/heroic-home/.config", {m_root + "/heroic-home/no-bin"}, {}};
     options.copyArt = true; // Steam has no art for these games: the cost of looking each time
 
     // As at startup, before anything reads the library: library.toml gets its id now, not

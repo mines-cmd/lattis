@@ -23,9 +23,28 @@ esac
 PLAYED = {"HikeApp": {"firstPlayed": "2026-10-01T18:00:00.000Z", "lastPlayed": "2026-11-03T10:00:00.000Z",
                       "totalPlayed": 135}}
 
+# Stands in for Legendary: logs its arguments and answers `info` with a 1 GB download that takes 2 GB.
+FAKE_LEGENDARY = """#!/bin/sh
+echo "$*" >> "{log}"
+[ "$1" = info ] && echo '{answer}'
+"""
+INFO = {"manifest": {"download_size": 1024 ** 3, "disk_size": 2 * 1024 ** 3}}
+
 
 def heroic_log(dirs):
     return os.path.join(dirs.root, "heroic.txt")
+
+
+def legendary_log(dirs):
+    return os.path.join(dirs.root, "legendary.txt")
+
+
+def fake_program(dirs, name, script):
+    program = os.path.join(dirs.bin, name)
+    with open(program, "w") as f:
+        f.write(script)
+    os.chmod(program, 0o755)
+    return program
 
 
 def demo_with_heroic(dirs):
@@ -34,11 +53,10 @@ def demo_with_heroic(dirs):
     shutil.copytree(FAKE, root)
     with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
         f.write(f'\n[heroic]\npath = "{root}"\n')
-    program = os.path.join(dirs.bin, "heroic")
-    with open(program, "w") as f:
-        f.write(FAKE_HEROIC.format(log=heroic_log(dirs), timestamp=os.path.join(root, "store", "timestamp.json"),
-                                   played=json.dumps(PLAYED)))
-    os.chmod(program, 0o755)
+    fake_program(dirs, "heroic", FAKE_HEROIC.format(
+        log=heroic_log(dirs), timestamp=os.path.join(root, "store", "timestamp.json"), played=json.dumps(PLAYED)))
+    dirs.env["LATTIS_LEGENDARY"] = fake_program(
+        dirs, "legendary", FAKE_LEGENDARY.format(log=legendary_log(dirs), answer=json.dumps(INFO)))
 
 
 def heroic_with_lookup(dirs):
@@ -55,11 +73,7 @@ def update_that_fails(dirs):
                                "version": "1", "platform": "Windows"}}, f)
     with open(os.path.join(folder, "assets.json"), "w") as f:
         json.dump({"Windows": [{"app_name": "HikeApp", "build_version": "2"}]}, f)
-    program = os.path.join(dirs.bin, "legendary")
-    with open(program, "w") as f:
-        f.write("#!/bin/sh\necho '[cli] ERROR: out of order' >&2\nexit 1\n")
-    os.chmod(program, 0o755)
-    dirs.env["LATTIS_LEGENDARY"] = program
+    fake_program(dirs, "legendary", "#!/bin/sh\necho '[cli] ERROR: out of order' >&2\nexit 1\n")
 
 
 FAILED_UPDATE = "wait 600\nexpect-has Couldn't update A Short Hike\n"
@@ -79,6 +93,13 @@ def called_with(*expected):
         if calls != list(expected):
             return [f"heroic was called with {calls}"]
     return check
+
+
+def asked_for_the_size(result, dirs):
+    path = legendary_log(dirs)
+    calls = open(path).read().splitlines() if os.path.exists(path) else []
+    if calls != ["info FezApp --json"]:
+        return [f"the fake legendary was called with {calls}"]
 
 
 def covers(result, dirs):
@@ -117,8 +138,8 @@ SCENARIOS = [
                + (adds_the_growth(r, d) or []))], demo_with_heroic),
     Scenario("a game that isn't installed has Install, which asks where to put it and doesn't start a session",
              [(select_hidden("Fez") + "expect Install\nexpect-not Launch\nclick Install\nwait 800\nexpect Install Fez\nexpect-not Close\n"
-               "click Cancel\nwait 300\n",
-               called_with())], demo_with_heroic),
+               "expect 1.0 GB\nexpect 2.0 GB\nclick Cancel\nwait 300\n",
+               lambda r, d: (called_with()(r, d) or []) + (asked_for_the_size(r, d) or []))], demo_with_heroic),
     Scenario("Properties shows where it's installed and Open Heroic, with Heroic's launch settings",
              [(select("A Short Hike") + "key Alt+Return\nexpect Properties\nclick Launch\nwait 300\n"
                "expect-has /games/AShortHike\nexpect Open Heroic\nexpect-not Proton version\nexpect Wine version\nexpect Launch options\n"

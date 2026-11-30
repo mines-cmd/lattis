@@ -36,10 +36,17 @@ class Dirs:
         self.runtime = os.path.join(root, "runtime")
         self.flatpak = os.path.join(root, "flatpak")
         self.bin = os.path.join(root, "bin")
+        # A Heroic and a Legendary that do nothing, found before any the computer has, which no scenario may reach.
+        self.stand_ins = os.path.join(root, "stand-ins")
         self.env = {}
-        for path in (self.data, self.home, self.flatpak, self.bin):
+        for path in (self.data, self.home, self.flatpak, self.bin, self.stand_ins):
             os.makedirs(path)
         os.makedirs(self.runtime, mode=0o700)
+        for name in ("heroic", "legendary"):
+            program = os.path.join(self.stand_ins, name)
+            with open(program, "w") as f:
+                f.write("#!/bin/sh\nexit 1\n")
+            os.chmod(program, 0o755)
 
     def write(self, relative, content):
         path = os.path.join(self.data, relative)
@@ -82,7 +89,9 @@ def run_app(binary, dirs, script):
         f.write(script)
     env = {
         # dirs.bin first: a scenario puts its fake programs (a `steam`) there.
-        "PATH": dirs.bin + os.pathsep + os.environ.get("PATH", "/usr/bin"),
+        "PATH": os.pathsep.join((dirs.bin, dirs.stand_ins, os.environ.get("PATH", "/usr/bin"))),
+        # Heroic's own Legendary is looked for in its install folders too, not only on the PATH.
+        "LATTIS_LEGENDARY": os.path.join(dirs.stand_ins, "legendary"),
         "QT_QPA_PLATFORM": "offscreen",
         "QT_FORCE_STDERR_LOGGING": "1",
         "LATTIS_DATA": dirs.data,

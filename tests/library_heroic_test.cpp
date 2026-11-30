@@ -74,6 +74,7 @@ private slots:
     void anUnreadableInstalledFileRemovesNothing();
     void wholeLibraryOffListsTheInstalledOnes();
     void turnedOffKeepsTheGames();
+    void theTestsFindNoInstalledHeroic();
     void aFixedTitleStays();
     void aScanNeverWritesOverAnEditMadeDuringIt();
     void theCacheShowsTheListBeforeTheFirstScan();
@@ -443,6 +444,17 @@ void LibraryHeroicTest::turnedOffKeepsTheGames()
     QVERIFY(!gameIds(*library).contains(u"epic-brand-new"_s));
 }
 
+void LibraryHeroicTest::theTestsFindNoInstalledHeroic()
+{
+    // Without Heroic's files the program is all that's looked for, and with them it's looked for again.
+    auto library = openLibrary();
+    QCOMPARE(library->store().snapshot().heroic.install.program.program, QString());
+    writeLibrary(libraryCache(kLibrary));
+    rescan(*library);
+    QVERIFY(library->store().snapshot().heroic.install.found());
+    QCOMPARE(library->store().snapshot().heroic.install.program.program, QString());
+}
+
 void LibraryHeroicTest::aFixedTitleStays()
 {
     writeLibrary(libraryCache(kLibrary));
@@ -509,7 +521,7 @@ void LibraryHeroicTest::theCacheShowsTheListBeforeTheFirstScan()
 
     // The scan after it reads Heroic's files again, and has nothing to tell.
     ScanOptions options;
-    options.heroic = {m_installs.home, m_installs.home + u"/.config"_s, {}, {}};
+    options.heroic = fakeHeroic();
     options.steam = {m_installs.home, {}};
     options.installs = m_installs;
     const ScanResult scan = scanLibrary(m_data, *loaded, options);
@@ -936,6 +948,8 @@ void LibraryHeroicTest::settingsShowWhatWasFound()
 {
     writeLibrary(libraryCache(kLibrary));
     writeInstalled(installedFile({u"FezApp"_s}));
+    // Without a program to launch with, the status says so and is a problem.
+    writeFile(fakeHeroic().pathDirs.first() + u"/heroic"_s, "#!/bin/sh\n", true);
     auto library = openLibrary();
     QVariantMap heroic = library->heroic();
     QVERIFY(heroic.value(u"enabled"_s).toBool());

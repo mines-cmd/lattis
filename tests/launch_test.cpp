@@ -883,12 +883,16 @@ void LaunchTest::openLibrary(const QByteArray &settings)
     nowhere.home = m_dir->filePath(QStringLiteral("home"));
     m_library->store().setInstallLocations(nowhere);
     m_library->store().setSteamLocations({m_dir->filePath(QStringLiteral("no-home")), {}});
-    m_library->store().setHeroicLocations({nowhere.home, nowhere.home + QStringLiteral("/.config"), {}, {}});
+    // An empty PATH list would search this computer's, so it names a folder that isn't there.
+    m_library->store().setHeroicLocations(
+        {nowhere.home, nowhere.home + QStringLiteral("/.config"), {nowhere.home + QStringLiteral("/no-bin")}, {}});
     m_library->store().setStateDir(m_stateDir);
     m_library->startRefresh();
     m_library->store().waitForIdle();
     QCoreApplication::processEvents();
     startRunner();
+    // A Heroic installed on this computer would be one the runner can start.
+    QCOMPARE(m_library->store().snapshot().heroic.install.program.program, QString());
 }
 
 void LaunchTest::startRunner()
