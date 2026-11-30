@@ -466,6 +466,12 @@ public:
     const QList<EmulatorDef> &emulators() const { return m_emulators; }
     const QList<Game> &allGames() const { return m_games; }
     const QHash<QString, EmulatorInstall> &installs() const { return m_store.snapshot().installs; }
+    // Choosing a prefix folder: see PrefixCheck for what the maps hold and when each call is made.
+    Q_INVOKABLE QVariantMap checkPrefix(const QString &folder, const QString &proton = {}) const;
+    Q_INVOKABLE QVariantMap checkPrefixFolder(const QString &folder) const;
+    // linkForProton() on a plain Wine prefix: only once the user chose to use it, or a copy of it.
+    Q_INVOKABLE QString prepareWinePrefix(const QString &folder);
+    Q_INVOKABLE QString newPrefixFolder(const QString &title) const;
     // The prefix folder of a Proton game, or of a mod manager's own; empty while there's none.
     QString protonPrefix(const QString &gameId) const;
     QString protonPrefix(const ModManager &manager) const;

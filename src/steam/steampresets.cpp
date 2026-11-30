@@ -10,6 +10,7 @@
 
 namespace {
 const QString kCommand = QStringLiteral("%command%");
+const QString kCompatEnv = QStringLiteral("STEAM_COMPAT_DATA_PATH=");
 
 using LaunchOptions::isAssignment;
 using LaunchOptions::split;
@@ -126,6 +127,21 @@ void removeWords(QString &s, qsizetype begin, qsizetype end, bool spaceBefore)
             --begin;
     }
     s.remove(begin, end - begin);
+}
+
+// The words that set the prefix variable: those before %command%, or, without it, among the leading assignments.
+QList<Word> prefixWords(const QString &options)
+{
+    const Layout layout(options);
+    QList<Word> out;
+    for (qsizetype i = 0; i < layout.words.size(); ++i) {
+        const Word &w = layout.words.at(i);
+        if (layout.command >= 0 ? i >= layout.command : !isAssignment(w.text))
+            break;
+        if (w.text.startsWith(kCompatEnv))
+            out.append(w);
+    }
+    return out;
 }
 
 bool isValidId(const QString &id)
@@ -312,7 +328,7 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
 
     const QStringList known = {QStringLiteral("enabled"), QStringLiteral("path"), QStringLiteral("user"),
                                QStringLiteral("default_presets"), QStringLiteral("default_proton"), QStringLiteral("whole_library"),
-                               QStringLiteral("friends_activity"), QStringLiteral("presets")};
+                               QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("presets")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
         if (key == u"presets") {
@@ -354,6 +370,15 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
                 out.warnings.append(QStringLiteral("%1: default_proton must be a compatibility tool's internal name, "
                                                    "like \"proton_experimental\"")
                                         .arg(section.where(node)));
+        } else if (key == u"prefix_folder") {
+            const auto *s = node.as_string();
+            const QString folder = s ? toQString(s->get()) : QString();
+            if (s && (folder.isEmpty() || folder == u'~' || folder.startsWith(u'/') || folder.startsWith(u"~/")))
+                out.value.prefixFolder = folder;
+            else
+                out.warnings.append(QStringLiteral("%1: prefix_folder must be a folder's full path, like "
+                                                   "\"~/Games/prefixes\"")
+                                        .arg(section.where(node)));
         } else if (key == u"default_presets") {
             const auto *array = node.as_array();
             if (!array || (!array->empty() && !array->is_homogeneous(toml::node_type::string))) {
@@ -379,6 +404,56 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
 }
 
 namespace LaunchOptions {
+QString withPrefix(const QString &options, const QString &folder)
+{
+    if (folder.isEmpty())
+        return options;
+    // Steam hands the options to a shell, so what it expands inside double quotes is escaped.
+    QString escaped = folder;
+    escaped.replace(u'\\', QStringLiteral("\\\\"))
+        .replace(u'"', QStringLiteral("\\\""))
+        .replace(u'$', QStringLiteral("\\$"))
+        .replace(u'`', QStringLiteral("\\`"));
+    const QString env = kCompatEnv + u'"' + escaped + u'"';
+    const QString rest = options.trimmed();
+    if (rest.contains(kCommand))
+        return env + u' ' + rest;
+    return rest.isEmpty() ? env + u' ' + kCommand : env + u' ' + kCommand + u' ' + rest;
+}
+
+QString withoutPrefix(const QString &options, const QString &only)
+{
+    QString out = options;
+    bool removed = false;
+    const QList<Word> found = prefixWords(options);
+    for (auto it = found.crbegin(); it != found.crend(); ++it) {
+        if (!only.isEmpty() && it->text.mid(kCompatEnv.size()) != only)
+            continue;
+        removeWords(out, it->begin, it->end, false);
+        removed = true;
+    }
+    if (!removed)
+        return options;
+    out = out.trimmed();
+    // "%command% -x" and "-x" mean the same to Steam.
+    if (out == kCommand)
+        return {};
+    if (out.startsWith(kCommand + u' '))
+        return out.mid(kCommand.size() + 1).trimmed();
+    return out;
+}
+
+QString prefixIn(const QString &options)
+{
+    const QList<Word> found = prefixWords(options);
+    return found.isEmpty() ? QString() : found.last().text.mid(kCompatEnv.size());
+}
+
+bool setsPrefix(const QString &options)
+{
+    return !prefixWords(options).isEmpty();
+}
+
 bool isOn(const QString &options, const SteamPreset &preset)
 {
     if (preset.isEmpty())

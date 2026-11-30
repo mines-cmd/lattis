@@ -205,48 +205,6 @@ QString formatNew(const ModManager &m)
     return text;
 }
 
-namespace {
-const QString kCompatEnv = QStringLiteral("STEAM_COMPAT_DATA_PATH=");
-const QString kCommand = QStringLiteral("%command%");
-}
-
-QString withPrefix(const QString &launchOptions, const QString &compatDataPath)
-{
-    if (compatDataPath.isEmpty())
-        return launchOptions;
-    QString escaped = compatDataPath;
-    escaped.replace(u'\\', QStringLiteral("\\\\")).replace(u'"', QStringLiteral("\\\""));
-    const QString env = kCompatEnv + u'"' + escaped + u'"';
-    const QString rest = launchOptions.trimmed();
-    if (rest.contains(kCommand))
-        return env + u' ' + rest;
-    return rest.isEmpty() ? env + u' ' + kCommand : env + u' ' + kCommand + u' ' + rest;
-}
-
-QString withoutPrefix(const QString &launchOptions)
-{
-    QString text = launchOptions.trimmed();
-    if (!text.startsWith(kCompatEnv))
-        return launchOptions;
-    qsizetype i = kCompatEnv.size();
-    if (i < text.size() && text[i] == u'"') {
-        for (++i; i < text.size() && text[i] != u'"'; ++i) {
-            if (text[i] == u'\\')
-                ++i;
-        }
-        ++i;
-    } else {
-        while (i < text.size() && !text[i].isSpace())
-            ++i;
-    }
-    text = text.mid(std::min(i, text.size())).trimmed();
-    if (text == kCommand)
-        return {};
-    if (text.startsWith(kCommand + u' '))
-        return text.mid(kCommand.size() + 1).trimmed();
-    return text;
-}
-
 bool linkable(const QString &platform)
 {
     return platform == kSteamPlatform || runsProgram(platform);

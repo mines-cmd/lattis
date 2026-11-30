@@ -152,6 +152,7 @@ private slots:
     void savedGamesOldArchive();
     void oldBackupRestores();
     void movedPrefixRestores();
+    void chosenFolderRestoresElsewhere();
     void restoresAcrossLayouts_data();
     void restoresAcrossLayouts();
 
@@ -1490,6 +1491,42 @@ void RestoreTest::movedPrefixRestores()
     QCOMPARE(result.movedAside, QStringList({is + save + kAside}));
     QCOMPARE(readFile(is + save + QStringLiteral("/slot.sav")), QByteArray("backed up"));
     QVERIFY(!QFileInfo::exists(was));
+}
+
+void RestoreTest::chosenFolderRestoresElsewhere()
+{
+    // The game's prefix_dir, then and now, through the same lookup as the app's.
+    const QString was = m_home + QStringLiteral("/Games/prefixes/Cave");
+    const QString is = m_home + QStringLiteral("/Other drive/pre $fix");
+    const QString save = QStringLiteral("/pfx/drive_c/users/steamuser/Documents/CaveStory");
+    writeFile(was + save + QStringLiteral("/slot.sav"), "backed up");
+    writeFile(is + save + QStringLiteral("/slot.sav"), "played");
+    BackupPlan::Sources now = sources();
+    now.savesEnv.home = m_home;
+    now.games.first().prefixDir = was;
+    QCOMPARE(now.prefixOf(now.games.first()), was);
+    SavesFinder::Query cave;
+    cave.id = QStringLiteral("proton-cave-story");
+    cave.title = QStringLiteral("Cave Story");
+    cave.prefix = was + QStringLiteral("/pfx");
+    cave.prefixFolder = was;
+    cave.savePaths = {was + save};
+    now.saveGames = {{cave.id, cave.title, {cave}}};
+    BackupPlan::SavesPlan saves = BackupPlan::planSaves(now, {});
+    BackupPlan::measure(saves);
+    const QString archive = path(QStringLiteral("chosen.tar.zst"));
+    QCOMPARE(Backup::write(saves, archive, kCreated, QStringLiteral("0.1")), QString());
+
+    now.games.first().prefixDir = is;
+    Restore::Plan plan = planFor(archive, now);
+    const Part *part = findPart(plan, Part::Kind::GameSaves, QStringLiteral("proton-cave-story"));
+    QVERIFY(part);
+    QVERIFY2(part->restorable(), qPrintable(part->targets.first().problem));
+    QCOMPARE(part->targets.first().path, is + save);
+    checkOnly(plan, Part::Kind::GameSaves);
+    QCOMPARE(Restore::apply(plan, kToday).error, QString());
+    QCOMPARE(readFile(is + save + QStringLiteral("/slot.sav")), QByteArray("backed up"));
+    QCOMPARE(readFile(was + save + QStringLiteral("/slot.sav")), QByteArray("backed up"));
 }
 
 void RestoreTest::restoresAcrossLayouts_data()

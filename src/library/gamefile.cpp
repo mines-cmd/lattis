@@ -48,6 +48,8 @@ constexpr Field kFields[] = {
     {"args", StringList, 0, 0, "[]", "Extra emulator arguments for this game, after the emulator's args"},
     {"launch_options", String, 0, 0, "", "Steam, Proton and Linux games: the launch options, as in Steam's Properties (`mangohud %command%`); a Steam or Proton game's are copied from Steam when they change there"},
     {"proton", String, 0, 0, "", "Steam games: the compatibility tool's internal name (`proton_experimental`, `GE-Proton10-4`); empty = Steam's default"},
+    {"prefix_dir", String, 0, 0, "", "Proton games: the Wine prefix folder, the one holding pfx/ or drive_c/ (a full path, or `~` for the home folder); Steam's own when not set. Lattis points the shortcut at it"},
+    {"prefix_made", String, 0, 0, "", "Proton games: the prefix_dir folder Lattis created itself. Written by Lattis; a prefix_dir that differs from it was there already"},
     {"skip_steam_art", StringList, 0, 0, "[]", "Steam and Proton games: kinds of art (hero, logo, icon, cover) not to copy from Steam; set when you remove one"},
     {"exe", String, 0, 0, "", "Proton and Linux games: the program to run (`~` for the home folder); a Proton game's is kept in step with the shortcut's target"},
     {"start_dir", String, 0, 0, "", "Proton and Linux games: the folder it starts in (Steam's Start in); the exe's folder when not set"},
@@ -236,6 +238,16 @@ QVariant validate(const QString &key, const QVariant &value, QString *error)
                 return {};
             }
         }
+        if ((key == QLatin1String("prefix_dir") || key == QLatin1String("prefix_made")) && !text.isEmpty()) {
+            if (text != u'~' && !text.startsWith(u'/') && !text.startsWith(QLatin1String("~/"))) {
+                *error = QStringLiteral("%1 must be a full path, or start with ~/").arg(key);
+                return {};
+            }
+            if (text.contains(u'\n') || text.contains(u'\r') || text.contains(QLatin1String("%command%"))) {
+                *error = key + QStringLiteral(" can't have a line break or %command% in it");
+                return {};
+            }
+        }
         if (key == QLatin1String("update_asset")) {
             if (text.contains(u'/')) {
                 *error = QStringLiteral("update_asset is a file name pattern, without folders");
@@ -369,6 +381,10 @@ void apply(GameFile &game, const QString &key, const QVariant &value)
         game.launchOptions = value.toString();
     else if (key == QLatin1String("proton"))
         game.proton = value.toString();
+    else if (key == QLatin1String("prefix_dir"))
+        game.prefixDir = value.toString();
+    else if (key == QLatin1String("prefix_made"))
+        game.prefixMade = value.toString();
     else if (key == QLatin1String("skip_steam_art"))
         game.skipSteamArt = value.toStringList();
     else if (key == QLatin1String("exe"))

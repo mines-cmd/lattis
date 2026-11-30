@@ -3,6 +3,7 @@
 #include "gameid.h"
 #include "gamefile.h"
 #include "appimageupdateinfo.h"
+#include "gameprefix.h"
 #include "romscan.h"
 #include "paths.h"
 #include "suggestion.h"
@@ -745,6 +746,10 @@ QHash<QString, ProgramFiles> findProgramFiles(const QMap<QString, GameFile> &gam
         }
         if (!it->installDir.isEmpty())
             f.installDir = resolveRomFolder(it->installDir, dataDir, home);
+        if (it->platform == kProtonPlatform) {
+            f.prefixDir = GamePrefix::customFolder(it->prefixDir, home);
+            f.prefixMade = GamePrefix::customFolder(it->prefixMade, home);
+        }
         const bool appImage = f.exeFound && linuxProgramKind(f.exe) == LinuxProgramKind::AppImage;
         f.appImage = appImage;
         f.singleFile = appImage
@@ -1139,6 +1144,8 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.uninstalled = !f.installed;
             g.installed = f.installed && files.exeFound;
             g.shortcut = quint32(f.shortcut);
+            g.prefixDir = files.prefixDir;
+            g.prefixMade = !files.prefixDir.isEmpty() && files.prefixMade == files.prefixDir;
             if (f.exe.isEmpty())
                 warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's .exe>\"").arg(file));
             if (f.shortcut == 0)

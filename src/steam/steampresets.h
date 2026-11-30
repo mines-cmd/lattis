@@ -41,6 +41,8 @@ struct SteamSettings
     // The compatibility tool new Proton games start with; empty = the one Steam uses for other
     // titles (CompatToolMapping "0"), else proton_experimental
     QString defaultProton;
+    // Where new Proton games get a prefix folder each, as written (a full path or ~/…); empty = Steam's.
+    QString prefixFolder;
     QList<SteamPreset> presets;
 
     const SteamPreset *preset(const QString &id) const;
@@ -57,4 +59,14 @@ namespace LaunchOptions {
 bool isOn(const QString &options, const SteamPreset &preset);
 QString turnOn(const QString &options, const SteamPreset &preset);
 QString turnOff(const QString &options, const SteamPreset &preset);
+
+// STEAM_COMPAT_DATA_PATH, which picks a shortcut's Wine prefix.
+// The options with it in front; unchanged for an empty folder.
+QString withPrefix(const QString &options, const QString &folder);
+// Without the variable, wherever it stands before %command%; with `only`, just where it names that folder.
+// Options it doesn't stand in come back as they are.
+QString withoutPrefix(const QString &options, const QString &only = {});
+// The folder it names, the last one winning as in a shell; empty when it isn't there.
+QString prefixIn(const QString &options);
+bool setsPrefix(const QString &options);
 }

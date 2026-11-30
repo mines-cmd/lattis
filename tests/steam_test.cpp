@@ -80,6 +80,7 @@ private slots:
     void gridArt();
     void gridArtFollowsTheArt();
     void syncShortcutIcon();
+    void syncShortcutPrefix();
 };
 
 namespace {
@@ -1918,6 +1919,132 @@ void SteamTest::syncShortcutIcon()
     SteamState none = steam;
     none.shortcuts.clear();
     QCOMPARE(SteamSync::sync({}, none, {}, {game}).queued.value(cave), QStringList{SteamSync::kAddShortcut});
+}
+
+void SteamTest::syncShortcutPrefix()
+{
+    const QString cave = u"proton-cave-story"_s;
+    const QString folder = u"/mnt/My Games/$Cave `1` \"x\""_s;
+    const QString variable = u"STEAM_COMPAT_DATA_PATH=\"/mnt/My Games/\\$Cave \\`1\\` \\\"x\\\"\""_s;
+    const QString plain = u"mangohud %command%"_s;
+    const QString wanted = variable + u" mangohud %command%"_s;
+    SteamState steam = shortcutState();
+    steam.shortcuts[0].launchOptions = plain;
+    SteamSync::ShortcutGame game = caveGame();
+    game.launchOptions = plain;
+    SteamSync::Record record;
+    SteamSync::ShortcutRecord before = caveRecord();
+    before.launchOptions = plain;
+    record.shortcuts.insert(2900000001, before);
+    game.prefixDir = folder;
+    QCOMPARE(game.steamLaunchOptions(), wanted);
+    const auto prefixOnly = QStringList{SteamSync::kShortcutPrefix};
+
+    // Chosen here: only the prefix waits, and the record keeps what Steam has.
+    SteamSync::Result r = SteamSync::sync({}, steam, record, {game});
+    QCOMPARE(r.queued.value(cave), prefixOnly);
+    QVERIFY(r.copies.isEmpty());
+    QCOMPARE(r.record.shortcuts.value(2900000001), before);
+
+    // Steam has it: in step, again and again.
+    steam.shortcuts[0].launchOptions = wanted;
+    r = SteamSync::sync({}, steam, record, {game});
+    QVERIFY(r.queued.isEmpty());
+    QVERIFY(r.copies.isEmpty());
+    const SteamSync::Record matched = r.record;
+    QCOMPARE(matched.shortcuts.value(2900000001).prefixDir, folder);
+    QCOMPARE(SteamSync::sync({}, steam, matched, {game}).record, matched);
+
+    // Dropped or changed in Steam's Properties: put back, with nothing copied and no end of new edits.
+    for (const QString &theirs : {plain, u"STEAM_COMPAT_DATA_PATH=/elsewhere "_s + plain}) {
+        steam.shortcuts[0].launchOptions = theirs;
+        r = SteamSync::sync({}, steam, matched, {game});
+        QCOMPARE(r.queued.value(cave), prefixOnly);
+        QVERIFY(r.copies.isEmpty());
+        QCOMPARE(r.record, matched);
+        QVERIFY(r.log.isEmpty());
+    }
+    // Rewritten unquoted: the same.
+    steam.shortcuts[0].launchOptions = u"STEAM_COMPAT_DATA_PATH='"_s + folder + u"' "_s + plain;
+    QCOMPARE(SteamSync::sync({}, steam, matched, {game}).queued.value(cave), prefixOnly);
+
+    // Other options changed in Steam: copied without the variable.
+    steam.shortcuts[0].launchOptions = variable + u" mangohud %command% -fullscreen"_s;
+    r = SteamSync::sync({}, steam, matched, {game});
+    QCOMPARE(r.copies.value(cave), (Copies{{u"launch_options"_s, u"mangohud %command% -fullscreen"_s}}));
+    QVERIFY(r.queued.isEmpty());
+    SteamSync::ShortcutGame copied = game;
+    copied.launchOptions = u"mangohud %command% -fullscreen"_s;
+    r = SteamSync::sync({}, steam, r.record, {copied});
+    QVERIFY(r.queued.isEmpty());
+    QVERIFY(r.copies.isEmpty());
+    // Cleared but for the variable.
+    steam.shortcuts[0].launchOptions = variable + u" %command%"_s;
+    r = SteamSync::sync({}, steam, matched, {game});
+    QCOMPARE(r.copies.value(cave), (Copies{{u"launch_options"_s, QString()}}));
+
+    // No Proton version: no variable, nothing waiting, and one typed in Steam goes.
+    SteamState native = shortcutState();
+    native.shortcuts[0].launchOptions = plain;
+    native.compatTools.clear();
+    SteamSync::ShortcutGame none = game;
+    none.proton.clear();
+    none.writesPrefix = false;
+    QCOMPARE(none.steamLaunchOptions(), plain);
+    SteamSync::Record nativeRecord = record;
+    nativeRecord.shortcuts[2900000001].proton.clear();
+    r = SteamSync::sync({}, native, nativeRecord, {none});
+    QVERIFY(r.queued.isEmpty());
+    QVERIFY(r.copies.isEmpty());
+    QCOMPARE(r.record.shortcuts.value(2900000001).prefixDir, folder);
+    native.shortcuts[0].launchOptions = variable + u' ' + plain;
+    r = SteamSync::sync({}, native, r.record, {none});
+    QCOMPARE(r.queued.value(cave), prefixOnly);
+    QVERIFY(r.copies.isEmpty());
+
+    // Back to Steam's folder: the variable it had goes, also from options Steam changed meanwhile.
+    SteamSync::ShortcutGame reset = game;
+    reset.prefixDir.clear();
+    steam.shortcuts[0].launchOptions = wanted;
+    r = SteamSync::sync({}, steam, matched, {reset});
+    QCOMPARE(r.queued.value(cave), prefixOnly);
+    steam.shortcuts[0].launchOptions = wanted + u" -y"_s;
+    r = SteamSync::sync({}, steam, matched, {reset});
+    QCOMPARE(r.copies.value(cave), (Copies{{u"launch_options"_s, u"mangohud %command% -y"_s}}));
+    QCOMPARE(r.record.shortcuts.value(2900000001).prefixDir, folder);
+    reset.launchOptions = u"mangohud %command% -y"_s;
+    r = SteamSync::sync({}, steam, r.record, {reset});
+    QCOMPARE(r.queued.value(cave), prefixOnly);
+    QVERIFY(r.copies.isEmpty());
+
+    // The user's own variable, with no folder chosen: theirs, on both sides.
+    const QString own = u"STEAM_COMPAT_DATA_PATH=/own %command%"_s;
+    SteamSync::ShortcutGame typed = caveGame();
+    typed.launchOptions = own;
+    steam.shortcuts[0].launchOptions = own;
+    r = SteamSync::sync({}, steam, record, {typed});
+    QCOMPARE(r.copies.value(cave), Copies{});
+    QVERIFY(r.queued.isEmpty());
+    steam.shortcuts[0].launchOptions = u"STEAM_COMPAT_DATA_PATH=/new %command%"_s;
+    r = SteamSync::sync({}, steam, r.record, {typed});
+    QCOMPARE(r.copies.value(cave),
+             (Copies{{u"launch_options"_s, u"STEAM_COMPAT_DATA_PATH=/new %command%"_s}}));
+
+    // No record, and only a folder in the game file: Steam's own options are kept.
+    SteamSync::ShortcutGame bare = game;
+    bare.launchOptions.clear();
+    steam.shortcuts[0].launchOptions = u"-windowed"_s;
+    r = SteamSync::sync({}, steam, {}, {bare});
+    QCOMPARE(r.copies.value(cave), (Copies{{u"launch_options"_s, u"-windowed"_s}}));
+
+    QTemporaryDir dir;
+    const QString path = dir.filePath(u"record.toml"_s);
+    SteamSync::Record written = matched;
+    written.library = u"lib"_s;
+    QString error;
+    QVERIFY2(SteamSync::writeRecord(path, written, u"/data"_s, &error), qPrintable(error));
+    QStringList warnings;
+    QCOMPARE(SteamSync::readRecord(path, u"lib"_s, {}, &warnings), written);
 }
 
 #include "steam_test.moc"

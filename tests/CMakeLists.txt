@@ -92,6 +92,7 @@ set(LIBRARY_SOURCES
     ../src/core/uninstall.h ../src/core/uninstall.cpp
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
+    ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
     ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
     ../src/library/libraryundo.h ../src/library/libraryundo.cpp
     ../src/library/playhistory.h ../src/library/playhistory.cpp
@@ -405,7 +406,7 @@ target_include_directories(library_objects PUBLIC ${TEST_INCLUDES})
 target_link_libraries(library_objects PUBLIC ${LIBRARY_LIBS})
 
 # One test per area, on the fixture in librarytestbase.h.
-foreach(area list edit tags collections rom emulators platforms version steamimport steamlibrary heroic steamsync modmanagers programs uninstall undo hero art media writes)
+foreach(area list edit tags collections rom emulators platforms version steamimport steamlibrary heroic steamsync modmanagers programs prefix uninstall undo hero art media writes)
     lattis_test(library_${area}_test PRESETS
         SOURCES librarytestbase.h librarytestbase.cpp
         LIBS library_objects
@@ -627,6 +628,10 @@ lattis_test(archive_test
 lattis_test(besiderom_test SOURCES ../src/backup/besiderom.h ../src/backup/besiderom.cpp)
 lattis_test(gameprefix_test
     SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp)
+lattis_test(prefixcheck_test
+    SOURCES ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
+            ../src/library/gameprefix.h ../src/library/gameprefix.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp)
 lattis_test(protonsaves_test
     SOURCES ../src/backup/protonsaves.h ../src/backup/protonsaves.cpp

@@ -18,9 +18,10 @@ private slots:
     void removedGameDropsOut();
     void hiddenGameStaysLinked();
     void survivesTheCache();
-    void prefixOptions();
     void shortcutInSharedPrefix();
     void shortcutInOwnPrefix();
+    void sharesAChosenFolder();
+    void keepsItsOwnVariable();
     void deletedInSteam();
     void adoptedShortcut();
     void settingsPage();
@@ -280,26 +281,6 @@ void LibraryModManagersTest::survivesTheCache()
     QCOMPARE(again->modManagers().first().toMap().value("shortcut").toUInt(), 3193880877u);
 }
 
-void LibraryModManagersTest::prefixOptions()
-{
-    const QString path = QStringLiteral("/steam/compatdata/8000");
-    const QString env = QStringLiteral("STEAM_COMPAT_DATA_PATH=\"/steam/compatdata/8000\"");
-    QCOMPARE(ModManagers::withPrefix({}, path), env + QStringLiteral(" %command%"));
-    QCOMPARE(ModManagers::withPrefix(QStringLiteral("-x"), path), env + QStringLiteral(" %command% -x"));
-    QCOMPARE(ModManagers::withPrefix(QStringLiteral("A=1 %command%"), path), env + QStringLiteral(" A=1 %command%"));
-    QCOMPARE(ModManagers::withPrefix(QStringLiteral("-x"), {}), QStringLiteral("-x"));
-    for (const QString &user : {QString(), QStringLiteral("-x -y"), QStringLiteral("A=1 %command% -z")})
-        QCOMPARE(ModManagers::withoutPrefix(ModManagers::withPrefix(user, path)), user);
-    // "%command% -q" and "-q" mean the same to Steam, so they come back as the shorter one.
-    QCOMPARE(ModManagers::withoutPrefix(ModManagers::withPrefix(QStringLiteral("%command% -q"), path)),
-             QStringLiteral("-q"));
-    // A path with spaces and quotes survives.
-    QCOMPARE(ModManagers::withoutPrefix(ModManagers::withPrefix(QStringLiteral("-x"), QStringLiteral("/a \"b\"/c"))),
-             QStringLiteral("-x"));
-    QCOMPARE(ModManagers::withoutPrefix(QStringLiteral("STEAM_COMPAT_DATA_PATH=/p %command%")), QString());
-    QCOMPARE(ModManagers::withoutPrefix(QStringLiteral("mangohud %command%")), QStringLiteral("mangohud %command%"));
-}
-
 void LibraryModManagersTest::shortcutInSharedPrefix()
 {
     const QString root = installFakeSteam();
@@ -340,6 +321,44 @@ void LibraryModManagersTest::shortcutInOwnPrefix()
              QString());
     QTRY_VERIFY_WITH_TIMEOUT(
         shortcutNamed(shortcutsIn(root), QStringLiteral("Vortex"))->launchOptions.contains("compatdata/8000"), 5000);
+}
+
+void LibraryModManagersTest::sharesAChosenFolder()
+{
+    const QString root = installFakeSteam();
+    writeFile(gamePath(QStringLiteral("proton-belmont")),
+              "title = \"Belmont\"\nplatform = \"proton\"\nexe = \"~/Games/Belmont/b.exe\"\nshortcut = 3000000009\n"
+              "proton = \"GE-Proton10-4\"\nprefix_dir = \"~/Games/prefixes/A $b\"\n");
+    writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                  "launch_options = \"-x\"\ngames = [\"proton-belmont\"]\n");
+    auto library = openLibrary();
+    const QString folder = m_installs.home + QStringLiteral("/Games/prefixes/A $b");
+    QCOMPARE(library->store().modManagerPrefix(QStringLiteral("mo2"))->path, folder);
+    QVERIFY(library->store().modManagerPrefix(QStringLiteral("mo2"))->chosen);
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QCOMPARE(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2"))->launchOptions,
+             QStringLiteral("STEAM_COMPAT_DATA_PATH=\"%1/Games/prefixes/A \\$b\" %command% -x").arg(m_installs.home));
+    QVERIFY(!readFile(managerPath("mo2")).contains("STEAM_COMPAT_DATA_PATH"));
+}
+
+void LibraryModManagersTest::keepsItsOwnVariable()
+{
+    const QString root = installFakeSteam();
+    writeFile(managerPath("vortex"), "name = \"Vortex\"\nexe = \"/mods/Vortex/Vortex.exe\"\nprefix = \"own\"\n"
+                                     "games = []\n");
+    auto library = openLibrary();
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Vortex")).has_value(), 5000);
+    const quint32 appId = shortcutNamed(shortcutsIn(root), QStringLiteral("Vortex"))->appId;
+    // Typed in Steam into a manager with its own prefix: the user's, copied as it is.
+    const QString typed = QStringLiteral("STEAM_COMPAT_DATA_PATH=/mine %command%");
+    editShortcuts(root + kShortcutsVdf, [&](BinaryVdf::Node *node) {
+        SteamShortcut s = shortcutIn(root + kShortcutsVdf, appId);
+        s.launchOptions = typed;
+        QVERIFY(SteamShortcuts::update(node, s));
+    });
+    library->store().refresh();
+    QTRY_COMPARE_WITH_TIMEOUT(library->store().snapshot().content.modManagers.value(QStringLiteral("vortex")).launchOptions,
+                              typed, 5000);
 }
 
 void LibraryModManagersTest::deletedInSteam()

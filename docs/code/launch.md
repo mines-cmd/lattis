@@ -28,6 +28,8 @@ When a Steam game has launch option edits queued and Steam is running, those edi
 
 A Proton game is a non-Steam shortcut — it runs through Steam the same way as a Steam game, but using its shortcut's 64-bit game ID rather than an app ID. The game must be located (its `install_dir` set, or its program file found) before it can launch; a game that isn't installed says so and points the user to locate it.
 
+A game with a [chosen prefix folder](library.md#a-chosen-prefix-folder) has it checked first, by `launch()` and by `restartSteamAndLaunch()` before it closes Steam (`LibraryStore::preparePrefix()`): a missing folder under a parent that's there is made, since Proton stops without a word when it is missing; with the parent missing too the launch is refused with "<game>'s prefix folder isn't available: <path>". A launch while Steam runs with a folder change still waiting ("Launch with old options") isn't checked, as it runs in the folder Steam has.
+
 ## Linux games
 
 A Linux game runs its program directly through `DetachedProcess`, with its launch options applied: the wrapper runs first (e.g. `gamemoderun ./game`), then the program, then the trailing arguments. The working directory is `start_dir` from the game file, falling back to the program's folder.
@@ -65,7 +67,7 @@ The runner records nothing for these games. `endHeroicSession()` asks the store 
 
 - **Native** managers run as Linux games do, directly and following the session, with the manager's launch options and start folder (else the program's folder). The program can also be a Flatpak app id (`org.example.App`, no `/`), run as `flatpak run <id>`. A missing or non-executable program, a missing start folder or a launch options problem is a message.
 - **Proton** managers go through Steam like a Proton game: `steam://rungameid/` with the shortcut's game ID. A manager whose shortcut was deleted in Steam (`in_steam = false`) or has no ID yet says so. While Steam runs, a shortcut still waiting to be added, or other changes waiting for Steam (its launch options or Proton version decide the prefix), refuse the launch with a message; with Steam closed the queue is written first.
-- **The game's prefix must exist.** For a manager that shares a game's prefix, a missing `compatdata` folder refuses the launch with "Run <game> once first, so Proton creates its prefix"; `missingPrefixGame(id)` is that game's id (or `""`), for a Launch button. Steam may still create an empty `compatdata/<shortcut id>`; that is harmless.
+- **The game's prefix must exist.** For a manager that shares a game's prefix, a missing `compatdata` folder (or, in a folder chosen for the game, a missing `drive_c`) refuses the launch with "Run <game> once first, so Proton creates its prefix"; `missingPrefixGame(id)` is that game's id (or `""`), for a Launch button. A chosen folder that isn't available refuses it with the game's own message instead, and `missingPrefixGame()` is `""`. Steam may still create an empty `compatdata/<shortcut id>`; that is harmless.
 - **Nothing is recorded:** a manager's session adds no play time, last played or history (`onFinished()` skips it), and the main window isn't minimized for it (`while_running`). `sessionStarted`/`sessionEnded` still carry the key.
 - **Uninstalling a game is refused while one of its managers runs** (`uninstall()` for Steam games, `uninstallProton()`), as it is while the game runs.
 - **Removing a manager** (`removeModManager(id, files, prefix, shortcut, permanent)`) is refused while it runs, then goes to `Library::uninstallModManager()`.

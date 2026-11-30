@@ -33,16 +33,27 @@ The title, program, start folder, launch options and Proton version are kept in 
 
 If you delete the shortcut in Steam, the game stays in Lattis as not installed; **Locate** puts it back.
 
+## Prefix folder
+
+A Windows game's Wine prefix, the folder Proton makes for it with its saves and settings, is in Steam's `steamapps/compatdata/` unless you choose another place in the library's files. There's no field for it in the app yet.
+
+- **For one game:** add `prefix_dir = "~/Games/prefixes/Belmont"` to its file in the [data folder](data-folder.md). Lattis points the game's Steam shortcut at that folder, and **Back up saves** and automatic backups read it. The folder is the one that holds `pfx` or `drive_c`.
+- **For new games:** under `[steam]` in `settings.toml`, `prefix_folder = "~/Games/prefixes"` gives each Windows game you add with **+** a folder of its own there, named after the game. Make that folder first. Games already in the library, and shortcuts you bring in from Steam, stay where they are.
+- **Moving:** changing the setting moves nothing. A game pointed at a new folder starts with what that folder holds.
+- **Not available:** if the folder's parent is missing, say because its drive isn't mounted, Lattis doesn't launch the game and says which folder it needs. A missing folder in a parent that's there is made. Launching from Steam itself skips this check.
+
+Lattis doesn't check a folder you type into a game's file, so pick one yourself that is empty, doesn't exist yet, or holds a prefix Proton or umu made. Don't use one of Steam's folders, a FAT or exFAT drive, or a drive mounted as another user's: Proton can't use them. A plain Wine prefix needs preparing that Lattis doesn't offer yet. Remove any `STEAM_COMPAT_DATA_PATH` of your own from the game's launch options.
+
 ## Saves
 
-Each game's saves live in its Wine prefix, in Steam's `steamapps/compatdata/` folder. **Back up saves** includes them (see [Backups](backups.md)).
+Each game's saves live in its Wine prefix, in Steam's `steamapps/compatdata/` folder or the [folder you chose](#prefix-folder). **Back up saves** includes them (see [Backups](backups.md)).
 
 ## Uninstalling
 
 **Uninstall**, in the game's Properties or its right-click menu, asks what to delete. Each is off at first, and offered only while it's there:
 
 - **Delete the game's files** (its install folder, with its size).
-- **Delete its Wine prefix**, which holds its saves and settings. Deleting only the prefix resets the game: Steam makes a fresh one the next time it starts.
+- **Delete its Wine prefix**, which holds its saves and settings. Deleting only the prefix resets the game: Steam makes a fresh one the next time it starts. A [folder you chose](#prefix-folder) isn't offered, and stays.
 - **Remove its shortcut from Steam.** Deleting the files removes it too.
 
 Then choose what happens in Lattis: **Keep it** (as not installed), **Keep it, hidden**, or **Remove it from the library**. The button says what will happen.

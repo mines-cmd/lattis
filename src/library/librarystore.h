@@ -5,6 +5,7 @@
 #include "libraryversion.h"
 #include "heroicmerge.h"
 #include "playhistory.h"
+#include "prefixcheck.h"
 #include "steamsync.h"
 #include "tomlpatch.h"
 
@@ -154,6 +155,13 @@ public:
     }
 
     QString setGameValues(const QString &id, const QList<std::pair<QString, QVariant>> &values);
+    // What PrefixCheck needs to know here; with a Proton version, to warn when a prefix had another's.
+    PrefixCheck::Context prefixContext(const QString &proton = {}) const;
+    // The folder a Proton game added now would get under [steam] prefix_folder, absolute; empty with none set.
+    QString newPrefixFolder(const QString &title) const;
+    // Before a Proton game runs: makes its prefix folder when only that is missing. An error when it isn't
+    // available (a drive not mounted).
+    QString preparePrefix(const QString &gameId);
     void beginBatch() { ++m_batching; }
     void endBatch();
 
@@ -200,6 +208,7 @@ public:
     {
         QString path;
         QString gameId;
+        bool chosen = false; // the game's prefix_dir, which Lattis may have made before the game ever ran
     };
     // The game prefix a Proton manager's shortcut points Proton at; none when it has its own.
     std::optional<ManagerPrefix> modManagerPrefix(const QString &id) const;
@@ -282,6 +291,9 @@ private:
     // No changedHere().
     QSet<QString> takenIdsForNewGame() const;
     QString writeNewGameFile(const QString &id, const QList<std::pair<QString, QVariant>> &values);
+    // Checks a folder about to be a game's prefix_dir and makes it when it isn't there. `value` gets what
+    // the file keeps, `made` the folders created.
+    QString takePrefixFolder(const QString &written, QString *value, QStringList *made) const;
     QString writeRomIndex(const QString &platform, const QList<RomEntry> &entries);
     void changedHere();
     // No changedHere(): callers may write several files.

@@ -27,6 +27,10 @@ private slots:
     void turnOff();
     void roundTrip_data();
     void roundTrip();
+    void prefixVariable_data();
+    void prefixVariable();
+    void prefixVariableRemoved_data();
+    void prefixVariableRemoved();
 };
 
 namespace {
@@ -389,6 +393,68 @@ void SteamPresetsTest::roundTrip()
     const QString expected = options == u"%command%" ? QString() : options;
     QCOMPARE(LaunchOptions::turnOff(LaunchOptions::turnOff(both, a), b), expected);
     QCOMPARE(LaunchOptions::turnOff(LaunchOptions::turnOff(both, b), a), expected);
+}
+
+void SteamPresetsTest::prefixVariable_data()
+{
+    QTest::addColumn<QString>("folder");
+    QTest::addColumn<QString>("quoted");
+    QTest::newRow("plain") << u"/games/prefixes/Belmont"_s << u"\"/games/prefixes/Belmont\""_s;
+    QTest::newRow("spaces") << u"/mnt/My Games/Belmont's Curse"_s << u"\"/mnt/My Games/Belmont's Curse\""_s;
+    QTest::newRow("quotes") << u"/a \"b\"/c"_s << u"\"/a \\\"b\\\"/c\""_s;
+    QTest::newRow("dollar") << u"/g/$HOME/$(rm -rf x)"_s << u"\"/g/\\$HOME/\\$(rm -rf x)\""_s;
+    QTest::newRow("backticks") << u"/g/`id`"_s << u"\"/g/\\`id\\`\""_s;
+    QTest::newRow("backslashes") << u"/g/a\\b\\$c\\"_s << u"\"/g/a\\\\b\\\\\\$c\\\\\""_s;
+}
+
+void SteamPresetsTest::prefixVariable()
+{
+    QFETCH(QString, folder);
+    QFETCH(QString, quoted);
+    const QString variable = u"STEAM_COMPAT_DATA_PATH="_s + quoted;
+    QCOMPARE(LaunchOptions::withPrefix({}, folder), variable + u" %command%"_s);
+    QCOMPARE(LaunchOptions::withPrefix(u"-x"_s, folder), variable + u" %command% -x"_s);
+    QCOMPARE(LaunchOptions::withPrefix(u"A=1 %command%"_s, folder), variable + u" A=1 %command%"_s);
+    QCOMPARE(LaunchOptions::withPrefix(u"-x"_s, {}), u"-x"_s);
+    for (const QString &options : {QString(), u"-x -y"_s, u"A=1 %command% -z"_s, u"mangohud %command%"_s}) {
+        const QString with = LaunchOptions::withPrefix(options, folder);
+        QVERIFY(LaunchOptions::setsPrefix(with));
+        // Read back as a shell would: the folder whole, nothing expanded.
+        QCOMPARE(LaunchOptions::prefixIn(with), folder);
+        QCOMPARE(LaunchOptions::withoutPrefix(with), options);
+        QCOMPARE(LaunchOptions::withoutPrefix(with, folder), options);
+        QCOMPARE(LaunchOptions::withoutPrefix(with, u"/another"_s), with);
+    }
+    // "%command% -q" and "-q" mean the same to Steam, so they come back as the shorter one.
+    QCOMPARE(LaunchOptions::withoutPrefix(LaunchOptions::withPrefix(u"%command% -q"_s, folder)), u"-q"_s);
+}
+
+void SteamPresetsTest::prefixVariableRemoved_data()
+{
+    QTest::addColumn<QString>("options");
+    QTest::addColumn<QString>("without");
+    QTest::addColumn<QString>("folder");
+    QTest::newRow("bare") << u"STEAM_COMPAT_DATA_PATH=/p %command%"_s << QString() << u"/p"_s;
+    QTest::newRow("after another") << u"A=1 STEAM_COMPAT_DATA_PATH='/p q' %command% -x"_s << u"A=1 %command% -x"_s
+                                   << u"/p q"_s;
+    QTest::newRow("through env") << u"env STEAM_COMPAT_DATA_PATH=/p %command%"_s << u"env %command%"_s << u"/p"_s;
+    QTest::newRow("twice") << u"STEAM_COMPAT_DATA_PATH=/a STEAM_COMPAT_DATA_PATH=/b %command%"_s << QString() << u"/b"_s;
+    QTest::newRow("no command") << u"STEAM_COMPAT_DATA_PATH=/p -x"_s << u"-x"_s << u"/p"_s;
+    QTest::newRow("an argument") << u"%command% STEAM_COMPAT_DATA_PATH=/p"_s << u"%command% STEAM_COMPAT_DATA_PATH=/p"_s
+                                 << QString();
+    QTest::newRow("another variable") << u"X_STEAM_COMPAT_DATA_PATH=/p %command%"_s
+                                      << u"X_STEAM_COMPAT_DATA_PATH=/p %command%"_s << QString();
+    QTest::newRow("none") << u"mangohud %command%"_s << u"mangohud %command%"_s << QString();
+}
+
+void SteamPresetsTest::prefixVariableRemoved()
+{
+    QFETCH(QString, options);
+    QFETCH(QString, without);
+    QFETCH(QString, folder);
+    QCOMPARE(LaunchOptions::withoutPrefix(options), without);
+    QCOMPARE(LaunchOptions::prefixIn(options), folder);
+    QCOMPARE(LaunchOptions::setsPrefix(options), !folder.isEmpty());
 }
 
 QTEST_MAIN(SteamPresetsTest)

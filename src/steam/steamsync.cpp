@@ -299,7 +299,7 @@ Record readRecord(const QString &path, const QString &library, const QString &st
                 return s ? toQString(s->get()) : QString();
             };
             out.shortcuts.insert(appId, {text("title"), text("exe"), text("start_dir"), text("launch_options"),
-                                         text("proton")});
+                                         text("proton"), text("prefix_dir")});
         }
     }
     if (const toml::table *removed = root["removed"].as_table()) {
@@ -385,6 +385,8 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
             values.insert("start_dir", toStd(s.startDir));
             values.insert("launch_options", toStd(s.launchOptions));
             values.insert("proton", toStd(s.proton));
+            if (!s.prefixDir.isEmpty())
+                values.insert("prefix_dir", toStd(s.prefixDir));
             text << appId << " = " << toml::toml_formatter(values, toml::format_flags::none) << '\n';
         }
     }
@@ -455,6 +457,11 @@ QString ShortcutGame::startFolder() const
     return withoutTrailingSlash(startDir.isEmpty() ? QFileInfo(exe).absolutePath() : startDir);
 }
 
+QString ShortcutGame::steamLaunchOptions() const
+{
+    return LaunchOptions::withPrefix(launchOptions, writesPrefix ? prefixDir : QString());
+}
+
 namespace {
 void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out)
 {
@@ -486,7 +493,36 @@ void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out
     // Steam's side and the record's, compared as the game file's: paths without a trailing slash.
     ShortcutRecord now = recordOf(*s, steam.compatTools.value(game.appId));
     now.startDir = withoutTrailingSlash(now.startDir);
+    // With no record, the folder isn't a change made here, so Undo has none to take back.
+    now.prefixDir = last ? last->prefixDir : game.prefixDir;
     ShortcutRecord next = now;
+    const QString wantedOptions = game.steamLaunchOptions();
+    const bool ownsPrefix = !game.prefixDir.isEmpty();
+    // Whether the variable is Lattis's: any while the game has a prefix folder, and the folder it had until
+    // Steam has been told it's gone. Anything else the user typed stays theirs.
+    const bool managesPrefix = ownsPrefix || (last && !last->prefixDir.isEmpty());
+    const auto withoutOurs = [&](const QString &options) {
+        if (!managesPrefix)
+            return options;
+        return LaunchOptions::withoutPrefix(options, ownsPrefix ? QString() : now.prefixDir);
+    };
+    // Which of the prefix folder and the rest of the options Steam is missing.
+    const auto queueOptions = [&](const QString &steamValue) {
+        QStringList &queued = out->queued[game.id];
+        if (!managesPrefix) {
+            queued.append(kLaunchOptions);
+            return;
+        }
+        const QString wantedPrefix = LaunchOptions::prefixIn(wantedOptions);
+        // Spaces at the ends aren't a change of their own: putting the variable in trims them.
+        const bool rest = LaunchOptions::withPrefix(withoutOurs(steamValue), wantedPrefix).trimmed()
+            != wantedOptions.trimmed();
+        // With neither differing, the variable is only written another way.
+        if (LaunchOptions::prefixIn(steamValue) != wantedPrefix || !rest)
+            queued.append(kShortcutPrefix);
+        if (rest)
+            queued.append(kLaunchOptions);
+    };
     struct Value
     {
         QString key;
@@ -498,7 +534,7 @@ void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out
         {QStringLiteral("title"), true, game.title, &ShortcutRecord::title},
         {QStringLiteral("exe"), true, game.exe, &ShortcutRecord::exe},
         {QStringLiteral("start_dir"), true, game.startFolder(), &ShortcutRecord::startDir},
-        {kLaunchOptions, true, game.launchOptions, &ShortcutRecord::launchOptions},
+        {kLaunchOptions, true, wantedOptions, &ShortcutRecord::launchOptions},
         {kProton, steam.configOk, game.proton, &ShortcutRecord::proton},
     };
     QString exe = game.exe;
@@ -513,11 +549,28 @@ void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out
             next.*v.field = recorded.value_or(QString());
             continue;
         }
-        switch (compare(v.gameFile, steamValue, recorded)) {
+        const bool options = v.key == kLaunchOptions;
+        Side side = compare(v.gameFile, steamValue, recorded);
+        const QString copy = options ? withoutOurs(steamValue) : steamValue;
+        if (options && ownsPrefix) {
+            // Only the variable differs: the game file is right, so it goes back into Steam.
+            if (side == Side::FromSteam
+                && LaunchOptions::withPrefix(copy, LaunchOptions::prefixIn(wantedOptions)) == wantedOptions)
+                side = Side::Queued;
+            // With no record, a game file with only a prefix folder mustn't write over options Steam has.
+            else if (side == Side::Queued && !recorded && game.launchOptions.isEmpty() && !copy.isEmpty())
+                side = Side::FromSteam;
+        }
+        switch (side) {
         case Side::InSync:
+            if (options)
+                next.prefixDir = game.prefixDir;
             break;
         case Side::Queued:
-            out->queued[game.id].append(v.key);
+            if (options)
+                queueOptions(steamValue);
+            else
+                out->queued[game.id].append(v.key);
             // What Steam has until it's written: a change in Steam before then still wins.
             next.*v.field = recorded.value_or(steamValue);
             break;
@@ -527,7 +580,7 @@ void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out
                                     .arg(game.id, v.key, steamValue, v.gameFile));
             if (v.key == QLatin1String("exe"))
                 exe = steamValue;
-            copied.append({v.key, steamValue});
+            copied.append({v.key, copy});
             break;
         }
     }

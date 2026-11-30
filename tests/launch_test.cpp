@@ -243,6 +243,7 @@ private slots:
     void saveFolder();
     void protonGames();
     void protonGameRunning();
+    void protonPrefixFolder();
     void locateProgram();
     void nativeModManager();
     void modManagerRefused();
@@ -1356,6 +1357,47 @@ void LaunchTest::protonGameRunning()
     QVERIFY(m_runner->running().isEmpty());
     // Steam records the play time, not the launcher.
     QVERIFY(!readFile(m_data + "/library/games/" + ffxiv + ".toml").contains("play_minutes"));
+}
+
+void LaunchTest::protonPrefixFolder()
+{
+    const QString ffxiv = QStringLiteral("proton-final-fantasy-xiv-online");
+    const QString file = m_data + "/library/games/" + ffxiv + ".toml";
+    const QString home = m_dir->filePath(QStringLiteral("home"));
+    writeFile(file, readFile(file) + "prefix_dir = \"~/Drive/prefixes/ffxiv\"\n");
+    const QString exe = m_data + "/mods/MO2/ModOrganizer.exe";
+    writeFile(exe, {});
+    writeFile(m_data + "/library/mod-managers/mo2.toml",
+              "name = \"Mod Organizer 2\"\nexe = \"" + QFile::encodeName(exe) + "\"\n"
+              "games = [\"" + ffxiv.toUtf8() + "\"]\nprefix = \"game\"\nshortcut = 3193880877\n");
+    openLibrary();
+    const QString steamLog = fakeDir() + "/steam.txt";
+    const QString unavailable =
+        QStringLiteral("Final Fantasy XIV Online's prefix folder isn't available: ~/Drive/prefixes/ffxiv");
+
+    // The parent is missing, as with a drive that isn't mounted: nothing is made, nothing started.
+    QCOMPARE(m_runner->launch(ffxiv), unavailable);
+    QCOMPARE(m_runner->restartSteamAndLaunch(ffxiv), unavailable);
+    QCOMPARE(m_runner->missingPrefixGame(QStringLiteral("mo2")), QString());
+    QCOMPARE(m_runner->launchModManager(QStringLiteral("mo2")), unavailable);
+    QVERIFY(!QFileInfo::exists(home + "/Drive"));
+    QVERIFY(!QFile::exists(steamLog));
+    QVERIFY(m_runner->running().isEmpty());
+
+    // Something else in its place.
+    writeFile(home + "/Drive/prefixes/ffxiv", "a file");
+    QCOMPARE(m_runner->launch(ffxiv), unavailable);
+    QVERIFY(QFile::remove(home + "/Drive/prefixes/ffxiv"));
+
+    // Only the folder is missing: a first run. A manager still waits for the game to make the prefix.
+    QCOMPARE(m_runner->missingPrefixGame(QStringLiteral("mo2")), ffxiv);
+    QCOMPARE(m_runner->launch(ffxiv), QString());
+    QVERIFY(QFileInfo(home + "/Drive/prefixes/ffxiv").isDir());
+    QVERIFY(readFile(file).contains("prefix_made = \"~/Drive/prefixes/ffxiv\"\n"));
+    QCOMPARE(m_runner->running(), QStringList{ffxiv});
+    QCOMPARE(m_runner->missingPrefixGame(QStringLiteral("mo2")), ffxiv);
+    QVERIFY(QDir().mkpath(home + "/Drive/prefixes/ffxiv/pfx/drive_c"));
+    QCOMPARE(m_runner->missingPrefixGame(QStringLiteral("mo2")), QString());
 }
 
 void LaunchTest::nativeModManager()

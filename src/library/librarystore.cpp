@@ -23,6 +23,7 @@
 #include <QImageReader>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QTimeZone>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -532,7 +533,7 @@ QList<SteamSync::ShortcutGame> shortcutSyncGames(const LibraryContent &c, const 
             : QString();
         out.append({it.key(), quint32(f.shortcut), f.title, resolveRomFolder(f.exe, dataDir, home),
                     f.startDir.isEmpty() ? QString() : resolveRomFolder(f.startDir, dataDir, home), f.launchOptions,
-                    f.proton, f.installed, icon});
+                    f.proton, f.installed, icon, GamePrefix::customFolder(f.prefixDir, home), !f.proton.isEmpty()});
     }
     return out;
 }
@@ -544,12 +545,14 @@ struct SharedPrefix
     QString path;
     QString proton;
     QString gameId;
+    bool chosen = false;
 };
 
 // The prefix of the one game a Proton manager runs in, if it runs in one. A manager linked to
 // one prefix-bearing game uses it unless prefix = "own"; linked to several, only prefix = "game"
 // shares, and the first one is used.
-std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryContent &c, const SteamState &steam)
+std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryContent &c, const SteamState &steam,
+                                         const QString &home)
 {
     if (!m.isProton() || m.prefix == QLatin1String("own") || steam.libraries.isEmpty())
         return std::nullopt;
@@ -566,8 +569,10 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
 
     const QString id = candidates.first();
     const GameFile file = c.games.value(id);
+    const QString chosen =
+        file.platform == kProtonPlatform ? GamePrefix::customFolder(file.prefixDir, home) : QString();
     const QStringList folders =
-        GamePrefix::folders({id, file.platform, quint32(file.shortcut)}, steam.libraries);
+        GamePrefix::folders({id, file.platform, quint32(file.shortcut), chosen}, steam.libraries);
     // A Steam game's may be in any library; before it exists, the first stands for it.
     QString path = folders.value(0);
     if (folders.size() > 1) {
@@ -579,7 +584,8 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
         }
     }
     const qint64 appId = file.platform == kProtonPlatform ? file.shortcut : GameId::steamAppId(id);
-    return SharedPrefix{path, file.proton.isEmpty() ? steam.compatTools.value(appId) : file.proton, id};
+    return SharedPrefix{path, file.proton.isEmpty() ? steam.compatTools.value(appId) : file.proton, id,
+                        !chosen.isEmpty()};
 }
 
 QList<SteamSync::ShortcutGame> managerSyncGames(const LibraryContent &c, const SteamState &steam,
@@ -590,14 +596,14 @@ QList<SteamSync::ShortcutGame> managerSyncGames(const LibraryContent &c, const S
     for (const ModManager &m : c.modManagers) {
         if (!m.isProton() || m.shortcut == 0 || m.exe.isEmpty() || !m.inSteam)
             continue;
-        const std::optional<SharedPrefix> shared = sharedPrefix(m, c, steam);
+        const std::optional<SharedPrefix> shared = sharedPrefix(m, c, steam, home);
         const QString icon = grid.value(m.shortcut).contains(QStringLiteral("icon"))
             ? SteamArt::gridIconPath(install, m.shortcut)
             : QString();
         out.append({kManagerKeyPrefix + m.id, m.shortcut, m.name, resolveRomFolder(m.exe, dataDir, home),
-                    m.startDir.isEmpty() ? QString() : resolveRomFolder(m.startDir, dataDir, home),
-                    ModManagers::withPrefix(m.launchOptions, shared ? shared->path : QString()),
-                    shared && !shared->proton.isEmpty() ? shared->proton : m.proton, true, icon});
+                    m.startDir.isEmpty() ? QString() : resolveRomFolder(m.startDir, dataDir, home), m.launchOptions,
+                    shared && !shared->proton.isEmpty() ? shared->proton : m.proton, true, icon,
+                    shared ? shared->path : QString()});
     }
     return out;
 }
@@ -1528,7 +1534,7 @@ QString LibraryStore::applySteamQueue()
             wanted.name = game->title;
             wanted.exe = game->exe;
             wanted.startDir = game->startFolder() + u'/';
-            wanted.launchOptions = game->launchOptions;
+            wanted.launchOptions = game->steamLaunchOptions();
             const QStringList &keys = it.value();
             if (keys.contains(SteamSync::kAddShortcut) || keys.contains(SteamSync::kShortcutIcon))
                 wanted.icon = game->icon;
@@ -1580,6 +1586,10 @@ QString LibraryStore::applySteamQueue()
                 steam.shortcuts.append(e.shortcut);
             SteamSync::ShortcutRecord record = SteamSync::recordOf(e.shortcut, steam.compatTools.value(appId));
             record.startDir = shortcutStartFolder(record.startDir);
+            const auto game = std::find_if(protonGames.cbegin(), protonGames.cend(),
+                                           [&](const SteamSync::ShortcutGame &g) { return g.appId == appId; });
+            if (game != protonGames.cend())
+                record.prefixDir = game->prefixDir;
             m_steamRecord->shortcuts.insert(appId, record);
             what = e.kind == SteamSync::ShortcutEdit::Kind::Add ? "added its shortcut to" : "applied its shortcut to";
             break;
@@ -1705,17 +1715,19 @@ std::optional<LibraryStore::ManagerPrefix> LibraryStore::modManagerPrefix(const 
     const auto it = m_snapshot.content.modManagers.constFind(id);
     if (it == m_snapshot.content.modManagers.constEnd())
         return std::nullopt;
-    const std::optional<SharedPrefix> shared = sharedPrefix(*it, m_snapshot.content, m_snapshot.steam);
+    const std::optional<SharedPrefix> shared =
+        sharedPrefix(*it, m_snapshot.content, m_snapshot.steam, m_installLocations.home);
     if (!shared)
         return std::nullopt;
-    return ManagerPrefix{shared->path, shared->gameId};
+    return ManagerPrefix{shared->path, shared->gameId, shared->chosen};
 }
 
 void LibraryStore::applyManagerCopies(const QString &id, const QList<std::pair<QString, QVariant>> &copies,
                                       const SteamSync::Record &before)
 {
     const ModManager manager = m_snapshot.content.modManagers.value(id);
-    const bool shared = sharedPrefix(manager, m_snapshot.content, m_snapshot.steam).has_value();
+    const bool shared =
+        sharedPrefix(manager, m_snapshot.content, m_snapshot.steam, m_installLocations.home).has_value();
     QList<std::pair<QString, QVariant>> values;
     QStringList keys;
     for (const auto &[key, value] : copies) {
@@ -1723,8 +1735,6 @@ void LibraryStore::applyManagerCopies(const QString &id, const QList<std::pair<Q
             values.append({QStringLiteral("name"), value});
         } else if (key == QLatin1String("installed")) {
             values.append({QStringLiteral("in_steam"), value});
-        } else if (key == QLatin1String("launch_options")) {
-            values.append({key, ModManagers::withoutPrefix(value.toString())});
         } else if (key == QLatin1String("proton")) {
             if (!shared) // while the prefix is the game's, so is its Proton version
                 values.append({key, value});
@@ -2236,11 +2246,52 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         checked.append({key, v});
     }
     // A rating written without its source is the user's.
-    const auto has = [&](QLatin1String key) {
-        return std::any_of(checked.cbegin(), checked.cend(), [&](const auto &p) { return p.first == key; });
+    const auto indexOf = [&](QLatin1String key) {
+        for (qsizetype i = checked.size() - 1; i >= 0; --i) {
+            if (checked.at(i).first == key)
+                return i;
+        }
+        return qsizetype(-1);
     };
+    const auto has = [&](QLatin1String key) { return indexOf(key) >= 0; };
     if (has(QLatin1String("rating")) && !has(QLatin1String("rating_source")))
         checked.append({QStringLiteral("rating_source"), QVariant()});
+
+    QStringList made;
+    const auto takeBack = qScopeGuard([&made] { PrefixCheck::removeCreated(made); });
+    if (has(QLatin1String("prefix_dir")) || has(QLatin1String("launch_options"))) {
+        const GameFile current = m_snapshot.content.games.value(id);
+        const qsizetype dir = indexOf(QLatin1String("prefix_dir"));
+        const qsizetype options = indexOf(QLatin1String("launch_options"));
+        const qsizetype platformAt = indexOf(QLatin1String("platform"));
+        const bool proton =
+            (platformAt < 0 ? current.platform : checked.at(platformAt).second.toString()) == kProtonPlatform;
+        const QString folder = dir < 0 ? current.prefixDir : checked.at(dir).second.toString();
+        const QString launch = options < 0 ? current.launchOptions : checked.at(options).second.toString();
+        const bool changed = folder != current.prefixDir;
+        if (proton && !folder.isEmpty() && (changed || launch != current.launchOptions)
+            && LaunchOptions::setsPrefix(launch))
+            return tr("Remove STEAM_COMPAT_DATA_PATH from the launch options first");
+        if (changed) {
+            QString value;
+            if (!folder.isEmpty()) {
+                if (!proton)
+                    return tr("Only a Proton game has a prefix folder");
+                const QString &home = m_installLocations.home;
+                const QString before = GamePrefix::customFolder(current.prefixDir, home);
+                if (GamePrefix::customFolder(folder, home) == before) {
+                    value = current.prefixDir;
+                } else if (const QString error = takePrefixFolder(folder, &value, &made); !error.isEmpty()) {
+                    return error;
+                } else if (GamePrefix::customFolder(value, home) == before) {
+                    value = current.prefixDir;
+                }
+                checked[dir].second = value;
+            }
+            if (value != current.prefixDir && !has(QLatin1String("prefix_made")))
+                checked.append({QStringLiteral("prefix_made"), made.isEmpty() ? QVariant() : QVariant(value)});
+        }
+    }
 
     QString text;
     if (QFile file(path); file.open(QIODevice::ReadOnly))
@@ -2283,24 +2334,104 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         entry.stamp = stampOf(QFileInfo(path));
         parseEntry(m_snapshot, relative, text.toUtf8(), entry);
     }
+    made.clear();
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) { return pair.first == QLatin1String("rom"); }))
         m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) {
             return pair.first == QLatin1String("exe") || pair.first == QLatin1String("install_dir")
-                || pair.first == QLatin1String("platform") || pair.first.startsWith(QLatin1String("update_"));
+                || pair.first == QLatin1String("platform") || pair.first.startsWith(QLatin1String("update_"))
+                || pair.first.startsWith(QLatin1String("prefix_"));
         }))
         m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
                                                   m_snapshot.programFiles, false);
     static const QStringList steamKeys = {QStringLiteral("launch_options"), QStringLiteral("proton"),
                                           QStringLiteral("platform"),       QStringLiteral("title"),
                                           QStringLiteral("exe"),            QStringLiteral("start_dir"),
-                                          QStringLiteral("shortcut"),       QStringLiteral("installed")};
+                                          QStringLiteral("shortcut"),       QStringLiteral("installed"),
+                                          QStringLiteral("prefix_dir")};
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) { return steamKeys.contains(pair.first); })) {
         updateSteamQueue();
         if (!m_snapshot.steamQueued.isEmpty())
             m_steamApplyTimer.start();
     }
     changedHere();
+    return {};
+}
+
+PrefixCheck::Context LibraryStore::prefixContext(const QString &proton) const
+{
+    const SteamState &steam = m_snapshot.steam;
+    PrefixCheck::Context context;
+    context.home = m_installLocations.home;
+    context.dataDir = m_dataDir;
+    context.steamRoot = steam.install.root;
+    context.steamLibraries = steam.libraries;
+    if (!proton.isEmpty()) {
+        context.protonName = proton;
+        for (const CompatTool &tool : steam.tools()) {
+            if (tool.name == proton)
+                context.protonName = tool.displayName;
+        }
+        context.protonVersion = SteamScan::prefixVersion(steam, proton);
+    }
+    return context;
+}
+
+QString LibraryStore::takePrefixFolder(const QString &written, QString *value, QStringList *made) const
+{
+    const PrefixCheck::Result r = PrefixCheck::check(written, prefixContext());
+    if (!r.ok())
+        return r.problem;
+    // Proton would make a new prefix beside it: linkForProton() comes first, on the user's choice.
+    if (r.wine())
+        return tr("%1 is a plain Wine prefix; choose whether to use a copy of it or use it as it is")
+            .arg(writtenPath(r.folder));
+    if (r.content == PrefixCheck::Content::Missing) {
+        if (const QString error = PrefixCheck::create(r.folder, made); !error.isEmpty())
+            return error;
+    }
+    *value = writtenPath(r.folder);
+    return {};
+}
+
+QString LibraryStore::newPrefixFolder(const QString &title) const
+{
+    QFile file(m_dataDir + QStringLiteral("/settings.toml"));
+    const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    const QString &home = m_installLocations.home;
+    const QString parent = GamePrefix::customFolder(
+        parseSteamSettings(bytes, QStringLiteral("settings.toml")).value.prefixFolder, home);
+    if (parent.isEmpty())
+        return {};
+    QString name = PrefixCheck::folderName(title);
+    if (name.isEmpty())
+        name = QStringLiteral("prefix");
+    QStringList used;
+    for (const GameFile &g : m_snapshot.content.games) {
+        if (const QString folder = GamePrefix::customFolder(g.prefixDir, home); !folder.isEmpty())
+            used.append(folder);
+    }
+    return PrefixCheck::freeFolder(parent, name, used);
+}
+
+QString LibraryStore::preparePrefix(const QString &gameId)
+{
+    const GameFile game = m_snapshot.content.games.value(gameId);
+    // With no Proton version the shortcut doesn't point there.
+    if (game.platform != kProtonPlatform || game.proton.isEmpty())
+        return {};
+    const QString folder = GamePrefix::customFolder(game.prefixDir, m_installLocations.home);
+    if (folder.isEmpty() || QFileInfo(folder).isDir())
+        return {};
+    // Only the folder itself: with its parent missing too, it would be made on an empty mount point.
+    if (!GamePrefix::available(folder) || !QDir().mkdir(folder))
+        return tr("%1's prefix folder isn't available: %2").arg(game.title, writtenPath(folder));
+    qCInfo(lcLibrary).noquote() << QStringLiteral("%1: made its prefix folder %2").arg(gameId, folder);
+    if (!m_versionStatus.readOnly) {
+        if (const QString error = setGameValues(gameId, {{QStringLiteral("prefix_made"), writtenPath(folder)}});
+            !error.isEmpty())
+            qCWarning(lcLibrary).noquote() << error;
+    }
     return {};
 }
 
@@ -2868,10 +2999,50 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
             v = writtenPath(QDir::cleanPath(v.toString()));
         all.append({key, v});
     }
+
+    const auto indexOf = [&all](QLatin1String key) {
+        for (qsizetype i = 0; i < all.size(); ++i) {
+            if (all.at(i).first == key)
+                return i;
+        }
+        return qsizetype(-1);
+    };
+    const auto textOf = [&](QLatin1String key) {
+        const qsizetype i = indexOf(key);
+        return i < 0 ? QString() : all.at(i).second.toString();
+    };
+    const bool setsOwn = LaunchOptions::setsPrefix(textOf(QLatin1String("launch_options")));
+    // A prefix_dir given, even an empty one (Steam's), is the choice. Otherwise the default folder's, for a
+    // game with a Proton version whose launch options don't pick a prefix themselves.
+    if (indexOf(QLatin1String("prefix_dir")) < 0 && !textOf(QLatin1String("proton")).isEmpty() && !setsOwn) {
+        if (const QString folder = newPrefixFolder(title.trimmed()); !folder.isEmpty()) {
+            if (const QString parent = QFileInfo(folder).path(); !QFileInfo(parent).isDir()) {
+                out.error = tr("The game wasn't added: the default prefix folder isn't available: %1")
+                                .arg(writtenPath(parent));
+                return out;
+            }
+            all.append({QStringLiteral("prefix_dir"), writtenPath(folder)});
+        }
+    }
+    QStringList made;
+    auto takeBack = qScopeGuard([&made] { PrefixCheck::removeCreated(made); });
+    if (const QString folder = textOf(QLatin1String("prefix_dir")); !folder.isEmpty()) {
+        QString value;
+        const QString error = setsOwn ? tr("Remove STEAM_COMPAT_DATA_PATH from the launch options first")
+                                      : takePrefixFolder(folder, &value, &made);
+        if (!error.isEmpty()) {
+            out.error = tr("The game wasn't added: %1").arg(error);
+            return out;
+        }
+        all[indexOf(QLatin1String("prefix_dir"))].second = value;
+        if (!made.isEmpty())
+            all.append({QStringLiteral("prefix_made"), value});
+    }
     if (const QString problem = writeNewGameFile(id, all); !problem.isEmpty()) {
         out.error = problem;
         return out;
     }
+    takeBack.dismiss();
     qCInfo(lcSteam).noquote() << QStringLiteral("added %1 from %2, shortcut %3").arg(id, writtenPath(path)).arg(appId);
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
                                               m_snapshot.programFiles, false);
@@ -3214,6 +3385,18 @@ QString LibraryStore::undoSteamQueue(const QString &key)
         // there and copies them into the game file (see SteamSync).
         const GameFile file = m_snapshot.content.games.value(key);
         if (file.platform == kProtonPlatform || key.startsWith(kManagerKeyPrefix)) {
+            // A prefix folder changed here goes back to the one it had when Steam last matched.
+            const auto last = record.shortcuts.constFind(quint32(file.shortcut));
+            if (file.platform == kProtonPlatform && last != record.shortcuts.cend()
+                && (queued.contains(SteamSync::kShortcutPrefix) || queued.contains(QStringLiteral("launch_options")))) {
+                const QString was = last->prefixDir;
+                if (was != GamePrefix::customFolder(file.prefixDir, m_installLocations.home)) {
+                    const QVariant value = was.isEmpty() ? QVariant() : QVariant(writtenPath(was));
+                    if (const QString error = setGameValues(key, {{QStringLiteral("prefix_dir"), value}});
+                        !error.isEmpty())
+                        return error;
+                }
+            }
             const QList<SteamSync::ShortcutGame> games = allShortcutGames(
                 m_snapshot.content, m_snapshot.steam, m_dataDir, m_installLocations.home, record.grid,
                 m_snapshot.steam.install);
@@ -3237,7 +3420,7 @@ QString LibraryStore::undoSteamQueue(const QString &key)
             if (queued.contains(QStringLiteral("start_dir")))
                 r.startDir = g->startFolder();
             if (queued.contains(QStringLiteral("launch_options")))
-                r.launchOptions = g->launchOptions;
+                r.launchOptions = g->steamLaunchOptions();
             if (queued.contains(QStringLiteral("proton")))
                 r.proton = g->proton;
         } else {

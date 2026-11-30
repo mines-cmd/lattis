@@ -63,6 +63,9 @@ struct GameFile
     QString launchOptions;
     // Steam games: empty = Steam's default; Proton games: empty = none (runs natively)
     QString proton;
+    // As written, with ~; GamePrefix::customFolder() resolves them.
+    QString prefixDir;
+    QString prefixMade;
     QStringList skipSteamArt;
     QString exe;
     QString startDir;

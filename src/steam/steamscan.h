@@ -124,4 +124,8 @@ SteamState scan(const SteamSettings &settings, const SteamLocations &where, cons
 bool isBlocked(qint64 appId, const QString &name);
 
 QString valveToolName(qint64 appId, const QString &name);
+
+// What the installed compatibility tool writes in a prefix's `version` file (its proton script's
+// CURRENT_PREFIX_VERSION); empty when the tool or its script isn't there. Reads the tool's files.
+QString prefixVersion(const SteamState &state, const QString &tool);
 }

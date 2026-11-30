@@ -1,5 +1,6 @@
 #include "gameprefix.h"
 #include "gameid.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -23,7 +24,13 @@ QString realUser(const QString &usersFolder, const QString &name)
 
 Owner owner(const Game &game)
 {
-    return {game.id, game.platform, game.shortcut};
+    return {game.id, game.platform, game.shortcut, game.prefixDir};
+}
+
+QString customFolder(const QString &written, const QString &home)
+{
+    const QString path = Paths::expandHome(written, home);
+    return path.startsWith(u'/') ? QDir::cleanPath(path) : QString();
 }
 
 QStringList folders(const Owner &owner, const QStringList &steamLibraries)
@@ -33,8 +40,10 @@ QStringList folders(const Owner &owner, const QStringList &steamLibraries)
     };
     QStringList out;
     if (owner.platform == kProtonPlatform) {
+        if (!owner.chosen.isEmpty())
+            out.append(owner.chosen);
         // Steam keeps a shortcut's prefix in its first library only.
-        if (owner.shortcut != 0 && !steamLibraries.isEmpty())
+        else if (owner.shortcut != 0 && !steamLibraries.isEmpty())
             out.append(compatdata(steamLibraries.first(), owner.shortcut));
     } else if (owner.platform.isEmpty() || owner.platform == kSteamPlatform) {
         if (const qint64 appId = GameId::steamAppId(owner.id); appId > 0) {
@@ -48,6 +57,14 @@ QStringList folders(const Owner &owner, const QStringList &steamLibraries)
 QString folder(const Owner &owner, const QStringList &steamLibraries)
 {
     return folders(owner, steamLibraries).value(0);
+}
+
+bool available(const QString &folder)
+{
+    const QFileInfo info(folder);
+    if (info.isDir())
+        return true;
+    return !info.exists() && !info.isSymLink() && QFileInfo(info.path()).isDir();
 }
 
 Lookup lookup(const QStringList &steamLibraries)

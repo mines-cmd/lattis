@@ -494,6 +494,11 @@ QString GameRunner::restartSteamAndLaunch(const QString &gameId)
     if (!game || !steamRefOf(*game) || !game->installed || game->update != GameUpdate::None
         || m_steamSessions.contains(gameId))
         return launch(gameId);
+    // Before Steam is closed for a game that then couldn't start.
+    if (game->platform == kProtonPlatform) {
+        if (const QString error = m_library->store().preparePrefix(gameId); !error.isEmpty())
+            return error;
+    }
     return closeSteamThen(gameId);
 }
 
@@ -1105,6 +1110,19 @@ QString GameRunner::launch(const QString &gameId)
     const Game *game = m_library->game(gameId);
     if (!game)
         return {};
+    // Not with a folder change still waiting for a running Steam: the game then starts where Steam's
+    // shortcut says, not in the folder the game file has.
+    if (game->platform == kProtonPlatform && game->shortcut != 0 && game->installed
+        && !m_steamSessions.contains(gameId)
+        && !(m_library->store().snapshot().steamQueued.value(gameId).contains(SteamSync::kShortcutPrefix)
+             && steamRunning())) {
+        if (const QString error = m_library->store().preparePrefix(gameId); !error.isEmpty())
+            return error;
+        // Noting that the folder was made reloads the game list.
+        game = m_library->game(gameId);
+        if (!game)
+            return {};
+    }
     if (const SteamRef steam = steamRefOf(*game)) {
         if (!game->installed && steam.shortcut)
             return missingProgram(*game);
@@ -1263,10 +1281,21 @@ QString GameRunner::runningManagerFor(const QString &gameId) const
     return {};
 }
 
+namespace {
+// A chosen folder is made before the game ever runs, so there it takes Proton's drive_c.
+bool prefixUnmade(const LibraryStore::ManagerPrefix &prefix)
+{
+    return !QFileInfo(prefix.chosen ? GamePrefix::driveC(prefix.path) : prefix.path).isDir();
+}
+}
+
 QString GameRunner::missingPrefixGame(const QString &managerId) const
 {
     const auto prefix = m_library->store().modManagerPrefix(managerId);
-    return prefix && !QFileInfo(prefix->path).isDir() ? prefix->gameId : QString();
+    // One whose folder isn't available is launchModManager()'s to say.
+    return prefix && prefixUnmade(*prefix) && (!prefix->chosen || GamePrefix::available(prefix->path))
+        ? prefix->gameId
+        : QString();
 }
 
 QString GameRunner::launchModManager(const QString &id)
@@ -1336,9 +1365,13 @@ QString GameRunner::launchProtonManager(const ModManager &manager, const QString
     // Changes to its launch options or Proton version decide which prefix it runs in.
     if (running && !queued.isEmpty())
         return tr("%1 has changes waiting for Steam; restart Steam to apply them").arg(manager.name);
-    if (const auto prefix = store.modManagerPrefix(manager.id); prefix && !QFileInfo(prefix->path).isDir()) {
+    if (const auto prefix = store.modManagerPrefix(manager.id)) {
         const Game *game = m_library->game(prefix->gameId);
-        return tr("Run %1 once first, so Proton creates its prefix").arg(game ? game->title : prefix->gameId);
+        const QString title = game ? game->title : prefix->gameId;
+        if (prefix->chosen && !GamePrefix::available(prefix->path))
+            return tr("%1's prefix folder isn't available: %2").arg(title, store.writtenPath(prefix->path));
+        if (prefixUnmade(*prefix))
+            return tr("Run %1 once first, so Proton creates its prefix").arg(title);
     }
     const QString applied = !queued.isEmpty() && !running ? store.applySteamQueue() : QString();
     const SteamRef steam{SteamShortcuts::gameId(manager.shortcut), manager.shortcut, true};

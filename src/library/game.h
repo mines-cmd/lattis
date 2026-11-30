@@ -89,6 +89,9 @@ struct Game
     QString exe;
     quint32 shortcut = 0;
     bool uninstalled = false;
+    // A Proton game's chosen prefix folder, absolute; empty = Steam's. prefixMade: Lattis created it.
+    QString prefixDir;
+    bool prefixMade = false;
 
     // Copies of the same game (same_as): the group's main copy, the others in it, and its totals.
     QString groupId;

@@ -22,6 +22,9 @@ struct ShortcutRecord
     QString startDir;
     QString launchOptions;
     QString proton;
+    // ShortcutGame::prefixDir the last time the launch options matched. It tells a folder changed here from
+    // the variable changed in Steam, and names the variable to strip once the folder is unset.
+    QString prefixDir{};
 
     bool operator==(const ShortcutRecord &) const = default;
 };
@@ -72,8 +75,15 @@ struct ShortcutGame
     QString proton;
     bool installed = true;
     QString icon;
+    // The prefix folder chosen for it, empty for Steam's own. While there is one, STEAM_COMPAT_DATA_PATH in
+    // Steam's launch options is Lattis's and `launchOptions` is without it. writesPrefix is false for a game
+    // with no Proton version, which gets no variable.
+    QString prefixDir{};
+    bool writesPrefix = true;
 
     QString startFolder() const;
+    // What Steam's shortcut should have.
+    QString steamLaunchOptions() const;
 };
 
 inline const QString kAddShortcut = QStringLiteral("add_shortcut");
@@ -81,6 +91,8 @@ inline const QString kRemoveShortcut = QStringLiteral("remove_shortcut");
 // Its icon field: pointed at the launcher's icon in grid/ while Steam has none, and cleared
 // once that file is gone. Not a reason to restart Steam to launch.
 inline const QString kShortcutIcon = QStringLiteral("icon");
+// The prefix variable differs in Steam. It's written as part of the launch options.
+inline const QString kShortcutPrefix = QStringLiteral("prefix_dir");
 
 QString removedKey(quint32 appId);
 quint32 removedAppId(const QString &key);

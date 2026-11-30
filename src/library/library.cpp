@@ -740,8 +740,21 @@ QVariantMap Library::buildSteam() const
         if (keys.contains(QStringLiteral("start_dir")))
             changes.append(change(tr("Start in"), tilde(now.startDir),
                                   file.startDir.isEmpty() ? tilde(QFileInfo(g.exe).absolutePath()) : file.startDir));
-        if (keys.contains(QStringLiteral("launch_options")))
-            changes.append(change(tr("Launch options"), now.launchOptions, g.launchOptions));
+        // Lattis's prefix variable shows as the folder it names, never among the launch options.
+        const bool prefixQueued = keys.contains(SteamSync::kShortcutPrefix);
+        if (keys.contains(QStringLiteral("launch_options"))) {
+            const QString from = prefixQueued || !file.prefixDir.isEmpty()
+                ? LaunchOptions::withoutPrefix(now.launchOptions)
+                : now.launchOptions;
+            changes.append(change(tr("Launch options"), from, g.launchOptions));
+        }
+        if (prefixQueued) {
+            const auto folderName = [&](const QString &folder) {
+                return folder.isEmpty() ? tr("Steam's folder") : tilde(folder);
+            };
+            changes.append(change(tr("Prefix"), folderName(LaunchOptions::prefixIn(now.launchOptions)),
+                                  folderName(g.proton.isEmpty() ? QString() : g.prefixDir)));
+        }
         if (keys.contains(QStringLiteral("proton")))
             changes.append(change(tr("Proton"), protonName(state.compatTools.value(g.shortcut)), protonName(g.proton)));
         if (keys.contains(SteamSync::kShortcutIcon))
@@ -840,6 +853,7 @@ QVariantMap Library::buildSteam() const
         {QStringLiteral("installed"), installed},
         {QStringLiteral("defaultPresets"), m_steamSettings.defaultPresets},
         {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
+        {QStringLiteral("prefixFolder"), m_steamSettings.prefixFolder},
         {QStringLiteral("steamDefaultProton"),
          toolNames.value(state.compatTools.value(0), state.compatTools.value(0, QStringLiteral("proton_experimental")))},
         {QStringLiteral("tools"), tools},
@@ -885,6 +899,7 @@ QVariantList Library::buildSteamWaiting() const
             if (key == SteamSync::kShortcutIcon)
                 continue;
             names.append(key == u"launch_options" ? tr("launch options")
+                         : key == SteamSync::kShortcutPrefix ? tr("prefix folder")
                          : key == u"proton"       ? tr("Proton version")
                          : key == u"title"        ? tr("name")
                          : key == u"exe"          ? tr("program")
@@ -1177,6 +1192,20 @@ QString Library::setSteamValue(const QString &key, const QVariant &value)
     } else if (key == u"default_proton") {
         if (const QString name = value.toString().trimmed(); !name.isEmpty())
             formatted = tomlString(name);
+    } else if (key == u"prefix_folder") {
+        if (const QString folder = localPath(value.toString()); !folder.isEmpty()) {
+            const PrefixCheck::Result r = PrefixCheck::checkParent(folder, m_store.prefixContext());
+            if (!r.ok())
+                return r.problem;
+            QStringList made;
+            if (const QString error = PrefixCheck::create(r.folder, &made); !error.isEmpty())
+                return error;
+            const QString error = saveSettingsValue(QStringLiteral("steam"), key,
+                                                    tomlString(m_store.writtenPath(r.folder)));
+            if (!error.isEmpty())
+                PrefixCheck::removeCreated(made);
+            return error;
+        }
     } else if (key == u"default_presets") {
         QStringList ids;
         for (const QString &id : value.toStringList())
@@ -5761,6 +5790,8 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("args"), file.args},
         {QStringLiteral("launchOptions"), g->launchOptions},
         {QStringLiteral("proton"), g->proton},
+        {QStringLiteral("prefixDir"), file.prefixDir},
+        {QStringLiteral("prefixMade"), g->prefixMade},
         {QStringLiteral("protonTools"), steam.value(QStringLiteral("protonTools"))},
         {QStringLiteral("protonDefault"), steam.value(QStringLiteral("protonDefault"))},
         {QStringLiteral("steamPresets"),
@@ -6441,12 +6472,54 @@ QString existingPrefix(const GamePrefix::Owner &owner, const QStringList &steamL
 }
 }
 
+namespace {
+QVariantMap prefixMap(const PrefixCheck::Result &r, const LibraryStore &store)
+{
+    const bool existing = r.content == PrefixCheck::Content::Prefix;
+    return {{QStringLiteral("folder"), r.folder.isEmpty() ? QString() : store.writtenPath(r.folder)},
+            {QStringLiteral("problem"), r.problem},
+            {QStringLiteral("warnings"), r.warnings},
+            {QStringLiteral("content"), existing ? QStringLiteral("prefix")
+                                        : r.content == PrefixCheck::Content::Empty ? QStringLiteral("empty")
+                                                                                   : QStringLiteral("missing")},
+            {QStringLiteral("layout"), !existing || r.layout == GamePrefix::Layout::Steam ? QStringLiteral("steam")
+                                       : r.layout == GamePrefix::Layout::Umu ? QStringLiteral("umu")
+                                                                             : QStringLiteral("wine")},
+            {QStringLiteral("wine"), r.wine()}};
+}
+}
+
+QVariantMap Library::checkPrefix(const QString &folder, const QString &proton) const
+{
+    return prefixMap(PrefixCheck::check(localPath(folder), m_store.prefixContext(proton)), m_store);
+}
+
+QVariantMap Library::checkPrefixFolder(const QString &folder) const
+{
+    return prefixMap(PrefixCheck::checkParent(localPath(folder), m_store.prefixContext()), m_store);
+}
+
+QString Library::prepareWinePrefix(const QString &folder)
+{
+    const PrefixCheck::Result r = PrefixCheck::check(localPath(folder), m_store.prefixContext());
+    if (!r.ok())
+        return r.problem;
+    return r.wine() ? PrefixCheck::linkForProton(r.folder, qEnvironmentVariable("USER")) : QString();
+}
+
+QString Library::newPrefixFolder(const QString &title) const
+{
+    const QString folder = m_store.newPrefixFolder(title);
+    return folder.isEmpty() ? QString() : m_store.writtenPath(folder);
+}
+
 QString Library::protonPrefix(const QString &gameId) const
 {
     const GameFile game = m_store.snapshot().content.games.value(gameId);
     if (game.platform != kProtonPlatform)
         return {};
-    return existingPrefix({gameId, game.platform, quint32(game.shortcut)}, m_store.snapshot().steam.libraries);
+    const QString chosen = GamePrefix::customFolder(game.prefixDir, m_store.installLocations().home);
+    return existingPrefix({gameId, game.platform, quint32(game.shortcut), chosen}, m_store.snapshot().steam.libraries);
 }
 
 QString Library::protonPrefix(const ModManager &manager) const
@@ -6496,7 +6569,8 @@ QVariantMap Library::uninstallChoices(const QString &id)
     QString installDir = programFiles.files();
     if (programFiles.singleFile ? !QFileInfo(installDir).isFile() : !QFileInfo(installDir).isDir())
         installDir.clear();
-    const QString prefix = protonPrefix(id);
+    // A folder the user chose may be another launcher's or hold anything, so it isn't offered.
+    const QString prefix = game.prefixDir.isEmpty() ? protonPrefix(id) : QString();
     const QString refused = installDir.isEmpty() ? QString() : Uninstall::refusal(installDir, uninstallPlaces(id));
 
     // Added up away from the UI: a prefix alone is some 750 MB of small files.
@@ -6560,6 +6634,8 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
             return withError(tr("%1's files are gone already").arg(game.title));
     }
     if (prefix) {
+        if (!game.prefixDir.isEmpty())
+            return withError(tr("%1's Wine prefix is in a folder you chose, which isn't deleted here").arg(game.title));
         const QString dir = protonPrefix(id);
         if (dir.isEmpty())
             return withError(tr("%1 has no Wine prefix").arg(game.title));

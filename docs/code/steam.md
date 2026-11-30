@@ -10,6 +10,7 @@ The `src/steam/` folder handles everything the launcher reads from or writes to 
 - [Updates](#updates)
 - [Non-Steam shortcuts](#non-steam-shortcuts)
 - [The launch options sync](#the-launch-options-sync)
+- [The prefix variable](#the-prefix-variable)
 - [Art in Steam's grid](#art-in-steams-grid)
 - [Launch option presets](#launch-option-presets)
 - [Clips and screenshots](#clips-and-screenshots)
@@ -90,7 +91,7 @@ The `exe` field in shortcuts.vdf stores the program quoted, then any arguments t
 
 `SteamShortcuts::add()`, `update()` and `remove()` each touch only the affected shortcut's bytes and leave the rest of the binary file intact. `remove()` renumbers the remaining shortcuts, as Steam does.
 
-Proton mod managers ([library.md](library.md#mod-managers)) have shortcuts of the same kind and go through the same sync and queue; they differ in two ways. A manager that shares a game's prefix has `STEAM_COMPAT_DATA_PATH="<compatdata>" %command%` in its shortcut's launch options (Steam's copy is read back without it) and the game's Proton version. And the shortcut stays visible in Steam: the current client ignores `IsHidden` and keeps hidden games in a cloud collection the launcher doesn't write. "Add existing shortcuts" skips a manager's shortcut and offers "Add as mod manager" for a Windows program.
+Proton mod managers ([library.md](library.md#mod-managers)) have shortcuts of the same kind and go through the same sync and queue; they differ in two ways. A manager that shares a game's prefix has [the prefix variable](#the-prefix-variable) in its shortcut's launch options and the game's Proton version. And the shortcut stays visible in Steam: the current client ignores `IsHidden` and keeps hidden games in a cloud collection the launcher doesn't write. "Add existing shortcuts" skips a manager's shortcut and offers "Add as mod manager" for a Windows program.
 
 ## The launch options sync
 
@@ -113,6 +114,24 @@ For each value, the comparison is:
 The record also names the Steam account it describes (`steam_user`, the account id that is the `userdata/` folder's name), because shortcuts, launch options and play time are per account while the record is per library. `readRecord()` takes the active account and reads a record of another account as empty (with a log line), as it does one of another library; the next write then names the new account. A record with no `steam_user` (written before it existed) is taken to be the current account's, and with no account asked for (Steam not found) the record is kept as it is. A missing `shortcuts.vdf` reads as "no shortcuts yet" (`shortcutsOk`), and `SteamState::shortcutsMissing` marks it: while the record lists shortcuts, `sync()` treats the shortcuts as unknown (as for an unreadable file), so a vanished file never marks games not installed. Without it the account switch would: Steam's other account has no shortcuts, so every Proton game's shortcut would look deleted, and when the first account came back the shortcuts would be queued for removal.
 
 The record lives in the state dir, not the data dir, and includes the library's ID. This means: after a backup restore the state dir is fresh (no record), so the game files' values are queued back to Steam instead of being overwritten by what Steam had at restore time. And a newly created library at the same path as an old one doesn't inherit the old record, since the IDs won't match.
+
+## The prefix variable
+
+`STEAM_COMPAT_DATA_PATH` in a shortcut's launch options tells Proton which folder is the prefix. Lattis writes it for a Proton game with a [chosen folder](library.md#a-chosen-prefix-folder), and for a mod manager in a game's prefix.
+
+`LaunchOptions::withPrefix(options, folder)` puts `STEAM_COMPAT_DATA_PATH="<folder>"` in front, adding `%command%` if there is none. Steam hands the options to a shell, so `\`, `"`, `$` and backticks are escaped. `withoutPrefix(options, only)` takes the variable out from before `%command%` (without one, from the leading assignments), all of them or just where it names `only`; `prefixIn()` reads the folder and `setsPrefix()` says whether it's there.
+
+`ShortcutGame::launchOptions` is the file's and never holds Lattis's variable; `prefixDir` is the folder, and `steamLaunchOptions()` is what Steam should have (`writesPrefix` is false for a game with no Proton version, which gets no variable). The sync compares and writes that, and:
+
+- **Whose it is.** While `prefixDir` is set, any `STEAM_COMPAT_DATA_PATH` in Steam's options is Lattis's and is stripped from what is copied back. Once it's unset, the folder in the record's `prefixDir` is still stripped until Steam has been told. Otherwise a variable is the user's and is copied like any option.
+- **Changed or dropped in Steam's Properties** with nothing else changed: the game file is right, so it is queued and written back, with nothing copied. Other options changed along with it are copied (without the variable), and the next pass queues the variable.
+- **No record**, and a game file with a folder but no launch options: Steam's options are copied rather than written over.
+- **The queue** names `prefix_dir` when the variable differs and `launch_options` when the rest does. Both are written as the launch options. Settings → Steam shows the first as **Prefix** with the two folders.
+- **Undo** (`undoSteamQueue()`) puts a game's `prefix_dir` back to the record's when it differs: the folder was changed here since Steam last matched.
+
+The record keeps `prefix_dir` per shortcut: the game's folder the last time the launch options matched.
+
+`SteamScan::prefixVersion(state, tool)` is the `CURRENT_PREFIX_VERSION` in an installed compatibility tool's `proton` script, which is what that Proton writes in a prefix's `version` file.
 
 ## Art in Steam's grid
 

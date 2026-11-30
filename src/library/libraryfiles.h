@@ -153,6 +153,9 @@ struct ProgramFiles
     qint64 exeSize = 0;
     qint64 exeModified = 0;
     UpdateSource updateSource;
+    // A Proton game's prefix_dir and prefix_made, resolved; empty when not set.
+    QString prefixDir{};
+    QString prefixMade{};
 
     QString files() const { return singleFile ? exe : installDir; }
 

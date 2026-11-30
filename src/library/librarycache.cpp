@@ -19,7 +19,7 @@ static QDataStream &operator<<(QDataStream &s, const GameFile &g)
     return s << g.title << g.platform << g.description << qint32(g.year) << g.rating << g.tags << g.favorite << g.status
              << qint32(g.igdb) << qint32(g.steamgriddb) << qint32(g.playMinutes) << g.lastPlayed << g.added << g.hidden << g.emulator << g.rom << qint32(g.romLine) << g.args << g.launchOptions << g.proton << g.skipSteamArt
              << g.exe << g.startDir << g.installDir << g.shortcut << g.installed << g.logoScale << g.logoPosition << g.logoOffsetX << g.logoOffsetY << g.logoScrim << g.logoScrimSide << g.logoScrimStrength << g.ratingSource << g.savePaths << g.savesGame << g.autoBackup << g.noSaves << g.mediaFolders << g.sameAs << g.unavailable << qint32(g.steamApp)
-             << g.updateSource << g.updateAsset << g.updatePrereleases;
+             << g.updateSource << g.updateAsset << g.updatePrereleases << g.prefixDir << g.prefixMade;
 }
 
 static QDataStream &operator>>(QDataStream &s, GameFile &g)
@@ -34,7 +34,7 @@ static QDataStream &operator>>(QDataStream &s, GameFile &g)
         >> steamgriddb >> minutes
         >> g.lastPlayed >> g.added >> g.hidden >> g.emulator >> g.rom >> romLine >> g.args >> g.launchOptions >> g.proton >> g.skipSteamArt
         >> g.exe >> g.startDir >> g.installDir >> g.shortcut >> g.installed >> g.logoScale >> g.logoPosition >> g.logoOffsetX >> g.logoOffsetY >> g.logoScrim >> g.logoScrimSide >> g.logoScrimStrength >> g.ratingSource >> g.savePaths >> g.savesGame >> g.autoBackup >> g.noSaves >> g.mediaFolders >> g.sameAs >> g.unavailable >> steamApp >> g.updateSource >> g.updateAsset
-        >> g.updatePrereleases;
+        >> g.updatePrereleases >> g.prefixDir >> g.prefixMade;
     g.romLine = romLine;
     g.igdb = igdb;
     g.steamgriddb = steamgriddb;
@@ -281,13 +281,13 @@ static QDataStream &operator>>(QDataStream &s, UpdateSource &u)
 static QDataStream &operator<<(QDataStream &s, const ProgramFiles &f)
 {
     return s << f.exe << f.exeFound << f.installDir << f.sizeBytes << f.singleFile << f.appImage << f.embedded
-             << f.exeSize << f.exeModified << f.updateSource;
+             << f.exeSize << f.exeModified << f.updateSource << f.prefixDir << f.prefixMade;
 }
 
 static QDataStream &operator>>(QDataStream &s, ProgramFiles &f)
 {
     return s >> f.exe >> f.exeFound >> f.installDir >> f.sizeBytes >> f.singleFile >> f.appImage >> f.embedded
-        >> f.exeSize >> f.exeModified >> f.updateSource;
+        >> f.exeSize >> f.exeModified >> f.updateSource >> f.prefixDir >> f.prefixMade;
 }
 
 static QDataStream &operator<<(QDataStream &s, const SteamShortcut &c)

@@ -326,6 +326,37 @@ QString valveToolName(qint64 appId, const QString &name)
     return QStringLiteral("proton_") + name.mid(7).toLower().replace(u' ', u'_');
 }
 
+QString prefixVersion(const SteamState &state, const QString &tool)
+{
+    QStringList folders;
+    for (const SteamManifest &m : state.manifests) {
+        if (m.ok && m.app.installed && valveToolName(m.app.appId, m.app.name) == tool)
+            folders.append(m.app.installDir);
+    }
+    for (auto it = state.toolFiles.cbegin(); it != state.toolFiles.cend(); ++it) {
+        QStringList ignored;
+        Vdf::Document doc;
+        if (!readVdf(it.key(), &doc, &ignored))
+            continue;
+        const Vdf::Node *entry =
+            doc.root.find({QStringLiteral("compatibilitytools"), QStringLiteral("compat_tools"), tool});
+        if (entry)
+            folders.append(QDir::cleanPath(QDir(QFileInfo(it.key()).path())
+                                               .absoluteFilePath(entry->valueOf(u"install_path", QStringLiteral(".")))));
+    }
+    static const QRegularExpression assignment(QStringLiteral("^CURRENT_PREFIX_VERSION\\s*=\\s*[\"']([^\"']+)[\"']"),
+                                               QRegularExpression::MultilineOption);
+    for (const QString &folder : std::as_const(folders)) {
+        QFile script(folder + QStringLiteral("/proton"));
+        if (!script.open(QIODevice::ReadOnly))
+            continue;
+        const QRegularExpressionMatch m = assignment.match(QString::fromUtf8(script.read(1 << 20)));
+        if (m.hasMatch())
+            return m.captured(1);
+    }
+    return {};
+}
+
 SteamState scan(const SteamSettings &settings, const SteamLocations &where, const SteamState &previous)
 {
     SteamState s;

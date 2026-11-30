@@ -444,6 +444,7 @@ qt_add_qml_module(lattis
         src/library/lookupgame.h
         src/library/gamefile.h src/library/gamefile.cpp
         src/library/gameprefix.h src/library/gameprefix.cpp
+        src/library/prefixcheck.h src/library/prefixcheck.cpp
         src/library/collection.h src/library/collection.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp
         src/library/managericon.h src/library/managericon.cpp

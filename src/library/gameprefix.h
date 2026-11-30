@@ -15,12 +15,20 @@ struct Owner
     QString id;
     QString platform; // empty = Steam, whose game files may leave it out
     quint32 shortcut = 0;
+    QString chosen{}; // a Proton game's own folder (customFolder()), instead of Steam's
 };
 
 Owner owner(const Game &game);
 
+// A prefix_dir as written, absolute: ~ filled in. Empty for none, or a relative path.
+QString customFolder(const QString &written, const QString &home);
+
 QStringList folders(const Owner &owner, const QStringList &steamLibraries);
 QString folder(const Owner &owner, const QStringList &steamLibraries);
+
+// Whether a prefix folder can be used now: it's there, or only it is missing (a first run). False with
+// its parent missing too, as when a drive isn't mounted, or with something else in its place.
+bool available(const QString &folder);
 
 using Lookup = std::function<QString(const Game &)>;
 Lookup lookup(const QStringList &steamLibraries);

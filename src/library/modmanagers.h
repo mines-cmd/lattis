@@ -43,11 +43,6 @@ QVariant validate(const QString &key, const QVariant &value, QString *error);
 QString format(const QString &key, const QVariant &value);
 void apply(ModManager &manager, const QString &key, const QVariant &value);
 
-// The Steam shortcut's launch options when the manager runs in a game's prefix: Proton picks the
-// prefix from STEAM_COMPAT_DATA_PATH. withoutPrefix() undoes it, so Steam's edits copy back clean.
-QString withPrefix(const QString &launchOptions, const QString &compatDataPath);
-QString withoutPrefix(const QString &launchOptions);
-
 Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath);
 
 // A new manager's file: a comment on top, then the keys it has.
