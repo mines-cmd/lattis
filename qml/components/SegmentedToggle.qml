@@ -87,7 +87,12 @@ Rectangle {
                 Layout.preferredWidth: root.segmentWidth
 
                 Label {
+                    id: segmentLabel
                     anchors.centerIn: parent
+                    // Narrower than its text only where the toggle is given less than its own width.
+                    width: Math.min(implicitWidth, Math.max(0, segment.width - 2 * Theme.layout.spacingSmall))
+                    // Only then: eliding draws text that fits a shade differently.
+                    elide: width < implicitWidth ? Text.ElideRight : Text.ElideNone
                     text: segment.modelData.text
                     color: segment.checked ? Qt.lighter(Theme.segmented.checkedText, Theme.segmented.lightBrightness)
                                            : segmentMouse.containsMouse ? Theme.palette.text : Theme.segmented.text
@@ -99,9 +104,10 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.picked(segment.modelData.id)
-                    ToolTip.visible: containsMouse && (segment.modelData.tip ?? "") !== ""
+                    readonly property string tip: segment.modelData.tip ?? ""
+                    ToolTip.visible: containsMouse && (tip !== "" || segmentLabel.truncated)
                     ToolTip.delay: Theme.tooltip.delay
-                    ToolTip.text: segment.modelData.tip ?? ""
+                    ToolTip.text: tip !== "" ? tip : segment.modelData.text
                 }
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.text

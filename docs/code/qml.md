@@ -395,7 +395,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `components/NoticeBar.qml` | Thin status bar for a lasting state |
 | `components/StatChip.qml` | Label/value chip next to Launch |
 | `components/Surface.qml` | Flat or gradient background rectangle |
-| `components/SegmentedToggle.qml` | Pick-one toggle (`choices`, `current`, `picked(id)`), drawn from `[segmented]`; the stats page and the lookup window |
+| `components/SegmentedToggle.qml` | Pick-one toggle (`choices`, `current`, `picked(id)`), drawn from `[segmented]`; the stats page and the lookup window among others. Segments are equal, as wide as the widest label with room around it; given less than that (the lookup window's sidebar with large theme values), they share what there is and the labels are cut short with an ellipsis, their whole text in the tooltip, rather than drawn over each other |
 | `components/TextLink.qml` | Muted text that acts as a button; only the text lights up under the mouse. Its colors are properties; `underlined` draws a line under it (`underlineColor`, `underlineHoverColor`), `trailingIcon` an icon after it |
 | `components/JustifiedFlow.qml` | Flow whose full rows end flush: each row's spare width goes to its children in equal shares; `maxRows` hides the rows past it |
 | `components/TagChip.qml` | Tag: filled, outlined (addable), or with a dot |

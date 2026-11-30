@@ -45,6 +45,16 @@ def bulk(search):
             + "\nwait 500\nclick Look up 1\nwait 1500\n")
 
 
+LARGE_VALUES = "[layout]\nspacing = 14\nspacing_small = 8\n[font]\nsize = 18\nsmall_size = 15\n[controls]\ninput_height = 44\n"
+# The two segments share the sidebar's width: each label stays inside its own.
+SWITCH = FIRST + "key Ctrl+Shift+L\nexpect Look up missing info\nwait 600\nexpect-fits Missing info\nexpect-fits All games\n"
+
+
+def large_theme(dirs):
+    fixtures(dirs)
+    dirs.write("themes/styles/Soft.toml", LARGE_VALUES)
+
+
 def malformed(body):
     return Scenario(f"a malformed IGDB answer ({body[:24]!r}) ends the lookup without a crash",
                     [(FIRST + properties("Pikmin 4") + "wait 1500\nexpect-not Cancel lookup\nexpect-has IGDB \nexpect Look up in IGDB\n"
@@ -116,6 +126,10 @@ SCENARIOS = [
     Scenario("Escape in Other game's search leaves the art browser open on the game's own art",
              [(FIRST + art_browser() + "click Other game\nkey Escape\nwait 400\nexpect Art for Mario Tennis Aces\n"
                + "expect Other game\n", None)], setup()),
+    Scenario("the Missing info / All games switch keeps its labels apart", [(SWITCH, None)], setup()),
+    Scenario("the Missing info / All games switch keeps its labels apart with large theme values",
+             [(SWITCH + "click All games\nwait 600\nexpect-fits Missing info\nexpect-fits All games\n", None)],
+             large_theme),
     malformed("{{ not json"),
     malformed("[{\"id\": 1, \"name\": "),
     malformed("{\"error\": \"nope\"}"),
