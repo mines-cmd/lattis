@@ -79,7 +79,7 @@ public:
     Q_INVOKABLE QString openSteamProperties(const QString &gameId);
     Q_INVOKABLE QString forceClose(const QString &gameId);
     Q_INVOKABLE QVariantMap uninstallProton(const QString &gameId, bool files, bool prefix, bool shortcut,
-                                           const QString &action, bool permanent);
+                                           const QString &action, bool permanent, const QString &shownPrefix = {});
     Q_INVOKABLE QVariantMap removeModManager(const QString &id, bool files, bool prefix, bool shortcut,
                                              bool permanent);
     Q_INVOKABLE QString launchModManager(const QString &id);

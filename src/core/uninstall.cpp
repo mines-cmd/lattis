@@ -70,13 +70,18 @@ QString refusal(const QString &folder, const Places &places)
         if (const QString p = real(path); p == f || below(p, f))
             return tr("It holds %1's files too").arg(title);
     }
-    if (!inLibrary && !below(f, home))
+    if (!inLibrary && !below(f, home) && (places.ownPrefix.isEmpty() || f != real(places.ownPrefix)))
         return tr("It's outside your home folder and Steam's libraries");
     return {};
 }
 
 bool systemTrash(const QString &path, QString *error)
 {
+    // LATTIS_NO_TRASH stands in for a drive without a trash, which a scratch folder can't be on.
+    if (qEnvironmentVariableIsSet("LATTIS_NO_TRASH")) {
+        *error = tr("There's no trash there");
+        return false;
+    }
     QFile file(path);
     if (file.moveToTrash())
         return true;
@@ -89,6 +94,8 @@ bool systemCanTrash(const QString &path)
     const QFileInfo info(path);
     if (!info.exists() && !info.isSymLink())
         return true;
+    if (qEnvironmentVariableIsSet("LATTIS_NO_TRASH"))
+        return false;
     // The trash in the data folder's file system takes anything there; on another one it needs a trash folder at
     // that file system's root, which Qt makes when it can write there.
     QString anchor = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);

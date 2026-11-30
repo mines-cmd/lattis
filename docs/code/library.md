@@ -290,21 +290,27 @@ While a game has `prefix_dir`, the Steam sync keeps `STEAM_COMPAT_DATA_PATH` in 
 - `checkParent()` is the same for `[steam] prefix_folder`, which may hold anything but mustn't itself be a prefix.
 - `Result::wine()`: a plain Wine prefix. Proton would make a new `pfx/` beside its `drive_c`, so it can't be saved until the user has chosen to use it, or a copy; then `linkForProton(folder, user)` makes `pfx` a link to the folder and, with no `users/steamuser`, links that name to the user folder in use (`userToLink()` says which). Nothing calls it without that choice.
 - `create()` and `removeCreated()` make a folder with its parents and take back what was made while empty; `freeFolder()` finds a free name.
+- `resolved(path)` follows the links in the part of a path that exists, so two names of a folder compare equal; `versionWarning(last, context)` is the warning about another Proton; `removalRefusal(folder)` says what in a folder keeps it from being deleted ([Uninstalling](#uninstalling)).
 
-QML reaches these as `Library.checkPrefix(folder, proton)` and `checkPrefixFolder(folder)`, which return `{folder (with ~), problem, warnings, content ("missing", "empty", "prefix"), layout ("steam", "umu", "wine"), wine}`, `prepareWinePrefix(folder)` (`linkForProton()` for the current user; an error or ""), and `newPrefixFolder(title)`. `checkPrefix()` adds `inside` (a `pfx` or `drive_c` was picked), `made` (a game's `prefix_made` names the folder) and `linkUser`. `setSteamValue("prefix_folder", folder)` checks and makes the default folder.
+QML reaches these as `Library.checkPrefix(folder, proton)` and `checkPrefixFolder(folder)`, which return `{folder (with ~), problem, warnings, content ("missing", "empty", "prefix"), layout ("steam", "umu", "wine"), wine}`, `prepareWinePrefix(folder)` (`linkForProton()` for the current user; an error or ""), and `newPrefixFolder(title)`. `checkPrefix()` adds `versionWarned` (one of the warnings is about the Proton that used the prefix last), `inside` (a `pfx` or `drive_c` was picked), `made` (a game's `prefix_made` names the folder) and `linkUser`. `setSteamValue("prefix_folder", folder)` checks and makes the default folder.
 
 The rest of what Properties and Settings ask is in `libraryprefix.cpp`:
 
 | | |
 |---|---|
 | `prefixInfo(gameId, folder)` | A row's folder (empty: Steam's for that game): `{path, there, available, warnings}` |
+| `prefixSharing(gameId, folder, proton)` | The other games that use a folder ([Sharing a prefix](#sharing-a-prefix)): `{names, listed ("A, B and C"), warning, versionText}`; the last two are set when one of them runs it with another Proton than `proton`, worded for the row and for the question |
 | `prefixFolderState(folder)` | The default folder: `{path, there, warning}` |
-| `prefixQuestion(id, folder, becomesPrefix)` | What saving that folder asks about the old prefix: `ask` is `""` (the game has no prefix, the folder is the same, or its own launch options set the variable), `"move"`, or `"other"` (the new folder is a prefix, or `becomesPrefix`, as a Wine prefix about to be copied or used); with `from`, `to`, `toSteam`, `sameDrive` and `managers` (the names of the mod managers in the prefix) |
-| `movePrefix(id, folder, launchOptions)` | Starts the move on `prefixMove()`. The setting is written (with changed launch options, and `prefix_made` when the target didn't exist) once the folder is in place; an error taking it back otherwise. It drops the pending Undo, and "Undo the waiting changes" refuses the game while the change still waits for Steam: both would point it at the old place |
+| `prefixQuestion(id, folder, becomesPrefix)` | What saving that folder asks about the old prefix: `ask` is `""` (the game has no prefix, the folder is the same, or its own launch options set the variable), `"move"`, `"shared"` (it would be a move, but other games use the old prefix), or `"other"` (the new folder is a prefix, or `becomesPrefix`, as a Wine prefix about to be copied or used); with `from`, `to`, `toSteam`, `sameDrive`, `sharers` and `sharerCount`, and `managers` (the names of the mod managers in the prefix) |
+| `movePrefix(id, folder, launchOptions)` | Starts the move on `prefixMove()`; refused for a shared prefix, which is asked again before the setting is written. The setting is written (with changed launch options, and `prefix_made` when the target didn't exist) once the folder is in place; an error taking it back otherwise. It drops the pending Undo, and "Undo the waiting changes" refuses the game while the change still waits for Steam: both would point it at the old place |
 | `wineCopyTarget(source, title)` | Where "Use a copy" goes: a new folder in the default one, else `<source>-proton` beside it |
 | `copyPrefix(source, target)` | Copies a Wine prefix on `prefixMove()` and runs `linkForProton()` on the copy |
 | `setsPrefix(launchOptions)` | Whether they set the variable themselves |
 | `prefixManagers(id)`, `setPrefixGuard(guard)` | For `GameRunner`: the managers in the game's prefix, and why a move can't be done now |
+
+### Sharing a prefix
+
+Several games may name one folder. Who uses it (`prefixGames()`, never counting the game asked for) is: a Proton game whose `prefix_dir` is that folder; a game whose own launch options set `STEAM_COMPAT_DATA_PATH` to it; an installed Epic game whose Heroic settings (or Heroic's default) name it; and a Proton game without either, for its folder in Steam's. Folders are compared with their links followed. Choosing such a folder asks first (the QML's part), and while it is shared it is neither moved nor deleted. Mod managers aren't sharers: they follow their game through a move, but one running in a chosen folder keeps it from being deleted.
 
 ### Moving a prefix
 
@@ -537,10 +543,20 @@ Uninstalling a Proton or Linux game deletes real folders, so `Uninstall::refusal
 - `/`, the home folder and its Desktop, Documents, Downloads…,
 - a Steam library folder or one holding it, and Steam's own folders,
 - the data dir or a folder holding it,
-- a folder holding another game's files,
-- anything not below the home folder or a Steam library.
+- a folder holding another game's files, or another Proton game's chosen prefix (or its `pfx`, `drive_c` or `users`),
+- anything not below the home folder or a Steam library, except a game's own chosen prefix that passed the checks below.
 
-Folders go to the trash. Where there's no trash for a folder (another drive, say), the dialog asks before deleting it for good. Every folder is asked first (`Uninstall::systemCanTrash()`: the trash in the data folder's file system takes anything there, another file system needs a writable root), and if any one has no trash the answer is `trashless` with all of them and nothing has been moved; then the folders go, then the game. A folder that is already gone counts as done when the call is repeated. Afterwards the game is kept in the list as "not installed", kept hidden, or removed along with its shortcut. A Proton game's Wine prefix (`compatdata/<shortcut>`, its saves) can also go on its own, which resets the game. A [chosen prefix folder](#a-chosen-prefix-folder) is never offered or deleted: it may be another launcher's. The folder sizes the dialog shows are added up in the background, since a prefix alone is some 750 MB of small files.
+Folders go to the trash. Where there's no trash for a folder (another drive, say), the dialog asks before deleting it for good. Every folder is asked first (`Uninstall::systemCanTrash()`: the trash in the data folder's file system takes anything there, another file system needs a writable root), and if any one has no trash the answer is `trashless` with all of them and nothing has been moved; then the folders go, then the game. A folder that is already gone counts as done when the call is repeated. Afterwards the game is kept in the list as "not installed", kept hidden, or removed along with its shortcut. A Proton game's Wine prefix (its saves) can also go on its own, which resets the game. The folder sizes the dialog shows are added up in the background, since a prefix alone is some 750 MB of small files.
+
+**A prefix** is `compatdata/<shortcut>`, or the game's [chosen folder](#a-chosen-prefix-folder), which may be another launcher's or hold anything. `prefixRemovalRefusal()` says why one stays, worded to follow "It stays: ", in this order:
+
+1. The folder isn't there to look at.
+2. Another game uses it ([Sharing a prefix](#sharing-a-prefix)); for a chosen folder, also a mod manager.
+3. A chosen folder inside another game's prefix.
+4. `Uninstall::refusal()`. For a chosen folder `Places::ownPrefix` lifts only the home-and-libraries rule, and the other games' files include mod managers' programs, Epic games and ROMs.
+5. For a chosen folder, `PrefixCheck::removalRefusal()`: no `pfx/drive_c`, or a top-level entry that isn't Proton's. Proton's are `config_info`, `pfx/`, `pfx.lock`, `tracked_files`, `upscaler_files` (GE-Proton) and `version`. Where `pfx` is a link to the folder itself (umu, and a Wine prefix linked for Proton) a Wine prefix's own are too: `.update-timestamp`, `creation_sync_guard`, `dosdevices/`, `drive_c/`, `gstreamer-1.0/`, `installed_games`, `shadercache/`, `system.reg`, `system.reg.old`, `user.reg`, `userdef.reg` and `winetricks.log`. A name must be the kind listed, and no link but `pfx` counts.
+
+It runs when the dialog opens, when Uninstall is pressed, and again with nothing between it and the deletion. A chosen folder is deleted only when the path the dialog showed is still the game's, and not while a move runs; Steam's own `compatdata/<shortcut>` is left alone, and `prefix_made` is removed with the folder.
 
 ## Format versions
 
@@ -772,10 +788,13 @@ choices     [{id, name, icon, takes: ".nsp, .xci", runs}]: every platform with a
 ```
 installDir          with ~; "" without one, or when it's gone
 installDirRefused   why it can't be deleted, or ""
-prefix              the prefix folder with ~, "" when there's none or it was chosen for the game
+prefix              the prefix folder with ~, "" when there's none; a chosen one also while it can't be reached
+prefixRefused       why it stays, to follow "It stays: ", or ""
+prefixChosen        it's the game's prefix_dir, not Steam's folder
+prefixForeign       a chosen folder Lattis didn't make
 ```
 
-`uninstallProtonGame(id, files, prefix, shortcut, action, permanent)` returns `{}` when done, `{trashless: "path, path"}` when a folder has no trash (every such folder, nothing moved yet; call again with `permanent` to delete them for good), or `{error}`. `action` is `"keep"`, `"hide"` or `"remove"`.
+`uninstallProtonGame(id, files, prefix, shortcut, action, permanent, shownPrefix)` returns `{}` when done, `{trashless: "path, path"}` when a folder has no trash (every such folder, nothing moved yet; call again with `permanent` to delete them for good), or `{error}`. `action` is `"keep"`, `"hide"` or `"remove"`. `shownPrefix` is `prefix` as the choices gave it, needed to delete a chosen folder. When the prefix fails its checks (or isn't the one shown) the answer also has `prefixChanged` and `prefixRefused`: read the choices again.
 
 `emulators`, one per emulator, presets first:
 

@@ -5,7 +5,9 @@
 #include "install/appupdate.h"
 #include "install/installer.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
 #include <QQuickWindow>
@@ -124,6 +126,15 @@ void updateLattis(const Target &, const char *, const QVariantList &)
     update->update();
 }
 
+// A file put somewhere while the app runs, as another program would.
+void addFile(const Target &, const char *, const QVariantList &a)
+{
+    const QString path = a[0].toString();
+    QDir().mkpath(QFileInfo(path).path());
+    if (QFile file(path); !file.open(QIODevice::WriteOnly))
+        qWarning().noquote() << "addFile:" << path << file.errorString();
+}
+
 // How a row reads its variable: whether it acts, and what it passes.
 enum class Argument {
     Text,       // set and not empty: the value
@@ -171,7 +182,8 @@ QVariantList bulkChoices()
 //     LATTIS_METADATA_FIXTURES (metadata/, library/romdbfetch.cpp), LATTIS_ROMDB_URL (library/romdbfetch.cpp),
 //     LATTIS_SAVES_MANIFEST_URL (saves/savesmanifest.cpp), LATTIS_BACKUP_TO, LATTIS_IMPORT_FROM and
 //     LATTIS_IMPORT_START (backup/backups.cpp), LATTIS_PREFIX_DRIVE (library/librarystore.cpp, prefixmovejob.cpp),
-//     LATTIS_PREFIX_HOLD and LATTIS_PREFIX_FAIL (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too)
+//     LATTIS_PREFIX_HOLD and LATTIS_PREFIX_FAIL (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too),
+//     LATTIS_NO_TRASH (core/uninstall.cpp)
 const Hook kHooks[] = {
     // Selects the game and launches it, as a click would.
     {"LATTIS_SCREENSHOT_LAUNCH", {4}, "selectAndLaunch"},
@@ -202,6 +214,10 @@ const Hook kHooks[] = {
     {"LATTIS_STEAM_UNDO", {6}, "askSteamUndo", Argument::One, onWindow},
     // Clicks Uninstall in the editor.
     {"LATTIS_UNINSTALL", {6}, "uninstallInEditor", Argument::One},
+    // Does these ";"-joined things to the Proton game's uninstall dialog (tick a box, click its button).
+    {"LATTIS_UNINSTALL_STEPS", {6}, "uninstallStepsInEditor"},
+    // Makes this file an eighth of the delay after the dialog opened: between two of its steps.
+    {"LATTIS_UNINSTALL_ADD", {7}, "addFile", Argument::Text, addFile},
     // Switches the editor to a tab.
     {"LATTIS_EDIT_TAB", {5}, "tabInEditor", Argument::Number},
     // Makes pending changes in the editor's Copies tab.

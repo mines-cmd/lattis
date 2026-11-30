@@ -168,7 +168,9 @@ AppDialog {
                 implicitHeight: nameLabel.implicitHeight
                 SettingsCheckBox {
                     anchors.centerIn: parent
+                    // Off only so the row takes the click: it isn't unavailable.
                     enabled: false
+                    opacity: 1
                     checked: partRow.taken
                     focusPolicy: Qt.NoFocus
                 }

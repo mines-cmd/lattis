@@ -6510,6 +6510,16 @@ Uninstall::Places Library::uninstallPlaces(const QString &id) const
                 places.otherGames.append({title.isEmpty() ? it.key() : title, path});
         }
     }
+    // Another game's prefix, down to its user folders: deleting any of that would take its saves.
+    for (auto it = s.content.games.cbegin(); it != s.content.games.cend(); ++it) {
+        if (it.key() == id || it->platform != kProtonPlatform)
+            continue;
+        const QString prefix = GamePrefix::customFolder(it->prefixDir, places.home);
+        if (prefix.isEmpty())
+            continue;
+        for (const QString &path : {prefix, GamePrefix::driveC(prefix) + QStringLiteral("/users")})
+            places.otherGames.append({it->title.isEmpty() ? it.key() : it->title, path});
+    }
     for (auto it = s.installs.cbegin(); it != s.installs.cend(); ++it) {
         if (it->kind == EmulatorInstall::Kind::Flatpak || !QFileInfo(it->program).isAbsolute())
             continue;
@@ -6528,13 +6538,21 @@ QVariantMap Library::uninstallChoices(const QString &id)
     QString installDir = programFiles.files();
     if (programFiles.singleFile ? !QFileInfo(installDir).isFile() : !QFileInfo(installDir).isDir())
         installDir.clear();
-    // A folder the user chose may be another launcher's or hold anything, so it isn't offered.
-    const QString prefix = game.prefixDir.isEmpty() ? protonPrefix(id) : QString();
+    const bool chosen = game.platform == kProtonPlatform && !game.prefixDir.isEmpty();
+    const QString &home = m_store.installLocations().home;
+    QString prefix = protonPrefix(id);
+    if (chosen) {
+        // Shown while it can't be reached too, to say why it stays; not before a first run made it.
+        const QString folder = GamePrefix::customFolder(game.prefixDir, home);
+        prefix = QFileInfo::exists(folder) || !GamePrefix::available(folder) ? folder : QString();
+    }
+    const QString prefixRefused = prefix.isEmpty() ? QString() : prefixRemovalRefusal(id, prefix);
     const QString refused = installDir.isEmpty() ? QString() : Uninstall::refusal(installDir, uninstallPlaces(id));
 
     // Added up away from the UI: a prefix alone is some 750 MB of small files.
     const QString files = refused.isEmpty() ? installDir : QString();
-    QtConcurrent::run([files, prefix] {
+    const QString sized = prefixRefused.isEmpty() ? prefix : QString();
+    QtConcurrent::run([files, sized] {
         const auto size = [](const QString &path) {
             if (path.isEmpty())
                 return QString();
@@ -6542,13 +6560,17 @@ QVariantMap Library::uninstallChoices(const QString &id)
             return QLocale().formattedDataSize(info.isFile() ? info.size() : folderSize(path), 1,
                                                QLocale::DataSizeTraditionalFormat);
         };
-        return std::pair(size(files), size(prefix));
+        return std::pair(size(files), size(sized));
     }).then(this, [this, id](const std::pair<QString, QString> &sizes) {
         emit uninstallSizes(id, sizes.first, sizes.second);
     });
     return {{QStringLiteral("installDir"), installDir.isEmpty() ? QString() : m_store.writtenPath(installDir)},
             {QStringLiteral("installDirRefused"), refused},
-            {QStringLiteral("prefix"), prefix.isEmpty() ? QString() : m_store.writtenPath(prefix)}};
+            {QStringLiteral("prefix"), prefix.isEmpty() ? QString() : m_store.writtenPath(prefix)},
+            {QStringLiteral("prefixRefused"), prefixRefused},
+            {QStringLiteral("prefixChosen"), chosen},
+            {QStringLiteral("prefixForeign"),
+             chosen && GamePrefix::customFolder(game.prefixMade, home) != GamePrefix::customFolder(game.prefixDir, home)}};
 }
 
 QString Library::trashRefusals(const QStringList &folders, bool permanent) const
@@ -6564,7 +6586,7 @@ QString Library::trashRefusals(const QStringList &folders, bool permanent) const
 }
 
 QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool prefix, bool shortcut,
-                                         const QString &action, bool permanent)
+                                         const QString &action, bool permanent, const QString &shownPrefix)
 {
     const auto withError = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };
     const GameFile game = m_store.snapshot().content.games.value(id);
@@ -6592,20 +6614,47 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
         else if (!prefix)
             return withError(tr("%1's files are gone already").arg(game.title));
     }
+    const bool chosen = !linux_ && !game.prefixDir.isEmpty();
+    QString prefixDir;
+    // The dialog reads the prefix part again, and nothing has been touched.
+    const auto changed = [](const QString &why) {
+        return QVariantMap{
+            {QStringLiteral("error"), tr("The prefix changed since this dialog opened, so nothing was deleted.")},
+            {QStringLiteral("prefixChanged"), true},
+            {QStringLiteral("prefixRefused"), why}};
+    };
     if (prefix) {
-        if (!game.prefixDir.isEmpty())
-            return withError(tr("%1's Wine prefix is in a folder you chose, which isn't deleted here").arg(game.title));
-        const QString dir = protonPrefix(id);
-        if (dir.isEmpty())
+        if (m_prefixMove.running())
+            return withError(tr("Another prefix is being moved."));
+        prefixDir = chosen ? GamePrefix::customFolder(game.prefixDir, places.home) : protonPrefix(id);
+        // A chosen folder is deleted only under the path the user saw.
+        if ((chosen || !shownPrefix.isEmpty()) && !prefixDir.isEmpty()
+            && shownPrefix != m_store.writtenPath(prefixDir))
+            return changed({});
+        if (prefixDir.isEmpty()
+            || (chosen && !QFileInfo::exists(prefixDir) && GamePrefix::available(prefixDir)))
             return withError(tr("%1 has no Wine prefix").arg(game.title));
-        if (const QString why = Uninstall::refusal(dir, places); !why.isEmpty())
-            return withError(tr("The Wine prefix can't be deleted: %1").arg(why));
-        folders.append(dir);
+        if (const QString why = prefixRemovalRefusal(id, prefixDir); !why.isEmpty())
+            return changed(why);
+        folders.append(prefixDir);
     }
     // Every folder is asked first, so a refusal leaves them all where they are; then the game.
     if (const QString refused = trashRefusals(folders, permanent); !refused.isEmpty())
         return {{QStringLiteral("trashless"), refused}};
+    bool removedAny = false;
     for (const QString &folder : std::as_const(folders)) {
+        const bool there = QFileInfo::exists(folder) || QFileInfo(folder).isSymLink();
+        // Checked again with nothing between this and the deletion.
+        if (folder == prefixDir && there) {
+            if (const QString why = prefixRemovalRefusal(id, folder); !why.isEmpty()) {
+                if (!removedAny)
+                    return changed(why);
+                QVariantMap out = changed(why);
+                out.insert(QStringLiteral("error"),
+                           tr("The Wine prefix can't be deleted: %1. Nothing after it was done.").arg(why));
+                return out;
+            }
+        }
         const Uninstall::Removal r = Uninstall::remove(folder, permanent, m_trash);
         if (r.needsPermanent)
             return {{QStringLiteral("trashless"), m_store.writtenPath(folder)}};
@@ -6613,6 +6662,7 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
             qCWarning(lcLibrary).noquote() << QStringLiteral("%1: not uninstalled: %2").arg(id, r.error);
             return withError(tr("%1. Nothing after it was done.").arg(r.error));
         }
+        removedAny = removedAny || there;
         qCInfo(lcLibrary).noquote() << QStringLiteral("%1: removed %2").arg(id, folder);
     }
     // A kept-uninstalled game's shortcut has left already; its Proton setting goes with it.
@@ -6626,6 +6676,9 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
         values.append({QStringLiteral("installed"), false});
     if (const bool hide = action == QLatin1String("hide"); hide != game.hidden)
         values.append({QStringLiteral("hidden"), hide ? QVariant(true) : QVariant()});
+    // Whatever turns up at that path from now on isn't the folder Lattis made.
+    if (prefix && chosen && !game.prefixMade.isEmpty())
+        values.append({QStringLiteral("prefix_made"), QVariant()});
     return withError(values.isEmpty() ? QString() : m_store.setGameValues(id, values));
 }
 

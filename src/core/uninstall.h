@@ -17,6 +17,9 @@ struct Places
     QStringList steamLibraries;
     QStringList userDirs;
     QList<std::pair<QString, QString>> otherGames;
+    // The one folder that may be outside the home and Steam's libraries: a game's own prefix_dir, once the
+    // caller has found nothing but a prefix in it.
+    QString ownPrefix;
 };
 
 QString refusal(const QString &folder, const Places &places);

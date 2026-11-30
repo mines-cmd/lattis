@@ -167,7 +167,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `uninstall(gameId)` | `string` | Uninstall a Steam game through Steam |
 | `openSteamProperties(gameId)` | `string` | Open a Steam game's Properties window in Steam (`steam://gameproperties/<appid>`), installed or not; nothing for a Proton shortcut |
 | `forceClose(gameId)` | `string` | End a running game with SIGKILL: its whole session (ROM and Linux games), or the process tree under Steam's launch process (Steam and Proton games). A Steam game with no process yet stops being waited for; `""` or a toast |
-| `uninstallProton(gameId, files, prefix, shortcut, action, permanent)` | `map` | Uninstall a Proton or Linux game; `{error}` or `{trashless}` |
+| `uninstallProton(gameId, files, prefix, shortcut, action, permanent, shownPrefix)` | `map` | Uninstall a Proton or Linux game, as [`uninstallProtonGame`](library.md#uninstalling) answers; refused while it or a manager in its prefix runs |
 | `launchModManager(id)` | `string` | Open a mod manager (see Mod managers); toast or `""` |
 | `forceCloseModManager(id)` | `string` | `forceClose()` for a manager's session |
 | `missingPrefixGame(managerId)` | `string` | The game whose prefix a Proton manager shares, if that prefix doesn't exist yet, else `""` |

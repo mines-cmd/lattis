@@ -462,7 +462,7 @@ QString GameRunner::installEpic(const QString &gameId, const QString &folder, co
 }
 
 QVariantMap GameRunner::uninstallProton(const QString &gameId, bool files, bool prefix, bool shortcut,
-                                        const QString &action, bool permanent)
+                                        const QString &action, bool permanent, const QString &shownPrefix)
 {
     if (running().contains(gameId)) {
         const Game *game = m_library->game(gameId);
@@ -470,7 +470,10 @@ QVariantMap GameRunner::uninstallProton(const QString &gameId, bool files, bool 
     }
     if (const QString manager = runningManagerFor(gameId); !manager.isEmpty())
         return {{QStringLiteral("error"), tr("%1 is running; close it first").arg(manager)}};
-    return m_library->uninstallProtonGame(gameId, files, prefix, shortcut, action, permanent);
+    // Steam may have started it without us.
+    if (const QString busy = prefix ? prefixBusy(gameId) : QString(); !busy.isEmpty())
+        return {{QStringLiteral("error"), busy}};
+    return m_library->uninstallProtonGame(gameId, files, prefix, shortcut, action, permanent, shownPrefix);
 }
 
 QVariantMap GameRunner::removeModManager(const QString &id, bool files, bool prefix, bool shortcut,

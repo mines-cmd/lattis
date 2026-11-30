@@ -36,16 +36,6 @@ QString nearestExisting(QString path)
     return path;
 }
 
-// The path with the links in the part of it that exists followed, so a link can't hide where it leads.
-QString real(const QString &path)
-{
-    const QString existing = nearestExisting(QDir::cleanPath(path));
-    const QString canonical = QFileInfo(existing).canonicalFilePath();
-    if (canonical.isEmpty())
-        return QDir::cleanPath(path);
-    return QDir::cleanPath(canonical + u'/' + QDir::cleanPath(path).mid(existing.size()));
-}
-
 bool within(const QString &path, const QString &folder)
 {
     return path == folder || path.startsWith(folder.endsWith(u'/') ? folder : folder + u'/');
@@ -105,19 +95,47 @@ Release releaseOf(const QString &version)
     return {ge, m.captured(ge ? 1 : 3).toInt(), m.captured(ge ? 2 : 4).toInt()};
 }
 
-QString versionWarning(const QString &last, const Context &context)
+struct Entry
 {
-    const Release was = releaseOf(last);
-    const Release now = releaseOf(context.protonVersion);
-    if (was.major >= 0 && now.major >= 0 && was.ge == now.ge
-        && std::pair(was.major, was.minor) > std::pair(now.major, now.minor)) {
-        const QString shown = was.ge ? last : QStringLiteral("%1.%2").arg(was.major).arg(was.minor);
-        return tr("This prefix was last used with a newer Proton (%1) than %2. Running it rewrites it, and the "
-                  "game may not start.")
-            .arg(shown, context.protonName);
+    QLatin1String name;
+    bool folder = false;
+    bool wineOnly = false;
+};
+
+constexpr Entry kProtonEntries[] = {
+    {QLatin1String("config_info")},
+    {QLatin1String("pfx.lock")},
+    {QLatin1String("tracked_files")},
+    // GE-Proton's list of the upscaler DLLs it added.
+    {QLatin1String("upscaler_files")},
+    {QLatin1String("version")},
+    {QLatin1String(".update-timestamp"), false, true},
+    {QLatin1String("creation_sync_guard"), false, true},
+    {QLatin1String("dosdevices"), true, true},
+    {QLatin1String("drive_c"), true, true},
+    {QLatin1String("gstreamer-1.0"), true, true},
+    {QLatin1String("installed_games"), false, true},
+    {QLatin1String("shadercache"), true, true},
+    {QLatin1String("system.reg"), false, true},
+    {QLatin1String("system.reg.old"), false, true},
+    {QLatin1String("user.reg"), false, true},
+    {QLatin1String("userdef.reg"), false, true},
+    {QLatin1String("winetricks.log"), false, true},
+};
+
+// A link counts as neither: only pfx may be one, to the folder itself.
+bool isProtons(const QFileInfo &entry, bool selfLinked)
+{
+    const QString name = entry.fileName();
+    if (name == QLatin1String("pfx"))
+        return selfLinked ? entry.isSymLink() : !entry.isSymLink() && entry.isDir();
+    for (const Entry &known : kProtonEntries) {
+        if (name == known.name) {
+            return (selfLinked || !known.wineOnly) && !entry.isSymLink()
+                && (known.folder ? entry.isDir() : entry.isFile());
+        }
     }
-    const QString shown = was.major >= 0 && !was.ge ? QStringLiteral("Proton ") + last : last;
-    return tr("This prefix was last used with %1. Running it with %2 rewrites it.").arg(shown, context.protonName);
+    return false;
 }
 
 Result checkFolder(const QString &written, const Context &context, bool keepsPrefixes)
@@ -139,18 +157,18 @@ Result checkFolder(const QString &written, const Context &context, bool keepsPre
     if (present(r.folder) && !info.isDir())
         return refused(tr("%1 isn't a folder.").arg(shown(r.folder)));
 
-    const QString there = real(r.folder);
+    const QString there = resolved(r.folder);
     const QString steams =
         tr("That's one of Steam's own folders. To use Steam's folder, reset the prefix instead.");
-    if (!context.steamRoot.isEmpty() && within(there, real(context.steamRoot)))
+    if (!context.steamRoot.isEmpty() && within(there, resolved(context.steamRoot)))
         return refused(steams);
     for (const QString &steamapps : context.steamLibraries) {
-        const QString apps = real(steamapps);
+        const QString apps = resolved(steamapps);
         if (there == parentOf(apps) || within(there, apps))
             return refused(steams);
     }
     if (!context.dataDir.isEmpty()) {
-        const QString data = real(context.dataDir);
+        const QString data = resolved(context.dataDir);
         if (within(there, data))
             return refused(tr("That's inside Lattis's data folder. Choose a folder outside it."));
         if (!keepsPrefixes && within(data, there))
@@ -193,11 +211,62 @@ Result checkFolder(const QString &written, const Context &context, bool keepsPre
         QFile file(r.folder + QStringLiteral("/version"));
         const QString last =
             file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readLine(256)).trimmed() : QString();
-        if (!last.isEmpty() && last != context.protonVersion)
+        if (!last.isEmpty() && last != context.protonVersion) {
             r.warnings.append(versionWarning(last, context));
+            r.versionWarned = true;
+        }
     }
     return r;
 }
+}
+
+QString resolved(const QString &path)
+{
+    const QString clean = QDir::cleanPath(path);
+    const QString existing = nearestExisting(clean);
+    const QString canonical = QFileInfo(existing).canonicalFilePath();
+    return canonical.isEmpty() ? clean : QDir::cleanPath(canonical + u'/' + clean.mid(existing.size()));
+}
+
+QString versionWarning(const QString &last, const Context &context)
+{
+    const Release was = releaseOf(last);
+    const Release now = releaseOf(context.protonVersion);
+    if (was.major >= 0 && now.major >= 0 && was.ge == now.ge
+        && std::pair(was.major, was.minor) > std::pair(now.major, now.minor)) {
+        const QString shown = was.ge ? last : QStringLiteral("%1.%2").arg(was.major).arg(was.minor);
+        return tr("This prefix was last used with a newer Proton (%1) than %2. Running it rewrites it, and the "
+                  "game may not start.")
+            .arg(shown, context.protonName);
+    }
+    const QString shown = was.major >= 0 && !was.ge ? QStringLiteral("Proton ") + last : last;
+    return tr("This prefix was last used with %1. Running it with %2 rewrites it.").arg(shown, context.protonName);
+}
+
+QString removalRefusal(const QString &folder)
+{
+    const QFileInfo info(folder);
+    // Unlisted, a folder would look as if nothing else were in it.
+    if (!info.isDir() || !info.isReadable() || !info.isExecutable())
+        return tr("Lattis can't read it");
+    if (!QFileInfo(folder + QStringLiteral("/pfx/drive_c")).isDir())
+        return tr("there's no pfx/drive_c in it");
+    const QFileInfo pfx(folder + QStringLiteral("/pfx"));
+    const bool selfLinked = pfx.isSymLink() && pfx.canonicalFilePath() == info.canonicalFilePath();
+    const QFileInfoList entries = QDir(folder).entryInfoList(
+        QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDir::Name);
+    QStringList others;
+    for (const QFileInfo &entry : entries) {
+        if (!isProtons(entry, selfLinked))
+            others.append(entry.fileName());
+    }
+    if (others.isEmpty())
+        return {};
+    if (others.size() == 1)
+        return tr("it holds “%1”, which Proton didn't put there").arg(others.first());
+    return QCoreApplication::translate("PrefixCheck", "it holds “%1” and %n other thing(s) Proton didn't put there",
+                                       nullptr, int(others.size() - 1))
+        .arg(others.first());
 }
 
 Result check(const QString &written, const Context &context)

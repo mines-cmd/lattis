@@ -412,8 +412,10 @@ public:
     Q_INVOKABLE QString undo(quint64 token);
 
     Q_INVOKABLE QVariantMap uninstallChoices(const QString &id);
+    // `shownPrefix` is the prefix folder as uninstallChoices() gave it: deleting a chosen one needs it, so the
+    // folder deleted is the one the user saw.
     QVariantMap uninstallProtonGame(const QString &id, bool files, bool prefix, bool shortcut,
-                                    const QString &action, bool permanent);
+                                    const QString &action, bool permanent, const QString &shownPrefix = {});
     Q_INVOKABLE QVariantMap epicUninstallChoices(const QString &id);
     QString epicAppName(const QString &id) const;
     QString pendingEditsName(const Game &g) const;
@@ -480,6 +482,8 @@ public:
     Q_INVOKABLE QVariantMap prefixInfo(const QString &gameId, const QString &folder) const;
     Q_INVOKABLE QVariantMap prefixFolderState(const QString &folder) const;
     Q_INVOKABLE QVariantMap prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix) const;
+    // The other games that use a prefix folder, and what to say when one runs it with another Proton.
+    Q_INVOKABLE QVariantMap prefixSharing(const QString &id, const QString &folder, const QString &proton) const;
     // Both start prefixMove(), whose finished() has the result; an error means nothing was started.
     Q_INVOKABLE QString movePrefix(const QString &id, const QString &folder, const QString &launchOptions);
     Q_INVOKABLE QString copyPrefix(const QString &source, const QString &target);
@@ -586,6 +590,17 @@ private:
     QString linuxProgramProblem(const QString &path) const;
     QVariantList linuxPresets() const;
     Uninstall::Places uninstallPlaces(const QString &id) const;
+    struct PrefixUser
+    {
+        QString name;
+        QString proton; // the version it runs with; empty for none, or one that isn't Lattis's to know
+    };
+    // The games other than `id` whose prefix is `folder`, by title; the mod managers that run in it.
+    QList<PrefixUser> prefixGames(const QString &id, const QString &folder) const;
+    QStringList prefixModManagers(const QString &folder) const;
+    // Why a game's prefix folder mustn't be deleted, worded to follow "It stays: "; empty = it can be.
+    QString prefixRemovalRefusal(const QString &id, const QString &folder) const;
+    static QString listed(const QStringList &names); // "A, B and C"
     bool updatePlatforms();
     void filtersEdited();
     ListSettings workingSettings() const;

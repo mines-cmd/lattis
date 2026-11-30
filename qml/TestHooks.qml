@@ -138,8 +138,8 @@ Item {
     }
 
     // ";"-joined steps on the editor's prefix, 600 ms apart: "show" (scrolls to the end), "pick=<folder>",
-    // "reset", "copy", "asis", "proton=<version>", "save", "apply" (Close Steam and apply), "move", "keep",
-    // "cancel", "launch=<game id>", "manager=<mod manager id>".
+    // "reset", "copy", "asis", "share", "proton=<version>", "save", "apply" (Close Steam and apply), "move",
+    // "keep", "cancel", "launch=<game id>", "manager=<mod manager id>".
     function prefixStepsInEditor(spec) {
         prefixSteps.queue = spec.split(";")
         prefixSteps.start()
@@ -173,6 +173,31 @@ Item {
 
     function uninstallInEditor() {
         editorLoader.item?.uninstall()
+    }
+
+    // ";"-joined steps on the Proton uninstall dialog, 600 ms apart: "files" and "prefix" (tick those
+    // boxes), "run" (the footer's button), "wait".
+    function uninstallStepsInEditor(spec) {
+        uninstallSteps.queue = spec.split(";")
+        uninstallSteps.start()
+    }
+
+    Timer {
+        id: uninstallSteps
+        property var queue: []
+        interval: 600
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            const editor = root.editorLoader.item
+            if (queue.length === 0 || !editor) {
+                stop()
+                return
+            }
+            const step = queue[0]
+            queue = queue.slice(1)
+            editor.uninstallStep(step)
+        }
     }
 
     function tabInEditor(tab) {

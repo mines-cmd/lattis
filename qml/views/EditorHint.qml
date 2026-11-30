@@ -8,6 +8,7 @@ import QtQuick.Layouts
 Unfold {
     property alias text: note.text
     property alias color: note.color
+    property alias textFormat: note.textFormat
 
     open: true
     visible: open || progress > 0

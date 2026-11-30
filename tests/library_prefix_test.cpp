@@ -13,7 +13,14 @@ private slots:
     void winePrefixNeedsTheChoice();
     void shortcutFollowsTheGameFile();
     void waitsForSteamAndUndoes();
-    void uninstallLeavesAChosenFolder();
+    void deletesAChosenPrefix_data();
+    void deletesAChosenPrefix();
+    void keepsAPrefix_data();
+    void keepsAPrefix();
+    void checksAgainBeforeDeleting();
+    void deletingForGoodFollowsNoLink();
+    void aSharedPrefixStays();
+    void saysWhoSharesAPrefix();
     void asksAboutTheOldPrefix();
     void movesAPrefix_data();
     void movesAPrefix();
@@ -36,6 +43,18 @@ private:
     static QString save(Library &library, const QString &id, const QString &key, const QVariant &value)
     {
         return library.saveGame(id, {{key, value}});
+    }
+    // A Steam-layout prefix with a save, in a folder that's there or not.
+    static void makePrefix(const QString &folder)
+    {
+        writeFile(folder + QStringLiteral("/pfx/drive_c/users/steamuser/save"), "saved");
+        writeFile(folder + QStringLiteral("/version"), "GE-Proton10-4\n");
+    }
+    // "Delete its Wine prefix" as the dialog does it, with the path it showed.
+    static QVariantMap deletePrefix(Library &library, const QString &id, bool files = false)
+    {
+        const QString shown = library.uninstallChoices(id).value("prefix").toString();
+        return library.uninstallProtonGame(id, files, true, false, QStringLiteral("keep"), false, shown);
     }
 
     int m_programs = 0;
@@ -326,20 +345,264 @@ void LibraryPrefixTest::waitsForSteamAndUndoes()
     QCOMPARE(readFile(vdf), before);
 }
 
-void LibraryPrefixTest::uninstallLeavesAChosenFolder()
+void LibraryPrefixTest::deletesAChosenPrefix_data()
+{
+    QTest::addColumn<bool>("made");
+    QTest::addColumn<bool>("outside"); // the home folder and Steam's libraries
+    QTest::newRow("made by Lattis, in the home") << true << false;
+    QTest::newRow("another's, in the home") << false << false;
+    QTest::newRow("made by Lattis, outside") << true << true;
+    QTest::newRow("another's, outside") << false << true;
+}
+
+void LibraryPrefixTest::deletesAChosenPrefix()
+{
+    QFETCH(bool, made);
+    QFETCH(bool, outside);
+    const QString root = installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString folder = outside ? m_dir->filePath(QStringLiteral("drive/hades")) : home(QStringLiteral("p/hades"));
+    QVERIFY(QDir().mkpath(QFileInfo(folder).path()));
+    if (!made)
+        makePrefix(folder);
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", folder}}).value("id").toString();
+    // Not before a first run put something there.
+    if (made) {
+        QVERIFY(library->uninstallChoices(id).value("prefixRefused").toString().contains("pfx/drive_c"));
+        makePrefix(folder);
+    }
+    const QString steams = root + QStringLiteral("/steamapps/compatdata/%1").arg(fileOf(*library, id).shortcut);
+    QVERIFY(QDir().mkpath(steams));
+
+    const QVariantMap choices = library->uninstallChoices(id);
+    QCOMPARE(choices.value("prefixRefused").toString(), QString());
+    QVERIFY(choices.value("prefixChosen").toBool());
+    QCOMPARE(choices.value("prefixForeign").toBool(), !made);
+    // Not under a path the user didn't see.
+    QVERIFY(library->uninstallProtonGame(id, false, true, false, QStringLiteral("keep"), false)
+                .value("prefixChanged").toBool());
+    QVERIFY(trashed.isEmpty());
+
+    QCOMPARE(deletePrefix(*library, id).value("error").toString(), QString());
+    QCOMPARE(trashed, QStringList{folder});
+    QVERIFY(QFileInfo(steams).isDir());
+    QCOMPARE(fileOf(*library, id).prefixMade, QString());
+    // The setting stays; with nothing there, nothing is offered.
+    QVERIFY(!fileOf(*library, id).prefixDir.isEmpty());
+    QCOMPARE(library->uninstallChoices(id).value("prefix").toString(), QString());
+}
+
+void LibraryPrefixTest::keepsAPrefix_data()
+{
+    QTest::addColumn<QString>("what");
+    QTest::addColumn<QString>("why");
+    QTest::newRow("not a prefix") << QStringLiteral("empty") << QStringLiteral("there's no pfx/drive_c in it");
+    QTest::newRow("an extra entry") << QStringLiteral("extra")
+                                    << QStringLiteral("it holds “screenshots”, which Proton didn't put there");
+    QTest::newRow("unplugged") << QStringLiteral("unplugged") << QStringLiteral("the folder isn't available");
+    QTest::newRow("shared by two") << QStringLiteral("shared") << QStringLiteral("Richter uses it too");
+    QTest::newRow("shared by three") << QStringLiteral("shared twice")
+                                     << QStringLiteral("Maria and Richter use it too");
+    QTest::newRow("another game's files") << QStringLiteral("files") << QStringLiteral("it holds Richter's files too");
+    QTest::newRow("another game's prefix inside") << QStringLiteral("nested")
+                                                  << QStringLiteral("it holds Richter's files too");
+    QTest::newRow("inside another's prefix") << QStringLiteral("inside") << QStringLiteral("it's inside Richter's prefix");
+    QTest::newRow("another game's own variable") << QStringLiteral("variable") << QStringLiteral("Richter uses it too");
+    QTest::newRow("the home folder") << QStringLiteral("home") << QStringLiteral("that's your home folder");
+    QTest::newRow("a link") << QStringLiteral("link") << QStringLiteral("it's a link to another folder");
+}
+
+void LibraryPrefixTest::keepsAPrefix()
+{
+    QFETCH(QString, what);
+    QFETCH(QString, why);
+    installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString folder = home(QStringLiteral("p/hades"));
+    makePrefix(folder);
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", folder}}).value("id").toString();
+    QCOMPARE(library->uninstallChoices(id).value("prefixRefused").toString(), QString());
+    const QString shown = library->uninstallChoices(id).value("prefix").toString();
+    const auto other = [&](const QString &title, const QVariantMap &values) {
+        const QVariantMap added = add(*library, title, values);
+        QCOMPARE(added.value("error").toString(), QString());
+    };
+    const auto ge = [](const QString &prefix) {
+        return QVariantMap{{"proton", "GE-Proton10-4"}, {"prefix_dir", prefix}};
+    };
+
+    if (what == QLatin1String("empty")) {
+        QVERIFY(QDir(folder + QStringLiteral("/pfx")).removeRecursively());
+    } else if (what == QLatin1String("extra")) {
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/screenshots")));
+    } else if (what == QLatin1String("unplugged")) {
+        QVERIFY(QDir().rename(home(QStringLiteral("p")), home(QStringLiteral("away"))));
+    } else if (what.startsWith(QLatin1String("shared"))) {
+        other(QStringLiteral("Richter"), ge(folder));
+        if (what == QLatin1String("shared twice"))
+            other(QStringLiteral("Maria"), ge(folder));
+    } else if (what == QLatin1String("files")) {
+        const QString exe = folder + QStringLiteral("/pfx/drive_c/Games/Richter/game.exe");
+        writeFile(exe, "MZ");
+        QCOMPARE(library->addGame(exe, QStringLiteral("proton"), QStringLiteral("Richter"), kGe, {})
+                     .value("error").toString(),
+                 QString());
+    } else if (what == QLatin1String("nested") || what == QLatin1String("inside")) {
+        // By hand: the folder dialog refuses a prefix inside another.
+        other(QStringLiteral("Richter"), kGe);
+        const bool nested = what == QLatin1String("nested");
+        const QString theirs = nested ? folder + QStringLiteral("/pfx/drive_c/theirs") : home(QStringLiteral("p"));
+        if (!nested) {
+            writeFile(home(QStringLiteral("p/pfx/drive_c/x")), "x");
+        }
+        const QString file = gamePath(QStringLiteral("proton-richter"));
+        writeFile(file, "prefix_dir = \"" + theirs.toUtf8() + "\"\n" + readFile(file));
+        QTRY_COMPARE_WITH_TIMEOUT(fileOf(*library, QStringLiteral("proton-richter")).prefixDir, theirs, 5000);
+    } else if (what == QLatin1String("variable")) {
+        other(QStringLiteral("Richter"),
+              {{"proton", "GE-Proton10-4"},
+               {"launch_options", QStringLiteral("STEAM_COMPAT_DATA_PATH=\"%1\" %command%").arg(folder)}});
+    } else if (what == QLatin1String("home")) {
+        const QString file = gamePath(id);
+        QByteArray content = readFile(file);
+        content.replace(("prefix_dir = \"~/p/hades\""), "prefix_dir = \"~\"");
+        writeFile(file, content);
+        QTRY_COMPARE_WITH_TIMEOUT(fileOf(*library, id).prefixDir, QStringLiteral("~"), 5000);
+    } else if (what == QLatin1String("link")) {
+        QVERIFY(QDir().rename(folder, home(QStringLiteral("p/real"))));
+        QVERIFY(QFile::link(home(QStringLiteral("p/real")), folder));
+    }
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+
+    QTRY_COMPARE_WITH_TIMEOUT(library->uninstallChoices(id).value("prefixRefused").toString(), why, 5000);
+    // Asked all the same, with what the dialog showed: nothing goes.
+    const QString now = library->uninstallChoices(id).value("prefix").toString();
+    const QVariantMap r = library->uninstallProtonGame(id, false, true, false, QStringLiteral("keep"), false,
+                                                       what == QLatin1String("home") ? now : shown);
+    QCOMPARE(r.value("error").toString(),
+             QStringLiteral("The prefix changed since this dialog opened, so nothing was deleted."));
+    QCOMPARE(r.value("prefixRefused").toString(), why);
+    QVERIFY(trashed.isEmpty());
+}
+
+void LibraryPrefixTest::checksAgainBeforeDeleting()
 {
     installFakeSteam();
     auto library = openLibrary();
+    const QString folder = home(QStringLiteral("p/hades"));
+    makePrefix(folder);
     const QString id = add(*library, QStringLiteral("Belmont"),
-                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/mine"}}).value("id").toString();
-    writeFile(home(QStringLiteral("mine/pfx/drive_c/save")), "saved");
-    QCOMPARE(library->uninstallChoices(id).value("prefix").toString(), QString());
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", folder}}).value("id").toString();
+    // Something lands in the prefix while the game's files go.
+    QStringList trashed;
+    const Uninstall::Trash working = fakeTrash(&trashed);
+    library->setTrash([&](const QString &path, QString *error) {
+        writeFile(folder + QStringLiteral("/backup"), "x");
+        return working(path, error);
+    });
+
+    const QVariantMap r = deletePrefix(*library, id, true);
+    QCOMPARE(r.value("error").toString(),
+             QStringLiteral("The Wine prefix can't be deleted: it holds “backup”, which Proton didn't put there. "
+                            "Nothing after it was done."));
+    QVERIFY(r.value("prefixChanged").toBool());
+    QCOMPARE(trashed.size(), 1);
+    QVERIFY(QFileInfo::exists(folder + QStringLiteral("/pfx/drive_c/users/steamuser/save")));
+}
+
+void LibraryPrefixTest::deletingForGoodFollowsNoLink()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    library->setTrash([](const QString &, QString *error) {
+        *error = QStringLiteral("there's no trash here");
+        return false;
+    });
+    // A umu prefix: pfx links to the folder, and Wine's drive links lead out of it.
+    const QString folder = home(QStringLiteral("p/hades"));
+    writeFile(folder + QStringLiteral("/drive_c/save"), "saved");
+    writeFile(home(QStringLiteral("kept/file")), "kept");
+    QVERIFY(QDir().mkpath(folder + QStringLiteral("/dosdevices")));
+    QVERIFY(QFile::link(home(QStringLiteral("kept")), folder + QStringLiteral("/dosdevices/y:")));
+    QVERIFY(QFile::link(QStringLiteral("."), folder + QStringLiteral("/pfx")));
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", folder}}).value("id").toString();
+    const QString shown = library->uninstallChoices(id).value("prefix").toString();
+
+    QCOMPARE(library->uninstallProtonGame(id, false, true, false, QStringLiteral("keep"), true, shown)
+                 .value("error").toString(),
+             QString());
+    QVERIFY(!QFileInfo::exists(folder));
+    QCOMPARE(readFile(home(QStringLiteral("kept/file"))), QByteArray("kept"));
+}
+
+void LibraryPrefixTest::aSharedPrefixStays()
+{
+    installFakeSteam();
+    auto library = openLibrary();
     QStringList trashed;
     library->setTrash(fakeTrash(&trashed));
-    QCOMPARE(library->uninstallProtonGame(id, false, true, false, QStringLiteral("keep"), false).value("error").toString(),
-             QStringLiteral("Belmont's Wine prefix is in a folder you chose, which isn't deleted here"));
+    const QString folder = home(QStringLiteral("shared"));
+    makePrefix(folder);
+    const QVariantMap values{{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/shared"}};
+    const QString id = add(*library, QStringLiteral("Belmont"), values).value("id").toString();
+    QCOMPARE(library->prefixQuestion(id, QStringLiteral("~/new"), false).value("ask").toString(),
+             QStringLiteral("move"));
+    add(*library, QStringLiteral("Richter"), values);
+
+    const QVariantMap question = library->prefixQuestion(id, QStringLiteral("~/new"), false);
+    QCOMPARE(question.value("ask").toString(), QStringLiteral("shared"));
+    QCOMPARE(question.value("sharers").toString(), QStringLiteral("Richter"));
+    QCOMPARE(library->prefixQuestion(id, QString(), false).value("ask").toString(), QStringLiteral("shared"));
+    QCOMPARE(library->movePrefix(id, QStringLiteral("~/new"), QString()),
+             QStringLiteral("Richter uses the prefix too, so it can't be moved."));
+    QVERIFY(!library->prefixMove()->running());
+    QCOMPARE(fileOf(*library, id).prefixDir, QStringLiteral("~/shared"));
+    QVERIFY(!QFileInfo::exists(home(QStringLiteral("new"))));
+
+    // Nor with the files of a game installed there.
+    QCOMPARE(library->setGameValue(id, QStringLiteral("install_dir"), folder), QString());
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QCOMPARE(library->uninstallChoices(id).value("installDirRefused").toString(),
+             QStringLiteral("It holds Richter's files too"));
     QVERIFY(trashed.isEmpty());
-    QVERIFY(QFileInfo::exists(home(QStringLiteral("mine/pfx/drive_c/save"))));
+}
+
+void LibraryPrefixTest::saysWhoSharesAPrefix()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    const QString ge = QStringLiteral("GE-Proton10-4");
+    makePrefix(home(QStringLiteral("shared")));
+    const QString id = add(*library, QStringLiteral("Belmont"), kGe).value("id").toString();
+    const auto sharing = [&](const QString &proton) {
+        return library->prefixSharing(id, QStringLiteral("~/shared"), proton);
+    };
+    QVERIFY(sharing(ge).value("names").toStringList().isEmpty());
+
+    const QVariantMap values{{"proton", ge}, {"prefix_dir", "~/shared"}};
+    add(*library, QStringLiteral("Richter"), values);
+    add(*library, QStringLiteral("Maria"), values);
+    QCOMPARE(sharing(ge).value("names").toStringList(),
+             (QStringList{QStringLiteral("Maria"), QStringLiteral("Richter")}));
+    QCOMPARE(sharing(ge).value("listed").toString(), QStringLiteral("Maria and Richter"));
+    QCOMPARE(sharing(ge).value("versionText").toString(), QString());
+    QCOMPARE(sharing(ge).value("warning").toString(), QString());
+    // With no Proton version the game rewrites nothing.
+    QCOMPARE(sharing(QString()).value("versionText").toString(), QString());
+
+    const QVariantMap other = sharing(QStringLiteral("proton_experimental"));
+    QVERIFY(other.value("versionText").toString().startsWith(
+        QStringLiteral("Maria and Richter run it with %1").arg(ge)));
+    QVERIFY(other.value("warning").toString().contains(ge));
 }
 
 void LibraryPrefixTest::asksAboutTheOldPrefix()

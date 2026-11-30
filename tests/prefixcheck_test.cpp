@@ -29,6 +29,8 @@ private slots:
     void names_data();
     void names();
     void freeNames();
+    void whatMayBeDeleted_data();
+    void whatMayBeDeleted();
 
 private:
     QString home(const QString &relative = {}) const
@@ -323,6 +325,60 @@ void PrefixCheckTest::freeNames()
     QCOMPARE(PrefixCheck::freeFolder(m_home, u"Game"_s, {}), home(u"Game-2"_s));
     // Another game's, though not made.
     QCOMPARE(PrefixCheck::freeFolder(m_home, u"Game"_s, {home(u"Game-2"_s)}), home(u"Game-3"_s));
+}
+
+void PrefixCheckTest::whatMayBeDeleted_data()
+{
+    QTest::addColumn<int>("layout");
+    // Added to a prefix of that layout: files, folders (ending in /) and links ("name>target").
+    QTest::addColumn<QStringList>("added");
+    QTest::addColumn<QString>("why");
+    const int steam = int(Layout::Steam), umu = int(Layout::Umu), wine = int(Layout::Wine);
+    const QStringList proton{u"config_info"_s, u"pfx.lock"_s, u"tracked_files"_s, u"version"_s, u"upscaler_files"_s};
+    const QStringList wines{u".update-timestamp"_s, u"creation_sync_guard"_s, u"dosdevices/"_s, u"system.reg.old"_s,
+                            u"user.reg"_s,          u"userdef.reg"_s,         u"gstreamer-1.0/"_s,
+                            u"installed_games"_s,   u"shadercache/"_s,        u"winetricks.log"_s};
+    const auto other = [](const QString &name) { return u"it holds “%1”, which Proton didn't put there"_s.arg(name); };
+
+    QTest::newRow("Steam, Proton's own") << steam << proton << QString();
+    QTest::newRow("umu, with a Wine prefix's own") << umu << proton + wines << QString();
+    QTest::newRow("a Wine prefix has no pfx/drive_c") << wine << QStringList() << u"there's no pfx/drive_c in it"_s;
+    QTest::newRow("an extra file") << steam << QStringList{u"screenshots"_s} << other(u"screenshots"_s);
+    QTest::newRow("an extra folder, umu") << umu << QStringList{u"backup/"_s} << other(u"backup"_s);
+    QTest::newRow("a hidden file") << steam << QStringList{u".notes"_s} << other(u".notes"_s);
+    QTest::newRow("a broken link") << steam << QStringList{u"gone>nowhere"_s} << other(u"gone"_s);
+    QTest::newRow("a Wine prefix's file in Steam's layout") << steam << QStringList{u"user.reg"_s} << other(u"user.reg"_s);
+    QTest::newRow("a second drive_c in Steam's layout") << steam << QStringList{u"drive_c/"_s} << other(u"drive_c"_s);
+    QTest::newRow("a folder named as a file") << steam << QStringList{u"version/"_s} << other(u"version"_s);
+    QTest::newRow("a file named as a folder") << umu << QStringList{u"shadercache"_s} << other(u"shadercache"_s);
+    QTest::newRow("a link named as Proton's") << umu << QStringList{u"dosdevices>/"_s} << other(u"dosdevices"_s);
+    QTest::newRow("two others") << steam << QStringList{u"b"_s, u"a"_s}
+                                << u"it holds “a” and 1 other thing(s) Proton didn't put there"_s;
+}
+
+void PrefixCheckTest::whatMayBeDeleted()
+{
+    QFETCH(int, layout);
+    QFETCH(QStringList, added);
+    QFETCH(QString, why);
+    const QString folder = home(u"prefix"_s);
+    makePrefix(folder, Layout(layout));
+    for (const QString &entry : std::as_const(added)) {
+        if (entry.contains(u'>'))
+            QVERIFY(QFile::link(entry.section(u'>', 1), folder + u'/' + entry.section(u'>', 0, 0)));
+        else if (entry.endsWith(u'/'))
+            QVERIFY(QDir().mkpath(folder + u'/' + entry));
+        else
+            writeFile(folder + u'/' + entry, "x");
+    }
+    QCOMPARE(PrefixCheck::removalRefusal(folder), why);
+    QCOMPARE(PrefixCheck::removalRefusal(home(u"nothing"_s)), u"Lattis can't read it"_s);
+
+    // A pfx leading anywhere else is no prefix of this folder's.
+    QVERIFY(QDir().mkpath(home(u"elsewhere/drive_c"_s)));
+    QVERIFY(QDir().mkpath(home(u"linked"_s)));
+    QVERIFY(QFile::link(home(u"elsewhere"_s), home(u"linked/pfx"_s)));
+    QCOMPARE(PrefixCheck::removalRefusal(home(u"linked"_s)), u"it holds “pfx”, which Proton didn't put there"_s);
 }
 
 QTEST_GUILESS_MAIN(PrefixCheckTest)

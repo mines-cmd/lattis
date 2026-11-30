@@ -447,6 +447,7 @@ Item {
         case "reset": prefixField.useSteamFolder(); break
         case "copy":
         case "asis": prefixField.chooseWineForScreenshot(name); break
+        case "share": prefixField.shareForScreenshot(); break
         case "proton": protonBox.currentIndex = protonChoices.findIndex(c => c.name === value); break
         case "save": save(); break
         case "apply": closeSteamAndApply(); break
@@ -1103,6 +1104,11 @@ Item {
         protonUninstall.active = true
         protonUninstall.next = nextGame()
         protonUninstall.item.ask(game)
+    }
+
+    // LATTIS_UNINSTALL_STEPS's steps (TestHooks.qml), on the Proton game's dialog.
+    function uninstallStep(step) {
+        protonUninstall.item?.stepForScreenshot(step)
     }
 
     function remove(wipe) {

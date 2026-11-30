@@ -23,6 +23,14 @@ QJsonObject readObject(const QString &path, QStringList &warnings)
     return doc.object();
 }
 
+QString expandedPrefix(const QJsonObject &own, const QJsonObject &defaults)
+{
+    QString prefix = own.value(QLatin1String("winePrefix")).toString();
+    if (prefix.isEmpty())
+        prefix = defaults.value(QLatin1String("winePrefix")).toString();
+    return prefix.isEmpty() ? QString() : QDir::cleanPath(Paths::expandHome(prefix, QDir::homePath()));
+}
+
 QString wineType(const QJsonObject &settings)
 {
     return settings.value(QLatin1String("wineVersion")).toObject().value(QLatin1String("type")).toString();
@@ -41,11 +49,7 @@ HeroicSavesInfo read(const QString &root, const QString &appName, const QString 
                                      .value(QLatin1String("defaultSettings"))
                                      .toObject();
 
-    QString prefix = own.value(QLatin1String("winePrefix")).toString();
-    if (prefix.isEmpty())
-        prefix = defaults.value(QLatin1String("winePrefix")).toString();
-    if (!prefix.isEmpty())
-        info.prefix = QDir::cleanPath(Paths::expandHome(prefix, QDir::homePath()));
+    info.prefix = expandedPrefix(own, defaults);
 
     QString type = wineType(own);
     if (type.isEmpty())
@@ -75,6 +79,16 @@ HeroicSavesInfo read(const QString &root, const QString &appName, const QString 
                                .toString()
                                .trimmed();
     return info;
+}
+
+QString prefix(const QString &root, const QString &appName)
+{
+    QStringList warnings;
+    return expandedPrefix(
+        readObject(root + QStringLiteral("/GamesConfig/") + appName + QStringLiteral(".json"), warnings)
+            .value(appName)
+            .toObject(),
+        readObject(root + QStringLiteral("/config.json"), warnings).value(QLatin1String("defaultSettings")).toObject());
 }
 
 QString ownPrefix(const QString &root, const QString &appName)

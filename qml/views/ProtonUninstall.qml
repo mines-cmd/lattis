@@ -21,7 +21,9 @@ AppDialog {
     // about a folder there's no trash for.
     readonly property bool deletesFiles: filesBox.checked && (choices.installDir ?? "") !== ""
                                          && (choices.installDirRefused ?? "") === ""
-    readonly property bool deletesPrefix: prefixBox.checked && (choices.prefix ?? "") !== ""
+    readonly property string prefixRefused: choices.prefixRefused ?? ""
+    readonly property bool prefixChosen: choices.prefixChosen ?? false
+    readonly property bool deletesPrefix: prefixBox.checked && (choices.prefix ?? "") !== "" && prefixRefused === ""
     readonly property bool linux: game.platform === "linux"
     readonly property bool shortcutOffered: !linux && !(game.uninstalled ?? false)
     // Deleting the files takes the shortcut too: nothing would be left for it to run.
@@ -39,6 +41,7 @@ AppDialog {
         prefixSize = ""
         trashless = ""
         error.text = ""
+        changed.text = ""
         filesBox.checked = false
         prefixBox.checked = false
         steamBox.checked = false
@@ -48,13 +51,31 @@ AppDialog {
         open()
     }
 
+    function stepForScreenshot(step) {
+        switch (step) {
+        case "files": filesBox.toggle(); filesBox.toggled(); break
+        case "prefix": prefixBox.toggle(); break
+        case "run": run(trashless !== ""); break
+        }
+    }
+
     function run(permanent) {
-        const r = GameRunner.uninstallProton(game.id, deletesFiles, deletesPrefix, removesShortcut, action, permanent)
+        changed.text = ""
+        const r = GameRunner.uninstallProton(game.id, deletesFiles, deletesPrefix, removesShortcut, action, permanent,
+                                             choices.prefix ?? "")
         if (r.trashless) {
             trashless = r.trashless
             return
         }
         trashless = ""
+        if (r.prefixChanged) {
+            prefixBox.checked = false
+            prefixSize = ""
+            choices = Library.uninstallChoices(game.id)
+            changed.text = r.error
+            error.text = ""
+            return
+        }
         if (r.error) {
             error.text = r.error
             return
@@ -81,6 +102,7 @@ AppDialog {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.gameEditor.labelColor
+        textFormat: Text.PlainText
         text: qsTr("There's no trash for %1, so it can only be deleted for good. This can't be undone.")
                   .arg(root.trashless)
     }
@@ -166,16 +188,31 @@ AppDialog {
 
                 SettingsCheckBox {
                     id: prefixBox
+                    enabled: root.prefixRefused === ""
                     text: qsTr("Delete its Wine prefix")
                 }
                 DialogPathHint {
+                    textFormat: Text.PlainText
                     text: root.choices.prefix ?? ""
                 }
                 DialogHint {
+                    visible: root.prefixRefused !== ""
+                    color: Theme.gameEditor.warningColor
+                    textFormat: Text.PlainText
+                    text: qsTr("It stays: %1.").arg(root.prefixRefused)
+                }
+                DialogHint {
+                    // Lattis makes a chosen folder again for a game it still has; Steam its own.
+                    readonly property string again: !root.deletesPrefix || root.removesShortcut ? ""
+                        : !root.prefixChosen ? qsTr("Steam makes a new one the next time the game starts.")
+                        : root.removes ? "" : qsTr("Lattis makes a new one the next time the game starts.")
+                    visible: root.prefixRefused === ""
                     text: (root.prefixSize !== "" ? root.prefixSize : qsTr("Adding up…")) + "  ·  "
-                          + qsTr("It holds the game's saves and settings.")
-                          + (root.deletesPrefix && !root.removesShortcut
-                             ? " " + qsTr("Steam makes a new one the next time the game starts.") : "")
+                          + qsTr("It holds the game's saves and settings.") + (again !== "" ? " " + again : "")
+                }
+                DialogHint {
+                    visible: root.prefixRefused === "" && (root.choices.prefixForeign ?? false)
+                    text: qsTr("Lattis didn't make this prefix; another launcher may use it.")
                 }
             }
         }
@@ -232,6 +269,14 @@ AppDialog {
         }
     }
 
+    Label {
+        id: changed
+        visible: text !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: Theme.gameEditor.warningColor
+        text: ""
+    }
     Label {
         id: error
         visible: text !== ""

@@ -10,6 +10,8 @@ CheckBox {
     hoverEnabled: true
     property bool bordered: true
     property bool partial: false
+    // As SettingsButton dims.
+    opacity: enabled ? 1 : 0.45
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     // checkState, not checked: a click on a partial tick changes only the first.

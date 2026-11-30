@@ -43,6 +43,7 @@ struct Result
     Content content = Content::Missing;
     GamePrefix::Layout layout = GamePrefix::Layout::Steam;
     QStringList warnings; // it can be used, but say so
+    bool versionWarned = false; // one of them is about the Proton that used it last
 
     bool ok() const { return problem.isEmpty(); }
     // A plain Wine prefix: before it's saved the user chooses to use a copy or this one, and
@@ -57,6 +58,13 @@ Result check(const QString &written, const Context &context);
 Result checkParent(const QString &written, const Context &context);
 
 bool isPrefix(const QString &folder);
+// The path with the links in the part of it that exists followed, so two names of a folder compare equal.
+QString resolved(const QString &path);
+// What running a prefix last used by `last` (as its `version` file has it) with context.protonVersion does.
+QString versionWarning(const QString &last, const Context &context);
+// Why a game's own prefix folder mustn't be deleted for what's in it: no pfx/drive_c, or something at its top
+// that Proton didn't put there. Worded to follow "It stays: "; empty = nothing in it is in the way.
+QString removalRefusal(const QString &folder);
 // What to say about a folder on a drive a prefix may stop working on; empty for any other.
 QString driveWarning(const QString &folder, const Context &context, bool keepsPrefixes);
 // The user folder linkForProton() would link users/steamuser to; empty when it makes no such link.

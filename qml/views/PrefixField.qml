@@ -15,6 +15,8 @@ EditorField {
     property var pending: null
     property string refusal
     property var wineFound: ({}) // the Wine prefix the dialog asks about
+    // The pick other games use already, while "Share this prefix?" asks about it: {next, sharing}.
+    property var asked: ({})
     readonly property bool adding: editor.adding
     readonly property string saved: editor.game.prefixDir ?? ""
     readonly property string title: editor.titleField.text.trim()
@@ -34,8 +36,21 @@ EditorField {
         return editor.isOpen && visible ? Library.prefixInfo(adding ? "" : (editor.game.id ?? ""), folder) : ({})
     }
     readonly property bool there: info.there ?? false
+    readonly property string editedId: adding ? "" : (editor.game.id ?? "")
+    // A copy about to be made is nobody else's.
+    readonly property var sharing: {
+        void revision
+        return editor.isOpen && visible && folder !== "" && pending?.kind !== "copy"
+               ? Library.prefixSharing(editedId, folder, proton) : ({})
+    }
+    readonly property bool shared: (sharing.names?.length ?? 0) > 0
 
     readonly property var warnings: {
+        const own = ownWarnings
+        const other = sharing.warning ?? ""
+        return other === "" || (pending?.versionWarned ?? false) ? own : own.concat([other])
+    }
+    readonly property var ownWarnings: {
         if (pending !== null)
             return folder === "" ? [] : pending.warnings
         if (folder === "" || info.path === undefined)
@@ -98,8 +113,19 @@ EditorField {
             return
         }
         const existing = found.content === "prefix"
-        pending = { folder: found.folder, kind: found.inside ? "inside" : existing ? "existing" : "new",
-                    warnings: found.warnings, foreign: existing && !found.made }
+        offer({ folder: found.folder, kind: found.inside ? "inside" : existing ? "existing" : "new",
+                warnings: found.warnings, versionWarned: found.versionWarned, foreign: existing && !found.made })
+    }
+
+    // A folder other games use is taken only once the user has been told whose it is.
+    function offer(next) {
+        const others = Library.prefixSharing(editedId, next.folder, proton)
+        if (others.names.length === 0) {
+            pending = next
+            return
+        }
+        asked = { next: next, sharing: others }
+        shareDialog.active = true
     }
 
     function chooseWineForScreenshot(kind) {
@@ -108,9 +134,15 @@ EditorField {
 
     function chooseWine(found, kind) {
         refusal = ""
-        pending = kind === "copy" ? { folder: "", kind: kind, source: found.folder, warnings: [], foreign: false }
-                : { folder: found.folder, kind: kind, source: found.folder, warnings: found.warnings,
-                    foreign: !found.made }
+        if (kind === "copy")
+            pending = { folder: "", kind: kind, source: found.folder, warnings: [], foreign: false }
+        else
+            offer({ folder: found.folder, kind: kind, source: found.folder, warnings: found.warnings,
+                    versionWarned: found.versionWarned, foreign: !found.made })
+    }
+
+    function shareForScreenshot() {
+        (shareDialog.item as PrefixShareDialog)?.share()
     }
 
     function useSteamFolder() {
@@ -132,7 +164,7 @@ EditorField {
             return
         const found = Library.checkPrefix(pending.folder, proton)
         if (found.problem === "")
-            pending = Object.assign({}, pending, { warnings: found.warnings })
+            pending = Object.assign({}, pending, { warnings: found.warnings, versionWarned: found.versionWarned })
     }
 
     label: qsTr("Prefix")
@@ -191,12 +223,19 @@ EditorField {
         EditorHint {
             required property string modelData
             color: Theme.gameEditor.warningColor
+            // A prefix's `version` file is in them.
+            textFormat: Text.PlainText
             text: modelData
         }
     }
     EditorHint {
         open: root.note !== ""
         text: root.note
+    }
+    EditorHint {
+        open: root.shared
+        textFormat: Text.PlainText
+        text: qsTr("Shared with %1.").arg(root.sharing.listed ?? "")
     }
     EditorHint {
         open: root.folder !== "" && (root.pending?.foreign ?? false)
@@ -220,6 +259,19 @@ EditorField {
             target: Library.wineCopyTarget(root.wineFound.folder, root.title)
             onChosen: (picked, kind) => root.chooseWine(picked, kind)
             onClosed: wineDialog.active = false
+            Component.onCompleted: open()
+        }
+    }
+
+    Loader {
+        id: shareDialog
+        visible: false
+        active: false
+        sourceComponent: PrefixShareDialog {
+            folder: root.asked.next?.folder ?? ""
+            sharing: root.asked.sharing ?? ({})
+            onShared: root.pending = root.asked.next
+            onClosed: shareDialog.active = false
             Component.onCompleted: open()
         }
     }

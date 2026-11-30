@@ -209,6 +209,7 @@ qt_add_qml_module(lattis
         qml/views/EditorLaunchPage.qml
         qml/views/PrefixField.qml
         qml/views/PrefixSave.qml
+        qml/views/PrefixShareDialog.qml
         qml/views/PrefixWineDialog.qml
         qml/views/EditorUpdatesCard.qml
         qml/views/EditorSavesPage.qml

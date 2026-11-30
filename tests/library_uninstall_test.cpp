@@ -496,6 +496,9 @@ void LibraryUninstallTest::uninstallRefusals()
     places.steamLibraries = {steam, library};
     places.userDirs = {home + QStringLiteral("/Documents")};
     places.otherGames = {{QStringLiteral("Other"), home + QStringLiteral("/Games/Other/other.exe")}};
+    const QString elsewhere = m_dir->filePath(QStringLiteral("prefixes/own"));
+    QDir().mkpath(elsewhere);
+    places.ownPrefix = elsewhere;
 
     const auto refusal = [&](const QString &folder) { return Uninstall::refusal(folder, places); };
     // Allowed: a game's folder below the home folder or in a library, a prefix.
@@ -521,6 +524,11 @@ void LibraryUninstallTest::uninstallRefusals()
     QCOMPARE(refusal(steam + QStringLiteral("/userdata")), QStringLiteral("It's one of Steam's own folders"));
     QCOMPARE(refusal(home + QStringLiteral("/Games")), QStringLiteral("It holds Other's files too"));
     QCOMPARE(refusal(home + QStringLiteral("/Games/Link")), QStringLiteral("It's a link to another folder"));
+    // Only the game's own prefix may be outside; every other refusal holds for it too.
+    QCOMPARE(refusal(elsewhere), QString());
+    places.ownPrefix = home;
+    QCOMPARE(refusal(home), QStringLiteral("That's your home folder"));
+    places.ownPrefix = elsewhere;
     QCOMPARE(refusal(m_dir->filePath(QStringLiteral("elsewhere"))),
              QStringLiteral("It's outside your home folder and Steam's libraries"));
     QCOMPARE(refusal(QStringLiteral("/usr")), QStringLiteral("It's outside your home folder and Steam's libraries"));
