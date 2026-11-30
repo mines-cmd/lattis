@@ -232,8 +232,9 @@ AppDialog {
                     DialogPathHint { indented: false; text: root.plan.dataDir ?? "" }
                     DialogHint {
                         indented: false
+                        // The saves plan's `games` is a list, and this binding runs while its card is hidden.
                         text: qsTr("%n game(s), with their art, play time and tags; themes, platforms, emulators and settings.",
-                                   "", root.plan.games ?? 0)
+                                   "", root.library ? root.plan.games ?? 0 : 0)
                     }
                 }
                 ColumnLayout {
