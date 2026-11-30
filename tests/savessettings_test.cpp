@@ -2,8 +2,10 @@
 #include "fakehttpserver.h"
 #include "testfiles.h"
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QTest>
 
 #include <unistd.h>
@@ -137,6 +139,44 @@ private slots:
         m_server->on("/manifest.yaml", {200, manifest(), 0, "ETag: \"v2\"\r\n"});
         finished(settings, [&] { settings.update(); });
         QVERIFY2(settings.status().startsWith(QStringLiteral("Downloaded ")), qPrintable(settings.status()));
+    }
+
+    void quittingStopsTheDownloadWithoutAFailure()
+    {
+        m_server->on("/manifest.yaml", {200, manifest(), 0, "ETag: \"v1\"\r\n"});
+        SavesSettings settings(setup());
+        finished(settings, [&] { settings.ensureManifest(); });
+        const QString downloaded = settings.status();
+        const QByteArray meta = readFile(m_manifest + QStringLiteral("/meta.json"));
+
+        m_server->clear("/manifest.yaml");
+        m_server->on("/manifest.yaml", {200, manifest(), 5000, "ETag: \"v2\"\r\n"});
+        settings.update();
+        QTRY_COMPARE(m_server->requestsTo("/manifest.yaml").size(), 2);
+        QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+        QCoreApplication::exec();
+
+        QTRY_VERIFY_WITH_TIMEOUT(!settings.updating(), 2000);
+        QTRY_COMPARE(m_server->dropped, 1);
+        // The state is read again once the worker's end arrives.
+        QTRY_COMPARE(settings.status(), downloaded);
+        QCOMPARE(readFile(m_manifest + QStringLiteral("/manifest.yaml")), manifest());
+        QCOMPARE(readFile(m_manifest + QStringLiteral("/meta.json")), meta);
+    }
+
+    // The destructor waits for the worker, which the server can't answer meanwhile: it has to stop the download.
+    void goingAwayDoesNotWaitForTheDownload()
+    {
+        m_server->on("/manifest.yaml", {200, manifest(), 5000});
+        auto settings = std::make_unique<SavesSettings>(setup());
+        settings->update();
+        QTRY_COMPARE(m_server->requestsTo("/manifest.yaml").size(), 1);
+        QElapsedTimer clock;
+        clock.start();
+        settings.reset();
+        QVERIFY2(clock.elapsed() < 2000, qPrintable(QString::number(clock.elapsed())));
+        QVERIFY(!QFileInfo::exists(m_manifest + QStringLiteral("/manifest.yaml")));
+        QVERIFY(!QFileInfo::exists(m_manifest + QStringLiteral("/meta.json")));
     }
 
     void theSettingsFileIsReadAtStart()

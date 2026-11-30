@@ -11,6 +11,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <unistd.h>
 
 namespace {
@@ -382,6 +383,29 @@ private slots:
         m_sync->syncNow();
         QTRY_COMPARE(m_sync->state(), SteamLibrarySync::State::Idle);
         QCOMPARE(problemsFrom("steam"), QStringList());
+    }
+
+    void quittingDuringASyncSaysNothing()
+    {
+        Problems::instance()->clear();
+        withKey();
+        m_server->on(kOwned, {200, json({{"game_count", 3}, {"games", ownedGames(3)}}).body, 5000});
+        makeSync();
+        m_sync->syncNow();
+        QTRY_COMPARE(m_server->requestsTo(kOwned).size(), 1);
+        QSignalSpy state(m_sync, &SteamLibrarySync::stateChanged);
+
+        QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+        QCoreApplication::exec();
+        QTRY_COMPARE_WITH_TIMEOUT(m_server->dropped, 1, 3000);
+        QTest::qWait(100);
+        QVERIFY(state.isEmpty());
+        QVERIFY(m_sync->error().isEmpty());
+        QCOMPARE(m_server->requests.size(), 1);
+        QCOMPARE(m_changed, 0);
+        QVERIFY(!QFileInfo::exists(stateFile()));
+        QVERIFY(!QFileInfo::exists(SteamWebApi::cachePath(cache(), QStringLiteral("test"))));
+        QVERIFY(Problems::instance()->all().isEmpty());
     }
 
     void theDailyCheckWaitsADay()

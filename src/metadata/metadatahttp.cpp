@@ -86,6 +86,7 @@ Http::Policy MetadataHttp::policy(qint64 limit) const
     policy.timeout = Http::Timeout::Silence;
     policy.timeoutMs = m_timeoutMs;
     policy.maxBytes = limit > 0 ? limit : kApiLimit;
+    policy.abortOnQuit = true;
     return policy;
 }
 
@@ -115,6 +116,9 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
 {
     connect(reply, &QNetworkReply::finished, this, [this, service, reply, context, json, done = std::move(done)] {
         reply->deleteLater();
+        // `done` isn't called: a request the quit cut off has failed nobody, and nothing should keep it as a failure.
+        if (Http::abortedOnQuit(reply))
+            return;
         MetadataReply out;
         out.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         bool hasRetryAfter = false;

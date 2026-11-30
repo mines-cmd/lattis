@@ -46,11 +46,14 @@ SavesSettings::SavesSettings(const Setup &setup, QObject *parent)
         readState();
         emit updatingChanged();
     });
+    if (auto *app = QCoreApplication::instance())
+        connect(app, &QCoreApplication::aboutToQuit, this, [this] { m_quitting = true; });
     refresh();
 }
 
 SavesSettings::~SavesSettings()
 {
+    m_quitting = true;
     m_watcher.waitForFinished();
 }
 
@@ -103,7 +106,10 @@ void SavesSettings::run(bool force)
         return;
     const QString dir = m_setup.manifestDir;
     m_error.clear();
-    m_watcher.setFuture(QtConcurrent::run([dir, force] { return SavesManifest::update(dir, SavesManifest::url(), force); }));
+    const auto quitting = [this] { return m_quitting.load(); };
+    m_watcher.setFuture(QtConcurrent::run([dir, force, quitting] {
+        return SavesManifest::update(dir, SavesManifest::url(), force, SavesManifest::kTimeoutMs, quitting);
+    }));
     readState();
     emit updatingChanged();
 }

@@ -4,6 +4,7 @@
 #include "testfiles.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -89,6 +90,7 @@ private slots:
     void updateAsksOnlyForWhatChanged();
     void aBadReplyChangesNothing();
     void anOversizedReplyChangesNothing();
+    void aCancelledUpdateChangesNothing();
     void anOlderIndexIsMadeAgainWithoutTheNetwork();
     void checkIsDueOncePerDay();
 };
@@ -311,6 +313,40 @@ void SavesManifestTest::anOversizedReplyChangesNothing()
     QCOMPARE(result.error, QStringLiteral("the manifest is larger than the launcher accepts"));
     QCOMPARE(readFile(folder + "/manifest.yaml"), fixture());
     QVERIFY(SavesManifest::loadIndex(folder));
+    QCOMPARE(SavesManifest::readMeta(folder).etag, before.etag);
+    QCOMPARE(SavesManifest::readMeta(folder).checked, before.checked);
+    QCOMPARE(QDir(folder).entryList(QDir::Files | QDir::Hidden), files);
+}
+
+void SavesManifestTest::aCancelledUpdateChangesNothing()
+{
+    QTemporaryDir dir;
+    EtagServer server;
+    server.body = fixture();
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const QString folder = dir.filePath("m");
+    QCOMPARE(SavesManifest::update(folder, server.urlString()).status, SavesManifest::UpdateResult::Updated);
+    const SavesManifest::Meta before = SavesManifest::readMeta(folder);
+    const QStringList files = QDir(folder).entryList(QDir::Files | QDir::Hidden);
+
+    // Cancelled before it asks: nothing is sent.
+    const SavesManifest::UpdateResult early =
+        SavesManifest::update(folder, server.urlString(), true, 10000, [] { return true; });
+    QCOMPARE(early.status, SavesManifest::UpdateResult::Cancelled);
+    QVERIFY(early.error.isEmpty());
+    QCOMPARE(server.requests, 1);
+
+    // Cancelled while the answer is on its way.
+    FakeHttpServer slow;
+    slow.on("/manifest.yaml", {200, fixture(), 5000});
+    QElapsedTimer clock;
+    clock.start();
+    const SavesManifest::UpdateResult late =
+        SavesManifest::update(folder, slow.url(QStringLiteral("/manifest.yaml")).toString(), true, 10000,
+                              [&slow] { return !slow.requests.isEmpty(); });
+    QCOMPARE(late.status, SavesManifest::UpdateResult::Cancelled);
+    QVERIFY(late.error.isEmpty());
+    QVERIFY(clock.elapsed() < 4000);
     QCOMPARE(SavesManifest::readMeta(folder).etag, before.etag);
     QCOMPARE(SavesManifest::readMeta(folder).checked, before.checked);
     QCOMPARE(QDir(folder).entryList(QDir::Files | QDir::Hidden), files);

@@ -7,6 +7,7 @@
 #include <QString>
 #include <QtQmlIntegration>
 
+#include <atomic>
 #include <functional>
 
 class QQmlEngine;
@@ -69,6 +70,7 @@ private:
 
     inline static Setup s_setup;
     Setup m_setup;
+    std::atomic_bool m_quitting = false; // polled by the download's thread
     QFutureWatcher<SavesManifest::UpdateResult> m_watcher;
     QDateTime m_fetched;
     QString m_status;

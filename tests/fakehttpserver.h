@@ -15,6 +15,7 @@
 #include <QUrl>
 
 #include <functional>
+#include <memory>
 
 // A tiny HTTP/1.1 server on 127.0.0.1 answering canned responses by path, so the metadata
 // tests never reach the network. Records every request.
@@ -95,6 +96,7 @@ public:
     void clear(const QByteArray &path) { m_responses.remove(path); }
 
     QList<Request> requests;
+    int dropped = 0; // connections closed while their answer was still waiting for its delay
 
     QList<Request> requestsTo(const QByteArray &path) const
     {
@@ -169,9 +171,11 @@ private:
         Response response{404, "{}"};
         if (auto it = m_responses.find(path); it != m_responses.end() && !it->isEmpty())
             response = it->size() > 1 ? it->takeFirst() : it->first();
-        const auto reply = [socket, response] {
+        const auto answered = std::make_shared<bool>(false);
+        const auto reply = [socket, response, answered] {
             if (socket->state() != QAbstractSocket::ConnectedState)
                 return;
+            *answered = true;
             const qint64 length = response.length == kBodyLength ? response.body.size() : response.length;
             socket->write("HTTP/1.1 " + QByteArray::number(response.status) + " X\r\nContent-Type: "
                           "application/json\r\nConnection: close\r\n" + response.extraHeaders
@@ -179,10 +183,15 @@ private:
                           + "\r\n" + response.body);
             socket->disconnectFromHost();
         };
-        if (response.delayMs > 0)
+        if (response.delayMs > 0) {
+            QObject::connect(socket, &QTcpSocket::disconnected, this, [this, answered] {
+                if (!*answered)
+                    ++dropped;
+            });
             QTimer::singleShot(response.delayMs, socket, reply);
-        else
+        } else {
             reply();
+        }
     }
 
     Listener m_server;

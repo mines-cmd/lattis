@@ -216,8 +216,7 @@ void FfmpegTool::install()
     }
     const ReleaseFetcher::Request request{.source = *ReleaseSources::parse(ReleaseProject),
                                           .url = m_releaseUrl,
-                                          .timeoutMs = m_transferTimeoutMs,
-                                          .abortOnQuit = true};
+                                          .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
     m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial](const ReleaseFetcher::Answer &answer) {
         gotRelease(serial, request, answer);

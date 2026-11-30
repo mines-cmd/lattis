@@ -30,7 +30,6 @@ struct Request
     QString fixtureMissing = QString(); // the error when that file isn't there
     int fixtureDelayMs = 0;
     int timeoutMs = 15000;
-    bool abortOnQuit = false;
 };
 
 struct Answer

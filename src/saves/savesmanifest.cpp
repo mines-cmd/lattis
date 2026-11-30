@@ -42,7 +42,7 @@ struct Reply
     QString error;
 };
 
-Reply get(const QString &url, const QString &etag, int timeoutMs)
+Reply get(const QString &url, const QString &etag, int timeoutMs, const std::function<bool()> &cancelled)
 {
     QNetworkRequest request{QUrl(url)};
     if (!etag.isEmpty())
@@ -51,6 +51,7 @@ Reply get(const QString &url, const QString &etag, int timeoutMs)
     policy.timeout = Http::Timeout::Total;
     policy.timeoutMs = timeoutMs;
     policy.maxBytes = kMaxBytes;
+    policy.cancelled = cancelled;
 
     Reply out;
     Http::fetch(request, policy, [&](QNetworkReply *reply) {
@@ -100,7 +101,8 @@ bool checkDue(const Meta &meta, const QDateTime &now)
     return !meta.checked.isValid() || meta.checked.secsTo(now) > 24 * 60 * 60;
 }
 
-UpdateResult update(const QString &dir, const QString &url, bool force, int timeoutMs)
+UpdateResult update(const QString &dir, const QString &url, bool force, int timeoutMs,
+                    const std::function<bool()> &cancelled)
 {
     UpdateResult result;
     QDir().mkpath(dir);
@@ -118,8 +120,18 @@ UpdateResult update(const QString &dir, const QString &url, bool force, int time
         }
     }
 
+    const auto stopped = [&] {
+        const bool is = cancelled && cancelled();
+        if (is)
+            result.status = UpdateResult::Cancelled;
+        return is;
+    };
+    if (stopped())
+        return result;
     const bool conditional = haveFile && haveIndex && !force && !meta.etag.isEmpty();
-    const Reply reply = get(url, conditional ? meta.etag : QString(), timeoutMs);
+    const Reply reply = get(url, conditional ? meta.etag : QString(), timeoutMs, cancelled);
+    if (stopped())
+        return result;
 
     if (reply.status == 304) {
         meta.checked = now;

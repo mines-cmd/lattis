@@ -22,6 +22,7 @@
 #include <QImageReader>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <unistd.h>
 
 namespace {
@@ -76,6 +77,7 @@ private slots:
     void igdbGivesUpAfterFour();
     void scanLookupCountsFailures();
     void destroyedContextNotCalled();
+    void quittingDuringALookupReportsNothing();
     void redirectKeepsKeysAtHome();
     void bodyOverTheLimitIsStopped();
     void downloadsOnlyOverHttps();
@@ -673,6 +675,41 @@ void MetadataTest::scanLookupCountsFailures()
     QCOMPARE(finished.first().at(2).toInt(), 1);
     QCOMPARE(message.size(), 1);
     QCOMPARE(message.first().at(0).toString(), QStringLiteral("1 new game couldn't be looked up"));
+}
+
+// The quit prompt is past: no toast, no count, no row's error for a lookup that was cut off.
+void MetadataTest::quittingDuringALookupReportsNothing()
+{
+    QTemporaryDir data;
+    QTemporaryDir cache;
+    FakeHttpServer server;
+    server.on("/oauth2/token", {200, kToken1});
+    server.on("/v4/games", {200, "[]", 5000});
+    MetadataClient client(data.path(), cache.path(), endpoints(server));
+    QCOMPARE(client.setKey(QStringLiteral("igdb"), QStringLiteral("client_id"), QStringLiteral("client-id")), QString());
+    QCOMPARE(client.setKey(QStringLiteral("igdb"), QStringLiteral("client_secret"), QStringLiteral("client-secret")),
+             QString());
+    LookupGame game;
+    game.id = QStringLiteral("switch-unknown");
+    game.title = QStringLiteral("Unknown Game");
+    game.platform = QStringLiteral("switch");
+    game.igdbPlatforms = {130};
+    QList<LookupGame> games{game};
+    ScanLookup scan([&] { return games; }, {}, {}, data.filePath("settings.toml"), &client);
+    QSignalSpy answered(&client, &MetadataClient::finished);
+    QSignalSpy finished(&scan, &ScanLookup::finished);
+    QSignalSpy message(&scan, &ScanLookup::message);
+    scan.add({game.id});
+    QTRY_COMPARE_WITH_TIMEOUT(server.requestsTo("/v4/games").size(), 1, 5000);
+
+    QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+    QCoreApplication::exec();
+    QTRY_COMPARE_WITH_TIMEOUT(server.dropped, 1, 3000);
+    QTest::qWait(200);
+    QVERIFY(answered.isEmpty());
+    QVERIFY(finished.isEmpty());
+    QVERIFY(message.isEmpty());
+    QCOMPARE(server.requestsTo("/v4/games").size(), 1);
 }
 
 void MetadataTest::destroyedContextNotCalled()

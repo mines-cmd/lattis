@@ -172,7 +172,7 @@ Every request the app makes goes through `Http` (`http.*`), so a rule is written
 | `maxBytes` | The reply is stopped once its `Content-Length` or the bytes received pass it; `tooLarge(reply)` | none |
 | `schemes`, `localHttp` | The URL schemes that may be asked for, and `http:` to 127.0.0.1 besides (the fixtures' own server). `allows(policy, url)` asks without sending; `get()` gives null for a refused URL | any |
 | `appUserAgent` | `User-Agent: <name>/<version>` instead of Qt's | off |
-| `abortOnQuit` | Aborted on `aboutToQuit` | off |
+| `abortOnQuit` | Aborted on `aboutToQuit`; `abortedOnQuit(reply)` | off |
 | `cancelled` | A flag polled every 50 ms on the request's thread | none |
 | `fixture` | Asked before sending: true means the request is answered elsewhere, or not at all, and `get()` gives null | none |
 
@@ -180,15 +180,17 @@ Who sets what:
 
 | Caller | Redirect | Timeout | Limit | Also |
 |---|---|---|---|---|
-| IGDB, the Twitch token, SteamGridDB (`MetadataHttp`) | same origin | 10 s of silence | 4 MB | |
-| Steam store and Web API, ProtonDB (`MetadataHttp`) | | 10 s of silence | 4 MB | |
-| Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | `MetadataClient::download` asks for `https:` or local `http:` |
+| IGDB, the Twitch token, SteamGridDB (`MetadataHttp`) | same origin | 10 s of silence | 4 MB | abort on quit |
+| Steam store and Web API, ProtonDB (`MetadataHttp`) | | 10 s of silence | 4 MB | abort on quit |
+| Art and friends' pictures (`MetadataHttp::download`) | | 10 s of silence | 32 MB | abort on quit; `MetadataClient::download` asks for `https:` or local `http:` |
 | Name databases (`RomDbFetch`) | | 20 s in all | 16 MB | the scan's cancel flag, no request in fixture mode |
-| Saves manifest (`SavesManifest`) | | 120 s in all | 64 MB | |
+| Saves manifest (`SavesManifest`) | | 120 s in all | 64 MB | cancel flag, which `SavesSettings` sets on quit |
 | Steam sign-in (`SteamAuth`) | | none | none | |
 | Release checks of the `Installer` and `FfmpegTool` (`ReleaseFetcher`) | | 15 s transfer | 4 MB | app user agent, abort on quit |
-| Release check of `AppUpdate` (`ReleaseFetcher`) | | 15 s transfer | 4 MB | app user agent |
+| Release check of `AppUpdate` (`ReleaseFetcher`) | | 15 s transfer | 4 MB | app user agent, abort on quit |
 | Downloads (`AppImageDownload`) | | 30 s transfer | 2 GB | `https:` only (relaxed: `http:` and `file:` too), abort on quit |
+
+A request the quit cuts off has failed nobody, so its caller says nothing of it: `ReleaseFetcher` and `MetadataHttp` don't call `done`, an `AppImageDownload` ends as cancelled. `abortOnQuit` is for requests sent on the main thread. One that blocks a worker thread takes the `cancelled` flag instead, set when the app quits: `aboutToQuit` may have passed before the thread sends, and whoever waits for the thread must be able to stop it.
 
 A reply stopped for its size can still end without an error, when the last bytes were already in, so a caller with a limit asks `tooLarge()` before it looks at `error()`.
 

@@ -232,7 +232,7 @@ void AppImageDownload::replyFinished()
 {
     m_replyDone = true;
     m_paceTimer.stop();
-    if (m_cancelled) {
+    if (m_cancelled || Http::abortedOnQuit(m_reply)) {
         end({false, true, {}, {}, {}});
         return;
     }

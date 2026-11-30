@@ -9,6 +9,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 namespace {
 constexpr qint64 kNow = 1'800'000'000;
@@ -87,6 +88,7 @@ private slots:
     void cachedTiersAskNothing();
     void requestAsksOnlyWhatIsWanted();
     void requestWalkAnswersEveryGame();
+    void quittingDuringAFetchSaysNothing();
 };
 
 void ProtonDbTest::tiersFromFixtures_data()
@@ -239,6 +241,24 @@ void ProtonDbTest::failureIsNotCachedAndRetriedOncePerRun()
     again.summary(100);
     QVERIFY(againChanged.wait(5000));
     QCOMPARE(again.summary(100).value("tier"), "bronze");
+}
+
+void ProtonDbTest::quittingDuringAFetchSaysNothing()
+{
+    QTemporaryDir cache;
+    Setup s(cache.path());
+    s.server.on(pathFor(100), {200, answer("gold"), 5000});
+    QCOMPARE(s.protonDb->summary(100).value("state"), "checking");
+    QTRY_COMPARE(s.server.requestsTo(pathFor(100)).size(), 1);
+    QSignalSpy changed(s.protonDb.get(), &ProtonDb::changed);
+
+    QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+    QCoreApplication::exec();
+    QTRY_COMPARE_WITH_TIMEOUT(s.server.dropped, 1, 3000);
+    QTest::qWait(100);
+    QVERIFY(changed.isEmpty());
+    QCOMPARE(s.protonDb->summary(100).value("state"), "checking");
+    QVERIFY(!QFile::exists(QDir(cache.path()).filePath("protondb.json")));
 }
 
 void ProtonDbTest::badJsonIsAFailure()

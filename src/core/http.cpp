@@ -17,6 +17,7 @@ namespace {
 constexpr int kCancelPollMs = 50;
 constexpr const char *kTimedOut = "timedOut";
 constexpr const char *kTooLarge = "tooLarge";
+constexpr const char *kQuit = "abortedOnQuit";
 
 QNetworkRequest prepared(QNetworkRequest request, const Policy &policy)
 {
@@ -77,8 +78,14 @@ void enforce(QNetworkReply *reply, const Policy &policy, QObject *owner)
         poll->start(kCancelPollMs);
     }
 
-    if (auto *app = QCoreApplication::instance(); app && policy.abortOnQuit)
-        QObject::connect(app, &QCoreApplication::aboutToQuit, reply, &QNetworkReply::abort);
+    if (auto *app = QCoreApplication::instance(); app && policy.abortOnQuit) {
+        QObject::connect(app, &QCoreApplication::aboutToQuit, reply, [reply] {
+            if (reply->isFinished())
+                return;
+            reply->setProperty(kQuit, true);
+            reply->abort();
+        });
+    }
 }
 }
 
@@ -137,6 +144,11 @@ bool timedOut(const QNetworkReply *reply)
 bool tooLarge(const QNetworkReply *reply)
 {
     return reply->property(kTooLarge).toBool();
+}
+
+bool abortedOnQuit(const QNetworkReply *reply)
+{
+    return reply->property(kQuit).toBool();
 }
 
 QString unreadable(const QString &service)

@@ -121,7 +121,7 @@ AppUpdate::AppUpdate(const Setup &setup, QObject *parent)
     connect(&m_daily, &QTimer::timeout, this, &AppUpdate::dailyCheck);
     if (auto *app = QCoreApplication::instance())
         connect(app, &QCoreApplication::aboutToQuit, this, [this] {
-            if (m_state == State::Downloading)
+            if (m_state == State::Checking || m_state == State::Downloading)
                 cancel();
         });
 }

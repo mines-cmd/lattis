@@ -15,7 +15,7 @@ Kept: `files` entries tagged `save` (or untagged). Left out: entries tagged only
 Files in `<state>/saves-manifest/` (`defaultDir()`): `manifest.yaml` (the download), `index.bin` and `meta.json` (`etag`, `fetched`, `checked`). It is in the state dir, not the data dir, so a library backup skips it.
 
 - `url()` is the public manifest, or `LATTIS_SAVES_MANIFEST_URL` (`file://` works).
-- `update(dir, url, force, timeoutMs)` downloads through [`Http::fetch`](core.md#network-requests) and blocks, so call it from a worker thread, and only on the user's click or the daily check. It sends `If-None-Match` unless `force`; a 304 only moves `checked` (`Unchanged`). A new body is parsed first, and only a real manifest is written (`Updated`); anything else is `Failed` with `error` and leaves the files as they were, as does a reply over 64 MB (the manifest is about 18 MB). An index in an older format is made again from `manifest.yaml` without the network.
+- `update(dir, url, force, timeoutMs, cancelled)` downloads through [`Http::fetch`](core.md#network-requests) and blocks, so call it from a worker thread, and only on the user's click or the daily check. It sends `If-None-Match` unless `force`; a 304 only moves `checked` (`Unchanged`). A new body is parsed first, and only a real manifest is written (`Updated`); anything else is `Failed` with `error` and leaves the files as they were, as does a reply over 64 MB (the manifest is about 18 MB). `cancelled` is polled on that thread: once true, the download stops and nothing is written (`Cancelled`, no error). An index in an older format is made again from `manifest.yaml` without the network.
 - `readMeta(dir)`, `checkDue(meta)` (never checked, or more than a day ago), `loadIndex(dir)`.
 
 ## savesfinder
@@ -53,7 +53,7 @@ How a path is found:
 
 `SavesSettings` (QML singleton, made on first use; `setup({dataDir, manifestDir})` at startup) is what Settings → Library → Game saves and the choices read and write.
 
-- `status`, `downloaded`, `updating`: the manifest's state from `meta.json`. `update()` forces a download on a worker thread; `ensureManifest()` downloads only when there is none, and is what turning automatic backup on (a platform's switch, a game's "On") calls, so the manifest is never fetched before that.
+- `status`, `downloaded`, `updating`: the manifest's state from `meta.json`. `update()` forces a download on a worker thread, which quitting (or destroying the object, which waits for the thread) cancels; `ensureManifest()` downloads only when there is none, and is what turning automatic backup on (a platform's switch, a game's "On") calls, so the manifest is never fetched before that.
 - `folder` (the default `~/.local/share/lattis-saves` when unset) and `keep`; `setFolder()` and `setKeep()` write `[backup]` `auto_folder` and `auto_keep` through `BackupPlan::saveAutoFolder` and `saveAutoKeep` (the default is the key's absence) and return an error or nothing.
 - `startDailyCheck(anyOn)` (`Services`, after the first frame): ten seconds later, then every six hours, it updates the manifest when `anyOn()` (`SavesBackup::anyOn`: a platform or game has it on) and the last check is over a day old.
 

@@ -25,6 +25,7 @@
 #include <QTest>
 #include <QTextBlock>
 #include <QTextDocument>
+#include <QTimer>
 
 #include <algorithm>
 #include <memory>
@@ -221,6 +222,9 @@ private slots:
     void appUpdateTimesOut();
     void appUpdateUsesTheCachedAnswer();
     void appUpdateRefusesOversizedAnswers();
+    void appUpdateQuitDuringACheckSaysNothing_data();
+    void appUpdateQuitDuringACheckSaysNothing();
+    void downloadStopsQuietlyOnQuit();
     void installerRefusesOversizedAnswers();
     void appUpdateTrashRefuses();
     void installerUpdateTrashRefuses();
@@ -920,6 +924,32 @@ void InstallTest::downloadTakesTwoGigabytesAndNoMore()
         QCOMPARE(result.error.contains(QStringLiteral("larger than Lattis accepts")), length > limit);
         QVERIFY(names(home.filePath("a")).isEmpty());
     }
+}
+
+// Its owners cancel on quit; one left to Http's abort ends the same way.
+void InstallTest::downloadStopsQuietlyOnQuit()
+{
+    FakeHttpServer server;
+    server.on("/d/Emu.AppImage", {200, "new", 5000});
+    QTemporaryDir home;
+    const QString folder = home.filePath("Applications");
+    QVERIFY(write(folder + "/Emu.AppImage", "old"));
+    QNetworkAccessManager network;
+    AppImageDownload download(&network, assetFor(server, "/d/Emu.AppImage", "new"), {}, folder);
+    download.setRelaxed(true);
+    download.setReplace(true);
+    QSignalSpy spy(&download, &AppImageDownload::finished);
+    download.start();
+    QTRY_COMPARE(server.requests.size(), 1);
+
+    QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+    QCoreApplication::exec();
+    QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, 3000);
+    const auto result = spy.first().first().value<AppImageDownload::Result>();
+    QVERIFY(result.cancelled);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(names(folder), QStringList{"Emu.AppImage"});
+    QCOMPARE(readFile(folder + "/Emu.AppImage"), QByteArray("old"));
 }
 
 void InstallTest::recordRoundTrip()
@@ -3404,6 +3434,36 @@ void InstallTest::installerRefusesOversizedAnswers()
     QTRY_VERIFY_WITH_TIMEOUT(row().value("error").toString() == kTooLargeDownload, 10000);
     QVERIFY(names(h.home + "/Applications").isEmpty());
     QVERIFY(InstallRecords::read(InstallRecords::path(h.state)).value.isEmpty());
+}
+
+void InstallTest::appUpdateQuitDuringACheckSaysNothing_data()
+{
+    QTest::addColumn<bool>("quiet");
+    QTest::newRow("asked") << false;
+    QTest::newRow("daily") << true;
+}
+
+void InstallTest::appUpdateQuitDuringACheckSaysNothing()
+{
+    QFETCH(bool, quiet);
+    Problems::instance()->clear();
+    UpdateHome h;
+    h.release("new image");
+    h.server.clear("/release");
+    h.server.on("/release", {200, h.releaseJson, 5000});
+    AppUpdate update(h.setup());
+    h.use(update);
+    update.check(quiet);
+    QTRY_COMPARE(h.server.requestsTo("/release").size(), 1);
+
+    QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+    QCoreApplication::exec();
+    QTRY_COMPARE_WITH_TIMEOUT(h.server.dropped, 1, 3000);
+    QCOMPARE(update.state(), QStringLiteral("idle"));
+    QVERIFY(update.error().isEmpty());
+    QVERIFY(!update.hasUpdate());
+    QVERIFY(!QFileInfo::exists(h.state + "/app-update.toml"));
+    QVERIFY(Problems::instance()->all().isEmpty());
 }
 
 void InstallTest::appUpdateTrashRefuses()

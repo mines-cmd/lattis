@@ -5,6 +5,7 @@
 #include "http.h"
 #include "installer.h"
 #include "metadatahttp.h"
+#include "problems.h"
 #include "romdbfetch.h"
 #include "savesmanifest.h"
 #include "secretstore.h"
@@ -32,11 +33,12 @@ constexpr int kUnused = 20000;  // a timeout no case runs into
 constexpr qint64 kDownloadLimit = 2 * kMiB;
 constexpr int kAnswerMs = 2000; // when a slow server answers
 
-// A request a user has started. `accepted`: the user read the whole answer.
+// A request a user has started. `accepted`: the user read the whole answer. `failed`: the user tells of a failure.
 struct Run
 {
     std::function<bool()> done;
     std::function<bool()> accepted;
+    std::function<bool()> failed = {};
 };
 
 struct Context
@@ -66,6 +68,7 @@ struct User
     bool sameOrigin = false;
     bool timesOut = true;
     bool abortsOnQuit = false;
+    bool silentOnQuit = false; // and then says nothing at all
     bool proxied = false; // a fixed https: address, reached through the server as a proxy
     QByteArray headers;
     std::function<Run(Context &)> start;
@@ -122,32 +125,33 @@ QList<User> users()
         http->igdb(QStringLiteral("games"), "fields id;", http, done);
     };
     out.append({.name = "igdb", .path = "/v4/games", .answer = "[]", .limit = 4 * kMiB, .sameOrigin = true,
-                .start = metadataUser(igdb)});
+                .abortsOnQuit = true, .silentOnQuit = true, .start = metadataUser(igdb)});
     out.append({.name = "twitch token", .path = "/oauth2/token",
                 .answer = R"({"access_token":"token","expires_in":5000000})", .limit = 4 * kMiB, .sameOrigin = true,
-                .start = metadataUser(igdb)});
+                .abortsOnQuit = true, .silentOnQuit = true, .start = metadataUser(igdb)});
     out.append({.name = "steamgriddb", .path = "/api/v2/x", .answer = R"({"success":true,"data":[]})",
-                .limit = 4 * kMiB, .sameOrigin = true,
+                .limit = 4 * kMiB, .sameOrigin = true, .abortsOnQuit = true, .silentOnQuit = true,
                 .start = metadataUser([](MetadataHttp *http, MetadataHttp::Callback done) {
                     http->steamGridDb(QStringLiteral("/x"), {}, http, done);
                 })});
-    out.append({.name = "steam store", .path = "/store/x", .answer = "{}", .limit = 4 * kMiB,
+    out.append({.name = "steam store", .path = "/store/x", .answer = "{}", .limit = 4 * kMiB, .abortsOnQuit = true, .silentOnQuit = true,
                 .start = metadataUser([](MetadataHttp *http, MetadataHttp::Callback done) {
                     http->steamStore(QStringLiteral("/x"), {}, http, done);
                 })});
-    out.append({.name = "steam store search", .path = "/search/x", .answer = "{}", .limit = 4 * kMiB,
+    out.append({.name = "steam store search", .path = "/search/x", .answer = "{}", .limit = 4 * kMiB, .abortsOnQuit = true, .silentOnQuit = true,
                 .start = metadataUser([](MetadataHttp *http, MetadataHttp::Callback done) {
                     http->steamStoreSearch(QStringLiteral("/x"), {}, http, done);
                 })});
-    out.append({.name = "steam web", .path = "/web/x", .answer = "{}", .limit = 4 * kMiB,
+    out.append({.name = "steam web", .path = "/web/x", .answer = "{}", .limit = 4 * kMiB, .abortsOnQuit = true, .silentOnQuit = true,
                 .start = metadataUser([](MetadataHttp *http, MetadataHttp::Callback done) {
                     http->steamWeb(QStringLiteral("/x"), {}, http, done);
                 })});
-    out.append({.name = "protondb", .path = "/protondb/x", .answer = "{}", .limit = 4 * kMiB,
+    out.append({.name = "protondb", .path = "/protondb/x", .answer = "{}", .limit = 4 * kMiB, .abortsOnQuit = true, .silentOnQuit = true,
                 .start = metadataUser([](MetadataHttp *http, MetadataHttp::Callback done) {
                     http->protonDb(QStringLiteral("/x"), http, done);
                 })});
     out.append({.name = "art download", .path = "/art.png", .answer = "image", .limit = 32 * kMiB,
+                .abortsOnQuit = true, .silentOnQuit = true,
                 .start = [](Context &c) {
                     MetadataHttp *http = metadata(c);
                     auto error = std::make_shared<std::optional<QString>>();
@@ -173,14 +177,24 @@ QList<User> users()
                 }});
     out.append({.name = "saves manifest", .path = "/manifest.yaml",
                 .answer = readFile(QStringLiteral(SAVES_FIXTURE "/manifest.yaml")), .padding = "\n#",
-                .limit = 64 * kMiB,
+                .limit = 64 * kMiB, .abortsOnQuit = true,
                 .start = [](Context &c) {
-                    return onThread(QtConcurrent::run(
+                    // SavesSettings sets the download's cancel flag when the app quits, as here.
+                    auto *quit = c.make<std::atomic_bool>(false);
+                    auto *guard = c.make<QObject>();
+                    QObject::connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, guard,
+                                     [quit] { *quit = true; });
+                    const QFuture<SavesManifest::UpdateResult> update = QtConcurrent::run(
                         [dir = c.dir, url = c.server.url(QStringLiteral("/manifest.yaml")).toString(),
-                         timeout = c.timeoutMs] {
-                            return SavesManifest::update(dir, url, true, timeout).status
-                                   == SavesManifest::UpdateResult::Updated;
-                        }));
+                         timeout = c.timeoutMs, quit] {
+                            return SavesManifest::update(dir, url, true, timeout, [quit] { return quit->load(); });
+                        });
+                    return Run{[update] { return update.isFinished(); },
+                               [update] {
+                                   return update.isFinished()
+                                          && update.result().status == SavesManifest::UpdateResult::Updated;
+                               },
+                               [update] { return update.result().status == SavesManifest::UpdateResult::Failed; }};
                 }});
     out.append({.name = "steam sign-in", .path = "/IAuthenticationService/BeginAuthSessionViaQR/v1/",
                 .answer = R"({"response":{"challenge_url":"https://s.team/q/1","client_id":"1","request_id":"x",)"
@@ -214,9 +228,11 @@ QList<User> users()
                                [row] {
                                    return row().value(QStringLiteral("error")).toString().contains(
                                        QStringLiteral("has no download named"));
-                               }};
+                               },
+                               [row] { return !row().value(QStringLiteral("error")).toString().isEmpty(); }};
                 }});
     out.append({.name = "launcher release", .path = "/release", .answer = kReleaseTail, .limit = 4 * kMiB,
+                .abortsOnQuit = true,
                 .start = [](Context &c) {
                     AppUpdate::Setup setup;
                     setup.stateDir = c.dir + QStringLiteral("/state");
@@ -230,7 +246,8 @@ QList<User> users()
                     update->setTransferTimeout(c.timeoutMs);
                     update->check();
                     return Run{[update] { return update->state() != QStringLiteral("checking"); },
-                               [update] { return update->error().contains(QStringLiteral("has no AppImage")); }};
+                               [update] { return update->error().contains(QStringLiteral("has no AppImage")); },
+                               [update] { return !update->error().isEmpty(); }};
                 }});
     out.append({.name = "ffmpeg release", .path = "/release", .answer = kReleaseTail, .limit = 4 * kMiB,
                 .abortsOnQuit = true,
@@ -243,7 +260,8 @@ QList<User> users()
                     tool->setTransferTimeout(c.timeoutMs);
                     tool->install();
                     return Run{[tool] { return tool->state() != QStringLiteral("checking"); },
-                               [tool] { return tool->error().contains(QStringLiteral("has no download named")); }};
+                               [tool] { return tool->error().contains(QStringLiteral("has no download named")); },
+                               [tool] { return !tool->error().isEmpty(); }};
                 }});
     out.append({.name = "download", .path = "/x.AppImage", .answer = "program", .limit = kDownloadLimit,
                 .abortsOnQuit = true,
@@ -256,11 +274,13 @@ QList<User> users()
                     download->setRequireChecksum(false);
                     download->setTransferTimeout(c.timeoutMs);
                     download->setMaxBytes(kDownloadLimit);
-                    auto ok = std::make_shared<std::optional<bool>>();
+                    auto end = std::make_shared<std::optional<AppImageDownload::Result>>();
                     QObject::connect(download, &AppImageDownload::finished, download,
-                                     [ok](const AppImageDownload::Result &result) { *ok = result.ok; });
+                                     [end](const AppImageDownload::Result &result) { *end = result; });
                     download->start();
-                    return Run{[ok] { return ok->has_value(); }, [ok] { return ok->value_or(false); }};
+                    return Run{[end] { return end->has_value(); },
+                               [end] { return end->has_value() && (*end)->ok; },
+                               [end] { return !(*end)->cancelled || !(*end)->error.isEmpty(); }};
                 }});
     return out;
 }
@@ -417,6 +437,7 @@ void HttpTest::abortOnQuit()
     Case c(user);
     QVERIFY(c.tls);
     c.server.on(user.path, {200, user.answer, kAnswerMs, user.headers});
+    Problems::instance()->clear();
 
     QElapsedTimer clock;
     clock.start();
@@ -437,9 +458,24 @@ void HttpTest::abortOnQuit()
     giveUp.stop();
     QCOMPARE(c.server.requestsTo(user.path).size(), 1);
 
-    QTRY_VERIFY_WITH_TIMEOUT(run.done(), 10000);
-    QCOMPARE(run.accepted(), !user.abortsOnQuit);
-    QVERIFY2(user.abortsOnQuit == (clock.elapsed() < kAnswerMs - 500), qPrintable(QString::number(clock.elapsed())));
+    if (!user.abortsOnQuit) {
+        QTRY_VERIFY_WITH_TIMEOUT(run.done(), 10000);
+        QVERIFY(run.accepted());
+        QVERIFY(clock.elapsed() >= kAnswerMs - 500);
+        return;
+    }
+    // Dropped before the answer would have come.
+    QTRY_COMPARE_WITH_TIMEOUT(c.server.dropped, 1, 5000);
+    QVERIFY2(clock.elapsed() < kAnswerMs - 500, qPrintable(QString::number(clock.elapsed())));
+    if (user.silentOnQuit) {
+        QTest::qWait(100);
+        QVERIFY(!run.done());
+    } else {
+        QTRY_VERIFY_WITH_TIMEOUT(run.done(), 10000);
+        QVERIFY(!run.accepted());
+        QVERIFY(!run.failed || !run.failed());
+    }
+    QVERIFY(Problems::instance()->all().isEmpty());
 }
 
 void HttpTest::refusedSchemesSendNothing()

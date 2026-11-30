@@ -47,7 +47,7 @@ QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(
     policy.timeoutMs = request.timeoutMs;
     policy.maxBytes = MaxBytes;
     policy.appUserAgent = true;
-    policy.abortOnQuit = request.abortOnQuit;
+    policy.abortOnQuit = true;
     QNetworkReply *reply = Http::get(asked, policy, owner);
     const QString service = request.source.label();
     QObject::connect(reply, &QNetworkReply::finished, owner, [reply, service, done = std::move(done)] {

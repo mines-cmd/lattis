@@ -80,8 +80,7 @@ void ReleaseLookup::begin(const InstallJobs::Target &target)
                                     // Only the quiet looks reuse an answer; an install or update asks again for the newest.
                                     .useCache = kind == Kind::Check,
                                     .fixtureDelayMs = m_jobs.fixtureDelayMs,
-                                    .timeoutMs = m_jobs.transferTimeoutMs,
-                                    .abortOnQuit = true};
+                                    .timeoutMs = m_jobs.transferTimeoutMs};
     if (!m_jobs.fixturesDir.isEmpty()) {
         request.fixtureFile = QDir(m_jobs.fixturesDir).filePath(releaseFileName(target.release));
         request.fixtureMissing = tr("No canned release answer in %1").arg(request.fixtureFile);

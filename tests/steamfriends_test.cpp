@@ -10,6 +10,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 namespace {
 const QString kMe = QStringLiteral("76561198000000001");
@@ -485,6 +486,26 @@ private slots:
         QVERIFY(m_server->requestsTo("/avatars/aaa111_medium.jpg").isEmpty());
         QVERIFY(QFileInfo::exists(cache() + "/steam-avatars/aaa111_medium.jpg"));
         QVERIFY(!QFileInfo::exists(cache() + "/steam-avatars/bbb222_medium.jpg"));
+    }
+
+    void quittingDuringAFetchSaysNothing()
+    {
+        withKey();
+        m_server->on(kList, friendList(2));
+        m_server->on(kSummaries, {200, summaries({player(0), player(1)}).body, 5000});
+        makeFriends();
+        m_friends->syncNow();
+        QTRY_COMPARE(m_server->requestsTo(kSummaries).size(), 1);
+        QSignalSpy state(m_friends, &SteamFriends::stateChanged);
+
+        QTimer::singleShot(0, QCoreApplication::instance(), &QCoreApplication::quit);
+        QCoreApplication::exec();
+        QTRY_COMPARE_WITH_TIMEOUT(m_server->dropped, 1, 3000);
+        QTest::qWait(100);
+        QVERIFY(state.isEmpty());
+        QVERIFY(m_friends->error().isEmpty());
+        QCOMPARE(m_server->requests.size(), 2);
+        QVERIFY(!QFileInfo::exists(cacheFile()));
     }
 
     void anUnsafePictureAddressIsIgnored()
