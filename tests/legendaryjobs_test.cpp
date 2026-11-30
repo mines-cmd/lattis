@@ -3,6 +3,7 @@
 #include "testfiles.h"
 
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -10,10 +11,40 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
+
+#include <csignal>
+
+#include <sys/types.h>
 
 using namespace Qt::StringLiterals;
 
 namespace {
+// Every process a fake starts inherits it, a `sleep` that names nothing of the test's included.
+constexpr const char *kMarker = "LEGENDARYJOBS_TEST_DIR";
+
+QList<qint64> processesWith(const QByteArray &variable)
+{
+    QList<qint64> out;
+    const QStringList names = QDir(u"/proc"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &name : names) {
+        const qint64 pid = name.toLongLong();
+        if (pid > 0 && pid != QCoreApplication::applicationPid()
+            && readFile(u"/proc/%1/environ"_s.arg(pid)).split('\0').contains(variable))
+            out.append(pid);
+    }
+    return out;
+}
+
+// Handles no events, so nothing Qt has to say about a process is delivered meanwhile.
+bool waitWithoutEvents(const std::function<bool()> &done)
+{
+    const QDeadlineTimer deadline(10000);
+    while (!done() && !deadline.hasExpired())
+        QThread::msleep(10);
+    return done();
+}
+
 QStringList captureLines(const QString &name)
 {
     QFile file(QStringLiteral(LEGENDARY_DATA_DIR) + u'/' + name);
@@ -91,6 +122,11 @@ Stubborn)
     trap '' INT
     sh -c 'trap "" INT; echo $$ > "$0"; while :; do sleep 1; done' "$(dirname "$0")/worker.pid" &
     while :; do sleep 1; done ;;
+Wait)
+    # Runs until SIGINT, and says when it is ready for one.
+    trap 'exit 0' INT
+    : > "$(dirname "$0")/listening"
+    while :; do sleep 0.1; done ;;
 esac
 if [ "$1" = list-installed ]; then
     echo "Logging in to check for updates..." >&2
@@ -108,6 +144,7 @@ class LegendaryJobsTest : public QObject
 
 private slots:
     void init();
+    void cleanup();
 
     void progressOfARealUpdate();
     void progressOfAResumedUpdate();
@@ -128,6 +165,9 @@ private slots:
     void aMainProcessThatIgnoresSigintIsKilledWithItsWorker();
     void stopAllDoesNotBlockAndEndsTheGroup();
     void destroyingTheJobsKillsTheGroup();
+    void destroyingTheJobsAtOnceLeavesNoProcess();
+    void destroyingTheJobsBeforeStartedArrivesKillsTheGroup();
+    void stopAllBeforeStartedArrivesStillInterrupts();
     void failureKeepsTheJobAndTheLine();
     void infoAnswersWithItsStdout();
     void infoFailureGivesTheLine();
@@ -165,6 +205,24 @@ void LegendaryJobsTest::init()
     f.close();
     QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
     m_checkFile = m_dir.filePath(u"state/check.txt"_s);
+    qputenv(kMarker, QFile::encodeName(m_dir.path()));
+}
+
+// A process still there once the jobs are gone fails the test, and is stopped.
+void LegendaryJobsTest::cleanup()
+{
+    m_jobs.reset();
+    const QByteArray mine = QByteArray(kMarker) + '=' + QFile::encodeName(m_dir.path());
+    QList<qint64> left;
+    // A killed process takes a moment to go.
+    if (waitFor([&] { return (left = processesWith(mine)).isEmpty(); }, 3000))
+        return;
+    QByteArray found;
+    for (const qint64 pid : std::as_const(left)) {
+        found += '\n' + QByteArray::number(pid) + ' ' + readFile(u"/proc/%1/cmdline"_s.arg(pid)).replace('\0', ' ');
+        ::kill(pid_t(pid), SIGKILL);
+    }
+    QFAIL(("processes were left running:" + found).constData());
 }
 
 LegendaryJobs *LegendaryJobsTest::make()
@@ -459,6 +517,35 @@ void LegendaryJobsTest::destroyingTheJobsKillsTheGroup()
     m_jobs.reset();
     QVERIFY(timer.elapsed() < 3000);
     QVERIFY(waitFor([&] { return processGone(worker); }, 2000));
+}
+
+void LegendaryJobsTest::destroyingTheJobsAtOnceLeavesNoProcess()
+{
+    LegendaryJobs *jobs = make();
+    QCOMPARE(jobs->enqueue(LegendaryJobs::Kind::Update, u"Stubborn"_s), QString());
+    // cleanup() destroys the jobs before the process can have made its group, and looks for what is left.
+}
+
+void LegendaryJobsTest::destroyingTheJobsBeforeStartedArrivesKillsTheGroup()
+{
+    LegendaryJobs *jobs = make();
+    QCOMPARE(jobs->enqueue(LegendaryJobs::Kind::Update, u"Stubborn"_s), QString());
+    QVERIFY(waitWithoutEvents([&] { return workerPid(m_dir.path()) > 0; }));
+    const qint64 worker = workerPid(m_dir.path());
+    m_jobs.reset();
+    QVERIFY(waitFor([&] { return processGone(worker); }, 2000));
+}
+
+void LegendaryJobsTest::stopAllBeforeStartedArrivesStillInterrupts()
+{
+    LegendaryJobs *jobs = make();
+    jobs->setCancelGraceMs(60'000);
+    QSignalSpy stopped(jobs, &LegendaryJobs::allStopped);
+    QCOMPARE(jobs->enqueue(LegendaryJobs::Kind::Update, u"Wait"_s), QString());
+    QVERIFY(waitWithoutEvents([&] { return QFile::exists(m_dir.filePath(u"listening"_s)); }));
+    QVERIFY(jobs->stopAll());
+    // The kill is a minute away: only the SIGINT can end it in time.
+    QVERIFY(waitFor([&] { return stopped.count() == 1; }));
 }
 
 void LegendaryJobsTest::cancelAQueuedJob()

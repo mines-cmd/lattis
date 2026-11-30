@@ -121,7 +121,12 @@ bool LegendaryJobs::groupAlive() const
 
 void LegendaryJobs::signalGroup(int signal)
 {
-    if (m_group > 0)
+    if (m_group <= 0 || ::kill(-m_group, signal) == 0 || !m_process)
+        return;
+    // The child may not have made its group yet. It has no workers then, so it is signalled alone; a group it
+    // made between the two calls still gets the kill.
+    ::kill(m_group, signal);
+    if (signal == SIGKILL)
         ::kill(-m_group, signal);
 }
 
@@ -382,7 +387,6 @@ void LegendaryJobs::startNext()
         m_process->setProcessChannelMode(QProcess::MergedChannels);
         // Its own process group, so every signal reaches the download workers too, and not only Legendary itself.
         m_process->setChildProcessModifier([] { ::setsid(); });
-        connect(m_process, &QProcess::started, this, [this] { m_group = pid_t(m_process->processId()); });
         m_pending.clear();
         m_tail.clear();
         m_cancelling = false;
@@ -404,6 +408,10 @@ void LegendaryJobs::startNext()
         qCInfo(lcLegendary).noquote() << QStringLiteral("legendary %1").arg(job.args.join(u' '));
         job.state = State::Running;
         m_process->start(tool.program, job.args);
+        // Not left to `started`: a cancel or a quit can come before it is delivered. A start that failed at once
+        // has taken its process away.
+        if (m_process)
+            m_group = pid_t(m_process->processId());
         if (!hidden(job))
             emit jobsChanged();
         // A start that failed already ran finishJob from errorOccurred, which may have emptied the queue.
