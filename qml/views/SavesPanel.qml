@@ -123,7 +123,11 @@ ColumnLayout {
                 flat: true
                 visible: (root.saves.folder ?? "") !== ""
                 tip: qsTr("Open the backups folder")
-                onClicked: GameRunner.openPath(root.saves.folder)
+                onClicked: {
+                    const error = GameRunner.openPath(root.saves.folder)
+                    if (error !== "")
+                        root.message(error)
+                }
             }
             SettingsButton {
                 text: GameSaves.working ? qsTr("Backing up") : qsTr("Back up now")
