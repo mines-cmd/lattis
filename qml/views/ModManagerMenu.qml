@@ -17,6 +17,8 @@ SettingsMenu {
         model: root.managers
         delegate: SettingsMenuItem {
             required property var modelData
+            // Never hidden, and the default follows `visible`: made while the menu is closed, that loops.
+            implicitHeight: Theme.menu.itemHeight
             iconPath: Icons.puzzle
             text: modelData.name
             keys: GameRunner.runningManagers.includes(modelData.id) ? qsTr("Running") : ""

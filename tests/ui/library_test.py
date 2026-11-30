@@ -34,6 +34,12 @@ def long_description(dirs):
         f.write(text[:start] + 'description = """\n' + "\n\n".join([PARAGRAPH] * 12) + '"""' + text[end:])
 
 
+def unlinked_managers(dirs):
+    dirs.use_demo()
+    dirs.write("library/mod-managers/mo2.toml", 'name = "Mod Organizer 2"\nexe = "/usr/bin/true"\ngames = []\n')
+    dirs.write("library/mod-managers/vortex.toml", 'name = "Vortex"\nexe = "/usr/bin/true"\ngames = []\n')
+
+
 def with_toolbar(dirs):
     dirs.use_demo()
     with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
@@ -193,6 +199,11 @@ SCENARIOS = [
                + "click Mario Kart 8 Deluxe\nwait 800\nexpect Show more\nkey Ctrl+G\nwait 800\nkey Ctrl+Return\n"
                + "wait 1000\nexpect Show more\nclick Show more\nwait 600\nexpect Show less\n", None)],
              long_description),
+    Scenario("the Saves & mods tab's Link menu opens again after a manager is unlinked, with nothing in the log",
+             [(FIRST + "click SuperTuxKart\nkey Alt+Return\nexpect Properties\nclick Saves & mods\nwait 600\n"
+               + "click Link\nwait 600\nclick Mod Organizer 2\nwait 600\nclick Unlink from this game\nwait 600\n"
+               + "click Link\nwait 600\nclick Vortex\nwait 600\nclick Link\nwait 600\nexpect Mod Organizer 2\n", None)],
+             unlinked_managers),
     # A right-click on a bottom button reaches the rail behind it. The menu opens on no row, so one Down is Switch.
     Scenario("the keyboard ticks rows in the rail's menu, which stays open",
              [(FIRST + "rightclick Settings (Ctrl+,)\nwait 500\nexpect Show toolbar\nkey Down\nkey Space\nwait 600\n"
