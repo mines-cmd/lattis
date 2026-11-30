@@ -119,8 +119,8 @@ public:
     Q_INVOKABLE void restart();
     Q_INVOKABLE void dismissWhatsNew();
     // Qt's own markdown rendering leaves no space after headings and list items, and draws tables
-    // with black borders and no cell padding.
-    Q_INVOKABLE static QString notesHtml(const QString &markdown, const QColor &tableBorder);
+    // with black borders and no cell padding. Text.RichText ignores linkColor, so the HTML carries it.
+    Q_INVOKABLE static QString notesHtml(const QString &markdown, const QColor &tableBorder, const QColor &linkColor);
 
     // The daily check: waits `delayMs`, checks when the last check is over a day old, and again a day after each.
     void startDailyCheck(int delayMs = 10000);

@@ -554,7 +554,7 @@ lattis_test(protondb_test
     DEFINES "METADATA_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/metadata\"")
 
 # Installing emulators
-lattis_test(install_test
+lattis_test(install_test OFFSCREEN
     SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ${INSTALL_SOURCES}
             ../src/install/applocation.h ../src/install/applocation.cpp

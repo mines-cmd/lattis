@@ -23,6 +23,8 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextBlock>
+#include <QTextDocument>
 
 #include <algorithm>
 #include <memory>
@@ -199,6 +201,8 @@ private slots:
     void appUpdateSkipsAVersion();
     void appUpdateRestart();
     void appUpdateWhatsNew();
+    void appUpdateNotesLinksTakeTheLinkColor_data();
+    void appUpdateNotesLinksTakeTheLinkColor();
     void appUpdateDailyCheck();
     void failedWritesGoToProblems();
 
@@ -2760,6 +2764,38 @@ void InstallTest::appUpdateWhatsNew()
     QVERIFY(after.whatsNewVersion().isEmpty());
 }
 
+void InstallTest::appUpdateNotesLinksTakeTheLinkColor_data()
+{
+    QTest::addColumn<QColor>("color");
+    QTest::newRow("opaque") << QColor(0xe1, 0x5f, 0x24);
+    QTest::newRow("see-through") << QColor(0x12, 0x34, 0x56, 0x80);
+}
+
+void InstallTest::appUpdateNotesLinksTakeTheLinkColor()
+{
+    QFETCH(QColor, color);
+    const QString notes = QStringLiteral(
+        "## [heading](https://example.com/1)\n\n"
+        "A [link](https://example.com/2), **[a bold one](https://example.com/3)** and <https://example.com/4>.\n\n"
+        "- [`code`](https://example.com/5)\n\n"
+        "| Where |\n| --- |\n| [cell](https://example.com/6) |\n");
+    QTextDocument shown;
+    shown.setHtml(AppUpdate::notesHtml(notes, Qt::gray, color));
+    QSet<QString> links;
+    for (QTextBlock block = shown.begin(); block.isValid(); block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat format = it.fragment().charFormat();
+            if (format.isAnchor()) {
+                links.insert(format.anchorHref());
+                QCOMPARE(format.foreground().color().rgba(), color.rgba());
+            } else {
+                QVERIFY(!format.hasProperty(QTextFormat::ForegroundBrush));
+            }
+        }
+    }
+    QCOMPARE(links.size(), 6);
+}
+
 void InstallTest::appUpdateDailyCheck()
 {
     UpdateHome h;
@@ -3473,5 +3509,5 @@ void InstallTest::failedWritesGoToProblems()
     QCOMPARE(problemsFrom("install", lastCheck).size(), 1);
 }
 
-QTEST_GUILESS_MAIN(InstallTest)
+QTEST_MAIN(InstallTest)
 #include "install_test.moc"

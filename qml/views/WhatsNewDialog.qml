@@ -48,7 +48,8 @@ AppDialog {
                     wrapMode: Text.WordWrap
                     textFormat: Text.RichText
                     color: Theme.gameEditor.updateNotesText
-                    text: AppUpdate.notesHtml(root.notes !== "" ? root.notes : qsTr("No release notes."), Qt.alpha(Theme.gameEditor.updateNotesText, 0.25))
+                    text: AppUpdate.notesHtml(root.notes !== "" ? root.notes : qsTr("No release notes."),
+                                              Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
                     onLinkActivated: link => GameRunner.openUrl(link)
                 }
 
@@ -83,7 +84,8 @@ AppDialog {
                                 wrapMode: Text.WordWrap
                                 textFormat: Text.RichText
                                 color: Theme.gameEditor.updateNotesText
-                                text: AppUpdate.notesHtml(sectionCard.modelData.notes !== "" ? sectionCard.modelData.notes : qsTr("No release notes."), Qt.alpha(Theme.gameEditor.updateNotesText, 0.25))
+                                text: AppUpdate.notesHtml(sectionCard.modelData.notes !== "" ? sectionCard.modelData.notes : qsTr("No release notes."),
+                                                          Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
                                 onLinkActivated: link => GameRunner.openUrl(link)
                             }
                         }

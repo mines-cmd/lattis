@@ -148,7 +148,7 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `error_color`, `warning_color`: why a change wasn't saved, and warnings about a change.
 - `marker_color`, `marker_font_size`: the "from IGDB" or "from Steam" mark.
 - `help_color`, `help_hover_color`, `help_width`: the info icon beside a field's name and its explanation.
-- `link_color`: links in dialogs.
+- `link_color`: links in dialogs, those in release notes included.
 - `read_only_opacity`: fields shown but not editable.
 - `pending_color`: the line under a Steam game's Launch card while changes wait for Steam to close.
 - `placeholder_icon_opacity`: the icon in an art thumbnail that's loading or failed.

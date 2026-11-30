@@ -307,7 +307,7 @@ AppDialog {
                                     textFormat: Text.RichText
                                     color: Theme.gameEditor.updateNotesText
                                     text: AppUpdate.notesHtml(row.modelData.notes !== "" ? row.modelData.notes : qsTr("No release notes."),
-                                                              Qt.alpha(Theme.gameEditor.updateNotesText, 0.25))
+                                                              Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
                                     onLinkActivated: link => GameRunner.openUrl(link)
                                 }
                             }

@@ -424,7 +424,7 @@ void AppUpdate::loadWhatsNew()
         m_whatsNewNotes = QString::fromUtf8(notes.readAll());
 }
 
-QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder)
+QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder, const QColor &linkColor)
 {
     QTextDocument doc;
     doc.setMarkdown(markdown);
@@ -443,7 +443,22 @@ QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder)
         format.setWidth(QTextLength(QTextLength::PercentageLength, 100));
         table->setFormat(format);
     }
+    QTextCharFormat linkFormat;
+    linkFormat.setForeground(linkColor);
     for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
+        // Collected first: recoloring merges the fragments being walked.
+        QList<std::pair<int, int>> links;
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            if (fragment.charFormat().isAnchor())
+                links.append({fragment.position(), fragment.length()});
+        }
+        for (const auto &[position, length] : links) {
+            QTextCursor link(&doc);
+            link.setPosition(position);
+            link.setPosition(position + length, QTextCursor::KeepAnchor);
+            link.mergeCharFormat(linkFormat);
+        }
         QTextBlockFormat format = block.blockFormat();
         if (format.headingLevel() > 0) {
             format.setTopMargin(14);

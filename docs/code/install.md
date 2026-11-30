@@ -230,6 +230,7 @@ Test hooks (set before `install()`): `setReleaseUrl()` answers the release from 
 - **`restart()`**: only in `ready`, and not while a game runs (`runningGame` is its title, for "Close <game> first"); it calls the restart callback (`Restart::start()`, then quit). A game running doesn't stop the download.
 
 - **`whatsNewVersion`, `whatsNewNotes`, `dismissWhatsNew()`**: when a download finishes, the release notes go to `<cache dir>/update-notes.md` and the version to `<state dir>/app-updated.toml`. The first start whose version equals it (a "Later" leaves the old version running, so it waits) exposes both; `Main.qml` shows a toast "Updated to 1.2 · What's new" for 10 s, whose link opens `WhatsNewDialog`, and dismisses the marker at once so it shows once. A marker older than the running version is deleted.
+- **`notesHtml(markdown, tableBorder, linkColor)`** (static): release notes as the HTML a `Text.RichText` label shows, for Lattis's notes and the emulators' and games' alike: spacing after headings, paragraphs and list items, padded tables outlined in `tableBorder`, and links in `linkColor`, which has to be written into the HTML because `RichText` ignores a label's `linkColor`. The dialogs pass `game_editor.link_color`, in a binding, so an open dialog follows a theme change.
 
 `state` is `idle`, `checking`, `downloading`, `ready` or `failed`; `progress` is 0 to 1 while downloading. `cancel()` also clears a failure.
 
