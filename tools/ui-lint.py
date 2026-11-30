@@ -22,6 +22,10 @@ BACKGROUND_OWNERS = {
 # Items that draw `text` and take Text.AutoText by default, so a string that starts with a tag is drawn as rich text.
 TEXT_TYPES = {"Label", "Text", "CaptionLabel", "Muted", "CardLabel", "CardTitle", "DialogHint", "DialogPathHint",
               "SettingsNote"}
+# Items that draw names from a file and set Text.PlainText themselves: each has to keep doing so, and no use may
+# ask for another format.
+PLAIN_COMPONENTS = {"MenuCheckRow": "qml/components/MenuCheckRow.qml"}
+PLAIN_FORMAT = re.compile(r"\s*textFormat\s*:\s*Text\.PlainText\s*$")
 # The fields that hold a name or a sentence somebody else wrote: a game's, a lookup candidate's, a Steam friend's.
 OUTSIDE_TEXT = re.compile(r"\??\.(?:summary|description|gameName|error|applyError|searched|searchedName)\b"
                           r"|\b(?:game|modelData|Library|Metadata|match|current)\??\.(?:title|name|value|detail)\b")
@@ -110,6 +114,9 @@ def lint_qml(path, rel, hits):
                 stack.append((name, kind))
                 texts.append([number, None, False])
             elif part != ";":
+                if (stack and stack[-1][1] in PLAIN_COMPONENTS and re.match(r"\s*textFormat\s*:", part)
+                        and not PLAIN_FORMAT.match(part)):
+                    hit("plain-text")
                 if stack and stack[-1][1] in TEXT_TYPES:
                     if re.match(r"\s*textFormat\s*:", part):
                         texts[-1][2] = True
@@ -117,6 +124,13 @@ def lint_qml(path, rel, hits):
                         texts[-1][:2] = [number, raw.strip()]
                 check_property(part, stack[-1][1] if stack else None, hit)
             previous = part
+
+
+def lint_plain_components(hits):
+    for rel in PLAIN_COMPONENTS.values():
+        lines = (ROOT / rel).read_text(encoding="utf-8").splitlines()
+        if not any(PLAIN_FORMAT.match(code_of(line)) for line in lines):
+            hits.append(("plain-text", rel, 1, "textFormat: Text.PlainText is missing"))
 
 
 def check_property(statement, group, hit):
@@ -206,6 +220,7 @@ def main():
     hits = []
     for path in sorted((ROOT / "qml").rglob("*.qml")):
         lint_qml(path, path.relative_to(ROOT).as_posix(), hits)
+    lint_plain_components(hits)
     lint_schema(hits)
     counts = Counter((rule, where) for rule, where, _, _ in hits)
 

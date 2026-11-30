@@ -131,7 +131,6 @@ SettingsMenu {
         readonly property var collection: Library.collections[index] ?? ({ id: "", name: "" })
 
         text: collection.name
-        textFormat: Text.PlainText
         checked: root.collectionStates[collection.id] === 1
         partial: root.collectionStates[collection.id] === 2
         onToggled: Qt.callLater(root.toggleCollection, collection.id)

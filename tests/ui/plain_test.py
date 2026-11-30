@@ -113,7 +113,35 @@ def igdb(dirs, sink):
     dirs.env["LATTIS_METADATA_FIXTURES"] = folder
 
 
+# --- A tag's name in the game menu, a platform's in the rail menu ---
+
+
+def tag(dirs, sink):
+    dirs.use_demo()
+    # On no game, so the menu is the only place that draws it.
+    with open(os.path.join(dirs.data, "library", "tags.toml"), "a") as f:
+        f.write("\n[[tag]]\nname = '" + sink.hostile("Zebra") + "'\ncolor = 1\n")
+
+
+def platform(dirs, sink):
+    dirs.use_demo()
+    # A platform whose one game has no ROM, in the grid with Installed only: no list header, cover or info panel
+    # names it, and the script ends before the Library overview is made (2 s after the first frame), so the rail
+    # menu is the only place that draws it.
+    with open(os.path.join(dirs.data, "library", "platforms.toml"), "a") as f:
+        f.write('\n[[platform]]\nid = "zed"\n' + "name = '" + sink.hostile("Zed") + "'\n")
+    dirs.write("library/games/zed-missing.toml", 'title = "Zed Missing"\nplatform = "zed"\n')
+    dirs.write("settings.toml", '[steam]\npath = "steam"\n[general]\nview = "grid"\n[list]\ninstalled_only = true\n')
+
+
 SCENARIOS = [
+    scenario("a tag's name that starts with an img tag fetches nothing in the game menu",
+             "expect Hades\nkey Down\nkey Shift+Down\nexpect 2 selected\nkey Menu\nwait 500\nclick Tags\nwait 500\n"
+             "expect-has Zebra\nwait 1500\n",
+             tag),
+    scenario("a platform's name that starts with an img tag fetches nothing in the rail menu",
+             "wait 300\nrightclick Settings (Ctrl+,)\nwait 200\nexpect Show toolbar\nexpect-has Zed\nwait 500\n",
+             platform),
     scenario("a game's description that starts with an img tag fetches nothing",
              "expect Hades\nclick Mario Kart 8 Deluxe\nwait 1500\nexpect-has Kart racing.\nwait 1500\n",
              description),
