@@ -313,7 +313,7 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
     const toml::table *table = section.table;
 
     const QStringList known = {QStringLiteral("enabled"), QStringLiteral("path"), QStringLiteral("user"),
-                               QStringLiteral("default_presets"), QStringLiteral("default_proton"), QStringLiteral("whole_library"),
+                               QStringLiteral("default_presets"), QStringLiteral("default_proton"), QStringLiteral("default_run_with"), QStringLiteral("whole_library"),
                                QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("presets")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
@@ -355,6 +355,13 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
             else
                 out.warnings.append(QStringLiteral("%1: default_proton must be a compatibility tool's internal name, "
                                                    "like \"proton_experimental\"")
+                                        .arg(section.where(node)));
+        } else if (key == u"default_run_with") {
+            const auto *s = node.as_string();
+            if (s && (s->get() == "steam" || s->get() == "umu"))
+                out.value.defaultRunWith = toQString(s->get());
+            else
+                out.warnings.append(QStringLiteral("%1: default_run_with must be \"steam\" or \"umu\"")
                                         .arg(section.where(node)));
         } else if (key == u"prefix_folder") {
             const auto *s = node.as_string();

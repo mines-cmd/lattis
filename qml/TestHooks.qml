@@ -155,8 +155,11 @@ Item {
         }
         const count = parseInt(which)
         if (isNaN(count)) {
-            for (const kind of which.split(","))
-                toast.push(kinds[kind])
+            // `none` pushes nothing: for `/details` on a toast something else made.
+            for (const kind of which.split(",")) {
+                if (kinds[kind])
+                    toast.push(kinds[kind])
+            }
         } else {
             for (const [text, action] of messages.slice(0, count))
                 toast.show(text, action)

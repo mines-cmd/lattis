@@ -18,6 +18,8 @@ EditorField {
     // The pick other games use already, while "Share this prefix?" asks about it: {next, sharing}.
     property var asked: ({})
     readonly property bool adding: editor.adding
+    // A game run with umu-launcher has no Steam folder: without a chosen one, its first launch picks one.
+    readonly property bool umu: editor.umuGame
     readonly property string saved: editor.game.prefixDir ?? ""
     readonly property string title: editor.titleField.text.trim()
     // What a game added now gets from the default prefixes folder, until a folder is picked here.
@@ -180,7 +182,7 @@ EditorField {
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.controls.inputHeight
         path: root.folder === "" ? "" : (root.info.path ?? "")
-        missingText: qsTr("Steam's folder")
+        missingText: root.umu ? qsTr("umu's own folder") : qsTr("Steam's folder")
         missingColor: Theme.gameEditor.hintColor
         fontSize: Theme.gameEditor.pathFontSize
         onCopied: root.editor.message(qsTr("Copied"))
@@ -190,7 +192,8 @@ EditorField {
             iconPath: Icons.folder
             unavailable: !root.there
             tip: root.there ? qsTr("Open the prefix folder")
-                 : root.folder === "" ? qsTr("Steam makes it at the first launch") : qsTr("The folder isn't there")
+                 : root.folder === "" ? (root.umu ? qsTr("It is made at the first launch") : qsTr("Steam makes it at the first launch"))
+                 : qsTr("The folder isn't there")
             onClicked: {
                 if (unavailable)
                     return
@@ -207,7 +210,7 @@ EditorField {
         SettingsButton {
             visible: root.folder !== ""
             iconPath: Icons.undo
-            tip: qsTr("Use Steam's folder")
+            tip: root.umu ? qsTr("Use umu's own folder") : qsTr("Use Steam's folder")
             onClicked: root.useSteamFolder()
         }
     }

@@ -1386,6 +1386,8 @@ constexpr Setting kSettings[] = {
     color("segmented", "text", "@text_muted", "Text of the unchecked segments"),
     real("segmented", "light_brightness", "@stats.light_brightness", 1, 3,
          "How much lighter checked_text is drawn, so it reads on checked_background"),
+    real("segmented", "disabled_opacity", "@filters.disabled_opacity", 0, 1,
+         "How faint a segment that can't be picked is, like Steam when Steam isn't installed"),
 
     heading("stats", "Page"),
     integer("stats", "title_size", "@font.page_title_size", 6, 96, "The page title, the largest text on the page"),

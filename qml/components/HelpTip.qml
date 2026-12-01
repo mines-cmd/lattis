@@ -13,6 +13,8 @@ Item {
     property color color: Theme.controls.descriptionColor
     property color hoverColor: Theme.controls.labelColor
     readonly property bool hovered: iconMouse.containsMouse || targetMouse.containsMouse
+    // The screenshot hooks show the tip without a pointer.
+    property bool shown: false
 
     visible: text !== ""
     implicitWidth: icon.implicitWidth
@@ -41,7 +43,7 @@ Item {
         acceptedButtons: Qt.NoButton
     }
     ToolTip {
-        visible: root.hovered
+        visible: root.hovered || root.shown
         delay: 0
         text: root.text
         width: Math.min(implicitWidth, Theme.gameEditor.helpWidth)

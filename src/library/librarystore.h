@@ -314,6 +314,11 @@ private:
     // Checks a folder about to be a game's prefix_dir and makes it when it isn't there. `value` gets what
     // the file keeps, `made` the folders created.
     QString takePrefixFolder(const QString &written, QString *value, QStringList *made) const;
+    // A Proton game changing what runs it: switching to umu queues its shortcut's removal from Steam (the game
+    // file keeps the shortcut number), switching back cancels it, or gives a game with none a new shortcut
+    // (appended to `values`). The record is written first, so a failed save leaves nothing half done.
+    QString switchRunWith(const GameFile &game, bool toUmu, QList<std::pair<QString, QVariant>> *values);
+    QSet<quint32> takenShortcutIds() const;
     QString writeRomIndex(const QString &platform, const QList<RomEntry> &entries);
     void changedHere();
     // No changedHere(): callers may write several files.

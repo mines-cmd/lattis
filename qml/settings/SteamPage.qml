@@ -83,6 +83,10 @@ SettingsPage {
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(
                                    prefixField.mapToItem(root.flickable.contentItem, 0, 0).y - root.flickable.height / 2,
                                    root.flickable.contentHeight - root.flickable.height)))
+        else if (item === "runwith")
+            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(
+                                   runWithHeader.y - root.flickable.height / 2,
+                                   root.flickable.contentHeight - root.flickable.height)))
         else if (item === "whole")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(wholeHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -401,6 +405,22 @@ SettingsPage {
             SettingsNote {
                 Layout.fillWidth: true
                 text: qsTr("New games get their own folder in it. Games already in the library keep their prefix until you move them.")
+            }
+        }
+    }
+
+    SettingsSectionHeader { id: runWithHeader; text: qsTr("Proton games") }
+    SettingsCard {
+        SettingsLabeledRow {
+            label: qsTr("Run new Proton games with")
+            note: qsTr("Applies to games you add from now on; each game can still be changed on its Launch tab.")
+
+            SegmentedToggle {
+                accessibleName: qsTr("Run new Proton games with")
+                choices: [{ id: "steam", text: qsTr("Steam") },
+                          { id: "umu", text: qsTr("umu-launcher") }]
+                current: root.steam.defaultRunWith
+                onPicked: id => root.set("default_run_with", id)
             }
         }
     }

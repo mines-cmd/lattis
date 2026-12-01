@@ -332,6 +332,10 @@ public:
     Q_INVOKABLE QVariantList linkableGames() const;
     // The Proton versions to choose from (`protonTools`, `protonDefault`).
     Q_INVOKABLE QVariantMap modManagerChoices() const { return steamChoices(); }
+    // What "Run with" offers: the Proton versions umu-launcher can use (`tools`: name, displayName), `missing` (what to
+    // say when umu-run isn't on PATH, else empty), `steamFound` and the default for new games (`defaultRunWith`).
+    // Looks at the disk, so only the editor asks, once per game it shows.
+    Q_INVOKABLE QVariantMap umuChoices() const;
     Q_INVOKABLE QVariantMap modManagerUninstallChoices(const QString &id);
     QVariantMap uninstallModManager(const QString &id, bool files, bool prefix, bool shortcut, bool permanent);
 

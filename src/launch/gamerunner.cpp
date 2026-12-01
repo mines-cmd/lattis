@@ -6,6 +6,7 @@
 #include "heroicscan.h"
 #include "apppaths.h"
 #include "launchcommand.h"
+#include "umu.h"
 #include "library.h"
 #include "paths.h"
 #include "problems.h"
@@ -1057,6 +1058,8 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
     connect(&m_reloadTimer, &QTimer::timeout, this, &GameRunner::loadSettings);
     m_steamPoll.setInterval(1000);
     connect(&m_steamPoll, &QTimer::timeout, this, &GameRunner::pollSteamGames);
+    m_umuPoll.setInterval(1000);
+    connect(&m_umuPoll, &QTimer::timeout, this, &GameRunner::pollUmuStart);
     m_heroicPoll.setInterval(1000);
     connect(&m_heroicPoll, &QTimer::timeout, this, &GameRunner::pollHeroicGames);
     m_steamCloseTimer.setSingleShot(true);
@@ -1238,6 +1241,11 @@ QString GameRunner::launch(const QString &gameId)
         if (!game)
             return {};
     }
+    if (game->platform == kProtonPlatform && game->umu) {
+        if (m_updating && m_updating(gameId))
+            return tr("Updating %1, try again when it finishes").arg(game->title);
+        return launchUmu(*game);
+    }
     if (const SteamRef steam = steamRefOf(*game)) {
         if (!game->installed && steam.shortcut)
             return missingProgram(*game);
@@ -1293,7 +1301,11 @@ QString GameRunner::forceClose(const QString &gameId)
     if (const auto session = m_sessions.find(gameId); session != m_sessions.end()) {
         qCInfo(lcLaunch).noquote() << QStringLiteral("force closing %1").arg(gameId);
         session->forceClosed = true;
-        session->process->kill();
+        // Not the session: killing it ends umu-run alone and leaves the game and Proton's processes running.
+        if (session->umu)
+            DetachedProcess::killTree(session->process->pid());
+        else
+            session->process->kill();
         return {};
     }
     if (const auto session = m_heroicSessions.find(gameId); session != m_heroicSessions.end()) {
@@ -1360,6 +1372,138 @@ QString GameRunner::launchProgram(const Game &game)
             return tr("%1's start folder isn't found: %2").arg(game.title, workingDir);
     }
     return startSession(game.id, game.title, buildProgramCommand(game.exe, options), workingDir, true);
+}
+
+void GameRunner::umuFailed(const QString &gameTitle, const QString &why, const QString &details)
+{
+    emit message(details, tr("%1 didn't start: %2").arg(gameTitle, why));
+}
+
+QString GameRunner::launchUmu(const Game &game)
+{
+    if (m_sessions.contains(game.id))
+        return {};
+    if (game.exe.isEmpty())
+        return tr("%1 has no program; choose it in its settings").arg(game.title);
+    const QFileInfo exe(game.exe);
+    if (game.uninstalled || !exe.isFile())
+        return missingProgram(game);
+    const LaunchOptions::Parts options = LaunchOptions::parse(game.launchOptions);
+    if (!options.problem.isEmpty())
+        return tr("Can't launch %1: %2").arg(game.title, options.problem);
+
+    // Looked for only now, so nothing about umu-launcher costs a start of the app.
+    const QString umuRun = Umu::find(qEnvironmentVariable("PATH"));
+    if (umuRun.isEmpty()) {
+        umuFailed(game.title, tr("umu-launcher isn't installed"), Umu::missingText());
+        return {};
+    }
+    LibraryStore &store = m_library->store();
+    const GameFile file = store.snapshot().content.games.value(game.id);
+    const QString home = store.installLocations().home;
+    const SteamState &steam = store.snapshot().steam;
+
+    QString problem;
+    const QString protonPath = Umu::protonPath(file.proton, Umu::versions(steam, home), &problem);
+    if (!problem.isEmpty())
+        return problem;
+
+    const QString chosen = GamePrefix::customFolder(file.prefixDir, home);
+    QStringList used;
+    for (const GameFile &other : std::as_const(store.snapshot().content.games)) {
+        if (const QString folder = GamePrefix::customFolder(other.prefixDir, home); !folder.isEmpty())
+            used.append(folder);
+    }
+    const Umu::Prefix prefix = Umu::prefixFolder(chosen, chosen.isEmpty() ? m_library->protonPrefix(game.id) : QString(),
+                                                 store.defaultPrefixFolder(), game.title, home, used);
+    // A folder of our own choosing is written to the game, so a rename or a switch back to Steam finds it. Steam's
+    // own compatdata folder is left out: a game's prefix_dir can't be one of Steam's.
+    if (prefix.remember && chosen.isEmpty() && !GamePrefix::folders({game.id, kProtonPlatform, quint32(file.shortcut)}, steam.libraries).contains(prefix.folder)) {
+        QDir().mkpath(QFileInfo(prefix.folder).path());
+        if (const QString error = m_library->setGameValue(game.id, QStringLiteral("prefix_dir"), prefix.folder);
+            !error.isEmpty())
+            return error;
+    }
+    if (const QString error = store.preparePrefix(game.id); !error.isEmpty())
+        return error;
+
+    QString startDir = file.startDir;
+    if (!startDir.isEmpty()) {
+        startDir = resolveRomFolder(startDir, m_dataDir, home);
+        if (!QFileInfo(startDir).isDir())
+            return tr("%1's start folder isn't found: %2").arg(game.title, startDir);
+    }
+    const Umu::Command command = Umu::build({umuRun, game.exe, startDir, prefix.folder, protonPath, options});
+    if (!command.ok()) {
+        umuFailed(game.title, tr("umu-launcher can't run it"), command.problem);
+        return {};
+    }
+    // `followSession` stays off: umu-run exits once every process in the prefix has ended, a launcher's children
+    // too, and its own session holds only umu-run.
+    const QString error = startSession(game.id, game.title, command.command, command.startDir, false);
+    if (!error.isEmpty())
+        return error;
+    Session &session = m_sessions[game.id];
+    session.umu = true;
+    if (!m_umuPoll.isActive())
+        m_umuPoll.start();
+    return {};
+}
+
+QStringList GameRunner::starting() const
+{
+    QStringList ids;
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (it->starting)
+            ids.append(it.key());
+    }
+    return ids;
+}
+
+void GameRunner::pollUmuStart()
+{
+    bool waiting = false;
+    bool changed = false;
+    for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
+        Session &session = *it;
+        if (!session.umu)
+            continue;
+        // The progress is at the top of the log; the game's own output follows it.
+        QFile log(session.logPath);
+        QStringList lines;
+        if (log.open(QIODevice::ReadOnly))
+            lines = QString::fromLocal8Bit(log.read(64 * 1024)).split(u'\n', Qt::SkipEmptyParts);
+        bool downloading = false;
+        bool running = false;
+        for (const QString &line : std::as_const(lines)) {
+            if (line.contains(u"Running '"))
+                running = true;
+            else if (line.contains(u"Downloading") || line.contains(u"Extracting") || line.contains(u"Setting up")
+                     || line.contains(u"Verifying"))
+                downloading = true;
+        }
+        if (running) {
+            if (session.starting) {
+                // The game starts here: what came before was a download, not play.
+                session.starting = false;
+                session.timer.start();
+                changed = true;
+            }
+            session.progressSeen = true;
+            continue;
+        }
+        if (downloading && !session.starting) {
+            session.starting = true;
+            session.progressSeen = true;
+            changed = true;
+        }
+        // No download line in the first seconds: umu has what it needs, and the run is play from its start.
+        waiting = waiting || session.starting || (!session.progressSeen && session.timer.elapsed() < kUmuProgressSeconds * 1000);
+    }
+    if (!waiting)
+        m_umuPoll.stop();
+    if (changed)
+        emit startingChanged();
 }
 
 QStringList GameRunner::runningManagers() const
@@ -1533,18 +1677,30 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
 {
     const Session session = m_sessions.take(gameId);
     session.process->deleteLater();
+    if (session.starting)
+        emit startingChanged();
     const qint64 elapsedMs = session.timer.elapsed();
     const qint64 seconds = elapsedMs / 1000;
     const QString how = crashed ? QStringLiteral("was ended by signal %1").arg(exitCode)
                                 : QStringLiteral("exited with code %1").arg(exitCode);
     qCInfo(lcLaunch).noquote() << QStringLiteral("%1 (%2) %3 after %4 s").arg(session.emulatorName, gameId, how).arg(seconds);
 
-    if (!session.forceClosed && (crashed || exitCode != 0) && seconds < kQuickExitSeconds) {
+    // Offline with no runtime yet: umu stops at once and says why. Its own words aren't ours to show.
+    const bool noInternet = session.umu && !session.forceClosed && (crashed || exitCode != 0)
+        && lastLines(session.logPath, 40).join(u'\n').contains(u"An internet connection is required");
+    if (noInternet) {
+        umuFailed(runningTitle(gameId), tr("umu has no internet"),
+                  tr("umu-launcher has to download Proton and its runtime the first time it runs, and it can't reach "
+                     "the internet. Connect, then start the game again. Once they are downloaded it also works "
+                     "offline."));
+    } else if (!session.forceClosed && (crashed || exitCode != 0) && seconds < kQuickExitSeconds) {
         for (const QString &line : lastLines(session.logPath, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, line);
         qCWarning(lcLaunch).noquote() << "full output in" << session.logPath;
         emit message(tr("%1 closed right away; see the log").arg(session.emulatorName),
                      tr("Couldn't launch %1").arg(runningTitle(gameId)));
+    } else if (session.starting) {
+        qCInfo(lcLaunch).noquote() << QStringLiteral("ended while umu was still downloading; not counted");
     } else if (gameId.startsWith(ModManagers::kKeyPrefix)) {
         // A manager keeps no play time, last played or history.
     } else if (seconds < m_settings.minSessionSeconds) {

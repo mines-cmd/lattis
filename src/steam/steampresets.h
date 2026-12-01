@@ -41,6 +41,8 @@ struct SteamSettings
     // The compatibility tool new Proton games start with; empty = the one Steam uses for other
     // titles (CompatToolMapping "0"), else proton_experimental
     QString defaultProton;
+    // What new Proton games run with: "umu" for umu-launcher, else Steam.
+    QString defaultRunWith;
     // Where new Proton games get a prefix folder each, as written (a full path or ~/…); empty = Steam's.
     QString prefixFolder;
     QList<SteamPreset> presets;

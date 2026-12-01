@@ -16,7 +16,13 @@ Item {
     readonly property bool addingProgram: adding && (pick.proton ?? false)
     readonly property bool steamGame: !adding && game.platform === "steam"
     readonly property bool protonGame: adding ? addingProgram : game.platform === "proton"
-    readonly property bool onSteam: steamGame || protonGame
+    // What runs a Proton game: Steam, or umu-launcher with no shortcut in Steam. The draft, until Save.
+    property string runWith: "steam"
+    property var umuInfo: ({ tools: [], missing: "", steamFound: true, defaultRunWith: "steam" })
+    readonly property bool umuGame: protonGame && runWith === "umu"
+    readonly property bool onSteam: steamGame || (protonGame && !umuGame)
+    // Saving a switch to umu asks first; the answer holds until the editor shows another game.
+    property bool umuConfirmed: false
     readonly property bool heroicGame: !adding && game.launcher === "heroic"
     readonly property bool addingLinux: adding && (pick.linux ?? false)
     readonly property bool linuxGame: adding ? addingLinux : game.platform === "linux"
@@ -63,8 +69,8 @@ Item {
     readonly property var savePathsShown: newSavePaths ?? game.savePaths ?? []
     property var newMediaFolders: null
     readonly property var mediaFoldersShown: newMediaFolders ?? game.mediaFolders ?? []
-    readonly property bool mediaGame: !adding && (onSteam || linuxGame || romGame)
-    readonly property bool backupGame: !adding && (onSteam || linuxGame || romGame || game.platform === "epic")
+    readonly property bool mediaGame: !adding && (onSteam || umuGame || linuxGame || romGame)
+    readonly property bool backupGame: !adding && (onSteam || umuGame || linuxGame || romGame || game.platform === "epic")
     readonly property string exeShown: newExe !== "" ? newExe : (game.exePath || game.exe || "")
     readonly property string startDirShown: startDirCleared ? "" : newStartDir !== "" ? newStartDir : (game.startDir ?? "")
     property bool shortcutQueued: false
@@ -107,6 +113,14 @@ Item {
     }
 
     readonly property var protonChoices: {
+        if (umuGame) {
+            const out = umuInfo.tools.slice()
+            // One a umu game has saved that umu no longer finds; a Steam game switching over just gets the list.
+            const current = game.umu ? (game.proton ?? "") : ""
+            if (current !== "" && !out.some(t => t.name === current))
+                out.push({ name: current, displayName: qsTr("%1 (not installed)").arg(current) })
+            return out
+        }
         const tools = game.protonTools ?? []
         const none = protonGame ? qsTr("None (runs natively)")
                    : game.protonDefault ? qsTr("Steam's default (%1)").arg(game.protonDefault)
@@ -130,7 +144,7 @@ Item {
     }
     // A Proton game has a prefix of its own to choose only while a Proton version runs it.
     readonly property string prefixProton: protonChoices[protonBox.currentIndex]?.name ?? ""
-    readonly property bool prefixShown: protonGame && prefixProton !== ""
+    readonly property bool prefixShown: protonGame && (umuGame || prefixProton !== "")
     // Close Steam and apply was clicked, and the Save it makes still has the prefix to sort out.
     property bool applyWhenSaved: false
     property bool prefixSettled: false
@@ -370,7 +384,7 @@ Item {
         status: 0, tags: 0, igdb: 0, steamgriddb: 0, steam_app: 0,
         media_folders: 1,
         emulator: 2, args: 2, rom: 2, launch_options: 2, proton: 2, exe: 2, installed: 2, start_dir: 2, install_dir: 2,
-        prefix_dir: 2, prefix_made: 2,
+        prefix_dir: 2, prefix_made: 2, run_with: 2,
         update_source: 2, update_asset: 2, update_prereleases: 2,
         save_folder: 3, save_paths: 3, auto_backup: 3, no_saves: 3
     })
@@ -454,6 +468,9 @@ Item {
         case "asis": prefixField.chooseWineForScreenshot(name); break
         case "share": prefixField.shareForScreenshot(); break
         case "proton": protonBox.currentIndex = protonChoices.findIndex(c => c.name === value); break
+        case "runwith": setRunWith(value); break
+        case "confirm": confirmUmuSwitch(false); break
+        case "help": launchPage.runWithField.helpTip.shown = true; break
         case "save": save(); break
         case "apply": closeSteamAndApply(); break
         case "move": flow?.move(); break
@@ -532,6 +549,9 @@ Item {
         if (backupGame)
             GameSaves.open(g.id)
         argsField.text = Args.join(g.args)
+        umuInfo = protonGame ? Library.umuChoices() : ({ tools: [], missing: "", steamFound: true, defaultRunWith: "steam" })
+        runWith = !protonGame ? "steam" : adding ? (umuInfo.steamFound ? umuInfo.defaultRunWith : "umu") : (g.umu ?? false) ? "umu" : "steam"
+        umuConfirmed = false
         protonBox.currentIndex = Math.max(0, protonChoices.findIndex(c => c.name === (g.proton ?? "")))
         launchOptionsField.text = g.launchOptions ?? ""
         heroicDraft = g.heroic?.settings ?? ({})
@@ -873,18 +893,20 @@ Item {
             if (newRom !== "")
                 out.rom = newRom
         }
-        if (onSteam || linuxGame) {
+        if (onSteam || umuGame || linuxGame) {
             // Compared trimmed: Steam's own can start with a space (" mangohud %command%"), which
             // isn't a change to write back.
             const options = launchOptionsField.text.trim()
             if (options !== (game.launchOptions ?? "").trim())
                 out.launch_options = options
         }
-        if (onSteam) {
+        if (onSteam || umuGame) {
             const proton = protonChoices[protonBox.currentIndex]?.name ?? ""
             if (proton !== (game.proton ?? ""))
                 out.proton = proton
         }
+        if (protonGame && runWith !== (game.umu ? "umu" : "steam"))
+            out.run_with = runWith
         if (prefixShown && prefixField.pending !== null && (adding || prefixField.folder !== (game.prefixDir ?? ""))) {
             out.prefix_dir = prefixField.folder
             // A copy made just now is a folder Lattis created.
@@ -1014,7 +1036,32 @@ Item {
             failed(qsTr("Couldn't apply the Heroic changes"), e)
     }
 
+    // The Run with toggle: the Proton version stays when umu-launcher has it too, else the version that suits.
+    function setRunWith(id) {
+        const before = protonChoices[protonBox.currentIndex]?.name ?? ""
+        runWith = id
+        Qt.callLater(() => {
+            const i = protonChoices.findIndex(c => c.name === before)
+            protonBox.currentIndex = i >= 0 ? i : id === "umu" ? 0
+                                                             : Math.max(0, protonChoices.findIndex(c => c.name === (game.proton ?? "")))
+        })
+    }
+
+    // The question's answer: Steam has to be closed to take the shortcut out.
+    function confirmUmuSwitch(closeSteam) {
+        umuConfirmed = true
+        if (closeSteam)
+            closeSteamAndApply()
+        else
+            save()
+    }
+
     function save() {
+        if (!adding && protonGame && runWith === "umu" && !game.umu && umuInfo.steamFound && !umuConfirmed) {
+            umuPrompt.active = true
+            umuPrompt.item.ask(game, GameRunner.steamRunning())
+            return
+        }
         if (titleField.text.trim() === "") {
             error.text = qsTr("A game needs a title")
             tab = 0
@@ -1619,6 +1666,14 @@ Item {
         sourceComponent: EpicUninstall {
             scrim: false
             onDone: dialog.close()
+        }
+    }
+
+    Loader {
+        id: umuPrompt
+        active: false
+        sourceComponent: UmuSwitchPrompt {
+            onConfirmed: closeSteam => root.confirmUmuSwitch(closeSteam)
         }
     }
 

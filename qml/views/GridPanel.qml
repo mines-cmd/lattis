@@ -144,6 +144,10 @@ Rectangle {
             }
         }
 
+        StartingNote {
+            game: root.game
+        }
+
         GameLaunchButton {
             id: launchButton
             Layout.fillWidth: true

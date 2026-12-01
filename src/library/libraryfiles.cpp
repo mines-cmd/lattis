@@ -1143,10 +1143,11 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.sizeBytes = files.sizeBytes;
             g.uninstalled = !f.installed;
             g.installed = f.installed && files.exeFound;
-            g.shortcut = quint32(f.shortcut);
+            g.umu = f.runWith == QLatin1String("umu");
+            // The file keeps a umu game's shortcut ID for switching back; nothing may read it as "is in Steam".
+            g.shortcut = g.umu ? 0 : quint32(f.shortcut);
             g.prefixDir = files.prefixDir;
             g.prefixMade = !files.prefixDir.isEmpty() && files.prefixMade == files.prefixDir;
-            g.umu = f.runWith == QLatin1String("umu");
             if (f.exe.isEmpty())
                 warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's .exe>\"").arg(file));
             if (f.shortcut == 0 && !g.umu)
@@ -1158,12 +1159,16 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
                 if (const qint64 last = shortcutsLastPlayed.value(g.shortcut); last > 0)
                     g.steamLastPlayed = QDateTime::fromSecsSinceEpoch(last);
             }
-            g.playMinutes = qMax(g.steamPlayMinutes, 0);
-            g.lastPlayed = g.steamLastPlayed;
-            if (f.playMinutes > 0 || f.lastPlayed.isValid())
-                warnings->append(QStringLiteral("%1: play_minutes and last_played are Steam's for a Proton game; "
-                                                "ignored")
-                                     .arg(file));
+            // With umu the game file has the play time, as for a Linux game; Steam's stays where it was.
+            if (!g.umu) {
+                g.playMinutes = qMax(g.steamPlayMinutes, 0);
+                g.lastPlayed = g.steamLastPlayed;
+                // A game that has run with umu keeps its own time in the file, unused while Steam counts.
+                if ((f.playMinutes > 0 || f.lastPlayed.isValid()) && f.runWith.isEmpty())
+                    warnings->append(QStringLiteral("%1: play_minutes and last_played are Steam's for a Proton game; "
+                                                    "ignored")
+                                         .arg(file));
+            }
             if (!f.hidden)
                 protonGames.append(file);
         } else if (g.platform == kLinuxPlatform) {

@@ -81,10 +81,12 @@ Rectangle {
                 id: segment
                 required property var modelData
                 readonly property bool checked: root.current === modelData.id
+                readonly property bool pickable: modelData.enabled ?? true
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: root.segmentWidth
+                opacity: pickable ? 1 : Theme.segmented.disabledOpacity
 
                 Label {
                     id: segmentLabel
@@ -102,8 +104,8 @@ Rectangle {
                     id: segmentMouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.picked(segment.modelData.id)
+                    cursorShape: segment.pickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: if (segment.pickable) root.picked(segment.modelData.id)
                     readonly property string tip: segment.modelData.tip ?? ""
                     ToolTip.visible: containsMouse && (tip !== "" || segmentLabel.truncated)
                     ToolTip.delay: Theme.tooltip.delay

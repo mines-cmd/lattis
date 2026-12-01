@@ -12,6 +12,7 @@ ColumnLayout {
     property string labelTip
     property bool heading: false
     property alias actions: actionsSlot.data
+    property alias helpTip: helpTipItem
 
     Layout.fillWidth: true
     spacing: Theme.gameEditor.labelSpacing
@@ -42,6 +43,7 @@ ColumnLayout {
                 ToolTip.text: field.labelTip
             }
             HelpTip {
+                id: helpTipItem
                 target: name
                 text: field.help
                 iconSize: name.font.pixelSize

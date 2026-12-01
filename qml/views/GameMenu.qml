@@ -279,7 +279,7 @@ SettingsMenu {
         actionName: "open_platform"
         iconPath: root.launcher === "steam" ? Icons.steamLine
                 : root.launcher === "heroic" ? Icons.heroic : Icons.gamepadLine
-        visible: !root.multi && root.game.platform !== "linux"
+        visible: !root.multi && root.game.platform !== "linux" && !(root.game.umu ?? false)
         text: root.launcher === "steam" ? qsTr("Open in Steam")
             : root.launcher === "heroic" ? qsTr("Open Heroic") : qsTr("Open emulator")
     }

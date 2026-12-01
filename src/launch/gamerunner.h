@@ -40,6 +40,8 @@ class GameRunner : public QObject
 
     Q_PROPERTY(QStringList running READ running NOTIFY runningChanged)
     Q_PROPERTY(QStringList runningManagers READ runningManagers NOTIFY runningChanged)
+    // Running games that are still getting ready: umu-launcher is downloading Proton and its runtime (first run).
+    Q_PROPERTY(QStringList starting READ starting NOTIFY startingChanged)
     Q_PROPERTY(bool minimizeWhileRunning READ minimizeWhileRunning NOTIFY settingsChanged)
     Q_PROPERTY(int minSessionSeconds READ minSessionSeconds NOTIFY settingsChanged)
     Q_PROPERTY(QStringList problems READ problems NOTIFY settingsChanged)
@@ -139,6 +141,7 @@ public:
 
     Q_INVOKABLE QString setLaunchValue(const QString &key, const QString &value);
 
+    QStringList starting() const;
     QStringList running() const { return m_sessions.keys() + m_steamSessions.keys() + m_heroicSessions.keys(); }
     QString runningIn(const QString &emulatorName) const
     {
@@ -169,6 +172,8 @@ public:
     static int sessionMinutes(qint64 elapsedMs);
     static constexpr int kQuickExitSeconds = 10;
     static constexpr int kSteamStartSeconds = 90;
+    // How long umu-launcher gets to print its first download line before the game counts as running.
+    static constexpr int kUmuProgressSeconds = 20;
     static constexpr int kSteamGoneSeconds = 5;
     static constexpr int kSteamCloseSeconds = 30;
     static constexpr int kHeroicCloseSeconds = 15;
@@ -183,6 +188,7 @@ signals:
     void epicUninstalled(const QString &gameId, const QVariantMap &result);
     void epicInstallInfo(const QString &appName, const QVariantMap &plan);
     void runningChanged();
+    void startingChanged();
     void closingSteamChanged();
     void steamClosedForMove();
     void closingHeroicChanged();
@@ -202,6 +208,10 @@ private:
         QElapsedTimer timer;
         DetachedProcess *process = nullptr;
         bool forceClosed = false;
+        // umu-launcher: `starting` from its first download line until "Running '", which is when play time starts.
+        bool umu = false;
+        bool starting = false;
+        bool progressSeen = false;
     };
 
     QString chooseEmulator(const QString &gameId, QString *emulatorId) const;
@@ -210,6 +220,11 @@ private:
     // The ROM's or emulator's folder, or the prefix's user folder; Linux games have none.
     QString guessedSaveFolder(const QString &gameId) const;
     QString launchProgram(const Game &game);
+    // A Proton game run with umu-launcher, without Steam.
+    QString launchUmu(const Game &game);
+    void pollUmuStart();
+    // Reports a launch that couldn't start as a toast with the details behind Show; the launch itself returns empty.
+    void umuFailed(const QString &gameTitle, const QString &why, const QString &details);
     QString launchProtonManager(const ModManager &manager, const QString &key);
     // The name of what runs in a game's prefix (empty: nothing), and whether it's a mod manager.
     std::pair<QString, bool> prefixRunner(const QString &gameId) const;
@@ -309,6 +324,7 @@ private:
     std::function<bool(const QString &)> m_updating;
     QHash<QString, HeroicSession> m_heroicSessions;
     QTimer m_heroicPoll;
+    QTimer m_umuPoll;
     QTimer m_heroicCloseTimer;
     QElapsedTimer m_heroicCloseSince;
     QFileSystemWatcher m_watcher;

@@ -101,9 +101,12 @@ void SteamPresetsTest::parseSection()
                                                "path = \"~/.local/share/Steam\"\n"
                                                "user = 151861781\n"
                                                "default_presets = [\"mangohud\", \"wayland\", \"mangohud\"]\n"
-                                               "default_proton = \"GE-Proton10-4\"\n");
+                                               "default_proton = \"GE-Proton10-4\"\n"
+                                               "default_run_with = \"umu\"\n");
     QVERIFY(parsed.warnings.isEmpty());
     QCOMPARE(parsed.value.defaultProton, u"GE-Proton10-4"_s);
+    QCOMPARE(parsed.value.defaultRunWith, u"umu"_s);
+    QVERIFY(parse("[steam]\n").value.defaultRunWith.isEmpty());
     QVERIFY(parse("[steam]\n").value.defaultProton.isEmpty());
     QVERIFY(!parsed.value.enabled);
     QCOMPARE(parsed.value.path, u"~/.local/share/Steam"_s);
@@ -198,6 +201,8 @@ void SteamPresetsTest::badValues_data()
     QTest::newRow("default proton") << QByteArray("[steam]\ndefault_proton = true\n")
                                     << u"settings.toml:2: default_proton must be a compatibility tool's internal name, "
                                        "like \"proton_experimental\""_s;
+    QTest::newRow("default run with") << QByteArray("[steam]\ndefault_run_with = \"wine\"\n")
+                                      << u"settings.toml:2: default_run_with must be \"steam\" or \"umu\""_s;
     QTest::newRow("unknown key") << QByteArray("[steam]\nenable = true\n")
                                  << u"settings.toml:2: unknown key enable — did you mean \"enabled\"?"_s;
     QTest::newRow("empty preset") << QByteArray("[steam.presets.nothing]\nname = \"Nothing\"\n")

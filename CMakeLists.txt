@@ -244,6 +244,9 @@ qt_add_qml_module(lattis
         qml/views/SteamLaunchPrompt.qml
         qml/views/WaitingUndoPrompt.qml
         qml/views/ForceClosePrompt.qml
+        qml/views/RunWithField.qml
+        qml/views/StartingNote.qml
+        qml/views/UmuSwitchPrompt.qml
         qml/views/PlayHistoryPopup.qml
         qml/views/AddSessionDialog.qml
         qml/views/StatsPage.qml

@@ -14,6 +14,7 @@
 
 #include <QDirIterator>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -120,6 +121,30 @@ while [ -n "$FAKE_HOLD" ] && [ -e "$FAKE_HOLD" ]; do sleep 0.02; done
 exit "${FAKE_EXIT:-0}"
 )";
 
+// Stands in for umu-run: records what it was given, prints what a first run prints while FAKE_UMU_HOLD names a
+// file that exists, then "Running", and runs while FAKE_HOLD names one. With FAKE_UMU_OFFLINE it stops where umu does
+// with no network and no runtime.
+const QByteArray kFakeUmuRun = R"(#!/bin/sh
+dir=$(dirname "$0")
+printf '%s\n' "$@" > "$dir/args.txt"
+printf '%s\n' "WINEPREFIX=$WINEPREFIX" "PROTONPATH=$PROTONPATH" "GAMEID=$GAMEID" > "$dir/env.txt"
+echo $$ > "$dir/pid.txt"
+if [ -n "$FAKE_UMU_OFFLINE" ]; then
+    echo "umu has not been setup for the user" >&2
+    echo "An internet connection is required to setup umu" >&2
+    exit 1
+fi
+if [ -n "$FAKE_UMU_HOLD" ]; then
+    echo "Downloading UMU-Proton-10.0-4.tar.gz..." >&2
+    echo "Setting up Unified Launcher for Windows Games on Linux..." >&2
+    while [ -e "$FAKE_UMU_HOLD" ]; do sleep 0.02; done
+    echo "Running '/proton' using runtime '/runtime'" >&2
+fi
+sleep "${FAKE_SECONDS:-0}"
+while [ -n "$FAKE_HOLD" ] && [ -e "$FAKE_HOLD" ]; do sleep 0.02; done
+exit "${FAKE_EXIT:-0}"
+)";
+
 // Stands in for Heroic's Legendary: appends each call's arguments and LEGENDARY_CONFIG_PATH, one call
 // per line, runs while FAKE_LEGENDARY_HOLD names a file that exists, then fails with
 // FAKE_LEGENDARY_ERROR as Legendary's last line, or succeeds. `info` answers with a Windows game's
@@ -208,6 +233,12 @@ private slots:
     void restartStarts();
     void linuxGameSession();
     void linuxGameRunsWhileItsSessionLives();
+    void umuGameRunsWithoutSteam();
+    void umuStartsFromTheRunningLine();
+    void umuOfflineSaysWhy();
+    void umuForceCloseEndsTheTree();
+    void umuMissing();
+    void switchingRunWithKeepsEverything();
     void linuxGameQuickFailure();
     void linuxGameOptionsAndStartDir();
     void linuxGameRefused();
@@ -261,6 +292,7 @@ private slots:
     void onlyAnUnreadableLaunchSettingsFileLightsTheDot();
 
 private:
+    void openUmuGame(QByteArray *path);
     void openLibrary(const QByteArray &settings = {});
     // A new GameRunner on the open library, handing Steam's and Heroic's commands to the fake ones.
     void startRunner();
@@ -622,6 +654,149 @@ void LaunchTest::linuxGameSession()
     QVERIFY(file != before);
     QVERIFY(!file.contains("last_played = 2026-09-20T21:14:00-03:00"));
     QVERIFY(m_library->game(kLinuxGame)->lastPlayed > QDateTime::currentDateTime().addSecs(-60));
+}
+
+namespace {
+const QString kDiablo = QStringLiteral("proton-diablo-iv");
+}
+
+// Diablo IV run with umu-launcher, with a fake umu-run first on the PATH (put back by the caller's `path`).
+void LaunchTest::openUmuGame(QByteArray *path)
+{
+    writeFile(fakeDir() + "/umu-bin/umu-run", kFakeUmuRun, true);
+    const QString exe = m_dir->filePath(QStringLiteral("home/Games/Diablo IV/Diablo IV Launcher.exe"));
+    writeFile(exe, "MZ");
+    *path = qgetenv("PATH");
+    qputenv("PATH", QFile::encodeName(fakeDir() + "/umu-bin"));
+    openLibrary("[launch]\nmin_session_seconds = 0\n");
+    QCOMPARE(m_library->saveGame(kDiablo, {{"proton", "UMU-Latest"}, {"run_with", "umu"}}), QString());
+    QVERIFY(m_library->game(kDiablo)->umu);
+    QCOMPARE(m_library->game(kDiablo)->shortcut, quint32(0));
+}
+
+void LaunchTest::umuGameRunsWithoutSteam()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    qputenv("FAKE_SECONDS", "1");
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QSignalSpy messages(m_runner.get(), &GameRunner::message);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QCOMPARE(m_runner->running(), QStringList{kDiablo});
+    QVERIFY(m_runner->starting().isEmpty()); // a run with nothing to download is play from its start
+    QVERIFY(ended.wait(10000));
+    QVERIFY(messages.isEmpty());
+
+    // umu-run got the program, with the prefix folder (never its pfx/) and Proton in its environment.
+    const QString dir = fakeDir() + "/umu-bin";
+    const QList<QByteArray> args = readFile(dir + "/args.txt").trimmed().split('\n');
+    QCOMPARE(args, QList<QByteArray>{QFile::encodeName(m_dir->filePath("home/Games/Diablo IV/Diablo IV Launcher.exe"))});
+    const QByteArray env = readFile(dir + "/env.txt");
+    QVERIFY2(env.contains("GAMEID=umu-0\n"), env.constData());
+    QVERIFY2(env.contains("PROTONPATH=UMU-Latest\n"), env.constData());
+    QVERIFY2(env.contains("WINEPREFIX=" + QFile::encodeName(m_dir->filePath("home/Games/umu/Diablo IV")) + "\n"),
+             env.constData());
+    // The folder chosen is kept in the game's file.
+    QVERIFY(readFile(m_data + "/library/games/proton-diablo-iv.toml").contains("prefix_dir = \"~/Games/umu/Diablo IV\""));
+    // Lattis counted the session: 1 s adds no whole minute, but last played is set.
+    QVERIFY(m_library->game(kDiablo)->lastPlayed > QDateTime::currentDateTime().addSecs(-60));
+}
+
+void LaunchTest::umuStartsFromTheRunningLine()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString download = hold(QStringLiteral("download"));
+    const QString play = hold(QStringLiteral("play"));
+    qputenv("FAKE_UMU_HOLD", QFile::encodeName(download));
+    qputenv("FAKE_HOLD", QFile::encodeName(play));
+    m_runner->setSessionPollInterval(100);
+
+    QSignalSpy startingChanged(m_runner.get(), &GameRunner::startingChanged);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(m_runner->starting(), QStringList{kDiablo}, 10000);
+    QCOMPARE(m_runner->running(), QStringList{kDiablo});
+    // Closed during the download: nothing was played.
+    QFile::remove(download);
+    QTRY_VERIFY_WITH_TIMEOUT(m_runner->starting().isEmpty(), 10000);
+    QCOMPARE(m_runner->running(), QStringList{kDiablo});
+    QVERIFY(startingChanged.count() >= 2);
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QFile::remove(play);
+    QVERIFY(ended.wait(10000));
+}
+
+void LaunchTest::umuOfflineSaysWhy()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    qputenv("FAKE_UMU_OFFLINE", "1");
+
+    QSignalSpy messages(m_runner.get(), &GameRunner::message);
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(messages.size(), 1);
+    // Its own title and text, not the generic "closed right away".
+    QCOMPARE(messages.at(0).at(1).toString(), QStringLiteral("Diablo IV didn't start: umu has no internet"));
+    QVERIFY(messages.at(0).at(0).toString().contains(QStringLiteral("it can't reach the internet")));
+    qunsetenv("FAKE_UMU_OFFLINE");
+}
+
+void LaunchTest::umuForceCloseEndsTheTree()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString play = hold(QStringLiteral("play"));
+    qputenv("FAKE_HOLD", QFile::encodeName(play));
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fakeDir() + "/umu-bin/pid.txt"), 10000);
+    QCOMPARE(m_runner->forceClose(kDiablo), QString());
+    QVERIFY(ended.wait(10000));
+    // Forced: no "closed right away" message.
+    QVERIFY(m_runner->running().isEmpty());
+}
+
+void LaunchTest::umuMissing()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    qputenv("PATH", QFile::encodeName(m_dir->filePath("nothing-here")));
+
+    QSignalSpy messages(m_runner.get(), &GameRunner::message);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QVERIFY(m_runner->running().isEmpty());
+    QCOMPARE(messages.size(), 1);
+    QCOMPARE(messages.at(0).at(1).toString(), QStringLiteral("Diablo IV didn't start: umu-launcher isn't installed"));
+    QVERIFY(messages.at(0).at(0).toString().contains(QStringLiteral("umu-run isn't on your PATH")));
+}
+
+void LaunchTest::switchingRunWithKeepsEverything()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    // The demo's Diablo IV has played 1500 minutes in Steam: they come over, and the shortcut number stays in the file.
+    const QByteArray file = readFile(m_data + "/library/games/proton-diablo-iv.toml");
+    QVERIFY2(file.contains("run_with = \"umu\""), file.constData());
+    QVERIFY2(file.contains("shortcut = 3110441846"), file.constData());
+    QVERIFY2(file.contains("play_minutes = 1500"), file.constData());
+    QCOMPARE(m_library->game(kDiablo)->playMinutes, 1500);
+
+    // Back to Steam: the same shortcut, and the time Lattis has stays in the file.
+    QCOMPARE(m_library->saveGame(kDiablo, {{"run_with", "steam"}}), QString());
+    QVERIFY(!m_library->game(kDiablo)->umu);
+    QCOMPARE(m_library->game(kDiablo)->shortcut, quint32(3110441846));
+    QVERIFY(readFile(m_data + "/library/games/proton-diablo-iv.toml").contains("play_minutes = 1500"));
 }
 
 void LaunchTest::linuxGameRunsWhileItsSessionLives()

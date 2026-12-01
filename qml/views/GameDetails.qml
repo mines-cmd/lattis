@@ -869,6 +869,11 @@ Item {
                 }
             }
 
+            StartingNote {
+                game: root.game
+                Layout.topMargin: Theme.details.spacing
+            }
+
             // The action row. When it all fits: Launch, the stats, then the buttons at the right
             // end. Otherwise Launch with the buttons beside it (or under it, when even they don't
             // fit), then the stats. Measured, not details.compact_width: the chips' widths vary.
@@ -1005,7 +1010,7 @@ Item {
                     Repeater {
                         id: buttonRepeater
                         model: General.gamePageButtons.filter(b => root.actions[b] !== undefined
-                                                              && (b !== "open_platform" || root.game.platform !== "linux")
+                                                              && (b !== "open_platform" || (root.game.platform !== "linux" && !(root.game.umu ?? false)))
                                                               && (b !== "save_folder" || root.saveFolder !== "")
                                                               && (b !== "mod_manager" || root.managers.length > 0))
 

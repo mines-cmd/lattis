@@ -762,7 +762,8 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `addTag`, `addDefaultTags`, `setTagColor`, `renameTag`, `removeTag` | |
 | `nextTagColor(paletteSize)` | The first palette color no tag uses |
 | `igdbTags(facets, has)` | The tags that fit a game with these IGDB genres, themes and keywords |
-| `setSteamValue(key, value)` | `enabled`, `path`, `user`, `default_presets`, `default_proton` or `prefix_folder` (checked and made first; see [a chosen prefix folder](#a-chosen-prefix-folder)) |
+| `umuChoices()` | What Run with offers the editor, once per game it shows: the Proton versions umu can use (`Umu::versions()`), why umu can't run (`Umu::missingText()` when `umu-run` isn't on `PATH`), whether Steam is there, and `[steam] default_run_with` |
+| `setSteamValue(key, value)` | `enabled`, `path`, `user`, `default_presets`, `default_proton`, `default_run_with` (`steam` or `umu`) or `prefix_folder` (checked and made first; see [a chosen prefix folder](#a-chosen-prefix-folder)) |
 | `setHeroicValue(key, value)` | `enabled`, `path` or `whole_library`; a default removes the key. `Library.heroic` is what the page shows: `enabled`, `path`, `wholeLibrary`, `found`, `programFound`, `flatpak`, `root`, `shownRoot`, `games`, `installed`, `scanInstalled`, `scanOwned`, `status`, `problem`. `games` and `installed` count the library; `scanInstalled` and `scanOwned` count the scan, which is what Finish brings in while the setup holds the merge back |
 | `steamShortcuts()`, `addSteamShortcuts(appIds)` | "Add existing shortcuts" |
 | `setSteamPresetForAll(preset, on)` | "Apply to all Steam games", "Remove from all" |

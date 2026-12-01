@@ -6,6 +6,7 @@
 #include "gameprefix.h"
 #include "metadatasettings.h"
 #include "offereddefaults.h"
+#include "paths.h"
 #include "problems.h"
 #include "romdbfetch.h"
 #include "romscan.h"
@@ -15,6 +16,7 @@
 #include "steamwebmerge.h"
 #include "vdf.h"
 #include "tomlpatch.h"
+#include "umu.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -2293,6 +2295,15 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
     if (has(QLatin1String("rating")) && !has(QLatin1String("rating_source")))
         checked.append({QStringLiteral("rating_source"), QVariant()});
 
+    if (has(QLatin1String("run_with"))) {
+        const GameFile current = m_snapshot.content.games.value(id);
+        const bool toUmu = checked.at(indexOf(QLatin1String("run_with"))).second.toString() == Umu::kRunWith;
+        if (current.platform == kProtonPlatform && toUmu != (current.runWith == Umu::kRunWith)) {
+            if (const QString error = switchRunWith(current, toUmu, &checked); !error.isEmpty())
+                return error;
+        }
+    }
+
     QStringList made;
     const auto takeBack = qScopeGuard([&made] { PrefixCheck::removeCreated(made); });
     if (has(QLatin1String("prefix_dir")) || has(QLatin1String("launch_options"))) {
@@ -2384,7 +2395,7 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
                                           QStringLiteral("platform"),       QStringLiteral("title"),
                                           QStringLiteral("exe"),            QStringLiteral("start_dir"),
                                           QStringLiteral("shortcut"),       QStringLiteral("installed"),
-                                          QStringLiteral("prefix_dir")};
+                                          QStringLiteral("prefix_dir"),     QStringLiteral("run_with")};
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) { return steamKeys.contains(pair.first); })) {
         updateSteamQueue();
         if (!m_snapshot.steamQueued.isEmpty())
@@ -3056,47 +3067,10 @@ quint32 LibraryStore::shortcutWithProgram(const QString &exePath) const
     return 0;
 }
 
-LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, const QString &title,
-                                                    const QList<std::pair<QString, QVariant>> &values)
+QSet<quint32> LibraryStore::takenShortcutIds() const
 {
-    AddedGame out;
-    if (m_versionStatus.readOnly) {
-        out.error = tr("Not added: %1").arg(m_versionStatus.reason);
-        return out;
-    }
-    const SteamState &steam = m_snapshot.steam;
-    if (!steam.install.found()) {
-        out.error = tr("Proton games need Steam, and it wasn't found");
-        return out;
-    }
-    if (!steam.shortcutsOk) {
-        out.error = tr("Steam's shortcuts couldn't be read");
-        return out;
-    }
-    const QString path = QDir::cleanPath(QFileInfo(exePath).absoluteFilePath());
-    if (!QFileInfo(path).isFile()) {
-        out.error = tr("%1 isn't a file").arg(path);
-        return out;
-    }
-    if (const QString id = gameWithProgram(path); !id.isEmpty()) {
-        out.id = id;
-        out.existing = true;
-        return out;
-    }
-    if (shortcutWithProgram(path) != 0) {
-        out.error = tr("%1 is already a shortcut in Steam; add it with Add existing shortcuts").arg(QFileInfo(path).fileName());
-        return out;
-    }
-    if (title.trimmed().isEmpty()) {
-        out.error = tr("The game needs a title");
-        return out;
-    }
-
-    QSet<QString> taken = takenIdsForNewGame();
-    const QString id = GameId::forTitle(kProtonPlatform, title.trimmed(), taken);
-
     QSet<quint32> appIds;
-    for (const SteamShortcut &s : steam.shortcuts)
+    for (const SteamShortcut &s : m_snapshot.steam.shortcuts)
         appIds.insert(s.appId);
     for (const GameFile &g : std::as_const(m_snapshot.content.games)) {
         if (g.platform == kProtonPlatform && g.shortcut > 0)
@@ -3110,16 +3084,97 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         for (auto it = m_steamRecord->shortcuts.cbegin(); it != m_steamRecord->shortcuts.cend(); ++it)
             appIds.insert(quint32(it.key()));
     }
-    const quint32 appId = SteamShortcuts::newAppId(SteamShortcuts::exeField(path), title.trimmed(), appIds);
+    return appIds;
+}
+
+QString LibraryStore::switchRunWith(const GameFile &game, bool toUmu, QList<std::pair<QString, QVariant>> *values)
+{
+    const bool record = m_steamRecord && !m_steamSyncRecord.isEmpty();
+    if (toUmu) {
+        if (game.shortcut <= 0 || !record)
+            return {};
+        SteamSync::Record next = *m_steamRecord;
+        next.removed.insert(game.shortcut, game.title);
+        QString error;
+        if (!SteamSync::writeRecord(m_steamSyncRecord, next, m_dataDir, &error)) {
+            qCWarning(lcSteam).noquote() << error;
+            return tr("Not saved: %1").arg(error);
+        }
+        m_steamRecord = next;
+        return {};
+    }
+    if (game.shortcut <= 0) {
+        const QString exe = QDir::cleanPath(Paths::expandHome(game.exe, m_installLocations.home));
+        const quint32 appId = SteamShortcuts::newAppId(SteamShortcuts::exeField(exe), game.title, takenShortcutIds());
+        values->append({QStringLiteral("shortcut"), qint64(appId)});
+        return {};
+    }
+    if (!record || !m_steamRecord->removed.contains(game.shortcut))
+        return {};
+    SteamSync::Record next = *m_steamRecord;
+    next.removed.remove(game.shortcut);
+    QString error;
+    if (!SteamSync::writeRecord(m_steamSyncRecord, next, m_dataDir, &error)) {
+        qCWarning(lcSteam).noquote() << error;
+        return tr("Not saved: %1").arg(error);
+    }
+    m_steamRecord = next;
+    return {};
+}
+
+LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, const QString &title,
+                                                    const QList<std::pair<QString, QVariant>> &values)
+{
+    AddedGame out;
+    if (m_versionStatus.readOnly) {
+        out.error = tr("Not added: %1").arg(m_versionStatus.reason);
+        return out;
+    }
+    const SteamState &steam = m_snapshot.steam;
+    const bool umu = std::any_of(values.cbegin(), values.cend(), [](const auto &pair) {
+        return pair.first == QLatin1String("run_with") && pair.second.toString() == Umu::kRunWith;
+    });
+    if (!umu && !steam.install.found()) {
+        out.error = tr("Proton games need Steam, and it wasn't found");
+        return out;
+    }
+    if (!umu && !steam.shortcutsOk) {
+        out.error = tr("Steam's shortcuts couldn't be read");
+        return out;
+    }
+    const QString path = QDir::cleanPath(QFileInfo(exePath).absoluteFilePath());
+    if (!QFileInfo(path).isFile()) {
+        out.error = tr("%1 isn't a file").arg(path);
+        return out;
+    }
+    if (const QString id = gameWithProgram(path); !id.isEmpty()) {
+        out.id = id;
+        out.existing = true;
+        return out;
+    }
+    if (!umu && shortcutWithProgram(path) != 0) {
+        out.error = tr("%1 is already a shortcut in Steam; add it with Add existing shortcuts").arg(QFileInfo(path).fileName());
+        return out;
+    }
+    if (title.trimmed().isEmpty()) {
+        out.error = tr("The game needs a title");
+        return out;
+    }
+
+    QSet<QString> taken = takenIdsForNewGame();
+    const QString id = GameId::forTitle(kProtonPlatform, title.trimmed(), taken);
+
+    const quint32 appId = umu ? 0 : SteamShortcuts::newAppId(SteamShortcuts::exeField(path), title.trimmed(), takenShortcutIds());
 
     QList<std::pair<QString, QVariant>> all = {
         {QStringLiteral("title"), title.trimmed()},
         {QStringLiteral("platform"), kProtonPlatform},
         {QStringLiteral("exe"), writtenPath(path)},
         {QStringLiteral("install_dir"), writtenPath(protonInstallDir(path, m_installLocations.home))},
-        {QStringLiteral("shortcut"), qint64(appId)},
         {QStringLiteral("added"), QDate::currentDate()},
     };
+    if (!umu)
+        all.append({QStringLiteral("shortcut"), qint64(appId)});
     for (const auto &[key, value] : values) {
         const auto same = [&](const auto &pair) { return pair.first == key; };
         all.erase(std::remove_if(all.begin(), all.end(), same), all.end());
@@ -3140,11 +3195,26 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         const qsizetype i = indexOf(key);
         return i < 0 ? QString() : all.at(i).second.toString();
     };
-    const bool setsOwn = LaunchOptions::setsPrefix(textOf(QLatin1String("launch_options")));
+    const bool setsOwn = !umu && LaunchOptions::setsPrefix(textOf(QLatin1String("launch_options")));
     // A prefix_dir given, even an empty one (Steam's), is the choice. Otherwise the default folder's, for a
-    // game with a Proton version whose launch options don't pick a prefix themselves.
+    // game with a Proton version whose launch options don't pick a prefix themselves. A umu game always has a
+    // folder: the default one, else umu's own place.
     bool driveAway = false;
-    if (indexOf(QLatin1String("prefix_dir")) < 0 && !textOf(QLatin1String("proton")).isEmpty() && !setsOwn) {
+    if (umu && textOf(QLatin1String("prefix_dir")).isEmpty()) {
+        QStringList used;
+        for (const GameFile &g : std::as_const(m_snapshot.content.games)) {
+            if (const QString folder = GamePrefix::customFolder(g.prefixDir, m_installLocations.home); !folder.isEmpty())
+                used.append(folder);
+        }
+        const QString parent = defaultPrefixFolder().isEmpty() ? m_installLocations.home + QStringLiteral("/Games/umu")
+                                                              : defaultPrefixFolder();
+        QDir().mkpath(parent);
+        const Umu::Prefix prefix = Umu::prefixFolder({}, {}, parent, title.trimmed(), m_installLocations.home, used);
+        if (const qsizetype i = indexOf(QLatin1String("prefix_dir")); i >= 0)
+            all[i].second = writtenPath(prefix.folder);
+        else
+            all.append({QStringLiteral("prefix_dir"), writtenPath(prefix.folder)});
+    } else if (indexOf(QLatin1String("prefix_dir")) < 0 && !textOf(QLatin1String("proton")).isEmpty() && !setsOwn) {
         if (const QString folder = newPrefixFolder(title.trimmed()); !folder.isEmpty()) {
             // With the default folder gone, as with a drive not mounted, nothing is made there: the game
             // gets the path, and can't launch until the folder is back (preparePrefix()).
@@ -3171,7 +3241,8 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         return out;
     }
     takeBack.dismiss();
-    qCInfo(lcSteam).noquote() << QStringLiteral("added %1 from %2, shortcut %3").arg(id, writtenPath(path)).arg(appId);
+    qCInfo(lcSteam).noquote() << (umu ? QStringLiteral("added %1 from %2, run with umu-launcher").arg(id, writtenPath(path))
+                                      : QStringLiteral("added %1 from %2, shortcut %3").arg(id, writtenPath(path)).arg(appId));
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
                                               m_snapshot.programFiles, false);
     addBuiltInPlatforms();

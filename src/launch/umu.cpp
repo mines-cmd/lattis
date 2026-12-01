@@ -25,8 +25,8 @@ QString find(const QString &path)
 
 QString missingText()
 {
-    return tr("umu-launcher isn't installed. Install the umu-launcher package from your distribution, or get it from "
-              "github.com/Open-Wine-Components/umu-launcher, so that umu-run is on your PATH.");
+    return tr("umu-launcher isn't installed: umu-run isn't on your PATH. Install the umu-launcher package from your "
+              "distribution or from github.com/Open-Wine-Components/umu-launcher, then try again.");
 }
 
 QList<Version> versions(const SteamState &steam, const QString &home, const QStringList &systemToolDirs)

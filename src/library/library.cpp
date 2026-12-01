@@ -12,6 +12,7 @@
 #include "heroicwines.h"
 #include "igdb.h"
 #include "launchcommand.h"
+#include "umu.h"
 #include "libraryoverview.h"
 #include "managericon.h"
 #include "mediafavorites.h"
@@ -864,6 +865,7 @@ QVariantMap Library::buildSteam() const
         {QStringLiteral("installed"), installed},
         {QStringLiteral("defaultPresets"), m_steamSettings.defaultPresets},
         {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
+        {QStringLiteral("defaultRunWith"), m_steamSettings.defaultRunWith == QLatin1String("umu") ? QStringLiteral("umu") : QStringLiteral("steam")},
         {QStringLiteral("prefixFolder"), m_steamSettings.prefixFolder},
         {QStringLiteral("steamDefaultProton"),
          toolNames.value(state.compatTools.value(0), state.compatTools.value(0, QStringLiteral("proton_experimental")))},
@@ -1203,6 +1205,9 @@ QString Library::setSteamValue(const QString &key, const QVariant &value)
     } else if (key == u"default_proton") {
         if (const QString name = value.toString().trimmed(); !name.isEmpty())
             formatted = tomlString(name);
+    } else if (key == u"default_run_with") {
+        if (value.toString() == QLatin1String("umu"))
+            formatted = tomlString(QStringLiteral("umu"));
     } else if (key == u"prefix_folder") {
         if (const QString folder = localPath(value.toString()); !folder.isEmpty()) {
             const PrefixCheck::Result r = PrefixCheck::checkParent(folder, m_store.prefixContext());
@@ -3414,7 +3419,7 @@ QString Library::recordPlaySession(const QString &id, int minutes, const QDateTi
 namespace {
 bool playedInSteam(const Game &g)
 {
-    return g.platform == kSteamPlatform || g.platform == kProtonPlatform;
+    return g.platform == kSteamPlatform || (g.platform == kProtonPlatform && !g.umu);
 }
 
 QVariantMap sessionToMap(const PlayHistory::Session &s)
@@ -4933,7 +4938,7 @@ QString Library::launchTip(const Game &g) const
     }
     if (g.platform == kProtonPlatform && g.shortcut != 0)
         return g.installed ? tr("Launch through Steam") : tr("Locate the game's program");
-    if (g.platform == kLinuxPlatform) {
+    if (g.platform == kLinuxPlatform || (g.platform == kProtonPlatform && g.umu)) {
         if (!g.installed)
             return tr("Locate the game's program");
         const LaunchOptions::Parts parts = LaunchOptions::parse(g.launchOptions);
@@ -5339,6 +5344,7 @@ QVariantMap Library::gameMap(const Game &g) const
         {QStringLiteral("logoScrimStrength"), g.logoScrimStrength},
         {QStringLiteral("installed"), g.installed},
         {QStringLiteral("launcher"), g.launcher()},
+        {QStringLiteral("umu"), g.umu},
         {QStringLiteral("steamUpdate"), updateStateName(g.update)},
         {QStringLiteral("steamOwnership"), g.steamOwnership},
         {QStringLiteral("sharedBy"), g.sharedBy},
@@ -5869,6 +5875,7 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("romWritten"), file.rom},
         {QStringLiteral("installed"), g->installed},
         {QStringLiteral("launcher"), g->launcher()},
+        {QStringLiteral("umu"), g->umu},
         {QStringLiteral("heroic"), g->launcher() == QLatin1String("heroic") ? heroicSettingsFor(id) : QVariantMap()},
         {QStringLiteral("playMinutes"), g->playMinutes},
         {QStringLiteral("lastPlayed"), g->lastPlayed},
@@ -5903,6 +5910,19 @@ QVariantMap Library::steamChoices() const
     return {{QStringLiteral("protonTools"), protonTools},
             {QStringLiteral("protonDefault"), protonDefault},
             {QStringLiteral("steamPresets"), presets}};
+}
+
+QVariantMap Library::umuChoices() const
+{
+    const SteamState &steam = m_store.snapshot().steam;
+    QVariantList tools;
+    for (const Umu::Version &v : Umu::versions(steam, m_store.installLocations().home))
+        tools.append(QVariantMap{{QStringLiteral("name"), v.name}, {QStringLiteral("displayName"), v.displayName}});
+    return {{QStringLiteral("tools"), tools},
+            {QStringLiteral("missing"), Umu::find(qEnvironmentVariable("PATH")).isEmpty() ? Umu::missingText() : QString()},
+            {QStringLiteral("steamFound"), m_steamSettings.enabled && steam.install.found() && steam.shortcutsOk},
+            {QStringLiteral("defaultRunWith"), m_steamSettings.defaultRunWith == QLatin1String("umu")
+                                                   ? QStringLiteral("umu") : QStringLiteral("steam")}};
 }
 
 bool Library::steamPresetOn(const QString &launchOptions, const QString &preset) const
@@ -5981,11 +6001,6 @@ QVariantMap Library::inspectRom(const QString &file) const
 QVariantMap Library::inspectProgram(const QString &path) const
 {
     const SteamState &steam = m_store.snapshot().steam;
-    QString problem;
-    if (!steam.install.found())
-        problem = tr("A Windows program is added as a Proton game, and Proton games need Steam, which wasn't found");
-    else if (!steam.shortcutsOk)
-        problem = tr("Steam's shortcuts couldn't be read, so no game can be added to it");
     const QString installDir = protonInstallDir(QDir::cleanPath(path), m_store.installLocations().home);
     QString proton = m_steamSettings.defaultProton;
     if (proton.isEmpty())
@@ -5997,7 +6012,7 @@ QVariantMap Library::inspectProgram(const QString &path) const
         {QStringLiteral("title"), RomName::parseFolder(QFileInfo(installDir).fileName()).title},
         {QStringLiteral("titleId"), QString()},
         {QStringLiteral("platforms"), QStringList{kProtonPlatform}},
-        {QStringLiteral("problem"), problem},
+        {QStringLiteral("problem"), QString()},
         {QStringLiteral("existing"), m_store.gameWithProgram(path)},
         {QStringLiteral("choices"), QVariantList{QVariantMap{{QStringLiteral("id"), kProtonPlatform},
                                                              {QStringLiteral("name"), QStringLiteral("Proton")},
@@ -6082,7 +6097,8 @@ QStringList Library::romNameFilters() const
                 patterns << name << name.toUpper();
         }
     }
-    const bool programs = m_store.snapshot().steam.install.found();
+    // A Windows program runs with umu-launcher too, so Steam isn't needed to add one.
+    const bool programs = true;
     if (programs)
         patterns << QStringLiteral("*.exe") << QStringLiteral("*.EXE");
     patterns.removeDuplicates();
@@ -6120,8 +6136,20 @@ QVariantMap Library::addGame(const QString &file, const QString &platform, const
             {QStringLiteral("existing"), added.existing}};
 }
 
-QString Library::saveGame(const QString &id, const QVariantMap &values)
+QString Library::saveGame(const QString &id, const QVariantMap &given)
 {
+    QVariantMap values = given;
+    // Switching to umu: Steam's time is read-only there and Lattis counts from now on, so it takes what Steam had.
+    if (values.value(QStringLiteral("run_with")).toString() == Umu::kRunWith) {
+        const Game *g = game(id);
+        const GameFile file = m_store.snapshot().content.games.value(id);
+        if (g && g->platform == kProtonPlatform && !g->umu) {
+            if (g->playMinutes > file.playMinutes && !values.contains(QStringLiteral("play_minutes")))
+                values.insert(QStringLiteral("play_minutes"), g->playMinutes);
+            if (g->lastPlayed.isValid() && !values.contains(QStringLiteral("last_played")))
+                values.insert(QStringLiteral("last_played"), g->lastPlayed);
+        }
+    }
     QList<std::pair<QString, QVariant>> pairs = gameValues(values);
     for (auto &[key, value] : pairs) {
         if (key == QLatin1String("media_folders") || key == QLatin1String("save_paths")) {
