@@ -1148,6 +1148,13 @@ constexpr Setting kSettings[] = {
     color("toast", "link", "@accent", "Link after a message (\"Emulators\" after \"Install Azahar to play…\")"),
     color("toast", "link_hover", "@text", "Link under the mouse"),
     integer("toast", "duration", "2500", 200, 20000, "Milliseconds a message stays visible; one with a link to act on stays at least 15000"),
+    integer("toast", "visible_count", "3", 1, 5, "How many messages of a stack show; older ones are hidden until those in front are gone"),
+    integer("toast", "gap", "@layout.spacing", 0, 100, "Space between messages when the stack is fanned out"),
+    integer("toast", "peek_offset", "14", 0, 40, "How far each message behind the front one sits higher"),
+    real("toast", "peek_scale", "0.95", 0.5, 1, "How much smaller each message behind the front one is, per step"),
+    integer("toast", "fan_close_delay", "300", 0, 5000, "How long, in milliseconds, the messages wait after the pointer leaves before folding"),
+    integer("toast", "fan_stagger", "30", 0, 500, "How long, in milliseconds, each message behind waits for the one in front when they fan out"),
+    integer("toast", "leave_offset", "8", 0, 100, "How far a message drops while it fades out"),
 
     color("notice", "background", "@background", "Background, under the tint"),
     color("notice", "background_end", "@notice.background", "Gradient end; notice background = flat"),

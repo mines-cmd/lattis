@@ -1,0 +1,426 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+
+// See docs/code/qml.md.
+Item {
+    id: root
+
+    // A running job's progress: a toast of its own, up for as long as this isn't empty.
+    property string status: ""
+    // Fans the stack out as the pointer on it would, for a screenshot.
+    property bool heldOpen: false
+    readonly property int actionDuration: 15000
+
+    // Newest last, in the same order as `order`. An entry is replaced, never edited, so that
+    // what binds to it is told.
+    property var toasts: []
+    // Each toast's own size by key, which its delegate measures.
+    property var sizes: ({})
+    property int lastKey: 0
+
+    readonly property var live: toasts.filter(t => !t.leaving)
+    readonly property bool keepOpen: (hover.hovered || heldOpen) && live.length > 1
+    property bool open: false
+    readonly property bool fanned: open && live.length > 1
+    readonly property bool paused: hover.hovered || fanned || !Window.active
+
+    // The widest a toast's message and action may be together, so a long one wraps inside what holds the stack.
+    readonly property real room: parent
+        ? parent.width - 2 * Math.max(anchors.leftMargin, 3 * Theme.layout.spacing) - 40 : Infinity
+
+    readonly property var places: {
+        const front = live.filter(t => sizes[t.key] !== undefined).reverse()
+        const count = Theme.toast.visibleCount
+        const at = {}
+        let width = 0, height = 0, row = 0, top = 0
+        for (let depth = 0; depth < front.length; ++depth) {
+            const hidden = depth >= count
+            const step = Math.min(depth, count - 1)
+            const size = sizes[front[fanned ? depth : 0].key]
+            if (fanned && !hidden)
+                row = top
+            const lift = fanned ? row : step * Theme.toast.peekOffset
+            const scale = fanned ? 1 : Math.pow(Theme.toast.peekScale, step)
+            at[front[depth].key] = { depth, hidden, fanned, lift, scale, width: size.width, height: size.height }
+            if (!hidden) {
+                width = Math.max(width, size.width)
+                height = Math.max(height, Math.ceil(lift + size.height * scale))
+                top = row + size.height + Theme.toast.gap
+            }
+        }
+        return { at, width, height }
+    }
+
+    function push(options: var): string {
+        const fields = {
+            text: options.text ?? "",
+            kind: options.kind ?? "",
+            action: options.action ?? null,
+            duration: options.duration ?? 0
+        }
+        const named = (options.id ?? "") !== ""
+        const old = named ? live.find(t => t.id === options.id)
+                          : live.find(t => t.text === fields.text && t.kind === fields.kind)
+        if (old) {
+            // A plain message that repeats a named toast leaves that one as its owner made it.
+            replace(old, named || !old.named ? fields : {})
+            if (!named)
+                bringToFront(old.key)
+            return old.id
+        }
+        const key = ++lastKey
+        const id = named ? options.id : "toast-" + key
+        toasts = toasts.concat([Object.assign(fields, { key, id, named, stamp: 0, leaving: false })])
+        order.append({ key })
+        return id
+    }
+
+    function update(id: string, changes: var) {
+        const old = live.find(t => t.id === id)
+        if (!old)
+            return
+        const fields = {}
+        for (const name of ["text", "kind", "action", "duration"]) {
+            if (changes[name] !== undefined)
+                fields[name] = changes[name]
+        }
+        replace(old, fields)
+    }
+
+    // No id: all of them.
+    function dismiss(id) {
+        toasts = toasts.map(t => !t.leaving && (id === undefined || t.id === id)
+                                 ? Object.assign({}, t, { leaving: true }) : t)
+    }
+
+    // A new stamp restarts the toast's time.
+    function replace(old: var, fields: var) {
+        const next = Object.assign({}, old, fields, { stamp: old.stamp + 1 })
+        toasts = toasts.map(t => t.key === old.key ? next : t)
+    }
+
+    function bringToFront(key: int) {
+        const i = toasts.findIndex(t => t.key === key)
+        if (i < 0 || i === toasts.length - 1)
+            return
+        toasts = toasts.filter(t => t.key !== key).concat([toasts[i]])
+        order.move(i, order.count - 1, 1)
+    }
+
+    // A dismissed toast has faded out.
+    function drop(key: int) {
+        const i = toasts.findIndex(t => t.key === key)
+        if (i < 0)
+            return
+        order.remove(i)
+        toasts = toasts.filter(t => t.key !== key)
+        const rest = Object.assign({}, sizes)
+        delete rest[key]
+        sizes = rest
+    }
+
+    function measure(key: int, width: real, height: real) {
+        const known = sizes[key]
+        if (known && known.width === width && known.height === height)
+            return
+        const next = Object.assign({}, sizes)
+        next[key] = { width, height }
+        sizes = next
+    }
+
+    function lifetime(entry: var): int {
+        if (entry.duration !== 0)
+            return Math.max(-1, entry.duration)
+        return entry.action ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
+    }
+
+    function show(text: string, link, minimum = 0) {
+        // A caller's own time wins: an Undo handed over from a popup has only what's left of it.
+        push({ text, action: link, duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
+    }
+
+    function showUndo(text: string, token) {
+        if (token === 0) {
+            show(text)
+            return
+        }
+        show(text, {
+            text: qsTr("Undo"),
+            isUndo: true,
+            run: () => {
+                const error = Library.undo(token)
+                if (error !== "")
+                    show(error)
+            }
+        })
+    }
+
+    function undo() {
+        const undoable = live.filter(t => t.action?.isUndo === true)
+        if (undoable.length > 0)
+            act(undoable[undoable.length - 1])
+    }
+
+    // Dismissed before it runs, so a message the action shows is a new one.
+    function act(entry: var) {
+        const run = entry.action.run
+        dismiss(entry.id)
+        run()
+    }
+
+    onStatusChanged: {
+        if (status === "")
+            dismiss("status")
+        else
+            push({ id: "status", text: status, duration: -1 })
+    }
+
+    onKeepOpenChanged: {
+        if (keepOpen) {
+            closeTimer.stop()
+            open = true
+        } else if (open) {
+            closeTimer.restart()
+        }
+    }
+    onLiveChanged: if (live.length < 2) {
+        closeTimer.stop()
+        open = false
+    }
+
+    implicitWidth: places.width
+    implicitHeight: places.height
+    visible: toasts.length > 0
+
+    // On the whole stack, the gaps between rows too, so the pointer crossing them keeps it open.
+    HoverHandler { id: hover }
+
+    Timer {
+        id: closeTimer
+        interval: Theme.toast.fanCloseDelay
+        onTriggered: root.open = false
+    }
+
+    ListModel { id: order }
+
+    component Shift: SequentialAnimation {
+        id: shift
+        required property int wait
+        required property string speed
+        property bool fade: false
+        PauseAnimation { duration: shift.wait }
+        MotionNumber { speed: shift.speed; fade: shift.fade }
+    }
+
+    // The stack's bottom center, which stays put while the stack's size changes.
+    Item {
+        x: Math.round(root.width / 2)
+        y: root.height
+
+        Repeater {
+            model: order
+
+            delegate: Surface {
+                id: card
+
+                required property int key
+                readonly property var entry: root.toasts.find(t => t.key === card.key) ?? ({})
+                readonly property var action: entry.action ?? null
+                readonly property bool leaving: entry.leaving === true
+                readonly property var place: root.places.at[card.key]
+
+                readonly property real naturalWidth: Math.ceil(
+                    label.width + (action ? row.spacing + link.implicitWidth : 0)) + 40
+                readonly property real naturalHeight: Math.max(44, Math.ceil(
+                    Math.max(label.implicitHeight, action ? link.implicitHeight : 0)) + 24)
+
+                property bool ready: false
+                property int depth: 0
+                property bool hidden: false
+                property bool fannedOut: false
+                // How far its bottom edge is above the stack's.
+                property real lift: 0
+                // Arrival and dismissal, on top of its place: a slide and a fade.
+                property real rise: 0
+                property real appear: 0
+                // 0 past the visible count.
+                property real shade: 1
+                // 0 behind the front one while folded: only the edge shows.
+                property real contentShade: 1
+                property int wait: 0
+                property string speed: "fast"
+                // The slide and fade of arriving, then of leaving.
+                property string edgeSpeed: "normal"
+
+                property int stamp: -1
+                // Milliseconds still to show; -1: until dismissed.
+                property real remaining: -1
+                property real since: 0
+                readonly property bool ticking: ready && !leaving && !root.paused
+
+                function settle() {
+                    const p = place
+                    if (!p)
+                        return
+                    // An arrival pushes the others back at its own pace.
+                    speed = p.depth > depth && p.fanned === fannedOut ? "normal" : "fast"
+                    wait = p.fanned && !fannedOut ? Motion.duration(Theme.toast.fanStagger) * p.depth : 0
+                    fannedOut = p.fanned
+                    depth = p.depth
+                    hidden = p.hidden
+                    width = p.width
+                    height = p.height
+                    scale = p.scale
+                    lift = p.lift
+                    shade = p.hidden ? 0 : 1
+                    contentShade = p.depth === 0 || p.fanned ? 1 : 0
+                }
+
+                function clock() {
+                    // No entry: dropped, and about to be destroyed. A time of its own would end every toast.
+                    if (entry.key === undefined)
+                        return
+                    if (entry.stamp !== stamp) {
+                        life.stop()
+                        stamp = entry.stamp
+                        remaining = root.lifetime(entry)
+                    }
+                    const run = ticking && remaining >= 0
+                    if (run && !life.running) {
+                        since = Date.now()
+                        life.interval = remaining
+                        life.start()
+                    } else if (!run && life.running) {
+                        life.stop()
+                        remaining = Math.max(0, remaining - (Date.now() - since))
+                    }
+                }
+
+                x: Math.round(-width / 2)
+                y: Math.round(rise - lift - height)
+                z: -depth
+                transformOrigin: Item.Bottom
+                opacity: appear * shade
+                radius: Theme.toast.radius
+                fill: Theme.toast.background
+                fillEnd: Theme.toast.backgroundEnd
+                direction: Theme.toast.gradientDirection
+                border.color: Theme.toast.border
+                border.width: Theme.toast.borderWidth
+
+                onPlaceChanged: settle()
+                onNaturalWidthChanged: if (ready) root.measure(key, naturalWidth, naturalHeight)
+                onNaturalHeightChanged: if (ready) root.measure(key, naturalWidth, naturalHeight)
+                onEntryChanged: if (ready) clock()
+                onTickingChanged: if (ready) clock()
+                onLeavingChanged: if (leaving) {
+                    // Set here: a binding on `leaving` may not have run yet when the animations start.
+                    edgeSpeed = "fast"
+                    appear = 0
+                    rise = Motion.on ? Theme.toast.leaveOffset : 0
+                }
+
+                Component.onCompleted: {
+                    root.measure(key, naturalWidth, naturalHeight)
+                    settle()
+                    // It starts below the window's bottom edge; with motion off it only fades in.
+                    if (Motion.on) {
+                        appear = 1
+                        rise = (root.parent ? root.parent.height - root.y - root.height : 0) + height
+                    }
+                    ready = true
+                    appear = 1
+                    rise = 0
+                    clock()
+                }
+
+                Behavior on width {
+                    enabled: Motion.on && card.ready
+                    Shift { wait: card.wait; speed: card.speed }
+                }
+                Behavior on height {
+                    enabled: Motion.on && card.ready
+                    Shift { wait: card.wait; speed: card.speed }
+                }
+                Behavior on scale {
+                    enabled: Motion.on && card.ready
+                    Shift { wait: card.wait; speed: card.speed }
+                }
+                Behavior on lift {
+                    enabled: Motion.on && card.ready
+                    Shift { wait: card.wait; speed: card.speed }
+                }
+                Behavior on shade {
+                    enabled: Motion.fades && card.ready
+                    Shift { wait: card.wait; speed: card.speed; fade: true }
+                }
+                Behavior on contentShade {
+                    enabled: Motion.fades && card.ready
+                    Shift { wait: card.wait; speed: card.speed; fade: true }
+                }
+                Behavior on rise {
+                    enabled: Motion.on && card.ready
+                    MotionNumber { speed: card.edgeSpeed }
+                }
+                Behavior on appear {
+                    enabled: Motion.fades && card.ready
+                    MotionNumber { fade: true; speed: card.edgeSpeed }
+                }
+
+                Timer {
+                    id: life
+                    onTriggered: root.dismiss(card.entry.id)
+                }
+                Timer {
+                    running: card.leaving
+                    interval: Motion.fadeDuration(Motion.speedMs("fast"))
+                    onTriggered: root.drop(card.key)
+                }
+
+                // Cuts the message off while the toast is still growing to its own size.
+                Item {
+                    anchors.fill: parent
+                    clip: true
+
+                    Row {
+                        id: row
+                        anchors.centerIn: parent
+                        spacing: Theme.layout.spacing
+                        opacity: card.contentShade
+                        enabled: !card.leaving && !card.hidden && (card.depth === 0 || card.fannedOut)
+
+                        PlainLabel {
+                            id: label
+                            width: Math.min(implicitWidth,
+                                            root.room - (card.action ? link.implicitWidth + row.spacing : 0))
+                            text: card.entry.text ?? ""
+                            // A path has no spaces to break at.
+                            wrapMode: Text.Wrap
+                            color: Theme.toast.text
+                        }
+
+                        TextLink {
+                            id: link
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: card.action !== null
+                            text: card.action?.text ?? ""
+                            padding: 0
+                            leftPadding: 0
+                            rightPadding: 0
+                            // Not dimmed while it fades out or sits behind.
+                            opacity: 1
+                            // A click mustn't take the keys from the list.
+                            focusPolicy: Qt.NoFocus
+                            textColor: Theme.toast.link
+                            hoverColor: Theme.toast.linkHover
+                            underlined: true
+                            underlineColor: Qt.alpha(Theme.toast.linkHover, 0)
+                            underlineHoverColor: Theme.toast.linkHover
+                            onClicked: root.act(card.entry)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

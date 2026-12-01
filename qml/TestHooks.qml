@@ -14,6 +14,7 @@ Item {
     required property var overviewPage
     required property var galleryPage
     required property var setupGuide
+    required property var toast
 
     function epicInstallDialog(spec) {
         const [id, ...view] = spec.split("/")
@@ -116,6 +117,22 @@ Item {
             window.emulatorUpdated("DuckStation", "0.1-9000", "")
         if (mode !== "toast")
             window.openEmulatorNotes()
+    }
+
+    // "<n>[/fan]": the first n of these messages (up to 5), the last one in front; "fan" holds the stack fanned out.
+    function toastsForScreenshot(spec) {
+        const [count, view] = spec.split("/")
+        const link = text => ({ text, run: () => {} })
+        const messages = [
+            ["Hidden Hades", { text: "Undo", isUndo: true, run: () => {} }],
+            ["Install Azahar to play Pokémon Ultra Sun", link("Emulators")],
+            ["Mario Tennis Aces added", null],
+            ["Update available for Eden: v0.2.1", link("Review")],
+            ["Everything is up to date", null],
+        ]
+        for (const [text, action] of messages.slice(0, parseInt(count)))
+            toast.show(text, action)
+        toast.heldOpen = view === "fan"
     }
 
     function openFindRomFoldersForScreenshot(path) {

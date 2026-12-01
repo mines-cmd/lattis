@@ -378,8 +378,18 @@ With more than one, they stack, the most urgent in front.
 
 The messages that pop up briefly at the bottom of the window ("Copied", "Install Azahar to play…").
 
+In the main window they stack: the newest is in front, and older ones peek out behind it. Point at the stack to fan it out and read each one or use its link; it folds again shortly after the pointer leaves. A message doesn't time out while you point at the stack or while the window isn't the active one, so one that arrives while you play is still there when you come back. The same message twice shows once. The Settings window and the dialogs show one message at a time.
+
 - `background`, `background_end`, `gradient_direction`: the toast's fill.
 - `border`, `border_width`, `radius`: its outline and roundness.
 - `text`: its message.
 - `link`, `link_hover`: a link after the message ("Emulators"), and under the mouse.
 - `duration`: how many milliseconds it stays. A message with a link to act on (**Undo**, "Emulators") stays at least 15 seconds, however short you set this.
+
+For the main window's stack:
+
+- `visible_count`: how many messages show, 1 to 5; older ones wait out of sight.
+- `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is.
+- `gap`: the space between messages when fanned out.
+- `fan_close_delay`, `fan_stagger`: how long the stack waits after the pointer leaves before folding, and how long each message waits for the one in front as they fan out.
+- `leave_offset`: how far a message drops as it fades out.

@@ -1644,7 +1644,7 @@ ApplicationWindow {
     function testHooks() {
         if (testHooksLoader.status === Loader.Null)
             testHooksLoader.setSource("TestHooks.qml", { window, rail, toolbar, editorLoader, statsPage, overviewPage,
-                                                         galleryPage, setupGuide })
+                                                         galleryPage, setupGuide, toast })
         return testHooksLoader.item
     }
 
@@ -1653,7 +1653,7 @@ ApplicationWindow {
         anchors.fill: parent
     }
 
-    Toast {
+    ToastStack {
         id: toast
         // The setup guide's Done step shows this itself.
         status: ScanLookup.running && !(setupGuide.active && !setupGuide.reopened)
