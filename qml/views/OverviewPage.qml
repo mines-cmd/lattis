@@ -62,7 +62,7 @@ FocusScope {
 
     function report(error: string) {
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't save the layout"), error)
     }
 
     // The first change fixes the columns to where the cards are on screen now, so nothing else moves.
@@ -328,7 +328,7 @@ FocusScope {
         dragMove(name, dragScene)
     }
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal attentionRequested(string kind)
     signal closeRequested()
     signal filterRequested(string platform, var statuses, var tags)

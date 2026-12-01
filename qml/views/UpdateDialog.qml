@@ -25,7 +25,7 @@ UpdateRowsDialog {
     stateOf: () => ({ status: downloading ? "active" : failed ? "failed" : ready ? "done" : "pending",
                       progress: AppUpdate.progress, step: "", error: AppUpdate.error })
 
-    signal message(string text)
+    signal restartFailed(string title, string error)
 
     closePolicy: Popup.CloseOnEscape
 
@@ -37,7 +37,7 @@ UpdateRowsDialog {
     function restartNow() {
         AppUpdate.restart()
         if (AppUpdate.error !== "")
-            message(AppUpdate.error)
+            restartFailed(qsTr("Couldn't restart Lattis"), AppUpdate.error)
     }
 
     Label {

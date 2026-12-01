@@ -8,7 +8,7 @@ AppDialog {
 
     property var game: ({})
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     function ask(g) {
         game = g
@@ -19,7 +19,7 @@ AppDialog {
         close()
         const e = GameRunner.forceClose(game.id)
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't force close %1").arg(game.title), e)
     }
 
     carded: false

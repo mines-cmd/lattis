@@ -44,7 +44,7 @@ FocusScope {
     property bool ready: false
 
     signal closed()
-    signal message(string text)
+    signal failed(string title, string error)
 
     Component.onCompleted: Qt.callLater(() => {
         ready = true
@@ -99,7 +99,7 @@ FocusScope {
             shortcutsToAdd = []
         }
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't finish the setup"), error)
     }
 
     Keys.onPressed: event => {

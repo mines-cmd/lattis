@@ -274,7 +274,7 @@ void GameSaves::backUpAll()
     QList<SavesBackup::Input> inputs = m_setup.playedInputs();
     if (inputs.isEmpty()) {
         setMessage(tr("No played games with saves to back up."));
-        emit backedUpAll();
+        emit backedUpAll({});
         return;
     }
     m_working = true;
@@ -288,20 +288,26 @@ void GameSaves::backUpAll()
         const int written = counts[0];
         const int failed = counts[1];
         const int unchanged = counts[2];
+        const int uncovered = counts[3];
         QString text;
         if (failed > 0)
             text = tr("%n game(s) couldn't be backed up.", "", failed);
         else if (written > 0)
             text = tr("Backed up the saves of %n game(s).", "", written);
         else if (unchanged > 0)
-            text = tr("The saves haven't changed since the last backup.");
+            // With the games left out after it, one line has no room for the longer sentence.
+            text = uncovered > 0 ? tr("Saves unchanged since the last backup.")
+                                 : tr("The saves haven't changed since the last backup.");
         else
             text = tr("No saves found to back up.");
-        if (const int uncovered = counts[3]; uncovered > 0)
-            text += u' ' + tr("Not covered: the Wine prefix of %n game(s).", "", uncovered);
+        // A failure's message has the room, so only it says what isn't covered.
+        if (uncovered > 0) {
+            text += u' ' + (failed > 0 ? tr("Not covered: the Wine prefix of %n game(s).", "", uncovered)
+                                       : tr("%n not covered.", "", uncovered));
+        }
         setMessage(text);
         emit workingChanged();
-        emit backedUpAll();
+        emit backedUpAll(failed > 0 ? tr("Couldn't back up all saves") : QString());
         refreshLast();
     });
     // One after another: games of one emulator share a backup folder.
@@ -328,7 +334,7 @@ void GameSaves::backUpNow(const QString &gameId)
         return;
     std::optional<SavesBackup::Input> input = m_setup.input ? m_setup.input(gameId) : std::nullopt;
     if (!input) {
-        emit backedUp(gameId, tr("This game's saves can't be backed up."));
+        emit backedUp(gameId, tr("This game's saves can't be backed up."), tr("Couldn't back up saves"));
         return;
     }
     m_working = true;
@@ -341,6 +347,7 @@ void GameSaves::backUpNow(const QString &gameId)
         m_working = false;
         const bool stillOpen = gameId == m_openGame;
         QString text;
+        QString title;
         switch (result.status) {
         case SavesBackup::Status::Written:
             text = tr("Backed up %n file(s), %1.", "", result.files).arg(sizeText(result.bytes));
@@ -350,13 +357,19 @@ void GameSaves::backUpNow(const QString &gameId)
             break;
         case SavesBackup::Status::TooBig:
             text = tr("The saves come to %1, over the limit in Settings → Library.").arg(sizeText(result.bytes));
+            title = tr("Couldn't back up saves");
             break;
         case SavesBackup::Status::Failed:
             text = tr("Couldn't back up: %1").arg(result.error);
+            title = tr("Couldn't back up saves");
             break;
         case SavesBackup::Status::Nothing:
-            text = result.notCovered.isEmpty() ? tr("No saves found to back up.")
-                                               : tr("No saves found to back up. %1").arg(result.notCovered);
+            if (result.notCovered.isEmpty()) {
+                text = tr("No saves found to back up.");
+            } else {
+                text = tr("No saves found to back up. %1").arg(result.notCovered);
+                title = tr("No saves found to back up");
+            }
             break;
         }
         if (stillOpen)
@@ -365,7 +378,7 @@ void GameSaves::backUpNow(const QString &gameId)
         if (stillOpen)
             load(gameId);
         refreshLast();
-        emit backedUp(gameId, text);
+        emit backedUp(gameId, text, title);
     });
     watcher->setFuture(QtConcurrent::run([in = std::move(*input)] { return SavesBackup::run(in); }));
 }

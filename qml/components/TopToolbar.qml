@@ -10,7 +10,7 @@ Rectangle {
     readonly property bool hovered: hover.hovered || dragging
 
     signal triggered(string name)
-    signal message(string text)
+    signal failed(string title, string error)
 
     // Not before the first frame: the friends button reads Steam's files once it exists.
     property bool started: false
@@ -91,7 +91,7 @@ Rectangle {
         const error = General.setToolbarButtonOrder(order)
         if (error !== "") {
             resetDrag()
-            message(error)
+            failed(qsTr("Couldn't save the setting"), error)
             return
         }
         dragSettling = true
@@ -339,7 +339,7 @@ Rectangle {
     Connections {
         target: menu.item
         function onClosed() { menu.closedAt = Date.now() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
 
     Loader {
@@ -351,6 +351,6 @@ Rectangle {
     Connections {
         target: statusMenu.item
         function onClosed() { statusMenu.closedAt = Date.now() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
 }

@@ -205,7 +205,8 @@ const Hook kHooks[] = {
     {"LATTIS_SCAN_LOOKUP", {4}, "scanLookup", Argument::Text, scanLookup},
     // Makes a change that can be undone, for its toast.
     {"LATTIS_UNDO", {5}, "makeUndoableChange"},
-    // Puts sample messages in the toast stack, and may hold it fanned out or show a close button.
+    // Puts sample messages in the toast stack, and may hold it fanned out, show a close button or
+    // open a message's details.
     {"LATTIS_TOASTS", {5}, "toastsForScreenshot"},
     // Holds the rail button, or the toolbar button, dragged that far.
     {"LATTIS_DRAG_PLATFORM", {6}, "dragPlatformForScreenshot"},

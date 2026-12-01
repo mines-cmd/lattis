@@ -119,9 +119,10 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan][/close]": the first n of these messages (up to 5), the last one in front; "<kind>,<kind>…"
-    // instead of n pushes a sample of each ("plain", "success", "error", "loading"); "fan" holds the stack
-    // fanned out; "close" shows the front one's close button, as the pointer on it would.
+    // "<n>[/fan][/close][/details]": the first n of these messages (up to 5), the last one in front;
+    // "<kind>,<kind>…" instead of n pushes a sample of each ("plain", "success", "error", "fix", "short",
+    // "loading"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
+    // pointer on it would; "details" opens the front one's details, as "Show" would.
     function toastsForScreenshot(spec) {
         const [which, ...views] = spec.split("/")
         const link = text => ({ text, run: () => {} })
@@ -135,12 +136,20 @@ Item {
         const kinds = {
             plain: { text: "Mario Tennis Aces added" },
             success: { text: "Looked up 12 new games", kind: "success", action: link("Review") },
+            // Too long for one line, so the title and "Show"; "fix" has a button for the dialog too.
             error: {
-                text: "Couldn't update A Short Hike",
-                description: "Not enough space on the drive: 1.2 GB needed, 300 MB free",
-                kind: "error",
-                action: link("Show")
+                text: "Couldn't launch Hades",
+                details: "Steam didn't close within 30 seconds; nothing was applied, and Hades wasn't launched",
+                kind: "error"
             },
+            fix: {
+                text: "Couldn't launch Pokémon Ultra Sun",
+                details: "Install Azahar or Citra to play Pokémon Ultra Sun",
+                kind: "error",
+                action: link("Emulators")
+            },
+            // Fits one line, so it shows as it is.
+            short: { text: "Couldn't open the folder", details: "Steam's folder isn't found", kind: "error" },
             loading: { text: "Looking up new games: 3 of 12", kind: "loading" },
         }
         const count = parseInt(which)
@@ -153,6 +162,8 @@ Item {
         }
         toast.heldOpen = views.includes("fan")
         toast.heldHover = views.includes("close")
+        if (views.includes("details"))
+            toast.showDetails(toast.live[toast.live.length - 1])
     }
 
     function openFindRomFoldersForScreenshot(path) {

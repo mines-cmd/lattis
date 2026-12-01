@@ -181,18 +181,24 @@ void ScanLookup::done(int written)
     emit finished(written, unresolved, failed);
 
     QString text;
-    if (written > 0)
+    if (written > 0 && (unresolved > 0 || failed > 0)) {
+        // Short, so the counts fit one line of a message with its link.
+        text = written == 1 ? tr("1 game looked up") : tr("%1 games looked up").arg(written);
+        if (unresolved > 0)
+            text += tr(", %1 unmatched").arg(unresolved);
+        if (failed > 0)
+            text += tr(", %1 failed").arg(failed);
+    } else if (written > 0) {
         text = written == 1 ? tr("Looked up 1 new game") : tr("Looked up %1 new games").arg(written);
-    if (unresolved > 0 && written > 0)
-        text += unresolved == 1 ? tr(", 1 had no clear match") : tr(", %1 had no clear match").arg(unresolved);
-    else if (unresolved > 0)
-        text = unresolved == 1 ? tr("1 new game had no clear match") : tr("%1 new games had no clear match").arg(unresolved);
-    if (failed > 0) {
-        const QString failedText = failed == 1 ? tr("1 couldn't be looked up") : tr("%1 couldn't be looked up").arg(failed);
-        if (text.isEmpty())
-            text = failed == 1 ? tr("1 new game couldn't be looked up") : tr("%1 new games couldn't be looked up").arg(failed);
-        else
-            text += tr(", ") + failedText;
+    } else {
+        if (unresolved > 0)
+            text = unresolved == 1 ? tr("1 new game had no clear match") : tr("%1 new games had no clear match").arg(unresolved);
+        if (failed > 0) {
+            if (text.isEmpty())
+                text = failed == 1 ? tr("1 new game couldn't be looked up") : tr("%1 new games couldn't be looked up").arg(failed);
+            else
+                text += tr(", ") + (failed == 1 ? tr("1 couldn't be looked up") : tr("%1 couldn't be looked up").arg(failed));
+        }
     }
     if (!text.isEmpty())
         emit message(text, unresolved > 0 || failed > 0);

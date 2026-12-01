@@ -12,7 +12,7 @@ SettingsMenu {
     property string pagePlace: "chips"
 
     signal customizeRequested()
-    signal message(string text)
+    signal failed(string title, string error)
 
     atPointer: true
     checkColumn: true
@@ -43,7 +43,7 @@ SettingsMenu {
 
     function report(error) {
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't save the setting"), error)
     }
 
     function toggle(name) {

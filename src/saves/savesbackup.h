@@ -115,7 +115,8 @@ public:
     bool running() const { return m_running > 0; }
 
 signals:
-    void message(const QString &text);
+    // `title` names what wasn't backed up where `text` says why; empty for a backup made.
+    void message(const QString &text, const QString &title);
     void finished(const SavesBackup::Result &result);
 
 private:

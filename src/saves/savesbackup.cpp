@@ -375,17 +375,19 @@ void Service::start(const QString &gameId)
         switch (result.status) {
         case Status::Failed:
             qCWarning(lcBackup).noquote() << QStringLiteral("Saves backup of %1 failed: %2").arg(result.gameId, result.error);
-            emit message(tr("Couldn't back up %1's saves: %2").arg(result.title, result.error));
+            emit message(tr("Couldn't back up %1's saves: %2").arg(result.title, result.error),
+                         tr("Couldn't back up %1's saves").arg(result.title));
             break;
         case Status::TooBig:
             qCWarning(lcBackup).noquote() << QStringLiteral("Saves of %1 are %2 bytes; over the limit").arg(result.gameId).arg(result.bytes);
             emit message(tr("Skipped %1's saves backup: they come to %2 MB, over the limit")
                              .arg(result.title)
-                             .arg(result.bytes >> 20));
+                             .arg(result.bytes >> 20),
+                         tr("Couldn't back up %1's saves").arg(result.title));
             break;
         case Status::Written:
             qCInfo(lcBackup).noquote() << QStringLiteral("Backed up %1's saves (%2 files) to %3").arg(result.gameId).arg(result.files).arg(result.archive);
-            emit message(tr("Backed up %1's saves").arg(result.title));
+            emit message(tr("Backed up %1's saves").arg(result.title), {});
             break;
         case Status::Unchanged:
             qCInfo(lcBackup).noquote() << QStringLiteral("%1's saves haven't changed since the last backup").arg(result.gameId);
@@ -393,7 +395,8 @@ void Service::start(const QString &gameId)
         case Status::Nothing:
             qCInfo(lcBackup).noquote() << QStringLiteral("No saves found for %1; nothing backed up").arg(result.gameId);
             if (!result.notCovered.isEmpty())
-                emit message(tr("No saves found for %1. %2").arg(result.title, result.notCovered));
+                emit message(tr("No saves found for %1. %2").arg(result.title, result.notCovered),
+                             tr("No saves found for %1").arg(result.title));
             break;
         }
         emit finished(result);

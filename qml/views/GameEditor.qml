@@ -201,6 +201,7 @@ Item {
     signal saved(string id)
     signal closed()
     signal message(string text)
+    signal failed(string title, string error)
     signal selectRequested(string id)
     signal shortcutFound(string text)
     signal removed(string next)
@@ -230,7 +231,7 @@ Item {
         id: savesPicker
         active: false
         source: "SavesGamePicker.qml"
-        onLoaded: item.message.connect(text => root.message(text))
+        onLoaded: item.failed.connect((title, error) => root.failed(title, error))
     }
 
     function chooseCopy() {
@@ -471,11 +472,11 @@ Item {
             return
         }
         if (p.problem !== "") {
-            message(p.problem)
+            failed(qsTr("Couldn't add %1").arg(p.fileName), p.problem)
             return
         }
         if ((p.shortcut ?? 0) > 0) {
-            shortcutFound(qsTr("%1 is already a shortcut in Steam; bring it in with Add existing shortcuts").arg(p.fileName))
+            shortcutFound(qsTr("%1 is already a Steam shortcut").arg(p.fileName))
             return
         }
         // Before `adding`: what reads the pick while adding takes it for one inspectRom() made.
@@ -653,7 +654,7 @@ Item {
             lookupRow.hint = result.error
             lookupRow.phase = lookupMatch !== null ? "matched" : "hint"
             if (lookupMatch !== null)
-                message(result.error)
+                failed(qsTr("Couldn't look up the game"), result.error)
             return
         }
         lookupCandidates = result.candidates
@@ -941,7 +942,7 @@ Item {
         applyWhenSaved = false
         const e = GameRunner.closeSteamAndApply()
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't apply the Steam changes"), e)
     }
 
     // The prefix's question, move or copy come before the rest of the Save, which prefixReady() goes on with.
@@ -1010,7 +1011,7 @@ Item {
             return
         const e = GameRunner.closeHeroicAndApply()
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't apply the Heroic changes"), e)
     }
 
     function save() {
@@ -1101,7 +1102,7 @@ Item {
     function openFolder() {
         const e = GameRunner.openFolder(game.id)
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't open the folder"), e)
     }
 
     function unhide() {
@@ -1608,7 +1609,7 @@ Item {
 
     SteamUninstallPrompt {
         id: confirmUninstall
-        onFailed: text => error.text = text
+        onFailed: (title, text) => error.text = text
         onDone: dialog.close()
     }
 

@@ -24,7 +24,7 @@ AppDialog {
     // Rows made while the model syncs are new sessions; rows the list makes while scrolling are not.
     property bool syncing: false
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal undoHandedOver(string text, var link, int duration)
 
     function openFor(game) {
@@ -67,7 +67,7 @@ AppDialog {
                 pendingUndo = null
                 const result = Library.deleteSession(owner, session.end)
                 if (result.error !== "")
-                    tell(result.error)
+                    tell(qsTr("Couldn't undo"), result.error)
                 if (root.gameId === id)
                     root.refresh()
             }
@@ -185,7 +185,7 @@ AppDialog {
         clearSelection()
         refresh()
         if (error !== "")
-            tell(error)
+            tell(qsTr("Couldn't delete the session"), error)
         if (deleted.length === 0)
             return
         const link = {
@@ -199,7 +199,7 @@ AppDialog {
                         break
                 }
                 if (e !== "")
-                    tell(e)
+                    tell(qsTr("Couldn't undo"), e)
                 if (root.gameId === id)
                     root.refresh()
             }
@@ -209,11 +209,11 @@ AppDialog {
         toast.show(text, link, undoDuration)
     }
 
-    function tell(text) {
+    function tell(title, error) {
         if (opened)
-            toast.show(text)
+            toast.show(error)
         else
-            message(text)
+            failed(title, error)
     }
 
     height: Math.min(implicitHeight, parent.height * Theme.playHistory.maxHeight)

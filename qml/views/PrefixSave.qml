@@ -139,7 +139,7 @@ Item {
         if (outcome.cancelled) {
             restartSteam()
             if (!copying)
-                message(qsTr("Move cancelled. %1's prefix is still where it was.").arg(plan.title))
+                message(qsTr("Move of %1's prefix cancelled").arg(plan.title))
             abandoned("")
         } else if (!outcome.ok) {
             restartSteam()

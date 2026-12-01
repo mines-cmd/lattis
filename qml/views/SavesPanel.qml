@@ -19,20 +19,20 @@ ColumnLayout {
     readonly property int keep: saves.keep ?? 0
     readonly property bool empty: !fallback && paths.length === 0 && backups.length === 0
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal chooseRequested()
     signal chooseFolderRequested()
 
     function restore(archive) {
         const error = Backups.restoreGameSaves(archive)
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't restore the backup"), error)
     }
 
     function rename(archive, name) {
         const error = GameSaves.rename(game.id, archive, name)
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't rename the backup"), error)
     }
 
     Layout.fillWidth: true
@@ -127,7 +127,7 @@ ColumnLayout {
                 onClicked: {
                     const error = GameRunner.openPath(root.saves.folder)
                     if (error !== "")
-                        root.message(error)
+                        root.failed(qsTr("Couldn't open the folder"), error)
                 }
             }
             SettingsButton {
@@ -320,7 +320,7 @@ ColumnLayout {
                         onClicked: {
                             const error = GameSaves.remove(root.game.id, backupRow.modelData.path)
                             if (error !== "")
-                                root.message(error)
+                                root.failed(qsTr("Couldn't delete the backup"), error)
                         }
                     }
                     SettingsButton {

@@ -94,7 +94,13 @@ FocusScope {
 
     signal closeRequested()
     signal gameRequested(string id)
-    signal message(string text)
+    signal failed(string title, string error)
+
+    // What saving one of the page's settings had to say.
+    function report(error) {
+        if (error !== "")
+            failed(qsTr("Couldn't save the setting"), error)
+    }
     signal started()
 
     // Runs the first search while the page is hidden, so the first opening has results to show.
@@ -728,7 +734,7 @@ FocusScope {
                     radius: Theme.gallery.buttonRadius
                     icon: root.captions ? Icons.closedCaptioningFill : Icons.closedCaptioningLine
                     tip: root.captions ? qsTr("Hide captions") : qsTr("Show captions")
-                    onClicked: root.message(General.setGalleryCaptions(!root.captions))
+                    onClicked: root.report(General.setGalleryCaptions(!root.captions))
                     Accessible.name: tip
                 }
                 ChromeButton {
@@ -754,7 +760,7 @@ FocusScope {
                                 required property var modelData
                                 text: modelData.text
                                 checked: root.grouping === modelData.id
-                                onTriggered: root.message(General.setGalleryGroup(modelData.id))
+                                onTriggered: root.report(General.setGalleryGroup(modelData.id))
                             }
                         }
                     }
@@ -778,12 +784,12 @@ FocusScope {
                         SettingsMenuItem {
                             text: qsTr("Newest first")
                             checked: root.newestFirst
-                            onTriggered: root.message(General.setGallerySort("newest"))
+                            onTriggered: root.report(General.setGallerySort("newest"))
                         }
                         SettingsMenuItem {
                             text: qsTr("Oldest first")
                             checked: !root.newestFirst
-                            onTriggered: root.message(General.setGallerySort("oldest"))
+                            onTriggered: root.report(General.setGallerySort("oldest"))
                         }
                     }
                 }
@@ -904,7 +910,7 @@ FocusScope {
                 const width = root.dragWidth
                 root.dragWidth = -1
                 if (width > 0)
-                    root.message(General.setGalleryTileWidth(width))
+                    root.report(General.setGalleryTileWidth(width))
             }
         }
 
@@ -1243,7 +1249,7 @@ FocusScope {
     }
     Connections {
         target: viewer.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onGameRequested(id) { root.gameRequested(id) }
         function onClosed() {
             root.scrollTo(root.focusIndex, false)
@@ -1263,7 +1269,7 @@ FocusScope {
     }
     Connections {
         target: itemMenu.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onGameRequested(id) { root.gameRequested(id) }
     }
 }

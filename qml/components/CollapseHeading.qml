@@ -13,7 +13,7 @@ Item {
     property string section
     readonly property bool collapsed: General.collapsedSections.includes(section)
 
-    signal failed(string text)
+    signal failed(string title, string error)
 
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
@@ -56,7 +56,7 @@ Item {
         onClicked: {
             const failure = General.setSectionCollapsed(root.section, !root.collapsed)
             if (failure !== "")
-                root.failed(failure)
+                root.failed(qsTr("Couldn't save the setting"), failure)
         }
         ToolTip.visible: containsMouse
         ToolTip.delay: Theme.tooltip.delay

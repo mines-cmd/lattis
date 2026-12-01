@@ -6,7 +6,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     readonly property var current: Backups.notice
     readonly property bool showing: current.text !== undefined
@@ -113,7 +113,7 @@ Item {
                         confirm.close()
                         const e = Backups.deleteNoticed()
                         if (e !== "")
-                            root.message(e)
+                            root.failed(qsTr("Couldn't move to the trash"), e)
                     }
                 }
             }

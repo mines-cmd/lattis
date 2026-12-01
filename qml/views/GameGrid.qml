@@ -15,11 +15,12 @@ Item {
 
     signal launchRequested()
     signal message(string text)
+    signal failed(string title, string error)
     signal gameAction(string name, var game)
     signal gamesAction(string name, var ids)
     signal modManagerRequested(string id)
     signal stopRequested()
-    signal emulatorMessage(string text, string gameId)
+    signal emulatorMessage(string title, string text, string gameId)
     signal editRequested()
     signal historyRequested()
     signal customizeRequested()
@@ -339,7 +340,7 @@ Item {
         onTriggered: {
             const error = General.setGridCoverWidth(root.coverWidth)
             if (error !== "")
-                root.message(error)
+                root.failed(qsTr("Couldn't save the setting"), error)
         }
     }
 
@@ -474,7 +475,7 @@ Item {
             else
                 root.gameAction(name, gameMenu.item.game)
         }
-        function onFailed(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onManagerChosen(id) { root.modManagerRequested(id) }
         function onNewTagRequested(ids) { root.askNewTag(ids) }
         function onNewCollectionRequested(ids) { searchRow.askCollection("new", "", "", ids) }
@@ -515,7 +516,7 @@ Item {
     }
     Connections {
         target: newTag.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onClosed() { root.focusList() }
     }
 
@@ -597,7 +598,7 @@ Item {
         ready: root.ready
         showChips: false
         inlineWidth: Theme.list.width - 2 * Theme.list.padding + Theme.rail.containerMargin
-        onMessage: text => root.message(text)
+        onFailed: (title, error) => root.failed(title, error)
         onFocusRequested: root.focusList()
     }
 
@@ -1061,7 +1062,7 @@ Item {
                         if (!General.gridPanel && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
                             const error = General.setGridPanel(true)
                             if (error !== "")
-                                root.message(error)
+                                root.failed(qsTr("Couldn't save the setting"), error)
                         }
                     }
                     onDoubleClicked: mouse => {
@@ -1214,8 +1215,8 @@ Item {
         game: root.currentGame
         onLaunchRequested: root.launchRequested()
         onStopRequested: root.stopRequested()
-        onMessage: text => root.message(text)
-        onEmulatorMessage: (text, gameId) => root.emulatorMessage(text, gameId)
+        onFailed: (title, error) => root.failed(title, error)
+        onEmulatorMessage: (title, text, gameId) => root.emulatorMessage(title, text, gameId)
         onEditRequested: root.editRequested()
         onMenuRequested: button => root.openMenuBelow(Library.rowOfGame(root.currentGame.id), button)
         onHistoryRequested: root.historyRequested()

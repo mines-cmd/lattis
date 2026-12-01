@@ -28,7 +28,7 @@ Surface {
 
     readonly property bool epic: download.epic ?? false
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal collapse()
     signal openGame(string gameId)
 
@@ -215,7 +215,7 @@ Surface {
             }
             const error = GameRunner.update(root.download.gameId)
             if (error !== "")
-                root.message(error)
+                root.failed(qsTr("Couldn't open Steam"), error)
         }
     }
     ToolTip.visible: area.containsMouse && !chevronArea.containsMouse && root.tooltips

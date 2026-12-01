@@ -27,7 +27,7 @@ ColumnLayout {
     function set(key, value) {
         const error = Library.setSteamValue(key, value)
         if (error !== "")
-            guide.message(error)
+            guide.failed(qsTr("Couldn't save the setting"), error)
     }
 
     function setDefault(id, on) {
@@ -74,7 +74,7 @@ ColumnLayout {
                         id: account
                         visible: root.held.found && root.held.users.length > 1
                         Layout.preferredWidth: Theme.settingsWindow.pickerWidth / 3
-                        onFailed: message => root.guide.message(message)
+                        onFailed: message => root.guide.failed(qsTr("Couldn't save the setting"), message)
                     }
                     Label {
                         visible: root.held.found && root.held.users.length === 1
@@ -201,7 +201,7 @@ ColumnLayout {
                             return
                         const error = SteamLibrary.setWebKey(field.text)
                         if (error !== "")
-                            root.guide.message(error)
+                            root.guide.failed(qsTr("Couldn't save the API key"), error)
                     }
                 }
                 SettingsButton { id: showMetric; visible: false; text: qsTr("Show") }

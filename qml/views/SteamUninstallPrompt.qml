@@ -8,7 +8,7 @@ AppDialog {
 
     property var game: ({})
 
-    signal failed(string text)
+    signal failed(string title, string error)
     signal done()
 
     function ask(g) {
@@ -20,7 +20,7 @@ AppDialog {
         close()
         const e = GameRunner.uninstall(game.id)
         if (e !== "")
-            failed(e)
+            failed(qsTr("Couldn't uninstall %1").arg(game.title), e)
         else
             done()
     }

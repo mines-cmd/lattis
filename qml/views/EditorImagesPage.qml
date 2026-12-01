@@ -120,7 +120,7 @@ ColumnLayout {
                             exists: true
                             onOpenClicked: {
                                 if (!Library.showSteamMediaFolder(root.editor.game.id))
-                                    root.editor.message(qsTr("Steam's folder isn't found"))
+                                    root.editor.failed(qsTr("Couldn't open the folder"), qsTr("Steam's folder isn't found"))
                             }
                         }
                         Repeater {
@@ -133,7 +133,7 @@ ColumnLayout {
                                 onOpenClicked: {
                                     const e = GameRunner.openPath(modelData)
                                     if (e !== "")
-                                        root.editor.message(e)
+                                        root.editor.failed(qsTr("Couldn't open the folder"), e)
                                 }
                                 onRemoveClicked: root.editor.newMediaFolders =
                                     root.editor.mediaFoldersShown.filter(f => f !== modelData)

@@ -42,11 +42,11 @@ Surface {
     readonly property string topGroup: playing.length > 0 ? "playing" : recent.length > 0 ? "recent" : "previous"
 
     signal menuRequested(point position)
-    signal message(string text)
+    signal failed(string title, string error)
 
     function report(error) {
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't open Steam"), error)
     }
 
     visible: shown

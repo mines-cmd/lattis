@@ -9,7 +9,7 @@ AppDialog {
     property var game: ({})
     readonly property bool queued: game.shortcutQueued ?? false
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     function ask(g) {
         game = g
@@ -20,7 +20,7 @@ AppDialog {
         close()
         const e = restart ? GameRunner.restartSteamAndLaunch(game.id) : GameRunner.launch(game.id)
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't launch %1").arg(game.title), e)
     }
 
     carded: false

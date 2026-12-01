@@ -13,8 +13,8 @@ Rectangle {
 
     signal launchRequested()
     signal stopRequested()
-    signal message(string text)
-    signal emulatorMessage(string text, string gameId)
+    signal failed(string title, string error)
+    signal emulatorMessage(string title, string text, string gameId)
     signal editRequested()
     signal menuRequested(Item button)
     signal historyRequested()
@@ -75,7 +75,7 @@ Rectangle {
     Connections {
         target: pageMenu.item
         function onCustomizeRequested() { root.customizeRequested() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
 
     Rectangle {
@@ -160,8 +160,8 @@ Rectangle {
             buttonFontSize: Theme.grid.launchFontSize
             buttonBold: Theme.grid.launchBold
             onLaunchRequested: root.launchRequested()
-            onMessage: text => root.message(text)
-            onEmulatorMessage: (text, gameId) => root.emulatorMessage(text, gameId)
+            onFailed: (title, error) => root.failed(title, error)
+            onEmulatorMessage: (title, text, gameId) => root.emulatorMessage(title, text, gameId)
             onStopRequested: root.stopRequested()
         }
 
@@ -404,7 +404,7 @@ Rectangle {
                         game: root.game
                         panels: General.gamePageGridPanels
                         onMenuRequested: point => root.openPageMenu("grid_panels", friends, point)
-                        onMessage: text => root.message(text)
+                        onFailed: (title, error) => root.failed(title, error)
                     }
                     AchievementsPanel {
                         id: achievements

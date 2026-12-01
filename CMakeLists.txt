@@ -185,6 +185,7 @@ qt_add_qml_module(lattis
         qml/components/TagPalettePopup.qml
         qml/components/Toast.qml
         qml/components/ToastStack.qml
+        qml/components/ToastDetailsDialog.qml
         qml/components/AboutContent.qml
         qml/components/TopToolbar.qml
         qml/components/WindowControls.qml

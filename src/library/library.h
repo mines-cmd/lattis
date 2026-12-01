@@ -591,8 +591,9 @@ signals:
     void achievementsReady(const QString &id, const QVariantList &achievements);
     void clipPrepared(const QString &token, const QString &path, const QString &error);
     void historyChanged(const QStringList &ids);
-    // A change the user can undo; token 0 means it can't be, and `text` says so.
-    void undoOffered(quint64 token, const QString &text);
+    // A change the user can undo; token 0 means it can't be, and `text` says so. `failure` is the
+    // title where `text` is an error, else empty.
+    void undoOffered(quint64 token, const QString &text, const QString &failure);
     // The token undoes nothing from here on.
     void undoDropped(quint64 token);
 

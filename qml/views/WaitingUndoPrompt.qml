@@ -20,7 +20,7 @@ AppDialog {
     readonly property bool many: rows.length > 1
     property var ticked: []
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     function toggle(id, on) {
         const rest = ticked.filter(t => t !== id)
@@ -33,7 +33,7 @@ AppDialog {
         const e = Library.undoWaitingEdits(chosen.filter(t => t.startsWith("steam:")).map(t => t.slice(6)),
                                            chosen.filter(t => t.startsWith("heroic:")).map(t => t.slice(7)))
         if (e !== "")
-            message(e)
+            failed(qsTr("Couldn't undo the changes"), e)
     }
 
     carded: false

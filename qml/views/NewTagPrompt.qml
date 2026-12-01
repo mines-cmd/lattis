@@ -7,7 +7,7 @@ AppDialog {
     id: root
 
     property var ids: []
-    signal message(string text)
+    signal failed(string title, string error)
 
     readonly property string typed: input.text.trim()
 
@@ -20,7 +20,7 @@ AppDialog {
             error = Library.retagGames(ids, [typed], [])
         close()
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't add the tag"), error)
     }
 
     carded: false

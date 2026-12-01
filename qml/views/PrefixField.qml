@@ -196,7 +196,7 @@ EditorField {
                     return
                 const error = GameRunner.openPath(root.info.path)
                 if (error !== "")
-                    root.editor.message(error)
+                    root.editor.failed(qsTr("Couldn't open the folder"), error)
             }
         }
         SettingsButton {

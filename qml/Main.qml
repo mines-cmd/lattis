@@ -34,7 +34,8 @@ ApplicationWindow {
         }
         const error = GameRunner.launch(game.id)
         if (error !== "")
-            showEmulatorMessage(error, game.id)
+            showEmulatorMessage(game.installed ? qsTr("Couldn't launch %1").arg(game.title)
+                                               : qsTr("Couldn't install %1").arg(game.title), error, game.id)
     }
 
     function runningGameTitles() {
@@ -65,24 +66,21 @@ ApplicationWindow {
     }
 
     function openModManager(id) {
+        const failure = qsTr("Couldn't launch %1").arg(GameRunner.runningTitle("mod-manager:" + id))
         const missing = GameRunner.missingPrefixGame(id)
         if (missing !== "") {
-            toast.show(qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)),
+            toast.fail(failure, qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)),
                        { text: qsTr("Launch"), run: () => {
                            const row = Library.rowOfGame(missing)
                            if (row >= 0) {
                                launch(Library.gameAt(row))
                                return
                            }
-                           const error = GameRunner.launch(missing)
-                           if (error !== "")
-                               toast.show(error)
+                           showError(qsTr("Couldn't launch %1").arg(Library.gameTitle(missing)), GameRunner.launch(missing))
                        } })
             return
         }
-        const error = GameRunner.launchModManager(id)
-        if (error !== "")
-            toast.show(error)
+        showError(failure, GameRunner.launchModManager(id))
     }
 
     function addModManager(gameId) {
@@ -131,16 +129,18 @@ ApplicationWindow {
     }
 
     property bool steamSyncAsked: false
-    function steamSyncResult() {
-        return SteamLibrary.message !== "" ? SteamLibrary.message
-            : SteamLibrary.statusLine !== "" ? SteamLibrary.statusLine : qsTr("Steam library synced")
+    function showSteamSyncResult() {
+        if (SteamLibrary.message !== "")
+            toast.fail(qsTr("Couldn't sync the Steam library"), SteamLibrary.message)
+        else
+            toast.show(SteamLibrary.statusLine !== "" ? SteamLibrary.statusLine : qsTr("Steam library synced"))
     }
     Connections {
         target: SteamLibrary
         function onChanged() {
             if (window.steamSyncAsked && !SteamLibrary.syncing) {
                 window.steamSyncAsked = false
-                toast.show(window.steamSyncResult())
+                window.showSteamSyncResult()
             }
         }
     }
@@ -283,11 +283,7 @@ ApplicationWindow {
 
     function switchView() {
         const next = gridView ? "list" : "grid"
-        const apply = () => {
-            const error = General.setView(next)
-            if (error.length > 0)
-                toast.show(error)
-        }
+        const apply = () => showError(qsTr("Couldn't save the setting"), General.setView(next))
         // The pages sit over the views: switching under one would show nothing, so it closes to reveal the new view.
         if (openPage !== "") {
             apply()
@@ -388,15 +384,15 @@ ApplicationWindow {
     }
     Connections {
         target: steamPrompt.item
-        function onMessage(text) { window.showEmulatorMessage(text, steamPrompt.item.game.id) }
+        function onFailed(title, error) { window.showEmulatorMessage(title, error, steamPrompt.item.game.id) }
         function onClosed() { browser.focusList() }
     }
 
     Connections {
         target: Library
-        function onUndoOffered(token, text) {
+        function onUndoOffered(token, text, failure) {
             if (!(window.settingsWindow?.changing ?? false))
-                toast.showUndo(text, token)
+                toast.showUndo(text, token, failure)
         }
     }
 
@@ -407,7 +403,7 @@ ApplicationWindow {
     }
     Connections {
         target: forceClosePrompt.item
-        function onMessage(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
         function onClosed() { browser.focusList() }
     }
 
@@ -418,7 +414,7 @@ ApplicationWindow {
     }
     Connections {
         target: steamUndo.item
-        function onMessage(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
         function onClosed() { browser.focusList() }
     }
 
@@ -429,7 +425,7 @@ ApplicationWindow {
     }
     Connections {
         target: playHistory.item
-        function onMessage(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
         function onUndoHandedOver(text, link, duration) { toast.show(text, link, duration) }
         function onClosed() { browser.focusList() }
     }
@@ -442,9 +438,7 @@ ApplicationWindow {
     Connections {
         target: locatePicker.item
         function onPicked(file) {
-            const error = Library.locateProgram(locatePicker.game.id, file)
-            if (error !== "")
-                toast.show(error)
+            window.showError(qsTr("Couldn't set the program"), Library.locateProgram(locatePicker.game.id, file))
         }
         function onClosed() { locatePicker.active = false }
     }
@@ -461,14 +455,14 @@ ApplicationWindow {
     }
 
     // A launch's error, with the way to what fixes it where there is one.
-    function showEmulatorMessage(text, gameId) {
+    function showEmulatorMessage(title, text, gameId) {
         if (text === GameRunner.prefixUnavailable(gameId)) {
-            toast.show(text, { text: qsTr("Properties"), run: () => editGame(gameId, 2) })
+            toast.fail(title, text, { text: qsTr("Properties"), run: () => editGame(gameId, 2) })
             return
         }
         // A launch refused for a bulk move has nothing to do with the emulator.
         const emulator = Library.prefixBatch.running ? "" : GameRunner.missingEmulator(gameId)
-        toast.show(text, emulator === "" ? null
+        toast.fail(title, text, emulator === "" ? null
                    : { text: qsTr("Emulators"), run: () => openSettingsAt("emulators", emulator) })
     }
 
@@ -551,7 +545,8 @@ ApplicationWindow {
     Connections {
         target: Installer
         function onEmulatorUpdated(name, version, notes) { window.emulatorUpdated(name, version, notes) }
-        function onMessage(text) { toast.show(text) }
+        // Only ever an old version that couldn't go to the trash.
+        function onMessage(text) { toast.fail(qsTr("Couldn't remove an old version"), text) }
         function onReviewRequested(gameId) { window.openUpdates(gameId) }
         function onUpdatesChecked(checked, failed) {
             if (!window.emulatorCheckAsked)
@@ -561,13 +556,16 @@ ApplicationWindow {
             const failure = failed === 0 ? ""
                 : failed === checked ? qsTr("Couldn't reach the releases")
                 : qsTr("couldn't check %n item(s)", "", failed)
+            const failedCheck = updates.length === 0 && failed > 0
+            const text = updates.length === 0
+                ? (failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
+                : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
+                : qsTr("%n update(s) available", "", updates.length)
             toast.push({
                 id: "update-check",
-                kind: updates.length === 0 && failed > 0 ? "error" : "success",
-                text: updates.length === 0
-                          ? (failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
-                      : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
-                      : qsTr("%n update(s) available", "", updates.length),
+                kind: failedCheck ? "error" : "success",
+                text: failedCheck ? qsTr("Couldn't check for updates") : text,
+                details: failedCheck ? text : "",
                 action: updates.length > 0 ? { text: qsTr("Review"), run: () => window.run("update_emulators") } : null
             })
         }
@@ -600,7 +598,12 @@ ApplicationWindow {
 
     Connections {
         target: GameRunner
-        function onMessage(text) { toast.show(text) }
+        function onMessage(text, title) {
+            if (title !== "")
+                toast.fail(title, text)
+            else
+                toast.show(text)
+        }
         function onSessionStarted(id) {
             if (id.startsWith("mod-manager:"))
                 return
@@ -648,7 +651,8 @@ ApplicationWindow {
             toast.push({
                 // With more games waiting, the loading toast stays and this one stacks beside it.
                 id: ScanLookup.running ? "" : "scan",
-                text,
+                text: window.lookupFailed ? qsTr("Couldn't look up new games") : text,
+                details: window.lookupFailed ? text : "",
                 kind: window.lookupFailed ? "error" : "success",
                 action: review ? { text: qsTr("Review"), run: () => window.openBulkLookup() } : null
             })
@@ -680,6 +684,7 @@ ApplicationWindow {
         function onSelectRequested(id) { browser.selectGame(id) }
         function onRemoved(next) { browser.selectGame(next) }
         function onMessage(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
         function onAddModManagerRequested(gameId) { addModManager(gameId) }
         function onShortcutFound(text) {
             toast.show(text, { text: qsTr("Add existing shortcuts"),
@@ -808,28 +813,18 @@ ApplicationWindow {
         case "gallery": setGalleryOpen(!galleryOpen); break
         case "add_game": addGame(); break
         case "toggle_fullscreen": toggleFullscreen(); break
-        case "toggle_rail": {
-            const error = General.setRailHidden(!General.railHidden)
-            if (error.length > 0)
-                toast.show(error)
+        case "toggle_rail":
+            showError(qsTr("Couldn't save the setting"), General.setRailHidden(!General.railHidden))
             break
-        }
         case "toggle_view": switchView(); break
         case "open_game_page": setGamePageOpen(true); break
-        case "toggle_grid_panel": {
-            if (!gridView)
-                break
-            const error = General.setGridPanel(!General.gridPanel)
-            if (error.length > 0)
-                toast.show(error)
+        case "toggle_grid_panel":
+            if (gridView)
+                showError(qsTr("Couldn't save the setting"), General.setGridPanel(!General.gridPanel))
             break
-        }
-        case "toggle_toolbar": {
-            const error = General.setToolbar(!General.toolbar)
-            if (error.length > 0)
-                toast.show(error)
+        case "toggle_toolbar":
+            showError(qsTr("Couldn't save the setting"), General.setToolbar(!General.toolbar))
             break
-        }
         case "open_settings": openSettings(); break
         case "setup_guide": openSetup(); break
         case "look_up_missing": openBulkLookup(); break
@@ -841,22 +836,19 @@ ApplicationWindow {
             if (SteamLibrary.configured && !SteamLibrary.syncing) {
                 SteamLibrary.syncNow()
                 steamSyncAsked = SteamLibrary.syncing
-                toast.show(steamSyncAsked ? qsTr("Syncing Steam library…") : steamSyncResult())
+                if (steamSyncAsked)
+                    toast.show(qsTr("Syncing Steam library…"))
+                else
+                    showSteamSyncResult()
             }
             break
         case "apply_steam_changes":
-            if (Library.steamWaiting.length > 0 && !GameRunner.closingSteam) {
-                const error = GameRunner.closeSteamAndApply()
-                if (error !== "")
-                    toast.show(error)
-            }
+            if (Library.steamWaiting.length > 0 && !GameRunner.closingSteam)
+                showError(qsTr("Couldn't apply the Steam changes"), GameRunner.closeSteamAndApply())
             break
         case "apply_heroic_changes":
-            if (Library.heroicWaiting.length > 0 && !GameRunner.closingHeroic) {
-                const error = GameRunner.closeHeroicAndApply()
-                if (error !== "")
-                    toast.show(error)
-            }
+            if (Library.heroicWaiting.length > 0 && !GameRunner.closingHeroic)
+                showError(qsTr("Couldn't apply the Heroic changes"), GameRunner.closeHeroicAndApply())
             break
         case "about":
             aboutDialog.active = true
@@ -876,12 +868,9 @@ ApplicationWindow {
             openUpdates()
             break
         case "whats_new": openWhatsNew(); break
-        case "open_data_folder": {
-            const error = GameRunner.openDataFolder()
-            if (error !== "")
-                toast.show(error)
+        case "open_data_folder":
+            showError(qsTr("Couldn't open the data folder"), GameRunner.openDataFolder())
             break
-        }
         case "back_up_library": openSettingsAt("library", "backup-library"); break
         case "back_up_saves": openSettingsAt("library", "backup-saves"); break
         case "import_backup": openSettingsAt("library", "import"); break
@@ -922,52 +911,54 @@ ApplicationWindow {
         case "game_settings": editGame(game.id); break
         case "hide_game": hideGame(game); break
         case "play_history": openPlayHistory(game); break
-        case "steam_properties": showError(GameRunner.openSteamProperties(game.id)); break
-        case "verify_files": showError(GameRunner.verifyEpic(game.id)); break
+        case "steam_properties":
+            showError(qsTr("Couldn't open Steam"), GameRunner.openSteamProperties(game.id))
+            break
+        case "verify_files":
+            showError(qsTr("Couldn't verify %1").arg(game.title), GameRunner.verifyEpic(game.id))
+            break
         case "uninstall_game": uninstallGame(game); break
         }
     }
 
     function runOnMany(name, ids) {
         const games = ids.map(id => Library.gameAt(Library.rowOfGame(id)))
-        let error = ""
         switch (name) {
         case "toggle_favorite":
-            error = Library.setGamesValue(ids, "favorite", !games.every(g => g.favorite))
+            showError(qsTr("Couldn't update favorites"),
+                      Library.setGamesValue(ids, "favorite", !games.every(g => g.favorite)))
             break
         case "hide_game": {
             const hide = games.some(g => !g.hidden)
             const next = hide && !Library.showHidden ? browser.neighborOutside(ids) : ""
-            error = Library.setGamesValue(ids, "hidden", hide)
+            const error = Library.setGamesValue(ids, "hidden", hide)
             if (error === "" && next !== "")
                 browser.selectGame(next)
+            showError(hide ? qsTr("Couldn't hide the games") : qsTr("Couldn't unhide the games"), error)
             break
         }
         }
-        if (error !== "")
-            toast.show(error)
     }
 
     function hideGame(game) {
         if (game.hidden ?? false) {
-            const error = Library.unhideGame(game.id)
-            if (error !== "")
-                toast.show(error)
+            showError(qsTr("Couldn't unhide %1").arg(game.title), Library.unhideGame(game.id))
             return
         }
         const next = game.id === browser.selectedId && !Library.showHidden ? browser.neighborOf(game.id) : ""
         const error = Library.removeGame(game.id, false)
         if (error !== "") {
-            toast.show(error)
+            showError(qsTr("Couldn't hide %1").arg(game.title), error)
             return
         }
         if (next !== "")
             browser.selectGame(next)
     }
 
-    function showError(error) {
-        if (error.length > 0)
-            toast.show(error)
+    // What a call that returns its error, or nothing, had to say.
+    function showError(title, error) {
+        if (error !== "")
+            toast.fail(title, error)
     }
 
     function uninstallGame(game) {
@@ -998,7 +989,7 @@ ApplicationWindow {
     }
     Connections {
         target: steamUninstall.item
-        function onFailed(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
     }
 
     Loader {
@@ -1070,7 +1061,12 @@ ApplicationWindow {
     Connections {
         target: problemsDialog.item
         function onClosed() { browser.focusList() }
-        function onMessageHandedOver(text, link, duration) { toast.show(text, link, duration) }
+        function onMessageHandedOver(failure, text, link, duration) {
+            if (failure !== "")
+                toast.fail(failure, text, link, duration)
+            else
+                toast.show(text, link, duration)
+        }
     }
 
     Loader {
@@ -1081,7 +1077,7 @@ ApplicationWindow {
     Connections {
         target: updateDialog.item
         function onClosed() { browser.focusList() }
-        function onMessage(text) { toast.show(text) }
+        function onRestartFailed(title, error) { toast.fail(title, error) }
     }
 
     Loader {
@@ -1253,7 +1249,7 @@ ApplicationWindow {
                 onAction: name => window.run(name)
                 onEditTheme: window.openSettingsAt("appearance")
                 onShowProblems: window.openProblems()
-                onMessage: text => toast.show(text)
+                onFailed: (title, error) => toast.fail(title, error)
                 onUndoable: (text, link) => toast.show(text, link)
                 onEditPlatform: id => window.openSettingsAt("platforms", id)
             }
@@ -1284,7 +1280,8 @@ ApplicationWindow {
                 function onLaunchRequested() { window.launch(target.currentGame) }
                 function onStopRequested() { window.askForceClose(target.currentGame) }
                 function onMessage(text) { toast.show(text) }
-                function onEmulatorMessage(text, gameId) { window.showEmulatorMessage(text, gameId) }
+                function onFailed(title, error) { toast.fail(title, error) }
+                function onEmulatorMessage(title, text, gameId) { window.showEmulatorMessage(title, text, gameId) }
                 function onGameAction(name, game) { window.runOn(name, game) }
                 function onGamesAction(name, ids) { window.runOnMany(name, ids) }
                 function onModManagerRequested(id) { window.openModManager(id) }
@@ -1306,6 +1303,7 @@ ApplicationWindow {
                 Layout.preferredWidth: Theme.list.width
                 onLaunchRequested: window.launch(currentGame)
                 onMessage: text => toast.show(text)
+                onFailed: (title, error) => toast.fail(title, error)
                 onGameAction: (name, game) => window.runOn(name, game)
                 onGamesAction: (name, ids) => window.runOnMany(name, ids)
                 onModManagerRequested: id => window.openModManager(id)
@@ -1336,8 +1334,9 @@ ApplicationWindow {
             onLaunchRequested: window.launch(game)
             onStopRequested: window.askForceClose(game)
             onMessage: text => toast.show(text)
+            onFailed: (title, error) => toast.fail(title, error)
             onGameRequested: gameId => browser.selectGame(gameId)
-            onEmulatorMessage: (text, gameId) => window.showEmulatorMessage(text, gameId)
+            onEmulatorMessage: (title, text, gameId) => window.showEmulatorMessage(title, text, gameId)
             onClicked: {
                 browser.clearSelection()
                 browser.focusList()
@@ -1490,7 +1489,7 @@ ApplicationWindow {
             target: overviewPage.item
             function onCloseRequested() { window.setOverviewOpen(false) }
             function onStatsRequested() { window.setStatsOpen(true) }
-            function onMessage(text) { toast.show(text) }
+            function onFailed(title, error) { toast.fail(title, error) }
             function onFilterRequested(platform, statuses, tags) {
                 Library.showFiltered(platform, statuses, tags)
                 window.setOverviewOpen(false)
@@ -1527,8 +1526,12 @@ ApplicationWindow {
 
         Connections {
             target: GameSaves
-            function onBackedUpAll() {
-                if (window.overviewOpen && GameSaves.message !== "")
+            function onBackedUpAll(failure) {
+                if (!window.overviewOpen || GameSaves.message === "")
+                    return
+                if (failure !== "")
+                    toast.fail(failure, GameSaves.message)
+                else
                     toast.show(GameSaves.message)
             }
         }
@@ -1558,10 +1561,7 @@ ApplicationWindow {
         Connections {
             target: galleryPage.item
             function onCloseRequested() { window.setGalleryOpen(false) }
-            function onMessage(text) {
-                if (text !== "")
-                    toast.show(text)
-            }
+            function onFailed(title, error) { toast.fail(title, error) }
             function onGameRequested(id) { window.closePageOnGame(id, () => window.setGalleryOpen(false)) }
         }
 
@@ -1630,7 +1630,7 @@ ApplicationWindow {
         started: window.startedUp
         checkedButton: window.statsOpen ? "play_statistics" : window.galleryOpen ? "gallery" : window.overviewOpen ? "overview" : ""
         onTriggered: name => window.run(name)
-        onMessage: text => toast.show(text)
+        onFailed: (title, error) => toast.fail(title, error)
     }
 
     // Right of the toolbar, the same spot in the list and the grid.
@@ -1643,7 +1643,7 @@ ApplicationWindow {
         width: Math.max(0, toolbar.high - x)
         height: Theme.layout.toolbarHeight
         startedUp: window.startedUp
-        onMessage: text => toast.show(text)
+        onFailed: (title, error) => toast.fail(title, error)
         onUndoRequested: window.askSteamUndo()
         onGameRequested: id => id.startsWith("mod-manager:") ? window.openSettingsAt("mod_managers") : browser.revealGame(id)
     }
@@ -1667,7 +1667,7 @@ ApplicationWindow {
     }
     Connections {
         target: setupGuide.item
-        function onMessage(text) { toast.show(text) }
+        function onFailed(title, error) { toast.fail(title, error) }
         function onClosed() {
             Qt.callLater(() => {
                 setupGuide.active = false

@@ -69,7 +69,7 @@ def broken_steam(**options):
     return run
 
 
-NO_STEAM = "wait 300\nexpect-has Could not start Steam\n"
+NO_STEAM = "wait 300\nexpect-has Couldn't open Steam\n"
 GRID = ('\n[general]\nview = "grid"\ngrid_show_titles = true\ngrid_cover_width = 100\n'
         '\n[game_page]\ngrid_panels = ["info", "friends"]\n')
 
@@ -126,7 +126,7 @@ SCENARIOS = [
               ("click Hades\nwait 800\nexpect Played recently  3\nexpect-not Playing now\n", None)],
              setup(game_page='\n[game_page]\nfriends_groups = ["recent"]\n')),
     Scenario("a click on a friend's row says why when Steam can't open the chat",
-             [("click Hades\n" + FETCHED + "expect View all\nexpect-not-has Could not start Steam\nclick Ben\n" + NO_STEAM,
+             [("click Hades\n" + FETCHED + "expect View all\nexpect-not-has Couldn't open Steam\nclick Ben\n" + NO_STEAM,
                None)],
              broken_steam()),
     Scenario("a click on an earlier friend's picture says why when Steam can't open the chat",

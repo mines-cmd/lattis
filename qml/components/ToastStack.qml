@@ -18,56 +18,55 @@ Item {
     // Newest last, in the same order as `order`. An entry is replaced, never edited, so that
     // what binds to it is told.
     property var toasts: []
-    // Each toast's own size by key, which its delegate measures.
-    property var sizes: ({})
+    // Each toast's own height by key, which its delegate measures.
+    property var heights: ({})
     property int lastKey: 0
 
     readonly property var live: toasts.filter(t => !t.leaving)
     readonly property bool keepOpen: (hover.hovered || heldOpen || swiping !== 0) && live.length > 1
     property bool open: false
     readonly property bool fanned: open && live.length > 1
-    readonly property bool paused: hover.hovered || fanned || swiping !== 0 || !Window.active
+    readonly property bool detailsShown: details.item?.visible ?? false
+    readonly property bool paused: hover.hovered || fanned || swiping !== 0 || detailsShown || !Window.active
 
     // From the window's side to a toast at the bottom left or right.
     readonly property real edge: 3 * Theme.layout.spacing
     readonly property bool atLeft: Theme.toast.position === "bottom_left"
     readonly property bool atRight: Theme.toast.position === "bottom_right"
-    readonly property bool sided: atLeft || atRight
     readonly property real available: parent ? parent.width - (atLeft ? leftInset : 0) - 2 * edge : Infinity
-    // One width for every toast at a side.
-    readonly property real sideWidth: Math.min(Theme.toast.width, available)
-    // The widest a toast's icon, words and action may be together, so a long one wraps.
-    readonly property real room: (sided ? sideWidth : Math.min(Theme.toast.maxWidth, available)) - 40
+    // The stack's width and every toast's, whatever they say.
+    readonly property real toastWidth: Math.max(0, Math.min(Theme.toast.width, available))
+    // What a toast's icon, words and action share.
+    readonly property real room: toastWidth - 40
     // How far the close button reaches out past its toast's corner.
     readonly property int overhang: Math.round(Theme.toast.closeSize / 3)
 
     readonly property var places: {
-        const front = live.filter(t => sizes[t.key] !== undefined).reverse()
+        const front = live.filter(t => heights[t.key] !== undefined).reverse()
         const count = Theme.toast.visibleCount
         const at = {}
-        let width = 0, height = 0, row = 0, top = 0
+        let height = 0, row = 0, top = 0
         for (let depth = 0; depth < front.length; ++depth) {
             const hidden = depth >= count
             const step = Math.min(depth, count - 1)
-            const size = sizes[front[fanned ? depth : 0].key]
+            const own = heights[front[fanned ? depth : 0].key]
             if (fanned && !hidden)
                 row = top
             const lift = fanned ? row : step * Theme.toast.peekOffset
             const scale = fanned ? 1 : Math.pow(Theme.toast.peekScale, step)
-            at[front[depth].key] = { depth, hidden, fanned, lift, scale, width: size.width, height: size.height }
+            at[front[depth].key] = { depth, hidden, fanned, lift, scale, height: own }
             if (!hidden) {
-                width = Math.max(width, size.width)
-                height = Math.max(height, Math.ceil(lift + size.height * scale))
-                top = row + size.height + Theme.toast.gap
+                height = Math.max(height, Math.ceil(lift + own * scale))
+                top = row + own + Theme.toast.gap
             }
         }
-        return { at, width, height }
+        return { at, height }
     }
 
     function push(options: var): string {
         const fields = {
             text: options.text ?? "",
-            description: options.description ?? "",
+            details: options.details ?? "",
             kind: options.kind ?? "",
             action: options.action ?? null,
             duration: options.duration ?? 0
@@ -76,7 +75,7 @@ Item {
             dropActions(action => action.isUndo === true)
         const named = (options.id ?? "") !== ""
         const old = named ? live.find(t => t.id === options.id)
-                          : live.find(t => t.text === fields.text && t.kind === fields.kind)
+                          : live.find(t => t.text === fields.text && t.details === fields.details && t.kind === fields.kind)
         if (old) {
             // A plain message that repeats a named toast leaves that one as its owner made it.
             replace(old, named || !old.named ? fields : {})
@@ -95,7 +94,7 @@ Item {
         if (!live.some(t => t.id === id))
             return
         const fields = {}
-        for (const name of ["text", "description", "kind", "action", "duration"]) {
+        for (const name of ["text", "details", "kind", "action", "duration"]) {
             if (changes[name] !== undefined)
                 fields[name] = changes[name]
         }
@@ -147,37 +146,47 @@ Item {
             return
         order.remove(i)
         toasts = toasts.filter(t => t.key !== key)
-        const rest = Object.assign({}, sizes)
+        const rest = Object.assign({}, heights)
         delete rest[key]
-        sizes = rest
+        heights = rest
     }
 
-    function measure(key: int, width: real, height: real) {
-        const known = sizes[key]
-        if (known && known.width === width && known.height === height)
+    function measure(key: int, height: real) {
+        if (heights[key] === height)
             return
-        const next = Object.assign({}, sizes)
-        next[key] = { width, height }
-        sizes = next
+        const next = Object.assign({}, heights)
+        next[key] = height
+        heights = next
     }
 
-    function lifetime(entry: var): int {
+    // `linked`: the toast has a link, its action or "Show".
+    function lifetime(entry: var, linked: bool): int {
         // A running job stays until it's updated to another kind.
         if (entry.kind === "loading")
             return -1
         if (entry.duration !== 0)
             return Math.max(-1, entry.duration)
-        return entry.action ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
+        return linked ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
     }
 
     function show(text: string, link, minimum = 0) {
-        // The app's failures read "Couldn't …", or "Could not …" from C++.
-        const kind = /^Could(n't| not) /.test(text) ? "error" : ""
         // A caller's own time wins: an Undo handed over from a popup has only what's left of it.
-        push({ text, kind, action: link, duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
+        push({ text, action: link, duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
     }
 
-    function showUndo(text: string, token) {
+    // A failure: its whole message where one line holds it, else the title with "Show", which
+    // opens the message.
+    function fail(title: string, message: string, link, minimum = 0) {
+        push({ text: title, details: message, kind: "error", action: link,
+               duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
+    }
+
+    // `failure`: the title where `text` is an error instead.
+    function showUndo(text: string, token, failure = "") {
+        if (failure !== "") {
+            fail(failure, text)
+            return
+        }
         if (token === 0) {
             show(text)
             return
@@ -189,7 +198,7 @@ Item {
             run: () => {
                 const error = Library.undo(token)
                 if (error !== "")
-                    show(error)
+                    fail(qsTr("Couldn't undo"), error)
             }
         })
     }
@@ -203,8 +212,25 @@ Item {
     // Dismissed before it runs, so a message the action shows is a new one.
     function act(entry: var) {
         const run = entry.action.run
-        dismiss(entry.id)
+        // Not one that has taken its place since the details dialog showed it.
+        if (live.some(t => t.key === entry.key && t.details === entry.details))
+            dismiss(entry.id)
         run()
+    }
+
+    function showDetails(entry: var) {
+        details.active = true
+        details.item.openFor(entry)
+    }
+
+    Loader {
+        id: details
+        active: false
+        source: "ToastDetailsDialog.qml"
+    }
+    Connections {
+        target: details.item
+        function onActed(entry) { root.act(entry) }
     }
 
     // Replaced, restored or expired: its link would only say there is nothing to undo.
@@ -226,8 +252,7 @@ Item {
         open = false
     }
 
-    // Fixed at a side: a width that shrank with the last toast would move it while it fades.
-    implicitWidth: sided ? sideWidth : places.width
+    implicitWidth: toastWidth
     implicitHeight: places.height
     visible: toasts.length > 0
     x: !parent ? 0 : atLeft ? leftInset + edge
@@ -282,18 +307,33 @@ Item {
                 readonly property bool leaving: entry.leaving === true
                 readonly property var place: root.places.at[card.key]
                 readonly property string kind: entry.kind ?? ""
-                readonly property string description: entry.description ?? ""
                 readonly property color kindColor: kind === "success" ? Theme.toast.successIcon
                                                  : kind === "error" ? Theme.toast.errorIcon : Theme.toast.loadingIcon
 
-                // What the icon and the action take beside the words.
+                // Its message doesn't fit one line: the title and "Show" stand for it.
+                readonly property bool shortened: tooLong(entry)
+                readonly property string shownText: (shortened ? entry.text : entry.details || entry.text) ?? ""
+                readonly property string linkText: shortened ? qsTr("Show") : action?.text ?? ""
+                // What the icon and the link take beside the words.
                 readonly property real beside: (kind !== "" ? kindIcon.size + row.spacing : 0)
-                                             + (action ? row.spacing + link.implicitWidth : 0)
-                readonly property real wordsHeight: label.implicitHeight
-                    + (description !== "" ? words.spacing + detail.implicitHeight : 0)
-                readonly property real naturalWidth: root.sided ? root.sideWidth : Math.ceil(words.width + beside) + 40
+                                             + (linkText !== "" ? row.spacing + link.implicitWidth : 0)
                 readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
-                    wordsHeight, action ? link.implicitHeight : 0, kind !== "" ? kindIcon.size : 0)) + 24)
+                    label.implicitHeight, linkText !== "" ? link.implicitHeight : 0,
+                    kind !== "" ? kindIcon.size : 0)) + 24)
+
+                // Measured from the entry itself: the text and link shown follow from the answer, and the
+                // clock asks before the bindings have caught up with a new entry.
+                function tooLong(toast): bool {
+                    const message = toast.details ?? ""
+                    if (message === "")
+                        return false
+                    // metrics.height is read so that a change of font asks again.
+                    if (message.includes("\n") || metrics.height <= 0)
+                        return true
+                    const icon = (toast.kind ?? "") !== "" ? Theme.toast.iconSize + row.spacing : 0
+                    const action = toast.action ? row.spacing + Math.ceil(metrics.advanceWidth(toast.action.text)) : 0
+                    return Math.ceil(metrics.advanceWidth(message)) > root.room - icon - action
+                }
 
                 property bool ready: false
                 property int depth: 0
@@ -337,7 +377,6 @@ Item {
                     fannedOut = p.fanned
                     depth = p.depth
                     hidden = p.hidden
-                    width = p.width
                     height = p.height
                     scale = p.scale
                     lift = p.lift
@@ -352,7 +391,7 @@ Item {
                     if (entry.stamp !== stamp) {
                         life.stop()
                         stamp = entry.stamp
-                        remaining = root.lifetime(entry)
+                        remaining = root.lifetime(entry, !!entry.action || tooLong(entry))
                     }
                     const run = ticking && remaining >= 0
                     if (run && !life.running) {
@@ -365,6 +404,7 @@ Item {
                     }
                 }
 
+                width: root.toastWidth
                 x: Math.round(side + pullX - width / 2)
                 y: Math.round(rise + pullY - lift - height)
                 // A dragged one passes over the others, until it's back in its place.
@@ -379,8 +419,7 @@ Item {
                 border.width: Theme.toast.borderWidth
 
                 onPlaceChanged: settle()
-                onNaturalWidthChanged: if (ready) root.measure(key, naturalWidth, naturalHeight)
-                onNaturalHeightChanged: if (ready) root.measure(key, naturalWidth, naturalHeight)
+                onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight)
                 onEntryChanged: if (ready) clock()
                 onTickingChanged: if (ready) clock()
                 onLeavingChanged: if (leaving) {
@@ -399,7 +438,7 @@ Item {
                 }
 
                 Component.onCompleted: {
-                    root.measure(key, naturalWidth, naturalHeight)
+                    root.measure(key, naturalHeight)
                     settle()
                     // It starts below the window's bottom edge; with motion off it only fades in.
                     if (Motion.on) {
@@ -412,10 +451,6 @@ Item {
                     clock()
                 }
 
-                Behavior on width {
-                    enabled: Motion.on && card.ready
-                    Shift { wait: card.wait; speed: card.speed }
-                }
                 Behavior on height {
                     enabled: Motion.on && card.ready
                     Shift { wait: card.wait; speed: card.speed }
@@ -457,6 +492,10 @@ Item {
                     MotionNumber { fade: true; speed: card.edgeSpeed }
                 }
 
+                FontMetrics {
+                    id: metrics
+                    font: label.font
+                }
                 Timer {
                     id: life
                     onTriggered: root.dismiss(card.entry.id)
@@ -548,7 +587,7 @@ Item {
                             onCanceled: release(false)
                         }
 
-                        // Cuts the message off while the toast is still growing to its own size.
+                        // Cuts the message off while the toast is still growing to its own height.
                         Item {
                             anchors.fill: parent
                             clip: true
@@ -570,39 +609,22 @@ Item {
                                     color: card.kindColor
                                 }
 
-                                Column {
-                                    id: words
+                                PlainLabel {
+                                    id: label
                                     anchors.verticalCenter: parent.verticalCenter
-                                    // At a side the words take what is left, so the action sits at the right end.
-                                    width: root.sided ? root.room - card.beside
-                                        : Math.min(Math.max(label.implicitWidth, detail.implicitWidth), root.room - card.beside)
-                                    spacing: 2
-
-                                    PlainLabel {
-                                        id: label
-                                        width: words.width
-                                        text: card.entry.text ?? ""
-                                        // A path has no spaces to break at.
-                                        wrapMode: Text.Wrap
-                                        color: Theme.toast.text
-                                    }
-
-                                    PlainLabel {
-                                        id: detail
-                                        width: words.width
-                                        visible: card.description !== ""
-                                        text: card.description
-                                        wrapMode: Text.Wrap
-                                        color: Theme.toast.descriptionText
-                                        font.pixelSize: Theme.font.smallSize
-                                    }
+                                    // All that is left, so the link sits at the right end.
+                                    width: root.room - card.beside
+                                    text: card.shownText
+                                    // A path has no spaces to break at.
+                                    wrapMode: Text.Wrap
+                                    color: Theme.toast.text
                                 }
 
                                 TextLink {
                                     id: link
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: card.action !== null
-                                    text: card.action?.text ?? ""
+                                    visible: card.linkText !== ""
+                                    text: card.linkText
                                     padding: 0
                                     leftPadding: 0
                                     rightPadding: 0
@@ -615,7 +637,7 @@ Item {
                                     underlined: true
                                     underlineColor: Qt.alpha(Theme.toast.linkHover, 0)
                                     underlineHoverColor: Theme.toast.linkHover
-                                    onClicked: root.act(card.entry)
+                                    onClicked: card.shortened ? root.showDetails(card.entry) : root.act(card.entry)
                                 }
                             }
                         }

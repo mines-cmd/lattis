@@ -5735,7 +5735,7 @@ QHash<QString, QString> Library::saveGames(const QList<std::pair<QString, QVaria
     m_store.endBatch();
     m_heldOffer = nullptr;
     if (m_undo.valid(offer.first))
-        emit undoOffered(offer.first, offer.second);
+        emit undoOffered(offer.first, offer.second, {});
     return errors;
 }
 
@@ -6169,7 +6169,7 @@ QString Library::saveGame(const QString &id, const QVariantMap &values)
     if (std::any_of(pairs.cbegin(), pairs.cend(), [](const auto &p) { return p.first == QLatin1String("media_folders"); }))
         emit mediaFoldersChanged(id);
     if (newRom || newProgram)
-        emit undoOffered(0, newRom ? tr("Saved. The new ROM can't be undone") : tr("Saved. The new program can't be undone"));
+        emit undoOffered(0, newRom ? tr("Saved. The new ROM can't be undone") : tr("Saved. The new program can't be undone"), {});
     else
         commitUndo(tr("Changes to %1 saved").arg(title));
     return {};
@@ -6253,7 +6253,7 @@ quint64 Library::commitUndo(const QString &text)
     if (token != 0 && m_heldOffer)
         *m_heldOffer = {token, text};
     else if (token != 0)
-        emit undoOffered(token, text);
+        emit undoOffered(token, text, {});
     return token;
 }
 
@@ -6417,7 +6417,7 @@ void Library::updateRomNames(const QString &platformId)
     const QList<RomNameJob> jobs = romNameJobs(*platform, m_emulators, snapshot.content.roms.value(platformId),
                                                snapshot.romFiles.value(platformId), edited);
     if (jobs.isEmpty()) {
-        emit undoOffered(0, tr("No games to read names from"));
+        emit undoOffered(0, tr("No games to read names from"), {});
         return;
     }
 
@@ -6435,14 +6435,14 @@ void Library::updateRomNames(const QString &platformId)
             // The titles were right already; the entries are now known to come from the files.
             if (update.changed)
                 m_store.setRomEntries(platformId, update.entries);
-            emit undoOffered(0, tr("No names changed"));
+            emit undoOffered(0, tr("No names changed"), {});
             return;
         }
         m_undo.start();
         m_undo.keepCopy(QStringLiteral("library/roms/%1.toml").arg(platformId));
         if (const QString error = m_store.setRomEntries(platformId, update.entries); !error.isEmpty()) {
             m_undo.discard();
-            emit undoOffered(0, error);
+            emit undoOffered(0, error, tr("Couldn't update the names"));
             return;
         }
         commitUndo(update.renamed == 1 ? tr("1 game renamed from its file")

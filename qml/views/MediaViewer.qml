@@ -60,7 +60,7 @@ MotionPopup {
     property bool tempFile: false
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal gameRequested(string id)
     signal clipGone()
 
@@ -213,7 +213,7 @@ MotionPopup {
             return
         const problem = Library.setMediaFavorite(current.path, !favorite)
         if (problem)
-            root.message(problem)
+            root.failed(qsTr("Couldn't update favorites"), problem)
     }
 
     Connections {
@@ -300,7 +300,7 @@ MotionPopup {
         onTriggered: {
             const failure = General.setClipVolume(root.volume)
             if (failure !== "")
-                root.message(failure)
+                root.failed(qsTr("Couldn't save the setting"), failure)
         }
     }
 
@@ -367,7 +367,7 @@ MotionPopup {
         media: root.current
         gameId: root.game !== undefined ? root.current.gameId : ""
         onGameRequested: id => root.goToGame(id)
-        onMessage: text => root.message(text)
+        onFailed: (title, error) => root.failed(title, error)
     }
 
     component ViewerButton: IconButton {

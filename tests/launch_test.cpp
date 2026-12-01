@@ -1933,6 +1933,7 @@ void LaunchTest::closeSteamAndApply()
     QCOMPARE(m_runner->closeSteamAndApply(), QString());
     QTRY_COMPARE_WITH_TIMEOUT(messages.size(), 1, 5000);
     QCOMPARE(messages.first().first().toString(), QStringLiteral("Steam didn't close within 30 seconds; nothing was applied"));
+    QCOMPARE(messages.first().at(1).toString(), QStringLiteral("Couldn't apply the Steam changes"));
     QVERIFY(!m_runner->closingSteam());
     QVERIFY(queued());
     QVERIFY(readFile(localConfig).contains("\"LaunchOptions\"\t\t\"mangohud %command%\""));
@@ -2279,6 +2280,7 @@ void LaunchTest::epicUpdateAndVerify()
     QCOMPARE(m_runner->update(kHike), QString());
     QTRY_COMPARE(finished.count(), 1);
     QCOMPARE(messages.size(), 1);
+    QCOMPARE(messages.first().at(1).toString(), QStringLiteral("Couldn't update A Short Hike"));
     QCOMPARE(messages.takeFirst().first().toString(), QStringLiteral("Couldn't update A Short Hike: The disk is full"));
     QCOMPARE(m_runner->epicJob(kHike).value("state").toString(), QStringLiteral("failed"));
     QCOMPARE(m_runner->verifyEpic(kHike), QString());

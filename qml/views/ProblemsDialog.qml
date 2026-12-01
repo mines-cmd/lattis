@@ -6,10 +6,18 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
-    // A message still showing when the dialog closed, with what is left of its time.
-    signal messageHandedOver(string text, var link, int duration)
+    // A message still showing when the dialog closed, with what is left of its time. `failure` is
+    // its title where `text` is an error, else empty.
+    signal messageHandedOver(string failure, string text, var link, int duration)
 
     property real messageUntil: 0
+    property string messageFailure
+
+    function report(failure, text, link) {
+        messageFailure = failure
+        messageUntil = Date.now() + (link ? toast.actionDuration : Theme.toast.duration)
+        toast.show(text, link)
+    }
 
     carded: true
     size: "medium"
@@ -20,7 +28,7 @@ AppDialog {
 
     onClosed: {
         if (toast.open && messageUntil > Date.now())
-            messageHandedOver(toast.text, toast.link, messageUntil - Date.now())
+            messageHandedOver(messageFailure, toast.text, toast.link, messageUntil - Date.now())
         toast.open = false
     }
 
@@ -28,10 +36,8 @@ AppDialog {
         Layout.fillWidth: true
         inDialog: true
         problems: root.problems
-        onMessage: (text, link) => {
-            root.messageUntil = Date.now() + (link ? toast.actionDuration : Theme.toast.duration)
-            toast.show(text, link)
-        }
+        onMessage: (text, link) => root.report("", text, link)
+        onFailed: (title, error, link) => root.report(title, error, link)
     }
 
     // Room for the toast, so it covers no row.

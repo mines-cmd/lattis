@@ -14,7 +14,7 @@ AppDialog {
     property string gameId
     property string gameTitle
     property string chosen
-    signal message(string text)
+    signal failed(string title, string error)
 
     property var results: []
 
@@ -23,7 +23,7 @@ AppDialog {
         if (error === "")
             close()
         else
-            message(error)
+            failed(qsTr("Couldn't choose the game"), error)
     }
 
     onOpened: {

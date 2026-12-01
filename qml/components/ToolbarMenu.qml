@@ -8,14 +8,14 @@ SettingsMenu {
 
     property var known: ({})
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     pops: true
     checkColumn: true
 
     function report(error) {
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't save the setting"), error)
     }
 
     Instantiator {

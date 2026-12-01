@@ -41,7 +41,7 @@ SettingsMenu {
 
     signal chosen(string name)
     signal managerChosen(string id)
-    signal failed(string text)
+    signal failed(string title, string error)
     signal newTagRequested(var ids)
     signal newCollectionRequested(var ids)
 
@@ -72,7 +72,7 @@ SettingsMenu {
     function toggleCollection(id) {
         const error = Library.setCollectionMembers(targetIds(), id, (collectionStates[id] ?? 0) !== 1)
         if (error !== "")
-            failed(error)
+            failed(qsTr("Couldn't change the collection"), error)
         refreshCollections()
     }
 
@@ -106,7 +106,7 @@ SettingsMenu {
         const on = (tagStates[name] ?? 0) === 1
         const error = Library.retagGames(ids(), on ? [] : [name], on ? [name] : [])
         if (error !== "")
-            failed(error)
+            failed(qsTr("Couldn't change the tags"), error)
         const states = Object.assign({}, tagStates)
         states[name] = on ? 0 : 1
         tagStates = states
@@ -115,7 +115,7 @@ SettingsMenu {
     function pinEmulator(id) {
         const error = Library.setGamesValue(ids(), "emulator", id)
         if (error !== "")
-            failed(error)
+            failed(qsTr("Couldn't set the emulator"), error)
     }
 
     component Entry: SettingsMenuItem {
@@ -243,7 +243,7 @@ SettingsMenu {
                     const error = Library.setGamesValue(root.targetIds(), "status",
                                                         modelData.id === "none" ? "" : modelData.id)
                     if (error !== "")
-                        root.failed(error)
+                        root.failed(qsTr("Couldn't set the status"), error)
                 }
             }
             onObjectAdded: (index, object) => statusMenu.insertItem(index, object)
@@ -368,7 +368,7 @@ SettingsMenu {
                 onTriggered: {
                     const error = Library.linkCopy(root.game.id, modelData.id)
                     if (error !== "")
-                        root.failed(error)
+                        root.failed(qsTr("Couldn't link the games"), error)
                 }
             }
             onObjectAdded: (index, object) => sameGameMenu.insertItem(index, object)
@@ -383,7 +383,7 @@ SettingsMenu {
         onTriggered: {
             const error = Library.unlinkCopy(root.game.id)
             if (error !== "")
-                root.failed(error)
+                root.failed(qsTr("Couldn't unlink the game"), error)
         }
     }
     SettingsMenuSeparator {}

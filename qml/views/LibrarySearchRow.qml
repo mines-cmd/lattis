@@ -20,7 +20,7 @@ ColumnLayout {
     readonly property real buttonGap: joined ? 0 : Theme.search.buttonSpacing
     property alias field: search
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal focusRequested()
 
     spacing: Theme.layout.spacing
@@ -317,7 +317,7 @@ ColumnLayout {
                 function onCollectionDeleted(id) {
                     const error = Library.deleteCollection(id)
                     if (error !== "")
-                        root.message(error)
+                        root.failed(qsTr("Couldn't delete the collection"), error)
                 }
             }
         }
@@ -337,7 +337,7 @@ ColumnLayout {
         }
         Connections {
             target: collectionDialog.item
-            function onMessage(text) { root.message(text) }
+            function onFailed(title, error) { root.failed(title, error) }
             function onClosed() { root.focusList() }
         }
 
@@ -348,7 +348,7 @@ ColumnLayout {
         }
         Connections {
             target: steamCollections.item
-            function onMessage(text) { root.message(text) }
+            function onFailed(title, error) { root.failed(title, error) }
             function onClosed() { root.focusList() }
         }
 

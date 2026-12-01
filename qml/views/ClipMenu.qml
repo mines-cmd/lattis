@@ -10,7 +10,7 @@ SettingsMenu {
     // Set by the Gallery, whose items belong to a game: adds Go to game.
     property string gameId
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal gameRequested(string id)
 
     atPointer: true
@@ -22,14 +22,14 @@ SettingsMenu {
         onTriggered: {
             const problem = Library.setMediaFavorite(root.media.path, !root.favorite)
             if (problem)
-                root.message(problem)
+                root.failed(qsTr("Couldn't update favorites"), problem)
         }
     }
     SettingsMenuItem {
         text: qsTr("Show in folder")
         onTriggered: {
             if (!Library.showClipFolder(root.media.folder))
-                root.message(qsTr("Couldn't open %1").arg(root.media.folder))
+                root.failed(qsTr("Couldn't open the folder"), qsTr("Couldn't open %1").arg(root.media.folder))
         }
     }
     SettingsMenuItem {

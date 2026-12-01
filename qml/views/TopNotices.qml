@@ -53,7 +53,7 @@ Item {
 
     function depthOf(key: string): int { return ranked.indexOf(key) }
 
-    signal message(string text)
+    signal failed(string title, string error)
     signal undoRequested()
     signal gameRequested(string id)
 
@@ -105,7 +105,7 @@ Item {
         }
         Connections {
             target: importNotice.item
-            function onMessage(text) { root.message(text) }
+            function onFailed(title, error) { root.failed(title, error) }
         }
 
         // Edits waiting for Steam to close, library-wide. Never together with read-only (nothing
@@ -168,7 +168,7 @@ Item {
                     onClicked: {
                         const e = GameRunner.closeSteamAndApply()
                         if (e !== "")
-                            root.message(e)
+                            root.failed(qsTr("Couldn't apply the Steam changes"), e)
                     }
                 }
                 SettingsButton {
@@ -185,7 +185,7 @@ Item {
                     onClicked: {
                         const e = GameRunner.closeHeroicAndApply()
                         if (e !== "")
-                            root.message(e)
+                            root.failed(qsTr("Couldn't apply the Heroic changes"), e)
                     }
                 }
                 SettingsButton {

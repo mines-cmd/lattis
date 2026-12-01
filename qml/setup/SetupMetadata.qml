@@ -21,7 +21,7 @@ ColumnLayout {
         spacing: root.spacing
         onSaved: error => {
             if (error !== "")
-                root.guide.message(error)
+                root.guide.failed(qsTr("Couldn't save the keys"), error)
         }
     }
 

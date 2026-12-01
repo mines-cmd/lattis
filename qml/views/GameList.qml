@@ -20,6 +20,7 @@ Rectangle {
 
     signal launchRequested()
     signal message(string text)
+    signal failed(string title, string error)
     signal gameAction(string name, var game)
     signal gamesAction(string name, var ids)
     signal modManagerRequested(string id)
@@ -376,7 +377,7 @@ Rectangle {
             else
                 root.gameAction(name, gameMenu.item.game)
         }
-        function onFailed(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onManagerChosen(id) { root.modManagerRequested(id) }
         function onNewTagRequested(ids) { root.askNewTag(ids) }
         function onNewCollectionRequested(ids) { searchRow.askCollection("new", "", "", ids) }
@@ -494,7 +495,7 @@ Rectangle {
     }
     Connections {
         target: newTag.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onClosed() { root.focusList() }
     }
 
@@ -511,7 +512,7 @@ Rectangle {
             reach: root.reach
             extraTop: root.extraTop
             ready: root.ready
-            onMessage: text => root.message(text)
+            onFailed: (title, error) => root.failed(title, error)
             onFocusRequested: root.focusList()
         }
 

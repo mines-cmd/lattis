@@ -201,7 +201,7 @@ FocusScope {
                 implicitHeight: Theme.gallery.entryHeight - 6
                 hoverEnabled: true
                 focusPolicy: Qt.StrongFocus
-                onClicked: root.page.message(General.setGallerySectionFolded(section.name, !section.folded))
+                onClicked: root.page.report(General.setGallerySectionFolded(section.name, !section.folded))
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 ToolTip.visible: hovered

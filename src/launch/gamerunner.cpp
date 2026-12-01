@@ -277,21 +277,22 @@ QString GameRunner::updateEpic(const Game &game)
     const QString appName = m_library->epicAppName(game.id);
     if (appName.isEmpty())
         return {};
+    const QString failed = tr("Couldn't update %1").arg(game.title);
     if (legendaryProgram().isEmpty()) {
-        emit message(tr("Heroic's Legendary isn't found; update %1 in Heroic").arg(game.title));
+        emit message(tr("Heroic's Legendary isn't found; update %1 in Heroic").arg(game.title), failed);
         return {};
     }
     if (const QString running = runningManagerFor(game.id); !running.isEmpty()) {
-        emit message(tr("%1 is running; close it first").arg(running));
+        emit message(tr("%1 is running; close it first").arg(running), failed);
         return {};
     }
     if (running().contains(game.id)) {
-        emit message(tr("%1 is running; close it first").arg(game.title));
+        emit message(tr("%1 is running; close it first").arg(game.title), failed);
         return {};
     }
     qCInfo(lcLaunch).noquote() << QStringLiteral("updating %1").arg(game.id);
     if (const QString error = m_legendaryJobs.enqueue(LegendaryJobs::Kind::Update, appName); !error.isEmpty())
-        emit message(error);
+        emit message(error, failed);
     return {};
 }
 
@@ -581,9 +582,9 @@ void GameRunner::startSteamAgain()
         return;
     const QString error = m_library->store().applySteamQueue();
     if (const QString started = runSteam({QStringLiteral("-silent")}); !started.isEmpty())
-        emit message(started);
+        emit message(started, tr("Couldn't start Steam"));
     if (!error.isEmpty())
-        emit message(error);
+        emit message(error, tr("Couldn't apply the Steam changes"));
 }
 
 QString GameRunner::closeSteamThen(const QString &gameId)
@@ -676,12 +677,15 @@ void GameRunner::onSteamClosed(bool closed)
         if (m_steamSessions.remove(launchId)) {
             emit runningChanged();
             const Game *game = m_library->game(launchId);
+            const QString title = game ? game->title : launchId;
             emit message(tr("Steam didn't close within %1 seconds; nothing was applied, and %2 wasn't launched")
                              .arg(kSteamCloseSeconds)
-                             .arg(game ? game->title : launchId));
+                             .arg(title),
+                         tr("Couldn't launch %1").arg(title));
             return;
         }
-        emit message(tr("Steam didn't close within %1 seconds; nothing was applied").arg(kSteamCloseSeconds));
+        emit message(tr("Steam didn't close within %1 seconds; nothing was applied").arg(kSteamCloseSeconds),
+                     tr("Couldn't apply the Steam changes"));
         return;
     }
     const QString error = m_library->store().applySteamQueue();
@@ -690,15 +694,16 @@ void GameRunner::onSteamClosed(bool closed)
     if (session != m_steamSessions.end())
         args.append(QStringLiteral("steam://rungameid/%1").arg(session->steam.runId));
     if (const QString started = runSteam(args); !started.isEmpty()) {
+        const Game *game = m_library->game(launchId);
         if (m_steamSessions.remove(launchId))
             emit runningChanged();
-        emit message(started);
+        emit message(started, game ? tr("Couldn't launch %1").arg(game->title) : tr("Couldn't start Steam"));
     } else if (session != m_steamSessions.end()) {
         session->since.start();
         m_steamPoll.start();
     }
     if (!error.isEmpty())
-        emit message(error);
+        emit message(error, tr("Couldn't apply the Steam changes"));
 }
 
 void GameRunner::pollSteamGames()
@@ -897,13 +902,14 @@ void GameRunner::onLegendaryFinished(const LegendaryJobs::Result &result)
     if (result.ok && (result.kind == Kind::Update || result.kind == Kind::Install || result.kind == Kind::Repair)) {
         m_library->store().refresh();
         if (result.kind == Kind::Install)
-            emit message(tr("%1 installed").arg(epicTitle(result.appName)));
+            emit message(tr("%1 installed").arg(epicTitle(result.appName)), {});
     }
     if (result.ok && result.kind == Kind::Repair) {
         const QString title = epicTitle(result.appName);
         emit message(result.repaired == 0 ? tr("%1: all files are fine").arg(title)
                      : result.repaired == 1 ? tr("%1: fixed 1 file").arg(title)
-                                            : tr("%1: fixed %2 files").arg(title).arg(result.repaired));
+                                            : tr("%1: fixed %2 files").arg(title).arg(result.repaired),
+                     {});
     }
     if (result.ok || result.cancelled || result.kind == Kind::Check)
         return;
@@ -911,13 +917,13 @@ void GameRunner::onLegendaryFinished(const LegendaryJobs::Result &result)
     const QString why = result.error.isEmpty() ? tr("it failed") : result.error;
     switch (result.kind) {
     case Kind::Install:
-        emit message(tr("Couldn't install %1: %2").arg(title, why));
+        emit message(tr("Couldn't install %1: %2").arg(title, why), tr("Couldn't install %1").arg(title));
         break;
     case Kind::Repair:
-        emit message(tr("Couldn't verify %1: %2").arg(title, why));
+        emit message(tr("Couldn't verify %1: %2").arg(title, why), tr("Couldn't verify %1").arg(title));
         break;
     default:
-        emit message(tr("Couldn't update %1: %2").arg(title, why));
+        emit message(tr("Couldn't update %1: %2").arg(title, why), tr("Couldn't update %1").arg(title));
         break;
     }
 }
@@ -938,7 +944,7 @@ QString GameRunner::launchHeroicGame(const Game &game)
         const QString error = openHeroic();
         if (error.isEmpty()) {
             emit copyRequested(game.title);
-            emit message(tr("%1 copied; paste it in Heroic's search").arg(game.title));
+            emit message(tr("%1 copied; paste it in Heroic's search").arg(game.title), {});
         }
         return error;
     }
@@ -983,7 +989,7 @@ void GameRunner::onHeroicProcessExited(const QString &gameId, DetachedProcess *p
         for (const QString &line : lastLines(log, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("Heroic: %1").arg(line);
         qCWarning(lcLaunch).noquote() << "full output in" << log;
-        emit message(tr("Heroic closed right away; see the log"));
+        emit message(tr("Heroic closed right away; see the log"), tr("Couldn't launch %1").arg(runningTitle(gameId)));
         endHeroicSession(gameId);
         return;
     }
@@ -1065,7 +1071,8 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
         } else if (m_heroicCloseSince.hasExpired(m_heroicCloseMs)) {
             m_heroicCloseTimer.stop();
             emit closingHeroicChanged();
-            emit message(tr("Heroic didn't close within %1 seconds; nothing was applied").arg(kHeroicCloseSeconds));
+            emit message(tr("Heroic didn't close within %1 seconds; nothing was applied").arg(kHeroicCloseSeconds),
+                         tr("Couldn't apply the Heroic changes"));
         }
     });
 }
@@ -1536,7 +1543,8 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
         for (const QString &line : lastLines(session.logPath, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, line);
         qCWarning(lcLaunch).noquote() << "full output in" << session.logPath;
-        emit message(tr("%1 closed right away; see the log").arg(session.emulatorName));
+        emit message(tr("%1 closed right away; see the log").arg(session.emulatorName),
+                     tr("Couldn't launch %1").arg(runningTitle(gameId)));
     } else if (gameId.startsWith(ModManagers::kKeyPrefix)) {
         // A manager keeps no play time, last played or history.
     } else if (seconds < m_settings.minSessionSeconds) {
@@ -1545,7 +1553,7 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
     } else {
         const QString error = m_library->recordPlaySession(gameId, sessionMinutes(elapsedMs), QDateTime::currentDateTime());
         if (!error.isEmpty())
-            emit message(error);
+            emit message(error, tr("Couldn't save the play session"));
     }
     emit runningChanged();
     emit sessionEnded(gameId);
@@ -1710,7 +1718,7 @@ QString GameRunner::openSaveFolder(const QString &gameId)
         if (folder.isEmpty())
             folder = guessedSaveFolder(gameId);
         if (const QString error = open(folder); !error.isEmpty())
-            emit message(error);
+            emit message(error, tr("Couldn't open the save folder"));
     });
     return {};
 }

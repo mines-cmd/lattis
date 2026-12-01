@@ -46,7 +46,7 @@ ColumnLayout {
     function set(key, value) {
         const error = Library.setHeroicValue(key, value)
         if (error !== "")
-            guide.message(error)
+            guide.failed(qsTr("Couldn't save the setting"), error)
     }
 
     function setEnabled(on) {
@@ -172,7 +172,7 @@ ColumnLayout {
                         onClicked: {
                             const error = GameRunner.openHeroic()
                             if (error !== "")
-                                root.guide.message(error)
+                                root.guide.failed(qsTr("Couldn't open Heroic"), error)
                         }
                     }
                 }

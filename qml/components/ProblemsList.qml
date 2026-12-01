@@ -15,6 +15,7 @@ ColumnLayout {
                                              .filter(m => Theme.unknownSetting(m).setting !== undefined)
 
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     function removeUnknown(list) {
         const first = Theme.unknownSetting(list[0])
@@ -25,13 +26,13 @@ ColumnLayout {
             run: () => {
                 const error = Theme.undoRemoveUnknownSettings()
                 if (error !== "")
-                    root.message(qsTr("Could not undo: %1").arg(error), null)
+                    root.failed(qsTr("Couldn't undo"), qsTr("Could not undo: %1").arg(error), null)
             }
         }
         if (result.error !== "")
-            root.message(qsTr("Could not delete %1").arg(result.error), undo)
+            root.failed(qsTr("Couldn't delete the setting"), qsTr("Could not delete %1").arg(result.error), undo)
         else if (list.length === 1)
-            root.message(qsTr("Deleted %1 from %2").arg(first.setting).arg(first.file), undo)
+            root.message(qsTr("Deleted %1").arg(first.setting), undo)
         else
             root.message(qsTr("Deleted %n unknown setting(s)", "", result.removed), undo)
     }
@@ -41,19 +42,19 @@ ColumnLayout {
         if (platform === undefined)
             return
         const before = platform.romFolders.slice()
-        const failed = Library.setPlatformValue(missing.platform, "rom_folders",
-                                                before.filter(f => f !== missing.folder))
-        if (failed !== "") {
-            root.message(failed, null)
+        const problem = Library.setPlatformValue(missing.platform, "rom_folders",
+                                                 before.filter(f => f !== missing.folder))
+        if (problem !== "") {
+            root.failed(qsTr("Couldn't remove the folder"), problem, null)
             return
         }
-        root.message(qsTr("Removed %1 from %2").arg(missing.folder).arg(missing.name), {
+        root.message(qsTr("Removed a ROM folder from %1").arg(missing.name), {
             text: qsTr("Undo"),
             isUndo: true,
             run: () => {
                 const error = Library.setPlatformValue(missing.platform, "rom_folders", before)
                 if (error !== "")
-                    root.message(qsTr("Could not undo: %1").arg(error), null)
+                    root.failed(qsTr("Couldn't undo"), qsTr("Could not undo: %1").arg(error), null)
             }
         })
     }

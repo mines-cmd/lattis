@@ -30,8 +30,8 @@ LaunchButton {
     property bool emulatorWasBusy: false
 
     signal launchRequested()
-    signal message(string text)
-    signal emulatorMessage(string text, string gameId)
+    signal failed(string title, string error)
+    signal emulatorMessage(string title, string text, string gameId)
 
     function openInstallDialog() {
         if (emulatorName === "")
@@ -75,7 +75,7 @@ LaunchButton {
     onEmulatorStepChanged: {
         const busy = emulatorStep !== ""
         if (emulatorWasBusy && !busy && emulatorState === "failed" && !(installDialog.item?.dialog.visible ?? false))
-            emulatorMessage(emulatorRow.error, game.id)
+            emulatorMessage(qsTr("Couldn't install %1").arg(emulatorRow.name), emulatorRow.error, game.id)
         emulatorWasBusy = busy
     }
 
@@ -86,6 +86,6 @@ LaunchButton {
     }
     Connections {
         target: installDialog.item
-        function onError(text) { root.message(text) }
+        function onError(text) { root.failed(qsTr("Couldn't save the setting"), text) }
     }
 }

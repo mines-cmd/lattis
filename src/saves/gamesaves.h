@@ -90,9 +90,11 @@ signals:
     void lastChanged();
     void workingChanged();
     void messageChanged();
-    void backedUpAll();
+    // `title` names the failure where some games couldn't be backed up; empty otherwise.
+    void backedUpAll(const QString &title);
     // A backUpNow finished (or couldn't start): `text` says what came of it, whether or not the editor shows the game.
-    void backedUp(const QString &gameId, const QString &text);
+    // `title` is as backedUpAll()'s.
+    void backedUp(const QString &gameId, const QString &text, const QString &title);
 
 private:
     void setMessage(const QString &text);

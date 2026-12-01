@@ -21,7 +21,7 @@ AppDialog {
     property var ids: []
     property string collectionId
     property string startName
-    signal message(string text)
+    signal failed(string title, string error)
 
     readonly property string typed: input.text.trim()
     readonly property bool renaming: mode === "rename"
@@ -36,7 +36,8 @@ AppDialog {
     function finish(error) {
         close()
         if (error !== "")
-            message(error)
+            failed(renaming ? qsTr("Couldn't rename the collection")
+                   : editing ? qsTr("Couldn't save the collection") : qsTr("Couldn't make the collection"), error)
     }
 
     function submit() {

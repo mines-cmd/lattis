@@ -3039,6 +3039,7 @@ void MetadataTest::scanLookup()
     kinds.sort();
     QCOMPARE(kinds, (QStringList{"cover", "hero", "icon", "logo"}));
     QCOMPARE(message.size(), 1);
+    QCOMPARE(message.first().at(0).toString(), QStringLiteral("1 game looked up, 1 unmatched"));
     QVERIFY(message.first().at(1).toBool()); // Metroid Dread needs a look
 
     // Stopped: its progress starts over.

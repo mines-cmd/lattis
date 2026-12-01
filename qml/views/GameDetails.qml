@@ -46,8 +46,9 @@ Item {
     signal launchRequested()
     signal stopRequested()
     signal message(string text)
+    signal failed(string title, string error)
     signal gameRequested(string gameId)
-    signal emulatorMessage(string text, string gameId)
+    signal emulatorMessage(string title, string text, string gameId)
     signal clicked()
     signal editRequested()
     signal addRequested()
@@ -120,7 +121,7 @@ Item {
         rowSpacing: spacing
         columnSpacing: 0
 
-        signal failed(string text)
+        signal failed(string title, string error)
 
         readonly property var shownSections: General.gamePageSections.filter(
             name => name === "description" ? heading.visible : name === "tags" ? tagsTitle.visible : mediaShown)
@@ -146,7 +147,7 @@ Item {
             visible: General.showDescription && desc.text.trim() !== ""
             text: qsTr("Description")
             section: "description"
-            onFailed: text => block.failed(text)
+            onFailed: (title, error) => block.failed(title, error)
         }
         PlainLabel {
             id: desc
@@ -190,7 +191,7 @@ Item {
             Layout.topMargin: block.gapBefore("tags", more.visible)
             text: qsTr("Tags")
             section: "tags"
-            onFailed: text => block.failed(text)
+            onFailed: (title, error) => block.failed(title, error)
         }
         // Another game's tags replace these at once: the switch has its own motion. A tag added to or
         // removed from this game pops in or out.
@@ -278,7 +279,7 @@ Item {
             onReadyIdChanged: block.rememberMediaHeight()
             onHeightChanged: block.rememberMediaHeight()
             onVisibleChanged: block.rememberMediaHeight()
-            onFailed: text => block.failed(text)
+            onFailed: (title, error) => block.failed(title, error)
             onMediaRequested: (item, list) => block.mediaRequested(item, list)
             onShowAllRequested: id => block.galleryRequested(id)
             onMenuRequested: (clip, tile, position) => block.clipMenuRequested(clip, tile, position)
@@ -455,11 +456,14 @@ Item {
     property string backupGameId: ""
     Connections {
         target: GameSaves
-        function onBackedUp(gameId, text) {
-            if (gameId === root.backupGameId) {
-                root.backupGameId = ""
+        function onBackedUp(gameId, text, title) {
+            if (gameId !== root.backupGameId)
+                return
+            root.backupGameId = ""
+            if (title !== "")
+                root.failed(title, text)
+            else
                 root.message(text)
-            }
         }
     }
 
@@ -542,7 +546,7 @@ Item {
     Connections {
         target: pageMenu.item
         function onCustomizeRequested() { root.customizeRequested() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
     Loader {
         id: clipMenu
@@ -551,7 +555,7 @@ Item {
     }
     Connections {
         target: clipMenu.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
     function openClipMenu(clip, item, point) {
         clipMenu.active = true
@@ -568,7 +572,7 @@ Item {
     }
     Connections {
         target: mediaViewer.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onClipGone() { textColumn.mediaRow.reload() }
     }
     function showMedia(item, list) {
@@ -651,14 +655,16 @@ Item {
         if (button === "favorite") {
             const error = Library.setGameValue(g.id, "favorite", !(g.favorite ?? false))
             if (error !== "")
-                message(error)
+                failed(qsTr("Couldn't update favorites"), error)
             return
         }
         let text = actions[button].message ?? ""
         if (button === "open_platform") {
             text = GameRunner.openEmulator(g.id)
             if (text !== "") {
-                emulatorMessage(text, g.id)
+                emulatorMessage(g.launcher === "steam" ? qsTr("Couldn't open Steam")
+                                : g.launcher === "heroic" ? qsTr("Couldn't open Heroic") : qsTr("Couldn't open the emulator"),
+                                text, g.id)
             } else {
                 openingId = g.id
                 openingTimer.restart()
@@ -683,7 +689,7 @@ Item {
         if (button === "save_folder")
             text = GameRunner.openSaveFolder(g.id)
         if (text !== "")
-            message(text)
+            failed(button === "save_folder" ? qsTr("Couldn't open the save folder") : qsTr("Couldn't open the folder"), text)
     }
 
     GameFields {
@@ -833,7 +839,7 @@ Item {
                 Layout.preferredHeight: logoOnly ? Theme.hero.logoOnlyHeight : artHeight
                 game: root.heroGame
                 logoOnly: artHeight < Theme.hero.minHeight
-                onMessage: text => root.message(text)
+                onFailed: (title, error) => root.failed(title, error)
             }
 
             RowLayout {
@@ -858,7 +864,7 @@ Item {
                     onClicked: {
                         const error = Library.unhideGame(root.game.id)
                         if (error !== "")
-                            root.message(error)
+                            root.failed(qsTr("Couldn't unhide %1").arg(root.game.title), error)
                     }
                 }
             }
@@ -896,8 +902,8 @@ Item {
                     game: root.game
                     live: root.startedUp
                     onLaunchRequested: root.launchRequested()
-                    onMessage: text => root.message(text)
-                    onEmulatorMessage: (text, gameId) => root.emulatorMessage(text, gameId)
+                    onFailed: (title, error) => root.failed(title, error)
+                    onEmulatorMessage: (title, text, gameId) => root.emulatorMessage(title, text, gameId)
                     onStopRequested: root.stopRequested()
                 }
 
@@ -1057,7 +1063,7 @@ Item {
                     onMediaRequested: (item, list) => root.showMedia(item, list)
                     onGalleryRequested: id => root.galleryRequested(id)
                     onClipMenuRequested: (clip, tile, position) => root.openClipMenu(clip, tile, position)
-                    onFailed: text => root.message(text)
+                    onFailed: (title, error) => root.failed(title, error)
 
                     // details.fit_description: how many lines of the description fit the window.
                     // Worked out from the whole text (fullText) and the heights of everything else,
@@ -1141,7 +1147,7 @@ Item {
                         Layout.fillWidth: true
                         game: root.game
                         onMenuRequested: point => root.openPageMenu("friends", friends, point)
-                        onMessage: text => root.message(text)
+                        onFailed: (title, error) => root.failed(title, error)
                     }
                     AchievementsPanel {
                         id: achievements
@@ -1394,7 +1400,7 @@ Item {
     }
     Connections {
         target: downloadBar.item
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onCollapse() { General.setDownloadBarCollapsed(true) }
         function onOpenGame(gameId) { root.gameRequested(gameId) }
     }

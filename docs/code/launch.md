@@ -144,7 +144,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 
 | Signal | Description |
 |---|---|
-| `message(text)` | Text for a toast: a problem or result from a queued Epic job, a refused update, Steam not closing in time |
+| `message(text, title)` | Text for a toast: a problem or result from a queued Epic job, a refused update, Steam not closing in time. `title` is the short title of an error and empty for a result |
 | `sessionStarted(gameId)` / `sessionEnded(gameId)` | A game's session began or ended (any kind) |
 | `emulatorExited(gameId)` | An emulator opened by `openEmulator` (without the game) exited; no session is kept for it |
 | `copyRequested(text)` | The text to put on the clipboard (an uninstalled Epic game's title, as Heroic can't open its page) |

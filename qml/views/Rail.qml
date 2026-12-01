@@ -12,7 +12,7 @@ Item {
     signal action(string name)
     signal editTheme()
     signal showProblems()
-    signal message(string text)
+    signal failed(string title, string error)
     signal undoable(string text, var link)
     signal editPlatform(string id)
 
@@ -113,7 +113,7 @@ Item {
         const error = Library.movePlatformBefore(dragId, others[dragTo]?.id ?? "")
         if (error !== "") {
             resetDrag()
-            message(error)
+            failed(qsTr("Couldn't move the platform"), error)
             return
         }
         dragSettling = true
@@ -240,7 +240,7 @@ Item {
         const error = General.setRailButtonOrder(order)
         if (error !== "") {
             resetBottomDrag()
-            message(error)
+            failed(qsTr("Couldn't save the setting"), error)
             return
         }
         bottomSettling = true
@@ -324,7 +324,7 @@ Item {
         const platform = Library.platforms.find(p => p.id === id)
         const error = Library.setPlatformValue(id, "in_rail", false)
         if (error !== "") {
-            root.message(error)
+            root.failed(qsTr("Couldn't hide %1").arg(platform?.name ?? id), error)
             return
         }
         if (Library.platformFilter === id)
@@ -335,7 +335,7 @@ Item {
             run: () => {
                 const undoError = Library.setPlatformValue(id, "in_rail", true)
                 if (undoError !== "")
-                    root.message(undoError)
+                    root.failed(qsTr("Couldn't undo"), undoError)
             }
         })
     }
@@ -383,7 +383,7 @@ Item {
     Connections {
         target: railMenu.item
         function onClosed() { railMenu.closedAt = Date.now() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
         function onPlatformHidden(id) {
             if (Library.platformFilter === id)
                 Library.platformFilter = ""
@@ -417,7 +417,7 @@ Item {
     Connections {
         target: statusMenu.item
         function onClosed() { statusMenu.closedAt = Date.now() }
-        function onMessage(text) { root.message(text) }
+        function onFailed(title, error) { root.failed(title, error) }
     }
 
     function openSubmenuForScreenshot(which) {

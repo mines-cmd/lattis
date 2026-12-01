@@ -205,7 +205,7 @@ SCENARIOS = [
     Scenario("the Problems popup deletes one unknown theme setting or all of them, and Undo puts them back",
              [(CUSTOMIZE + "click 3 problems\nwait 500\n"
                + "click Delete rail.nope_one from themes/styles/Soft.toml\nwait 600\n"
-               + "expect Deleted rail.nope_one from themes/styles/Soft.toml\nexpect 2 problems\n"
+               + "expect Deleted rail.nope_one\nexpect 2 problems\n"
                + "expect Delete 2 unknown settings?\nclick Delete\nwait 600\nexpect Deleted 2 unknown settings\n"
                + "expect-not 2 problems\nclick Undo\nwait 600\nexpect 2 problems\n",
                style_lacks_only("nope_one", ("nope_two", "nope_three")))], unknown_settings),
@@ -218,15 +218,15 @@ SCENARIOS = [
                style_lacks_only("nope_", ()))], unknown_settings),
     Scenario("the Platforms page's problems popup takes a missing ROM folder off its platform, and it stays off",
              [(OPEN + "click Platforms\nwait 800\nclick 3 problems\nwait 500\nclick Remove roms/gone from 3DS\nwait 800\n"
-               + "expect Removed roms/gone from 3DS\nexpect 2 problems\n", platforms_lack("roms/gone")),
+               + "expect Removed a ROM folder from 3DS\nexpect 2 problems\n", platforms_lack("roms/gone")),
               (OPEN + "click Platforms\nwait 800\nexpect 2 problems\n", None)], missing_rom_folder),
     Scenario("the app menu's Problems dialog takes a missing ROM folder off its platform, and Undo puts it back",
              [(FIRST + "key F10\nwait 600\nclick 3 problems\nwait 600\nclick Remove roms/gone from 3DS\nwait 800\n"
-               + "expect Removed roms/gone from 3DS\nclick Undo\nwait 1500\nexpect-has ROM folder roms/gone\n",
+               + "expect Removed a ROM folder from 3DS\nclick Undo\nwait 1500\nexpect-has ROM folder roms/gone\n",
                platforms_have('rom_folders = ["roms/3ds", "roms/gone"]'))], missing_rom_folder),
     Scenario("the Library page's problems popup takes a missing ROM folder off its platform, and Undo puts it back",
              [(OPEN + "click-first Library\nwait 800\nclick 3 problems\nwait 500\nclick Remove roms/gone from 3DS\nwait 800\n"
-               + "expect Removed roms/gone from 3DS\nclick Undo\nwait 1500\nexpect 3 problems\n",
+               + "expect Removed a ROM folder from 3DS\nclick Undo\nwait 1500\nexpect 3 problems\n",
                platforms_have('rom_folders = ["roms/3ds", "roms/gone"]'))], missing_rom_folder),
     Scenario("the App icon picker lists every color theme, Escape leaves it unchanged, a pick persists, and Match theme "
              "removes it",

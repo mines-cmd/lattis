@@ -11,7 +11,7 @@ AppDialog {
     size: "large"
     title: summary ? qsTr("Imported from Steam") : qsTr("Import collections from Steam")
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     property var accounts: []
     property string account
@@ -46,7 +46,7 @@ AppDialog {
         const result = Library.importSteamCollections(account, ticked)
         if (result.error !== "") {
             close()
-            message(result.error)
+            failed(qsTr("Couldn't import the collections"), result.error)
             return
         }
         summary = result

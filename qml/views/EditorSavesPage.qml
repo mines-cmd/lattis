@@ -102,7 +102,7 @@ ColumnLayout {
             visible: page.editor.backupGame
             game: page.editor.game
             noSaves: noSavesSwitch.checked
-            onMessage: text => page.editor.message(text)
+            onFailed: (title, error) => page.editor.failed(title, error)
             onChooseRequested: page.editor.chooseSavesGame()
             onChooseFolderRequested: page.editor.folderPickerLoader.pickFor("saves")
         }

@@ -8,7 +8,7 @@ SettingsMenu {
     id: root
 
     signal platformHidden(string id)
-    signal message(string text)
+    signal failed(string title, string error)
 
     pops: true
     checkColumn: true
@@ -29,7 +29,7 @@ SettingsMenu {
         onToggled: {
             const error = General.setRailButtonShown(name, !checked)
             if (error !== "")
-                root.message(error)
+                root.failed(qsTr("Couldn't save the setting"), error)
         }
     }
 
@@ -47,7 +47,7 @@ SettingsMenu {
                 const hiding = platform.inRail
                 const error = Library.setPlatformValue(id, "in_rail", !hiding)
                 if (error !== "")
-                    root.message(error)
+                    root.failed(qsTr("Couldn't save the platform"), error)
                 else if (hiding)
                     root.platformHidden(id)
             }
@@ -78,7 +78,7 @@ SettingsMenu {
         onToggled: {
             const error = General.setToolbar(!checked)
             if (error !== "")
-                root.message(error)
+                root.failed(qsTr("Couldn't save the setting"), error)
         }
     }
 }

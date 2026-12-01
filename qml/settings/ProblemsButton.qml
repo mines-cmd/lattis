@@ -51,6 +51,7 @@ Rectangle {
         contentItem: ProblemsList {
             problems: root.problems
             onMessage: (text, link) => root.message(text, link)
+            onFailed: (title, error, link) => root.message(error, link)
         }
     }
 }

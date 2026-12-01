@@ -10,7 +10,7 @@ Item {
     property var game: ({})
     property bool logoOnly: false
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     readonly property int decodeWidth: Math.ceil(width * Screen.devicePixelRatio / 320) * 320
 
@@ -141,7 +141,7 @@ Item {
             pendingOffsetX = NaN
             pendingOffsetY = NaN
             clearPendingScrim()
-            message(error)
+            failed(qsTr("Couldn't save the logo"), error)
         }
     }
 

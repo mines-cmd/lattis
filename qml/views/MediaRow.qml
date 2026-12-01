@@ -25,7 +25,7 @@ ColumnLayout {
 
     signal mediaRequested(var item, var list)
     signal menuRequested(var clip, Item tile, point position)
-    signal failed(string text)
+    signal failed(string title, string error)
     signal showAllRequested(string id)
 
     visible: wanted && shown.length > 0
@@ -80,7 +80,7 @@ ColumnLayout {
             text: qsTr("Media")
             section: "clips"
             count: root.shown.length
-            onFailed: text => root.failed(text)
+            onFailed: (title, error) => root.failed(title, error)
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter

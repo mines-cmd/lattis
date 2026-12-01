@@ -6,14 +6,14 @@ import QtQuick.Controls.Basic
 SettingsMenu {
     id: root
 
-    signal message(string text)
+    signal failed(string title, string error)
 
     pops: true
     checkColumn: true
 
-    function report(error) {
+    function report(title, error) {
         if (error !== "")
-            message(error)
+            failed(title, error)
     }
 
     component StatusRow: MenuCheckRow {
@@ -23,7 +23,7 @@ SettingsMenu {
         enabled: SteamStatus.running
         onToggled: {
             root.close()
-            root.report(SteamStatus.setStatus(name))
+            root.report(qsTr("Couldn't set your Steam status"), SteamStatus.setStatus(name))
         }
     }
 
@@ -33,6 +33,6 @@ SettingsMenu {
     SettingsMenuSeparator {}
     SettingsMenuItem {
         text: qsTr("Open friends list")
-        onTriggered: root.report(SteamStatus.openFriends())
+        onTriggered: root.report(qsTr("Couldn't open Steam"), SteamStatus.openFriends())
     }
 }

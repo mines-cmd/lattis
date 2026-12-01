@@ -189,7 +189,8 @@ signals:
     void settingsChanged();
     void sessionStarted(const QString &gameId);
     void sessionEnded(const QString &gameId);
-    void message(const QString &text);
+    // `title` names what failed where `text` is an error; empty otherwise.
+    void message(const QString &text, const QString &title);
     void copyRequested(const QString &text);
     void emulatorExited(const QString &gameId);
 
