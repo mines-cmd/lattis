@@ -83,7 +83,7 @@ A Proton game's saves live in the Wine prefix in its [prefix folder](library.md#
 
 **What is left out, and says so.** `Prefix::read(path, installDirs)` also takes where the Proton games are installed (`installDirs(games)`). Those inside the prefix are `gameFolders`: not backed up, and carried over on a restore. A folder that holds more than a game (`drive_c`, `windows`, `Program Files`, a user's `Documents` or `AppData`…) is never left out as one. `leftOut(prefix)` (and `GameSaves::leftOut` after `addFiles()`) lists what may be the user's and isn't taken: a game's folder (`Why::Game`), a link under `drive_c/users` to a folder outside the prefix, such as a Wine prefix's `Documents` (`LinkedOut`), and a `drive_c` beside the `pfx` in use (`OldDriveC`). `leftOutText()` is that for the user: the Back up saves row and the Saves card of a whole-prefix backup show it.
 
-A game with no prefix folder yet (`Skipped::NeverLaunched`, or `Skipped::Uninstalled` when it isn't installed), a folder without `tracked_files` (`Skipped::Unlisted`) or a Wine prefix Proton hasn't run (`Skipped::NotRun`) is listed in the plan but skipped in the archive. `Unlisted` goes by the missing file alone, so it is also what a chosen folder that Lattis made and Proton hasn't filled gets. For the last two, `notCoveredText()` is what an automatic backup and Back up now say when no saves are found either.
+A game with no prefix folder yet (`Skipped::NeverLaunched`, or `Skipped::Uninstalled` when it isn't installed), a folder without `tracked_files` (`Skipped::Unlisted`) or a Wine prefix Proton hasn't run (`Skipped::NotRun`) is listed in the plan but skipped in the archive. A folder with neither that file nor a `drive_c` is `Skipped::Unfilled` (waiting for the first launch), and a game whose launch options set a prefix that isn't a plain path is `Skipped::OwnVariable`. For all but the first two, `notCoveredText()` is what an automatic backup and Back up now say when no saves are found either.
 
 On a restore, the backed-up saves go into a prefix Proton has already made on this machine. `apply()` works on the extracted staging folder, in two steps:
 
@@ -227,7 +227,7 @@ measured
 emulators   [{id, name, describe, skipped ("", "notInstalled", "noSaves"),
               saves: [path], keys: [path],
               savesBytes, keysBytes, besideRoms (count), besideBytes}]
-proton      [{id, title, skipped ("", "neverLaunched", "uninstalled", "unlisted", "notRun"),
+proton      [{id, title, skipped ("", "neverLaunched", "uninstalled", "unlisted", "notRun", "unfilled", "ownVariable"),
               leftOut (leftOutText(), once measured), bytes, take}]   superseded games are left out
 games       [{id, title, matched, paths: [path], tooBig, bytes, take}]   empty until measured
 hasManifest false once measured when the saves list isn't downloaded (the dialog offers to download it)

@@ -611,6 +611,8 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
                 part.problem = tr("Proton hasn't run its Wine prefix; launch %1 once first").arg(game->title);
             } else if (located.skipped == ProtonSaves::Skipped::Unlisted) {
                 part.problem = tr("Its Proton doesn't list its own files");
+            } else if (located.skipped == ProtonSaves::Skipped::OwnVariable) {
+                part.problem = tr("Lattis can't tell which folder its launch options' STEAM_COMPAT_DATA_PATH leads to");
             } else if (located.skipped != ProtonSaves::Skipped::No) {
                 part.problem = tr("Launch %1 once first; its saves stay in the backup").arg(game->title);
             } else {

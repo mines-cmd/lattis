@@ -65,11 +65,12 @@ Only the second is offered when the new folder already holds a prefix, or when o
 
 A move needs Steam closed. With Steam running, **Close Steam and move** closes it, moves the prefix and starts it again. Lattis won't close Steam while a game runs in it. Undo doesn't take a move back; move the prefix back the same way.
 
-Mod managers that use the game's prefix follow it. A move changes no other path, so anything that points at a file inside the old folder has to be pointed at its new place:
+A move takes along every path Lattis keeps that points into the old folder: the program, install location and start folder of any game, ROMs, save locations, media folders and their favorites, and mod managers' programs. The Steam shortcuts follow once Steam is closed. If anything can't be saved, nothing moves. Launch options are your own text and aren't rewritten.
 
-- A game installed inside its prefix shows "Game not found" after the move. Use **Locate** on it, and change its install location, and any save location of your own in there, in Properties.
-- A mod manager installed inside it needs its new program path (**Edit** on Settings → Mod managers).
-- Another game whose files are in the folder, but that doesn't use it as its prefix, doesn't stop the move. Locate it afterwards.
+The old prefix can't be moved, and only **Use the new folder as it is** is offered, when:
+
+- another game's files or prefix are inside it (a mod manager that follows this game doesn't count),
+- a game's or mod manager's launch options name a folder in it. Take the path out of them first.
 
 ### Sharing a prefix
 
@@ -89,13 +90,17 @@ NTFS drives work only while they stay mounted as yours, and Lattis warns about t
 
 ### A folder that isn't there
 
-If a prefix folder and its parent folder are both missing, say because the drive isn't mounted, Lattis doesn't launch the game and says which folder it needs; a mod manager in that prefix is refused the same way. If only the folder itself is missing, Lattis makes it before the launch, and Proton starts a new prefix in it. So keep a prefix at least one folder down on a drive whose mount folder stays behind when it's unmounted: a prefix directly in that folder would be made anew, empty. Launching from Steam skips all of this, and Proton doesn't make a missing folder, so the game doesn't start.
+If a prefix folder and its parent folder are both missing, say because the drive isn't mounted, Lattis doesn't launch the game and says which folder it needs; a mod manager in that prefix is refused the same way. The same goes for a folder under a mount point listed in `/etc/fstab` that isn't mounted, even when the empty mount folder is there. If only the folder itself is missing, Lattis makes it before the launch, and Proton starts a new prefix in it. A drive mounted some other way (not in `/etc/fstab`) whose mount folder stays behind when it's unmounted needs the prefix at least one folder down in it, or a new, empty prefix would be made. Launching from Steam skips all of this, and Proton doesn't make a missing folder, so the game doesn't start.
+
+### Flatpak Steam
+
+Steam installed as a Flatpak only reaches the folders it was given. When it may not reach a prefix folder you chose, or the default prefixes folder, a warning under the row shows the command that grants access. Run it in a terminal, then restart Steam.
 
 ### Setting it by hand
 
 The folder is the game file's `prefix_dir`, and the default folder is `prefix_folder` under `[steam]` in `settings.toml` (see [the data folder](data-folder.md)). Typed there, each must be a full path or start with `~/`, but the folder itself isn't checked. Don't point `prefix_dir` at a plain Wine prefix this way: Proton would start a new prefix beside the old one, and the game wouldn't see its saves.
 
-A `STEAM_COMPAT_DATA_PATH` you put in the launch options yourself, in a game with no chosen folder, stays yours, also in a shortcut you bring in from Steam. Lattis doesn't treat it as the game's prefix, though: Back up saves, automatic backups, Open save folder and Uninstall look in Steam's folder. To have them follow, remove it from the launch options and pick the folder in the Prefix row. Lattis won't save a chosen folder while it is there.
+A `STEAM_COMPAT_DATA_PATH` you put in the launch options yourself, in a game with no chosen folder, stays yours, also in a shortcut you bring in from Steam. Back up saves, automatic backups, restores and Open save folder follow it when it is a plain path: a full one, or one starting with `~/` (not in quotes), `$HOME` or `${HOME}`. With anything else, such as another variable, Lattis can't tell where it leads and says the prefix isn't covered. Uninstall never deletes that folder, and doesn't offer Steam's unused one. The Prefix row still shows Steam's folder; to manage the prefix there, remove the variable from the launch options and pick the folder in the row. Lattis won't save a chosen folder while it is there.
 
 ## Bringing a game from Lutris
 
@@ -128,8 +133,8 @@ Each game's saves live in its Wine prefix, in Steam's `steamapps/compatdata/` fo
 
 **Uninstall**, in the game's Properties or its right-click menu, asks what to delete. Each is off at first, and shown only while there's something for it to delete or explain:
 
-- **Delete the game's files** (its install folder, with its size). A prefix folder inside the install folder goes with it, saves included, even with the next box off.
-- **Delete its Wine prefix**, which holds its saves and settings, and any game installed inside it. Deleting only the prefix resets the game: it gets a fresh one the next time you launch it. A prefix another game uses stays, and a [folder you chose](#deleting-a-folder-you-chose) is checked first. When a prefix has to stay, the box is dimmed and says why.
+- **Delete the game's files** (its install folder, with its size). A prefix folder inside the install folder goes with it, saves included, even with the next box off; the dialog warns about it. The files stay when another game or mod manager uses that prefix, or when the launch options set a prefix of your own inside them or one Lattis can't follow.
+- **Delete its Wine prefix**, which holds its saves and settings. A game installed inside it goes too, with its shortcut, and the dialog warns about it. Otherwise deleting only the prefix resets the game: it gets a fresh one the next time you launch it. A prefix another game uses stays, as does one your own launch options set, and a [folder you chose](#deleting-a-folder-you-chose) is checked first. When a prefix has to stay, the box is dimmed and says why.
 - **Remove its shortcut from Steam.** Deleting the files removes it too.
 
 Then choose what happens in Lattis: **Keep it** (as not installed), **Keep it, hidden**, or **Remove it from the library**. The button says what will happen.
@@ -151,4 +156,4 @@ A prefix folder you chose may hold more than the prefix, and another launcher ma
 
 The dialog shows the full path, and says when Lattis didn't make the folder. The folder is checked again right before it's deleted.
 
-A game you keep gets a new, empty prefix in the same place the next time Lattis launches it; launched from Steam, it doesn't start while the folder is missing. If you take the game out of Lattis but keep its shortcut in Steam, the shortcut still points at the folder that's gone.
+A game you keep gets a new, empty prefix in the same place the next time Lattis launches it; launched from Steam, it doesn't start while the folder is missing. If you take the game out of Lattis but keep its shortcut in Steam, Lattis takes the folder out of the shortcut's launch options once Steam is closed, so it uses Steam's own folder again. Until then it waits on Settings → Steam, where you can undo it.

@@ -371,6 +371,7 @@ qt_add_qml_module(lattis
         qml/settings/PathField.qml
         qml/settings/PlatformsPage.qml
         qml/settings/PlatformRow.qml
+        qml/settings/CommandField.qml
         qml/settings/Section.qml
         qml/settings/SectionTitle.qml
         qml/settings/ListRow.qml

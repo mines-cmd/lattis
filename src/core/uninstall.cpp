@@ -27,6 +27,16 @@ bool below(const QString &path, const QString &folder)
 }
 }
 
+QString holder(const QString &folder, const Places &places)
+{
+    const QString f = real(folder);
+    for (const auto &[title, path] : places.otherGames) {
+        if (const QString p = real(path); p == f || below(p, f))
+            return title;
+    }
+    return {};
+}
+
 QString refusal(const QString &folder, const Places &places)
 {
     if (folder.isEmpty())
@@ -66,10 +76,8 @@ QString refusal(const QString &folder, const Places &places)
         inLibrary = true;
     }
 
-    for (const auto &[title, path] : places.otherGames) {
-        if (const QString p = real(path); p == f || below(p, f))
-            return tr("It holds %1's files too").arg(title);
-    }
+    if (const QString title = holder(folder, places); !title.isEmpty())
+        return tr("It holds %1's files too").arg(title);
     if (!inLibrary && !below(f, home) && (places.ownPrefix.isEmpty() || f != real(places.ownPrefix)))
         return tr("It's outside your home folder and Steam's libraries");
     return {};

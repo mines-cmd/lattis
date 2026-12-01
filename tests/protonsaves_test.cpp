@@ -155,7 +155,9 @@ void ProtonSavesTest::skipReasons()
     QVERIFY(dir.isValid());
     const QString compatdata = dir.filePath(QStringLiteral("compatdata"));
     // A prefix whose Proton doesn't list its files.
-    writeFile(compatdata + QStringLiteral("/300/pfx/user.reg"), "settings");
+    writeFile(compatdata + QStringLiteral("/300/pfx/drive_c/save"), "settings");
+    // A folder made for a prefix, before the first launch.
+    QVERIFY(QDir().mkpath(compatdata + QStringLiteral("/400")));
 
     Game neverLaunched = protonGame(QStringLiteral("never"), 100);
     Game noShortcut = protonGame(QStringLiteral("no-shortcut"), 0);
@@ -184,6 +186,14 @@ void ProtonSavesTest::skipReasons()
     QCOMPARE(ProtonSaves::find({neverLaunched}, GamePrefix::lookup({})).first().skipped, Skipped::NeverLaunched);
     QVERIFY(!ProtonSaves::Prefix::read(compatdata + QStringLiteral("/100")));
     QVERIFY(!ProtonSaves::Prefix::read(QString()));
+
+    const Game unfilled = protonGame(QStringLiteral("unfilled"), 400);
+    Game own = protonGame(QStringLiteral("own"), 300);
+    own.launchOptions = QStringLiteral("STEAM_COMPAT_DATA_PATH=$GAMES/p %command%");
+    const auto more = ProtonSaves::find({unfilled, own}, GamePrefix::lookup({dir.path()}));
+    QCOMPARE(more.at(0).skipped, Skipped::Unfilled);
+    QCOMPARE(more.at(1).skipped, Skipped::OwnVariable);
+    QVERIFY(more.at(1).prefix.isEmpty());
 }
 
 void ProtonSavesTest::onlyProtonGames()

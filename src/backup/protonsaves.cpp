@@ -325,6 +325,11 @@ QString notCoveredText(Skipped skipped)
         return tr("Its Wine prefix isn't covered until Proton has run it.");
     if (skipped == Skipped::Unlisted)
         return tr("Its Wine prefix isn't covered: its Proton doesn't list its own files.");
+    if (skipped == Skipped::Unfilled)
+        return tr("Its Wine prefix isn't covered until the game has been launched once.");
+    if (skipped == Skipped::OwnVariable)
+        return tr("Its Wine prefix isn't covered: Lattis can't tell which folder its launch options' "
+                  "STEAM_COMPAT_DATA_PATH leads to.");
     return {};
 }
 
@@ -336,10 +341,19 @@ GameSaves locate(const Game &game, const QString &folder, const QStringList &ins
     saves.installDirs = installDirs;
     if (folder.isEmpty() || !QFileInfo(folder).isDir()) {
         saves.skipped = game.installed && !game.uninstalled ? Skipped::NeverLaunched : Skipped::Uninstalled;
+        if (folder.isEmpty() && saves.skipped == Skipped::NeverLaunched) {
+            const GamePrefix::Owner owner = GamePrefix::owner(game);
+            if (owner.ownVariable && owner.chosen.isEmpty())
+                saves.skipped = Skipped::OwnVariable;
+        }
         return saves;
     }
     saves.prefix = folder;
-    if (!QFileInfo::exists(folder + QStringLiteral("/tracked_files")))
+    if (QFileInfo::exists(folder + QStringLiteral("/tracked_files")))
+        return saves;
+    if (!QFileInfo(GamePrefix::driveC(folder)).isDir())
+        saves.skipped = game.installed && !game.uninstalled ? Skipped::Unfilled : Skipped::Uninstalled;
+    else
         saves.skipped = GamePrefix::layout(folder) == GamePrefix::Layout::Wine ? Skipped::NotRun : Skipped::Unlisted;
     return saves;
 }

@@ -35,7 +35,7 @@ Each dialog shows how big the backup will be, what the other backup covers, and 
 
 ### Windows games' prefixes
 
-A Windows game's saves are looked for in its Wine prefix, wherever that is: Steam's folder or the [one you chose](windows-games.md#prefix-folder), as Steam's Proton, another launcher's Proton or plain Wine laid it out.
+A Windows game's saves are looked for in its Wine prefix, wherever that is: Steam's folder or the [one you chose](windows-games.md#prefix-folder), as Steam's Proton, another launcher's Proton or plain Wine laid it out. A `STEAM_COMPAT_DATA_PATH` of your own in the launch options is [followed](windows-games.md#setting-it-by-hand) when it is a plain path. A folder you chose that the game hasn't been launched in yet is listed as not covered until it has.
 
 The whole-prefix copy, made when no saves are known for a game, leaves out some things that may be yours, and the game's row says which:
 

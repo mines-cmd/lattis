@@ -958,7 +958,21 @@ Item {
             const boxes = [protonBox, autoBackupBox]
             const picked = boxes.map(box => box.currentIndex)
             game = Object.assign({}, game, { prefixDir: now.prefixDir, prefixMade: now.prefixMade,
-                                             launchOptions: now.launchOptions })
+                                             launchOptions: now.launchOptions, exe: now.exe, exePath: now.exePath,
+                                             startDir: now.startDir, installDir: now.installDir,
+                                             savePaths: now.savePaths, mediaFolders: now.mediaFolders })
+            // What was picked here before the move would otherwise write the old folder back.
+            const moved = path => Library.movedPath(String(path))
+            if (newExe !== "")
+                newExe = moved(newExe)
+            if (newStartDir !== "")
+                newStartDir = moved(newStartDir)
+            if (newInstallDir !== "")
+                newInstallDir = moved(newInstallDir)
+            if (newSavePaths !== null)
+                newSavePaths = newSavePaths.map(moved)
+            if (newMediaFolders !== null)
+                newMediaFolders = newMediaFolders.map(moved)
             boxes.forEach((box, i) => box.currentIndex = picked[i])
             applyWhenSaved = false
         }

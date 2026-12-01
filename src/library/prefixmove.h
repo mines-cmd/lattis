@@ -13,7 +13,8 @@
 // See docs/code/library.md.
 namespace PrefixMove {
 
-// Everything that looks at drives or changes them goes through this, so a test can make any step fail.
+// The drive operations a move depends on, so a test can make them fail. Measuring and comparing read the
+// file system directly.
 class Files
 {
 public:

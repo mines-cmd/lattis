@@ -176,7 +176,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                         s.savesEnv = SavesFinder::Env::system();
                         s.savesEnv.home = s.home;
                         s.manifestDir = SavesManifest::defaultDir();
-                        s.prefixOf = GamePrefix::lookup(snapshot.steam.libraries);
+                        s.prefixOf = GamePrefix::lookup(snapshot.steam.libraries, s.home);
                         return s;
                     },
                     [&library, &runner] {

@@ -14,6 +14,7 @@ private slots:
     void folders();
     void layouts();
     void userFolders();
+    void unmounted();
 };
 
 void GamePrefixTest::folders()
@@ -28,6 +29,58 @@ void GamePrefixTest::folders()
     QCOMPARE(GamePrefix::folder(proton, {}), QString());
     QCOMPARE(GamePrefix::folder({QStringLiteral("proton-x"), kProtonPlatform, 0}, libraries), QString());
     QCOMPARE(GamePrefix::folder({QStringLiteral("linux-x"), kLinuxPlatform, 0}, libraries), QString());
+
+    // The launch options' own variable stands for Steam's folder.
+    Game game;
+    game.platform = kProtonPlatform;
+    game.shortcut = 2900000001u;
+    const auto of = [&](const QString &options) {
+        game.launchOptions = options;
+        return GamePrefix::folder(GamePrefix::owner(game, QStringLiteral("/home/me")), libraries);
+    };
+    QCOMPARE(of(QStringLiteral("STEAM_COMPAT_DATA_PATH=~/p %command%")), QStringLiteral("/home/me/p"));
+    QCOMPARE(of(QStringLiteral("STEAM_COMPAT_DATA_PATH=\"$HOME/a b/\" %command%")), QStringLiteral("/home/me/a b"));
+    QCOMPARE(of(QStringLiteral("STEAM_COMPAT_DATA_PATH=${HOME}/p")), QStringLiteral("/home/me/p"));
+    for (const char *unclear : {"\"~/p\"", "'$HOME/p'", "$OTHER/p", "relative", "/a/`b`", ""})
+        QCOMPARE(of(QStringLiteral("STEAM_COMPAT_DATA_PATH=%1 %command%").arg(QLatin1String(unclear))), QString());
+    QCOMPARE(of(QStringLiteral("%command% STEAM_COMPAT_DATA_PATH=/x")),
+             QStringLiteral("/a/steamapps/compatdata/2900000001"));
+}
+
+void GamePrefixTest::unmounted()
+{
+    QTemporaryDir dir;
+    const QString drive = dir.filePath(QStringLiteral("my drive"));
+    QVERIFY(QDir().mkpath(drive));
+    const auto write = [&](const char *name, const QString &text) {
+        QFile file(dir.filePath(QLatin1String(name)));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(text.toUtf8());
+    };
+    const QString escaped = QString(drive).replace(u' ', QStringLiteral("\\040"));
+    write("fstab", QStringLiteral("# comment\nUUID=1 / ext4 rw 0 0\nUUID=2 none swap sw 0 0\nUUID=3 %1 ext4 rw 0 0\n")
+                       .arg(escaped));
+    write("mountinfo", QStringLiteral("20 1 8:1 / / rw - ext4 /dev/sda1 rw\n"));
+    qputenv("LATTIS_FSTAB", dir.filePath(QStringLiteral("fstab")).toUtf8());
+    qputenv("LATTIS_MOUNTINFO", dir.filePath(QStringLiteral("mountinfo")).toUtf8());
+    const auto done = qScopeGuard([] {
+        qunsetenv("LATTIS_FSTAB");
+        qunsetenv("LATTIS_MOUNTINFO");
+    });
+
+    QCOMPARE(GamePrefix::unmountedPoint(drive + QStringLiteral("/prefix")), drive);
+    QVERIFY(!GamePrefix::available(drive + QStringLiteral("/prefix")));
+    QCOMPARE(GamePrefix::unmountedPoint(dir.filePath(QStringLiteral("elsewhere"))), QString());
+    // Through a link as well.
+    QVERIFY(QFile::link(drive, dir.filePath(QStringLiteral("link"))));
+    QCOMPARE(GamePrefix::unmountedPoint(dir.filePath(QStringLiteral("link/prefix"))), drive);
+
+    write("mountinfo", QStringLiteral("30 1 0:40 / %1 rw - autofs systemd-1 rw\n").arg(escaped));
+    QCOMPARE(GamePrefix::unmountedPoint(drive), drive);
+    write("mountinfo", QStringLiteral("30 1 0:40 / %1 rw - autofs systemd-1 rw\n"
+                                      "31 30 8:2 / %1 rw shared:1 - ext4 /dev/sdb1 rw\n").arg(escaped));
+    QCOMPARE(GamePrefix::unmountedPoint(drive), QString());
+    QVERIFY(GamePrefix::available(drive + QStringLiteral("/prefix")));
 }
 
 void GamePrefixTest::layouts()

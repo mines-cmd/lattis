@@ -778,6 +778,17 @@ QVariantMap Library::buildSteam() const
                                  {QStringLiteral("title"), tr("%1 (removed)").arg(title.isEmpty() ? QString::number(appId) : title)},
                                  {QStringLiteral("changes"), changes}});
     }
+    for (auto it = queued.cbegin(); it != queued.cend(); ++it) {
+        const quint32 appId = SteamSync::unprefixAppId(it.key());
+        if (appId == 0)
+            continue;
+        queue.append(QVariantMap{
+            {QStringLiteral("id"), it.key()},
+            {QStringLiteral("title"), tr("%1 (removed)").arg(m_store.removedShortcutTitle(appId))},
+            {QStringLiteral("changes"),
+             QVariantList{change(tr("Prefix"), m_store.writtenPath(m_store.unprefixFolder(appId)),
+                                 tr("Steam's folder"))}}});
+    }
     for (const Game *g : std::as_const(steamGames)) {
         const QStringList keys = queued.value(g->id);
         if (keys.isEmpty())
@@ -916,7 +927,7 @@ QVariantList Library::buildSteamWaiting() const
     for (auto it = queued.cbegin(); it != queued.cend(); ++it) {
         if (it.value().isEmpty() || it.value() == QStringList{SteamSync::kShortcutIcon})
             continue;
-        if (const quint32 appId = SteamSync::removedAppId(it.key()); appId != 0) {
+        if (const quint32 appId = SteamSync::removedAppId(it.key()) | SteamSync::unprefixAppId(it.key()); appId != 0) {
             const QString title = m_store.removedShortcutTitle(appId);
             entries.append({it.key(), tr("%1 (removed)").arg(title.isEmpty() ? QString::number(appId) : title), false,
                             describe(it.value())});
@@ -3797,6 +3808,34 @@ struct MediaFavoriteState
     }
 };
 
+QString favoritesMoved(MediaFavoriteState &state, const MovedFolder &folder, QStringList *gone, QStringList *added)
+{
+    const QMutexLocker lock(&state.mutex);
+    state.load();
+    // A file that can't be read is left as it is.
+    if (!state.problem.isEmpty())
+        return {};
+    QSet<QString> next;
+    for (const QString &path : std::as_const(state.set)) {
+        const auto to = folder.moved(path);
+        if (!to) {
+            next.insert(path);
+            continue;
+        }
+        const QString real = QFileInfo(*to).canonicalFilePath();
+        const QString now = real.isEmpty() ? *to : real;
+        next.insert(now);
+        gone->append(path);
+        added->append(now);
+    }
+    if (gone->isEmpty())
+        return {};
+    if (!MediaFavorites::write(state.file, next, state.home))
+        return QStringLiteral("could not write %1").arg(state.file);
+    state.set = next;
+    return {};
+}
+
 namespace {
 void markFavorites(QVariantList &items, const QSet<QString> &favorites)
 {
@@ -6465,6 +6504,14 @@ QString Library::retagGames(const QStringList &ids, const QStringList &add, cons
 }
 
 namespace {
+bool gameInside(const ProgramFiles &game, const QString &folder)
+{
+    const QStringList paths{game.exe, game.files()};
+    return std::any_of(paths.cbegin(), paths.cend(), [&folder](const QString &path) {
+        return !path.isEmpty() && PrefixCheck::within(path, folder);
+    });
+}
+
 QString existingPrefix(const GamePrefix::Owner &owner, const QStringList &steamLibraries)
 {
     const QString folder = GamePrefix::folder(owner, steamLibraries);
@@ -6472,13 +6519,41 @@ QString existingPrefix(const GamePrefix::Owner &owner, const QStringList &steamL
 }
 }
 
+void Library::addSteamAccess(QVariantMap &out, const QString &folder) const
+{
+    if (folder.isEmpty() || m_store.snapshot().steam.install.kind != SteamInstall::Kind::Flatpak)
+        return;
+    const QString app = QStringLiteral("com.valvesoftware.Steam");
+    InstallLocations where = m_store.installLocations();
+    QStringList grants = Emulators::flatpakFilesystems(app, where.flatpakDirs, true);
+    grants.append(QStringLiteral("~/.var/app/") + app);
+    bool reached = Emulators::flatpakCanRead(grants, folder, where);
+    // The sandbox sees where a link leads, so that has to be granted too.
+    where.home = PrefixCheck::resolved(where.home);
+    for (QString &dir : where.xdgDirs)
+        dir = PrefixCheck::resolved(dir);
+    reached = reached && Emulators::flatpakCanRead(grants, PrefixCheck::resolved(folder), where);
+    if (reached)
+        return;
+    out.insert(QStringLiteral("accessText"),
+               tr("Flatpak Steam may not be able to reach this folder. To give it access, run this and restart "
+                  "Steam:"));
+    out.insert(QStringLiteral("accessCommand"),
+               QStringLiteral("flatpak override --user --filesystem=%1 %2")
+                   .arg(shellQuoted(PrefixCheck::resolved(folder)), app));
+}
+
 QString Library::protonPrefix(const QString &gameId) const
 {
     const GameFile game = m_store.snapshot().content.games.value(gameId);
     if (game.platform != kProtonPlatform)
         return {};
-    const QString chosen = GamePrefix::customFolder(game.prefixDir, m_store.installLocations().home);
-    return existingPrefix({gameId, game.platform, quint32(game.shortcut), chosen}, m_store.snapshot().steam.libraries);
+    const QString &home = m_store.installLocations().home;
+    GamePrefix::Owner owner{gameId, game.platform, quint32(game.shortcut),
+                            GamePrefix::customFolder(game.prefixDir, home)};
+    if (game.prefixDir.isEmpty())
+        GamePrefix::followOwnVariable(owner, game.launchOptions, home);
+    return existingPrefix(owner, m_store.snapshot().steam.libraries);
 }
 
 QString Library::protonPrefix(const ModManager &manager) const
@@ -6488,7 +6563,7 @@ QString Library::protonPrefix(const ModManager &manager) const
     return existingPrefix({{}, kProtonPlatform, quint32(manager.shortcut)}, m_store.snapshot().steam.libraries);
 }
 
-Uninstall::Places Library::uninstallPlaces(const QString &id) const
+Uninstall::Places Library::uninstallPlaces(const QString &id, const QStringList &skipManagers) const
 {
     const LibrarySnapshot &s = m_store.snapshot();
     Uninstall::Places places;
@@ -6520,6 +6595,22 @@ Uninstall::Places Library::uninstallPlaces(const QString &id) const
         for (const QString &path : {prefix, GamePrefix::driveC(prefix) + QStringLiteral("/users")})
             places.otherGames.append({it->title.isEmpty() ? it.key() : it->title, path});
     }
+    // The same for a prefix the launch options name.
+    const auto named = [&places](const QString &title, const QString &options) {
+        const QString prefix = LaunchOptions::plainPrefix(options, places.home).value_or(QString());
+        if (prefix.isEmpty())
+            return;
+        for (const QString &path : {prefix, GamePrefix::driveC(prefix) + QStringLiteral("/users")})
+            places.otherGames.append({title, path});
+    };
+    for (auto it = s.content.games.cbegin(); it != s.content.games.cend(); ++it) {
+        if (it.key() != id)
+            named(it->title.isEmpty() ? it.key() : it->title, it->launchOptions);
+    }
+    for (const ModManager &manager : s.content.modManagers) {
+        if (!skipManagers.contains(manager.id))
+            named(manager.name, manager.launchOptions);
+    }
     for (auto it = s.installs.cbegin(); it != s.installs.cend(); ++it) {
         if (it->kind == EmulatorInstall::Kind::Flatpak || !QFileInfo(it->program).isAbsolute())
             continue;
@@ -6540,14 +6631,23 @@ QVariantMap Library::uninstallChoices(const QString &id)
         installDir.clear();
     const bool chosen = game.platform == kProtonPlatform && !game.prefixDir.isEmpty();
     const QString &home = m_store.installLocations().home;
-    QString prefix = protonPrefix(id);
+    // The folder the user's own variable names is theirs, and Steam's isn't the game's then.
+    const auto own = game.platform == kProtonPlatform && !chosen
+        ? LaunchOptions::plainPrefix(game.launchOptions, home)
+        : std::nullopt;
+    QString prefix = own ? (own->isEmpty() ? LaunchOptions::prefixIn(game.launchOptions) : *own) : protonPrefix(id);
     if (chosen) {
         // Shown while it can't be reached too, to say why it stays; not before a first run made it.
         const QString folder = GamePrefix::customFolder(game.prefixDir, home);
         prefix = QFileInfo::exists(folder) || !GamePrefix::available(folder) ? folder : QString();
     }
-    const QString prefixRefused = prefix.isEmpty() ? QString() : prefixRemovalRefusal(id, prefix);
-    const QString refused = installDir.isEmpty() ? QString() : Uninstall::refusal(installDir, uninstallPlaces(id));
+    const QString prefixRefused = prefix.isEmpty() ? QString()
+        : own ? tr("its launch options set STEAM_COMPAT_DATA_PATH, so Lattis leaves it")
+              : prefixRemovalRefusal(id, prefix);
+    const QString refused = installDir.isEmpty() ? QString() : filesRefusal(id, installDir);
+    const bool prefixInFiles = !prefix.isEmpty() && !installDir.isEmpty() && !programFiles.singleFile
+        && PrefixCheck::within(prefix, installDir);
+    const bool filesInPrefix = !prefix.isEmpty() && gameInside(programFiles, prefix);
 
     // Added up away from the UI: a prefix alone is some 750 MB of small files.
     const QString files = refused.isEmpty() ? installDir : QString();
@@ -6569,6 +6669,8 @@ QVariantMap Library::uninstallChoices(const QString &id)
             {QStringLiteral("prefix"), prefix.isEmpty() ? QString() : m_store.writtenPath(prefix)},
             {QStringLiteral("prefixRefused"), prefixRefused},
             {QStringLiteral("prefixChosen"), chosen},
+            {QStringLiteral("prefixInFiles"), prefixInFiles},
+            {QStringLiteral("filesInPrefix"), filesInPrefix},
             {QStringLiteral("prefixForeign"),
              chosen && GamePrefix::customFolder(game.prefixMade, home) != GamePrefix::customFolder(game.prefixDir, home)}};
 }
@@ -6602,11 +6704,11 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
         return withError(tr("The library is read-only; nothing was deleted"));
 
     QStringList folders;
-    const Uninstall::Places places = uninstallPlaces(id);
+    const QString &home = m_store.installLocations().home;
+    const ProgramFiles programFiles = m_store.snapshot().programFiles.value(id);
+    const QString dir = programFiles.files();
     if (files) {
-        const ProgramFiles programFiles = m_store.snapshot().programFiles.value(id);
-        const QString dir = programFiles.files();
-        if (const QString why = Uninstall::refusal(dir, places); !why.isEmpty())
+        if (const QString why = filesRefusal(id, dir); !why.isEmpty())
             return withError(tr("The game's files can't be deleted: %1").arg(why));
         // Gone already counts as done: the call is repeated after a refused trash.
         if (programFiles.singleFile ? QFileInfo(dir).isFile() : QFileInfo(dir).isDir())
@@ -6615,6 +6717,12 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
             return withError(tr("%1's files are gone already").arg(game.title));
     }
     const bool chosen = !linux_ && !game.prefixDir.isEmpty();
+    const QString chosenDir = chosen ? GamePrefix::customFolder(game.prefixDir, home) : QString();
+    // A prefix inside the game's folder goes with the files.
+    const auto goesWithFiles = [&](const QString &folder) {
+        return files && !programFiles.singleFile && !folder.isEmpty() && PrefixCheck::within(folder, dir);
+    };
+    bool takesGame = false;
     QString prefixDir;
     // The dialog reads the prefix part again, and nothing has been touched.
     const auto changed = [](const QString &why) {
@@ -6626,7 +6734,13 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
     if (prefix) {
         if (m_prefixMove.running())
             return withError(tr("Another prefix is being moved."));
-        prefixDir = chosen ? GamePrefix::customFolder(game.prefixDir, places.home) : protonPrefix(id);
+        if (!chosen && LaunchOptions::setsPrefix(game.launchOptions))
+            return withError(tr("The Wine prefix can't be deleted: %1")
+                                 .arg(tr("its launch options set STEAM_COMPAT_DATA_PATH, so Lattis leaves it")));
+        prefixDir = chosen ? chosenDir : protonPrefix(id);
+        takesGame = !prefixDir.isEmpty() && gameInside(programFiles, prefixDir);
+    }
+    if (prefix && !goesWithFiles(prefixDir)) {
         // A chosen folder is deleted only under the path the user saw.
         if ((chosen || !shownPrefix.isEmpty()) && !prefixDir.isEmpty()
             && shownPrefix != m_store.writtenPath(prefixDir))
@@ -6667,9 +6781,9 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
     }
     // A kept-uninstalled game's shortcut has left already; its Proton setting goes with it.
     // For a Linux game: gone once its files are.
-    const bool fromSteam = shortcut || files || !game.installed;
+    const bool fromSteam = shortcut || files || takesGame || !game.installed;
     if (remove)
-        return withError(m_store.removeProtonGame(id, fromSteam));
+        return withError(m_store.removeProtonGame(id, fromSteam, prefix ? chosenDir : QString()));
     // Kept: not installed once its shortcut goes (a prefix alone is a reset), hidden or not.
     QList<std::pair<QString, QVariant>> values;
     if (fromSteam && game.installed)
@@ -6677,7 +6791,7 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
     if (const bool hide = action == QLatin1String("hide"); hide != game.hidden)
         values.append({QStringLiteral("hidden"), hide ? QVariant(true) : QVariant()});
     // Whatever turns up at that path from now on isn't the folder Lattis made.
-    if (prefix && chosen && !game.prefixMade.isEmpty())
+    if (chosen && (prefix || goesWithFiles(chosenDir)) && !game.prefixMade.isEmpty())
         values.append({QStringLiteral("prefix_made"), QVariant()});
     return withError(values.isEmpty() ? QString() : m_store.setGameValues(id, values));
 }

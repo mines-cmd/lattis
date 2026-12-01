@@ -3,6 +3,7 @@
 #include "library.h"
 #include "gameprefix.h"
 #include "heroicsaves.h"
+#include "launchoptions.h"
 #include "modmanagers.h"
 #include "prefixcheck.h"
 #include "steampresets.h"
@@ -33,13 +34,26 @@ bool sameFolder(const QString &a, const QString &b)
 // Whether a variable of the user's own in the launch options points at the folder.
 bool namesPrefix(const QString &launchOptions, const QString &folder, const QString &home)
 {
-    QString named = LaunchOptions::prefixIn(launchOptions);
-    for (const QString &variable : {QStringLiteral("$HOME/"), QStringLiteral("${HOME}/")}) {
-        if (named.startsWith(variable))
-            named = home + u'/' + named.mid(variable.size());
-    }
-    const QString path = GamePrefix::customFolder(named, home);
+    const QString path = LaunchOptions::plainPrefix(launchOptions, home).value_or(QString());
     return !path.isEmpty() && sameFolder(path, folder);
+}
+
+// Whether any word of the launch options has a path into one of the folders.
+bool mentions(const QString &launchOptions, const QStringList &folders, const QString &home)
+{
+    for (QString word : LaunchOptions::words(launchOptions)) {
+        word.replace(u'\\', u'/');
+        for (const QString &variable : {QStringLiteral("${HOME}/"), QStringLiteral("$HOME/"), QStringLiteral("~/")})
+            word.replace(variable, home + u'/');
+        for (const QString &folder : folders) {
+            for (qsizetype at = word.indexOf(folder); at >= 0; at = word.indexOf(folder, at + 1)) {
+                const qsizetype end = at + folder.size();
+                if (end == word.size() || QStringView(u"/:;,\"'").contains(word.at(end)))
+                    return true;
+            }
+        }
+    }
+    return false;
 }
 
 QVariantMap prefixMap(const PrefixCheck::Result &r, const LibraryStore &store)
@@ -135,20 +149,25 @@ QVariantMap Library::prefixInfo(const QString &gameId, const QString &folder) co
                 warnings.append(warning);
         }
     }
-    return {{QStringLiteral("path"), path},
-            {QStringLiteral("there"), !path.isEmpty() && QFileInfo(path).isDir()},
-            {QStringLiteral("available"), available},
-            {QStringLiteral("warnings"), warnings}};
+    QVariantMap out{{QStringLiteral("path"), path},
+                    {QStringLiteral("there"), available && !path.isEmpty() && QFileInfo(path).isDir()},
+                    {QStringLiteral("available"), available},
+                    {QStringLiteral("warnings"), warnings}};
+    if (!folder.isEmpty())
+        addSteamAccess(out, path);
+    return out;
 }
 
 QVariantMap Library::prefixFolderState(const QString &folder) const
 {
     const QString path = GamePrefix::customFolder(folder, m_store.installLocations().home);
-    const bool there = !path.isEmpty() && QFileInfo(path).isDir();
-    return {{QStringLiteral("path"), path},
-            {QStringLiteral("there"), there},
-            {QStringLiteral("warning"),
-             there ? PrefixCheck::driveWarning(path, m_store.prefixContext(), true) : QString()}};
+    const bool there = !path.isEmpty() && GamePrefix::unmountedPoint(path).isEmpty() && QFileInfo(path).isDir();
+    QVariantMap out{{QStringLiteral("path"), path},
+                    {QStringLiteral("there"), there},
+                    {QStringLiteral("warning"),
+                     there ? PrefixCheck::driveWarning(path, m_store.prefixContext(), true) : QString()}};
+    addSteamAccess(out, path);
+    return out;
 }
 
 QList<ModManager> Library::prefixManagers(const QString &id) const
@@ -220,7 +239,7 @@ QString Library::prefixRemovalRefusal(const QString &id, const QString &folder) 
     const LibrarySnapshot &s = m_store.snapshot();
     const QString &home = m_store.installLocations().home;
     const bool chosen = !s.content.games.value(id).prefixDir.isEmpty();
-    if (!QFileInfo(folder).isDir())
+    if (!QFileInfo(folder).isDir() || !GamePrefix::available(folder))
         return tr("the folder isn't available");
     QStringList users;
     for (const PrefixUser &user : prefixGames(id, folder))
@@ -233,6 +252,7 @@ QString Library::prefixRemovalRefusal(const QString &id, const QString &folder) 
 
     Uninstall::Places places = uninstallPlaces(id);
     if (chosen) {
+        addPrefixContents(places, id);
         const QString there = PrefixCheck::resolved(folder);
         const auto title = [this](const QString &game) {
             const Game *g = gameIncludingHidden(game);
@@ -244,19 +264,6 @@ QString Library::prefixRemovalRefusal(const QString &id, const QString &folder) 
             if (it.key() != id && !other.isEmpty() && there.startsWith(PrefixCheck::resolved(other) + u'/'))
                 return tr("it's inside %1's prefix").arg(title(it.key()));
         }
-        // What of the library's could be inside a prefix besides the programs uninstallPlaces() lists.
-        for (const ModManager &manager : s.content.modManagers) {
-            if (QFileInfo(manager.exe).isAbsolute() || manager.exe.startsWith(u'~'))
-                places.otherGames.append({manager.name, GamePrefix::customFolder(manager.exe, home)});
-        }
-        for (auto it = s.heroic.installed.cbegin(); it != s.heroic.installed.cend(); ++it) {
-            if (it.key() != id && !it->installDir.isEmpty())
-                places.otherGames.append({title(it.key()), it->installDir});
-        }
-        for (auto it = s.romGameFiles.cbegin(); it != s.romGameFiles.cend(); ++it) {
-            if (it.key() != id)
-                places.otherGames.append({title(it.key()), it->path});
-        }
         places.ownPrefix = folder;
     }
     if (QString why = Uninstall::refusal(folder, places); !why.isEmpty()) {
@@ -264,6 +271,232 @@ QString Library::prefixRemovalRefusal(const QString &id, const QString &folder) 
         return why;
     }
     return chosen ? PrefixCheck::removalRefusal(folder) : QString();
+}
+
+void Library::addPrefixContents(Uninstall::Places &places, const QString &id, const QStringList &skipManagers) const
+{
+    const LibrarySnapshot &s = m_store.snapshot();
+    const QString &home = m_store.installLocations().home;
+    const auto title = [this](const QString &game) {
+        const Game *g = gameIncludingHidden(game);
+        return g ? g->title : game;
+    };
+    for (const ModManager &manager : s.content.modManagers) {
+        const QString exe = GamePrefix::customFolder(manager.exe, home);
+        if (!exe.isEmpty() && !skipManagers.contains(manager.id))
+            places.otherGames.append({manager.name, exe});
+    }
+    for (auto it = s.heroic.installed.cbegin(); it != s.heroic.installed.cend(); ++it) {
+        if (it.key() == id)
+            continue;
+        for (const QString &path :
+             {it->installDir, HeroicSaves::prefix(s.heroic.install.root, epicAppName(it.key()))}) {
+            if (!path.isEmpty())
+                places.otherGames.append({title(it.key()), path});
+        }
+    }
+    for (auto it = s.romGameFiles.cbegin(); it != s.romGameFiles.cend(); ++it) {
+        if (it.key() != id)
+            places.otherGames.append({title(it.key()), it->path});
+    }
+}
+
+QString Library::prefixMoveRefusal(const QString &id, const QString &from, const QString &launchOptions) const
+{
+    const LibraryContent &content = m_store.snapshot().content;
+    const QString &home = m_store.installLocations().home;
+    QStringList following;
+    for (const ModManager &manager : prefixManagers(id))
+        following.append(manager.id);
+    Uninstall::Places places = uninstallPlaces(id, following);
+    addPrefixContents(places, id, following);
+    if (const QString title = Uninstall::holder(from, places); !title.isEmpty())
+        return tr("It holds %1's files too").arg(title);
+
+    // Launch options are the user's own text, so a path in them refuses the move instead of being rewritten.
+    QStringList folders{QDir::cleanPath(from)};
+    if (const QString real = QFileInfo(from).canonicalFilePath(); !real.isEmpty() && !folders.contains(real))
+        folders.append(real);
+    const auto named = [](const QString &title) { return tr("%1's launch options name a folder in it").arg(title); };
+    for (auto it = content.games.cbegin(); it != content.games.cend(); ++it) {
+        if (mentions(it.key() == id ? launchOptions : it->launchOptions, folders, home)) {
+            const Game *g = gameIncludingHidden(it.key());
+            return named(g ? g->title : it.key());
+        }
+    }
+    for (const ModManager &manager : content.modManagers) {
+        if (mentions(manager.launchOptions, folders, home))
+            return named(manager.name);
+    }
+    return {};
+}
+
+std::optional<QString> MovedFolder::moved(const QString &path) const
+{
+    for (const QString &base : {from, canonical}) {
+        if (!base.isEmpty() && (path == base || path.startsWith(base + u'/')))
+            return to + path.mid(base.size());
+    }
+    if (const auto it = linked.constFind(path); it != linked.cend())
+        return to + *it;
+    return std::nullopt;
+}
+
+MovedFolder Library::noteMove(const QString &from, const QString &to)
+{
+    MovedFolder out{QDir::cleanPath(from), QDir::cleanPath(to), QFileInfo(from).canonicalFilePath(), {}};
+    const LibraryContent &content = m_store.snapshot().content;
+    const QString &home = m_store.installLocations().home;
+    QStringList paths;
+    for (const GameFile &g : content.games)
+        paths << g.exe << g.startDir << g.installDir << g.rom << g.savePaths << g.mediaFolders;
+    for (const ModManager &manager : content.modManagers)
+        paths << manager.exe << manager.startDir;
+    const QString real = PrefixCheck::resolved(from);
+    for (const QString &written : std::as_const(paths)) {
+        const QString path = GamePrefix::customFolder(written, home);
+        if (path.isEmpty() || out.moved(path))
+            continue;
+        const QString target = PrefixCheck::resolved(path);
+        if (target == real || target.startsWith(real + u'/'))
+            out.linked.insert(path, target.mid(real.size()));
+    }
+    return out;
+}
+
+QString Library::moveFavorites(const MovedFolder &folder)
+{
+    const QSharedPointer<MediaFavoriteState> state = mediaFavoriteState();
+    QStringList gone, added;
+    if (const QString problem = favoritesMoved(*state, folder, &gone, &added); !problem.isEmpty())
+        return problem;
+    if (gone.isEmpty())
+        return {};
+    ++m_mediaFavoriteRevision;
+    for (const QString &path : std::as_const(gone))
+        emit mediaFavoriteChanged(path, false);
+    for (const QString &path : std::as_const(added))
+        emit mediaFavoriteChanged(path, true);
+    return {};
+}
+
+QString Library::commitPrefixMove(const QString &id, const QList<std::pair<QString, QVariant>> &values,
+                                  const MovedFolder &folder)
+{
+    const LibraryContent &content = m_store.snapshot().content;
+    const QString &home = m_store.installLocations().home;
+    const auto rewritten = [this, &folder, &home](const QString &written) -> std::optional<QString> {
+        const QString path = GamePrefix::customFolder(written, home);
+        if (!path.isEmpty()) {
+            if (const auto to = folder.moved(path))
+                return m_store.writtenPath(*to);
+        }
+        return std::nullopt;
+    };
+    QHash<QString, QList<std::pair<QString, QVariant>>> byGame{{id, values}};
+    QStringList mediaChanged;
+    for (auto it = content.games.cbegin(); it != content.games.cend(); ++it) {
+        const auto one = [&](const QString &key, const QString &written) {
+            if (const auto to = rewritten(written))
+                byGame[it.key()].append({key, *to});
+        };
+        const auto list = [&](const QString &key, QStringList paths) {
+            bool changed = false;
+            for (QString &path : paths) {
+                if (const auto to = rewritten(path)) {
+                    path = *to;
+                    changed = true;
+                }
+            }
+            if (changed)
+                byGame[it.key()].append({key, paths});
+            return changed;
+        };
+        one(QStringLiteral("exe"), it->exe);
+        one(QStringLiteral("start_dir"), it->startDir);
+        one(QStringLiteral("install_dir"), it->installDir);
+        one(QStringLiteral("rom"), it->rom);
+        if (list(QStringLiteral("save_paths"), it->savePaths))
+            byGame[it.key()].append({QStringLiteral("save_folder"), QVariant()});
+        if (list(QStringLiteral("media_folders"), it->mediaFolders))
+            mediaChanged.append(it.key());
+    }
+    LibraryStore::Edits games, managers;
+    for (auto it = byGame.cbegin(); it != byGame.cend(); ++it)
+        games.append({it.key(), it.value()});
+    QStringList keys{id};
+    keys += byGame.keys();
+    for (const ModManager &manager : prefixManagers(id))
+        keys.append(ModManagers::kKeyPrefix + manager.id);
+    for (const ModManager &manager : content.modManagers) {
+        QList<std::pair<QString, QVariant>> changes;
+        if (const auto to = rewritten(manager.exe))
+            changes.append({QStringLiteral("exe"), *to});
+        if (const auto to = rewritten(manager.startDir))
+            changes.append({QStringLiteral("start_dir"), *to});
+        if (!changes.isEmpty()) {
+            managers.append({manager.id, changes});
+            keys.append(ModManagers::kKeyPrefix + manager.id);
+        }
+    }
+    const QString error =
+        m_store.setValuesTogether(games, managers, [this, &folder] { return moveFavorites(folder); });
+    if (!error.isEmpty())
+        return error;
+    for (const QString &key : std::as_const(keys))
+        m_store.notePrefixMoved(key);
+    // An older Undo would point the game back at a folder that's gone.
+    m_undo.clear();
+    m_movedFolder = folder;
+    for (const QString &game : std::as_const(mediaChanged))
+        emit mediaFoldersChanged(game);
+    return {};
+}
+
+QString Library::movedPath(const QString &path) const
+{
+    const QString full = GamePrefix::customFolder(localFolder(path), m_store.installLocations().home);
+    if (!full.isEmpty()) {
+        if (const auto to = m_movedFolder.moved(full))
+            return m_store.writtenPath(*to);
+    }
+    return path;
+}
+
+QString Library::filesRefusal(const QString &id, const QString &dir) const
+{
+    if (QString why = Uninstall::refusal(dir, uninstallPlaces(id)); !why.isEmpty())
+        return why;
+    const GameFile game = m_store.snapshot().content.games.value(id);
+    if (game.platform != kProtonPlatform)
+        return {};
+    const QString &home = m_store.installLocations().home;
+    const bool chosen = !game.prefixDir.isEmpty();
+    if (!chosen) {
+        if (const auto own = LaunchOptions::plainPrefix(game.launchOptions, home)) {
+            if (own->isEmpty())
+                return tr("can't tell where its launch options' STEAM_COMPAT_DATA_PATH leads");
+            return PrefixCheck::within(*own, dir) ? tr("they hold the prefix its launch options name") : QString();
+        }
+    }
+    const QString prefix = chosen ? GamePrefix::customFolder(game.prefixDir, home) : protonPrefix(id);
+    if (prefix.isEmpty() || !PrefixCheck::within(prefix, dir))
+        return {};
+    QStringList users;
+    for (const PrefixUser &user : prefixGames(id, prefix))
+        users.append(user.name);
+    if (chosen) {
+        users += prefixModManagers(prefix);
+    } else {
+        for (const ModManager &manager : m_store.snapshot().content.modManagers) {
+            if (namesPrefix(manager.launchOptions, prefix, home))
+                users.append(manager.name);
+        }
+    }
+    if (users.isEmpty())
+        return {};
+    return (users.size() == 1 ? tr("%1 uses the prefix inside them") : tr("%1 use the prefix inside them"))
+        .arg(listed(users));
 }
 
 QVariantMap Library::prefixSharing(const QString &id, const QString &folder, const QString &proton) const
@@ -306,7 +539,8 @@ QVariantMap Library::prefixSharing(const QString &id, const QString &folder, con
             {QStringLiteral("warning"), warning}};
 }
 
-QVariantMap Library::prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix) const
+QVariantMap Library::prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix,
+                                    const QVariant &launchOptions) const
 {
     const GameFile game = m_store.snapshot().content.games.value(id);
     const QString &home = m_store.installLocations().home;
@@ -328,6 +562,12 @@ QVariantMap Library::prefixQuestion(const QString &id, const QString &folder, bo
         if (!sharers.isEmpty())
             ask = QStringLiteral("shared");
     }
+    QString why;
+    if (ask == QLatin1String("move")) {
+        why = prefixMoveRefusal(id, from, launchOptions.isValid() ? launchOptions.toString() : game.launchOptions);
+        if (!why.isEmpty())
+            ask = QStringLiteral("blocked");
+    }
     QStringList managers;
     for (const ModManager &manager : prefixManagers(id))
         managers.append(manager.name);
@@ -338,6 +578,7 @@ QVariantMap Library::prefixQuestion(const QString &id, const QString &folder, bo
             {QStringLiteral("sameDrive"), ask == QLatin1String("move") && m_prefixMove.sameDrive(from, to)},
             {QStringLiteral("sharers"), listed(sharers)},
             {QStringLiteral("sharerCount"), sharers.size()},
+            {QStringLiteral("why"), why},
             {QStringLiteral("managers"), managers}};
 }
 
@@ -347,7 +588,7 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
         return tr("Not saved: %1").arg(m_store.versionStatus().reason);
     if (m_prefixMove.running())
         return tr("Another prefix is being moved.");
-    const QVariantMap question = prefixQuestion(id, folder, false);
+    const QVariantMap question = prefixQuestion(id, folder, false, launchOptions);
     const QString from = question.value(QStringLiteral("from")).toString();
     const auto sharedRefusal = [this, id, from] {
         QStringList names;
@@ -361,6 +602,8 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
     };
     if (question.value(QStringLiteral("ask")).toString() == QLatin1String("shared"))
         return sharedRefusal();
+    if (question.value(QStringLiteral("ask")).toString() == QLatin1String("blocked"))
+        return question.value(QStringLiteral("why")).toString();
     if (question.value(QStringLiteral("ask")).toString() != QLatin1String("move"))
         return tr("There's no prefix to move there.");
     const GameFile game = m_store.snapshot().content.games.value(id);
@@ -383,20 +626,14 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
 
     PrefixMoveJob::Hooks hooks;
     // Asked again before the setting changes and the old folder goes: another game may have taken it up.
-    hooks.guard = [this, id, sharedRefusal] {
+    hooks.guard = [this, id, from, launchOptions, sharedRefusal] {
         if (const QString why = sharedRefusal(); !why.isEmpty())
+            return why;
+        if (const QString why = prefixMoveRefusal(id, from, launchOptions); !why.isEmpty())
             return why;
         return m_prefixGuard ? m_prefixGuard(id) : QString();
     };
-    hooks.commit = [this, id, values] {
-        const QString error = m_store.setGameValues(id, values);
-        // An older Undo would point the game back at a folder that's gone.
-        if (error.isEmpty()) {
-            m_store.notePrefixMoved(id);
-            m_undo.clear();
-        }
-        return error;
-    };
+    hooks.commit = [this, id, values, moved = noteMove(from, to)] { return commitPrefixMove(id, values, moved); };
     hooks.trash = m_trash;
     m_prefixMove.start(from, to, false, hooks);
     return {};

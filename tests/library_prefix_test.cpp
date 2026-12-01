@@ -26,6 +26,14 @@ private slots:
     void movesAPrefix();
     void aMoveThatCantBeWrittenGoesBack();
     void copiesAWinePrefix();
+    void aMoveRewritesThePaths();
+    void aMoveThatFailsHalfwayChangesNothing();
+    void refusesAMove_data();
+    void refusesAMove();
+    void aGameInsideItsPrefixGoesWithIt();
+    void aPrefixInsideTheFilesGoesWithThem();
+    void leavesTheUsersOwnPrefix();
+    void aKeptShortcutLosesTheDeletedPrefix();
 
 private:
     QString home(const QString &relative) const { return m_installs.home + u'/' + relative; }
@@ -722,6 +730,256 @@ void LibraryPrefixTest::aMoveThatCantBeWrittenGoesBack()
     QCOMPARE(readFile(gamePath(id)), file);
     QCOMPARE(readFile(home(QStringLiteral("old/pfx/drive_c/save"))), QByteArray("saved"));
     QVERIFY(!QFileInfo::exists(home(QStringLiteral("deep"))));
+}
+
+void LibraryPrefixTest::aMoveRewritesThePaths()
+{
+    const QString root = installFakeSteam();
+    const QString vdf = root + kShortcutsVdf;
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    makePrefix(home(QStringLiteral("old")));
+    const QString inside = QStringLiteral("~/old/pfx/drive_c/Games/Belmont");
+    writeFile(home(QStringLiteral("old/pfx/drive_c/Games/Belmont/game.exe")), "MZ");
+    writeFile(home(QStringLiteral("old/pfx/drive_c/Mods/Vortex.exe")), "MZ");
+    writeFile(home(QStringLiteral("old/pfx/drive_c/shots/a.png")), "png");
+    QVERIFY(QFile::link(home(QStringLiteral("old/pfx/drive_c/shots")), home(QStringLiteral("shots-link"))));
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/old"}}).value("id").toString();
+    LibraryStore &store = library->store();
+    QCOMPARE(store.setGameValues(id, {{"exe", inside + "/game.exe"},
+                                      {"install_dir", inside},
+                                      {"start_dir", inside},
+                                      {"save_paths", QStringList{"~/old/pfx/drive_c/users", "~/elsewhere"}},
+                                      {"media_folders", QStringList{"~/shots-link"}}}),
+             QString());
+    const QString manager = library->addModManager({{"name", "Vortex"},
+                                                    {"exe", "~/old/pfx/drive_c/Mods/Vortex.exe"},
+                                                    {"games", QStringList{id}}}).value("id").toString();
+    QVERIFY(!manager.isEmpty());
+    const QString shot = QFileInfo(home(QStringLiteral("shots-link/a.png"))).canonicalFilePath();
+    QCOMPARE(library->setMediaFavorite(shot, true), QString());
+    const quint32 appId = quint32(fileOf(*library, id).shortcut);
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutIn(vdf, appId).exe.contains("/old/"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(store.snapshot().steamQueued.isEmpty(), 5000);
+
+    QSignalSpy finished(library->prefixMove(), &PrefixMoveJob::finished);
+    QCOMPARE(library->movePrefix(id, QStringLiteral("~/new"), QString()), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QCOMPARE(finished.first().first().toMap().value("error").toString(), QString());
+    const QString moved = QStringLiteral("~/new/pfx/drive_c/Games/Belmont");
+    const GameFile file = fileOf(*library, id);
+    QCOMPARE(file.exe, moved + "/game.exe");
+    QCOMPARE(file.installDir, moved);
+    QCOMPARE(file.startDir, moved);
+    QCOMPARE(file.savePaths, (QStringList{"~/new/pfx/drive_c/users", "~/elsewhere"}));
+    QCOMPARE(file.mediaFolders, QStringList{"~/new/pfx/drive_c/shots"});
+    QCOMPARE(store.snapshot().content.modManagers.value(manager).exe,
+             QStringLiteral("~/new/pfx/drive_c/Mods/Vortex.exe"));
+    QVERIFY(library->isMediaFavorite(QFileInfo(home(QStringLiteral("new/pfx/drive_c/shots/a.png"))).canonicalFilePath()));
+    QCOMPARE(library->movedPath(inside + "/other.exe"), moved + "/other.exe");
+    QCOMPARE(library->movedPath(QStringLiteral("~/elsewhere")), QStringLiteral("~/elsewhere"));
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutIn(vdf, appId).exe.contains("/new/"), 5000);
+}
+
+void LibraryPrefixTest::aMoveThatFailsHalfwayChangesNothing()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    makePrefix(home(QStringLiteral("old")));
+    writeFile(home(QStringLiteral("old/pfx/drive_c/Mods/Vortex.exe")), "MZ");
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/old"}}).value("id").toString();
+    const QString manager = library->addModManager({{"name", "Vortex"},
+                                                    {"exe", "~/old/pfx/drive_c/Mods/Vortex.exe"},
+                                                    {"games", QStringList{id}}}).value("id").toString();
+    if (::geteuid() == 0)
+        QSKIP("permissions don't stop this user");
+    const QByteArray file = readFile(gamePath(id));
+    const QString folder = m_dir->filePath(QStringLiteral("data/library/mod-managers"));
+    const QString managerFile = library->store().dataDir() + "/library/mod-managers/" + manager + ".toml";
+    const QByteArray managerBytes = readFile(managerFile);
+    Q_UNUSED(folder)
+    const QString managers = QFileInfo(managerFile).path();
+    const QFileDevice::Permissions writable = QFile::permissions(managers);
+    QVERIFY(QFile::setPermissions(managers, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    QSignalSpy finished(library->prefixMove(), &PrefixMoveJob::finished);
+    const QString started = library->movePrefix(id, QStringLiteral("~/new"), QString());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QVERIFY(QFile::setPermissions(managers, writable));
+    QCOMPARE(started, QString());
+    QVERIFY(!finished.first().first().toMap().value("error").toString().isEmpty());
+    QCOMPARE(readFile(gamePath(id)), file);
+    QCOMPARE(readFile(managerFile), managerBytes);
+    QCOMPARE(fileOf(*library, id).prefixDir, QStringLiteral("~/old"));
+    QVERIFY(QFileInfo::exists(home(QStringLiteral("old/pfx/drive_c/Mods/Vortex.exe"))));
+}
+
+void LibraryPrefixTest::refusesAMove_data()
+{
+    QTest::addColumn<QString>("what");
+    QTest::addColumn<QString>("why");
+    QTest::newRow("another game's program") << "program" << "It holds Richter's files too";
+    QTest::newRow("another's launch options") << "options" << "Richter's launch options name a folder in it";
+    QTest::newRow("its own launch options") << "own" << "Belmont's launch options name a folder in it";
+}
+
+void LibraryPrefixTest::refusesAMove()
+{
+    QFETCH(QString, what);
+    QFETCH(QString, why);
+    installFakeSteam();
+    auto library = openLibrary();
+    makePrefix(home(QStringLiteral("old")));
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/old"}}).value("id").toString();
+    const QString other = add(*library, QStringLiteral("Richter"), kGe).value("id").toString();
+    QString options;
+    if (what == "program") {
+        writeFile(home(QStringLiteral("old/pfx/drive_c/r/game.exe")), "MZ");
+        QCOMPARE(save(*library, other, QStringLiteral("exe"), QStringLiteral("~/old/pfx/drive_c/r/game.exe")), QString());
+    } else if (what == "options") {
+        QCOMPARE(save(*library, other, QStringLiteral("launch_options"), QStringLiteral("X=$HOME/old/x %command%")),
+                 QString());
+    } else {
+        options = QStringLiteral("%command% \"Z:") + home(QStringLiteral("old/x")).replace(u'/', u'\\') + u'"';
+    }
+    const QVariantMap question = library->prefixQuestion(id, QStringLiteral("~/new"), false, options);
+    QCOMPARE(question.value("ask").toString(), QStringLiteral("blocked"));
+    QCOMPARE(question.value("why").toString(), why);
+    QCOMPARE(library->movePrefix(id, QStringLiteral("~/new"), options), why);
+    QVERIFY(QFileInfo::exists(home(QStringLiteral("old/version"))));
+}
+
+void LibraryPrefixTest::aGameInsideItsPrefixGoesWithIt()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    makePrefix(home(QStringLiteral("p")));
+    writeFile(home(QStringLiteral("p/pfx/drive_c/g/game.exe")), "MZ");
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/p"}}).value("id").toString();
+    QCOMPARE(library->store().setGameValues(id, {{"exe", "~/p/pfx/drive_c/g/game.exe"},
+                                                 {"install_dir", "~/p/pfx/drive_c/g"}}),
+             QString());
+    const QVariantMap choices = library->uninstallChoices(id);
+    QVERIFY(choices.value("filesInPrefix").toBool());
+    QVERIFY(!choices.value("prefixInFiles").toBool());
+    QCOMPARE(choices.value("prefixRefused").toString(), QString());
+    QCOMPARE(deletePrefix(*library, id).value("error").toString(), QString());
+    QCOMPARE(trashed, QStringList{home(QStringLiteral("p"))});
+    QVERIFY(!fileOf(*library, id).installed);
+}
+
+void LibraryPrefixTest::aPrefixInsideTheFilesGoesWithThem()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString id = add(*library, QStringLiteral("Belmont"), kGe).value("id").toString();
+    const QString files = QFileInfo(home(fileOf(*library, id).exe.mid(2))).path();
+    QCOMPARE(save(*library, id, kPrefixDir, library->store().writtenPath(files + "/prefix")), QString());
+    makePrefix(files + "/prefix");
+    library->store().refresh();
+    library->store().waitForIdle();
+    const QVariantMap choices = library->uninstallChoices(id);
+    QVERIFY(choices.value("prefixInFiles").toBool());
+    QCOMPARE(choices.value("installDirRefused").toString(), QString());
+    QCOMPARE(deletePrefix(*library, id, true).value("error").toString(), QString());
+    QCOMPARE(trashed, QStringList{files});
+    QCOMPARE(fileOf(*library, id).prefixMade, QString());
+}
+
+void LibraryPrefixTest::leavesTheUsersOwnPrefix()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString id = add(*library, QStringLiteral("Belmont"), kGe).value("id").toString();
+    const QString files = QFileInfo(home(fileOf(*library, id).exe.mid(2))).path();
+    makePrefix(home(QStringLiteral("mine")));
+    const auto options = [&](const QString &folder) {
+        return save(*library, id, QStringLiteral("launch_options"),
+                    QStringLiteral("STEAM_COMPAT_DATA_PATH=%1 %command%").arg(folder));
+    };
+    QCOMPARE(options(QStringLiteral("~/mine")), QString());
+    QCOMPARE(library->protonPrefix(id), home(QStringLiteral("mine")));
+    QVariantMap choices = library->uninstallChoices(id);
+    QCOMPARE(choices.value("prefix").toString(), QStringLiteral("~/mine"));
+    QVERIFY(choices.value("prefixRefused").toString().contains("STEAM_COMPAT_DATA_PATH"));
+    QVERIFY(deletePrefix(*library, id).value("error").toString().contains("STEAM_COMPAT_DATA_PATH"));
+
+    QCOMPARE(options(files + "/inner"), QString());
+    QCOMPARE(library->uninstallChoices(id).value("installDirRefused").toString(),
+             QStringLiteral("they hold the prefix its launch options name"));
+    QCOMPARE(options(QStringLiteral("$ELSEWHERE")), QString());
+    QVERIFY(library->uninstallChoices(id).value("installDirRefused").toString().startsWith("can't tell"));
+    QVERIFY(!library->uninstallProtonGame(id, true, false, false, QStringLiteral("keep"), false)
+                 .value("error").toString().isEmpty());
+    QVERIFY(trashed.isEmpty());
+}
+
+void LibraryPrefixTest::aKeptShortcutLosesTheDeletedPrefix()
+{
+    const QString root = installFakeSteam();
+    const QString vdf = root + kShortcutsVdf;
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    makePrefix(home(QStringLiteral("p")));
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/p"},
+                            {"launch_options", "mangohud %command%"}}).value("id").toString();
+    const quint32 appId = quint32(fileOf(*library, id).shortcut);
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutIn(vdf, appId).launchOptions.contains("STEAM_COMPAT"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+    const auto steam = startFakeSteam(root);
+
+    const QString shown = library->uninstallChoices(id).value("prefix").toString();
+    QCOMPARE(library->uninstallProtonGame(id, false, true, false, QStringLiteral("remove"), false, shown)
+                 .value("error").toString(), QString());
+    const QString key = QStringLiteral("unprefix:%1").arg(appId);
+    QTRY_COMPARE_WITH_TIMEOUT(library->store().snapshot().steamQueued.value(key), QStringList{"prefix_dir"}, 5000);
+    QCOMPARE(library->steamWaiting().first().toMap().value("title").toString(), QStringLiteral("Belmont (removed)"));
+    QCOMPARE(library->steam().value("queue").toList().first().toMap().value("changes").toList().size(), 1);
+    // Kept across a scan.
+    library->store().refresh();
+    library->store().waitForIdle();
+    QVERIFY(library->store().snapshot().steamQueued.contains(key));
+    // And named after a restart.
+    library.reset();
+    library = openLibrary();
+    QTRY_COMPARE_WITH_TIMEOUT(library->steamWaiting().value(0).toMap().value("title").toString(),
+                              QStringLiteral("Belmont (removed)"), 5000);
+
+    steam->kill();
+    steam->waitForFinished();
+    QTRY_COMPARE_WITH_TIMEOUT(shortcutIn(vdf, appId).launchOptions, QStringLiteral("mangohud %command%"), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+
+    // Added back while still pending: the new game doesn't take the deleted folder along.
+    makePrefix(home(QStringLiteral("q")));
+    const QString second = add(*library, QStringLiteral("Richter"),
+                               {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/q"}}).value("id").toString();
+    const quint32 next = quint32(fileOf(*library, second).shortcut);
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutIn(vdf, next).launchOptions.contains("STEAM_COMPAT"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+    const auto again = startFakeSteam(root);
+    const QString prefix = library->uninstallChoices(second).value("prefix").toString();
+    QCOMPARE(library->uninstallProtonGame(second, false, true, false, QStringLiteral("remove"), false, prefix)
+                 .value("error").toString(), QString());
+    QCOMPARE(library->addSteamShortcuts({QVariant(next)}), QString());
+    const QString back = library->store().snapshot().content.games.keys().filter("richter").value(0);
+    QVERIFY(!back.isEmpty());
+    QCOMPARE(fileOf(*library, back).launchOptions, QString());
+    again->kill();
+    again->waitForFinished();
+    QTRY_COMPARE_WITH_TIMEOUT(shortcutIn(vdf, next).launchOptions, QString(), 10000);
 }
 
 void LibraryPrefixTest::copiesAWinePrefix()

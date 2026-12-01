@@ -28,7 +28,7 @@ struct Query
     int steamAppId = 0; // 0 = none
     QString savesGame;  // the manifest name the user chose
     QString baseDir;    // the game's install folder
-    QString prefix;     // its Wine prefix (a Proton one ends in /pfx); empty = it runs natively
+    QString prefix;     // its Wine prefix, the folder with drive_c; empty = it runs natively
     QString prefixFolder; // a Steam or Proton game's prefix folder, which a backup records for the paths in it
     QString wineUser;   // the prefix's user folder; empty = those it has (steamuser when none yet)
     QStringList savePaths; // the user's own, `~` allowed

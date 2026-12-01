@@ -75,9 +75,11 @@ enum class Skipped {
     Uninstalled,
     Unlisted,      // its Proton doesn't write tracked_files
     NotRun,        // a Wine prefix Proton hasn't run, so nothing says which files are Proton's
+    Unfilled,      // a folder made for a prefix, with nothing in it until the first launch
+    OwnVariable,   // the launch options set the prefix in a way only a shell could follow
 };
 
-// Why such a game's prefix isn't backed up (Unlisted, NotRun), for the user; else nothing.
+// Why such a game's prefix isn't backed up (all but NeverLaunched and Uninstalled), for the user; else nothing.
 QString notCoveredText(Skipped skipped);
 
 struct GameSaves

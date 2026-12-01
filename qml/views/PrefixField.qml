@@ -217,6 +217,17 @@ EditorField {
         color: Theme.gameEditor.warningColor
         text: root.refusal
     }
+    EditorHint {
+        open: access.visible
+        color: Theme.gameEditor.warningColor
+        textFormat: Text.PlainText
+        text: root.info.accessText ?? ""
+    }
+    CommandField {
+        id: access
+        visible: command !== ""
+        command: root.folder === "" ? "" : (root.info.accessCommand ?? "")
+    }
     Repeater {
         model: root.warnings
 

@@ -29,6 +29,16 @@ struct ShortcutRecord
     bool operator==(const ShortcutRecord &) const = default;
 };
 
+// A shortcut kept in Steam whose game left the library with its prefix deleted: the variable naming
+// that folder is still to come out of it.
+struct Unprefix
+{
+    QString title;
+    QString folder;
+
+    bool operator==(const Unprefix &) const = default;
+};
+
 struct Record
 {
     QString library;
@@ -39,6 +49,7 @@ struct Record
     QHash<qint64, ShortcutRecord> shortcuts;
     SteamArt::GridFiles grid;
     QHash<qint64, QString> removed;
+    QHash<qint64, Unprefix> unprefix{};
 
     bool operator==(const Record &) const = default;
 };
@@ -96,6 +107,8 @@ inline const QString kShortcutPrefix = QStringLiteral("prefix_dir");
 
 QString removedKey(quint32 appId);
 quint32 removedAppId(const QString &key);
+QString unprefixKey(quint32 appId);
+quint32 unprefixAppId(const QString &key);
 
 struct Result
 {

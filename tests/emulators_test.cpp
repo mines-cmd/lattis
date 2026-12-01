@@ -846,6 +846,9 @@ void EmulatorsTest::flatpakPermissions()
     QCOMPARE(Emulators::flatpakFilesystems(QStringLiteral("org.not.Installed"), {user, system}),
              QStringList({"/mnt/games"}));
 
+    // A read-only grant is no use for writing, and takes an earlier one back.
+    QCOMPARE(Emulators::flatpakFilesystems(app, {user, system}, true), QStringList({"~/Games/3ds"}));
+
     // Detection reports them for a Flatpak install.
     QStringList warnings;
     const QList<EmulatorDef> defs = Emulators::merge(Emulators::presets(), {}, &warnings);

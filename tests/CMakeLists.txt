@@ -597,6 +597,7 @@ lattis_test(heroicwines_test
     LIBS Qt6::Core)
 lattis_test(savesfinder_test
     SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
@@ -606,6 +607,7 @@ lattis_test(savesfinder_test
     DEFINES ${SAVES_FIXTURE})
 lattis_test(savesbackup_test
     SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp
             ${HTTP_SOURCES} ../src/saves/savesindex.h ../src/saves/savesindex.cpp
             ../src/saves/savesfinder.h ../src/saves/savesfinder.cpp
@@ -631,10 +633,12 @@ lattis_test(archive_test
 lattis_test(besiderom_test SOURCES ../src/backup/besiderom.h ../src/backup/besiderom.cpp)
 lattis_test(gameprefix_test
     SOURCES ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp)
 lattis_test(prefixcheck_test
     SOURCES ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
             ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp)
 lattis_test(prefixmove_test
     SOURCES ../src/library/prefixmove.h ../src/library/prefixmove.cpp
@@ -642,6 +646,7 @@ lattis_test(prefixmove_test
 lattis_test(protonsaves_test
     SOURCES ../src/backup/protonsaves.h ../src/backup/protonsaves.cpp
             ../src/library/gameprefix.h ../src/library/gameprefix.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp
             ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
     LIBS LibArchive::LibArchive

@@ -23,6 +23,8 @@ struct Places
 };
 
 QString refusal(const QString &folder, const Places &places);
+// The title of one of `places.otherGames` that is the folder or inside it; empty for none.
+QString holder(const QString &folder, const Places &places);
 
 using Trash = std::function<bool(const QString &path, QString *error)>;
 bool systemTrash(const QString &path, QString *error);

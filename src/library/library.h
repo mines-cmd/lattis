@@ -31,9 +31,24 @@
 #include <optional>
 
 struct MediaFavoriteState;
+struct MovedFolder;
+// Renames the media favorites under a moved folder and writes the file, or changes nothing and says why.
+QString favoritesMoved(MediaFavoriteState &state, const MovedFolder &folder, QStringList *gone, QStringList *added);
 class VideoThumbnailMaker;
 class QJSEngine;
 class QQmlEngine;
+
+// A prefix folder that moved: where a path from before the move is now.
+struct MovedFolder
+{
+    QString from;
+    QString to;
+    QString canonical; // `from` with its links followed
+    // Paths that reached into the folder through a link, noted while it was there, to what follows `to`.
+    QHash<QString, QString> linked;
+
+    std::optional<QString> moved(const QString &path) const;
+};
 
 struct LibraryPreload
 {
@@ -481,13 +496,17 @@ public:
     Q_INVOKABLE bool setsPrefix(const QString &launchOptions) const;
     Q_INVOKABLE QVariantMap prefixInfo(const QString &gameId, const QString &folder) const;
     Q_INVOKABLE QVariantMap prefixFolderState(const QString &folder) const;
-    Q_INVOKABLE QVariantMap prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix) const;
+    // `launchOptions`: the ones about to be saved, when they differ from the game's.
+    Q_INVOKABLE QVariantMap prefixQuestion(const QString &id, const QString &folder, bool becomesPrefix,
+                                           const QVariant &launchOptions = {}) const;
     // The other games that use a prefix folder, and what to say when one runs it with another Proton.
     Q_INVOKABLE QVariantMap prefixSharing(const QString &id, const QString &folder, const QString &proton) const;
     // Both start prefixMove(), whose finished() has the result; an error means nothing was started.
     Q_INVOKABLE QString movePrefix(const QString &id, const QString &folder, const QString &launchOptions);
     Q_INVOKABLE QString copyPrefix(const QString &source, const QString &target);
     PrefixMoveJob *prefixMove() { return &m_prefixMove; }
+    // A path as the last prefix move left it; unchanged when it wasn't in the moved folder.
+    Q_INVOKABLE QString movedPath(const QString &path) const;
     // The mod managers that run in the game's prefix.
     QList<ModManager> prefixManagers(const QString &id) const;
     // Why a game's prefix can't be moved right now; empty = it can.
@@ -589,7 +608,19 @@ private:
     QVariantMap inspectLinuxProgram(const QString &path, LinuxProgramKind kind) const;
     QString linuxProgramProblem(const QString &path) const;
     QVariantList linuxPresets() const;
-    Uninstall::Places uninstallPlaces(const QString &id) const;
+    Uninstall::Places uninstallPlaces(const QString &id, const QStringList &skipManagers = {}) const;
+    // What of the library's could be inside a prefix besides what uninstallPlaces() lists.
+    void addPrefixContents(Uninstall::Places &places, const QString &id, const QStringList &skipManagers = {}) const;
+    // Why a game's prefix mustn't be moved, besides other games using it; empty = it can be.
+    QString prefixMoveRefusal(const QString &id, const QString &from, const QString &launchOptions) const;
+    MovedFolder noteMove(const QString &from, const QString &to);
+    QString commitPrefixMove(const QString &id, const QList<std::pair<QString, QVariant>> &values,
+                             const MovedFolder &folder);
+    QString moveFavorites(const MovedFolder &folder);
+    // Why a game's own folder mustn't be deleted, its prefix considered; empty = it can be.
+    QString filesRefusal(const QString &id, const QString &dir) const;
+    // Adds accessText and accessCommand when a Flatpak Steam may not reach a prefix folder.
+    void addSteamAccess(QVariantMap &out, const QString &folder) const;
     struct PrefixUser
     {
         QString name;
@@ -677,6 +708,7 @@ private:
     LibraryUndo m_undo;
     // After the store, which its commits write to, so it stops first.
     PrefixMoveJob m_prefixMove;
+    MovedFolder m_movedFolder;
     std::function<QString(const QString &)> m_prefixGuard;
     std::function<void()> m_afterUndo;
     Uninstall::Trash m_trash = Uninstall::systemTrash;

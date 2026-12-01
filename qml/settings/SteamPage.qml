@@ -323,6 +323,18 @@ SettingsPage {
             }
             SettingsNote {
                 Layout.fillWidth: true
+                visible: access.visible
+                textFormat: Text.PlainText
+                color: Theme.controls.problemsText
+                text: prefixField.shown.accessText ?? ""
+            }
+            CommandField {
+                id: access
+                visible: command !== ""
+                command: root.steam.prefixFolder === "" ? "" : (prefixField.shown.accessCommand ?? "")
+            }
+            SettingsNote {
+                Layout.fillWidth: true
                 text: qsTr("New games get their own folder in it. Games already in the library keep their prefix; move one in its Properties.")
             }
         }

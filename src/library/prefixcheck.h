@@ -59,6 +59,8 @@ Result checkParent(const QString &written, const Context &context);
 
 bool isPrefix(const QString &folder);
 // The path with the links in the part of it that exists followed, so two names of a folder compare equal.
+// Whether the path is the folder or inside it, links followed.
+bool within(const QString &path, const QString &folder);
 QString resolved(const QString &path);
 // What running a prefix last used by `last` (as its `version` file has it) with context.protonVersion does.
 QString versionWarning(const QString &last, const Context &context);

@@ -1,9 +1,13 @@
 #include "gameprefix.h"
 #include "gameid.h"
+#include "launchoptions.h"
 #include "paths.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+
+#include <algorithm>
 
 namespace GamePrefix {
 namespace {
@@ -20,11 +24,82 @@ QString realUser(const QString &usersFolder, const QString &name)
         ? target.fileName()
         : name;
 }
+
+// The `column`th field of each line of a mount table, with its octal escapes decoded.
+QList<QStringList> mountTable(const char *variable, const QString &fallback)
+{
+    const QString named = qEnvironmentVariable(variable);
+    QFile file(named.isEmpty() ? fallback : named);
+    QList<QStringList> out;
+    if (!file.open(QIODevice::ReadOnly))
+        return out;
+    const QList<QByteArray> lines = file.readAll().split('\n');
+    for (const QByteArray &line : lines) {
+        QStringList fields = QString::fromUtf8(line).simplified().split(u' ', Qt::SkipEmptyParts);
+        if (fields.isEmpty() || fields.first().startsWith(u'#'))
+            continue;
+        for (QString &field : fields) {
+            field.replace(QLatin1String("\\040"), QLatin1String(" "))
+                .replace(QLatin1String("\\011"), QLatin1String("\t"))
+                .replace(QLatin1String("\\134"), QLatin1String("\\"));
+        }
+        out.append(fields);
+    }
+    return out;
 }
 
-Owner owner(const Game &game)
+bool mounted(const QString &point)
 {
-    return {game.id, game.platform, game.shortcut, game.prefixDir};
+    const QString canonical = QFileInfo(point).canonicalFilePath();
+    // 0 = nothing there, 1 = only an automounter waiting, 2 = mounted.
+    const auto state = [&] {
+        int found = 0;
+        const QList<QStringList> table = mountTable("LATTIS_MOUNTINFO", QStringLiteral("/proc/self/mountinfo"));
+        for (const QStringList &fields : table) {
+            const qsizetype dash = fields.indexOf(QLatin1String("-"));
+            if (fields.size() < 5 || dash < 0 || (fields.at(4) != point && fields.at(4) != canonical))
+                continue;
+            found = std::max(found, fields.value(dash + 1) == QLatin1String("autofs") ? 1 : 2);
+        }
+        return found;
+    };
+    const int now = state();
+    if (now != 1)
+        return now == 2;
+    QFileInfo(point + QStringLiteral("/.")).exists(); // asks the automounter for it
+    return state() == 2;
+}
+
+// The path with the links in the part of it that exists followed.
+QString followed(const QString &path)
+{
+    QString head = path;
+    QString tail;
+    while (head.size() > 1) {
+        if (const QString real = QFileInfo(head).canonicalFilePath(); !real.isEmpty())
+            return real + tail;
+        const qsizetype slash = head.lastIndexOf(u'/');
+        tail.prepend(head.mid(slash));
+        head.truncate(std::max<qsizetype>(slash, 1));
+    }
+    return path;
+}
+}
+
+Owner owner(const Game &game, const QString &home)
+{
+    Owner out{game.id, game.platform, game.shortcut, game.prefixDir};
+    if (game.platform == kProtonPlatform && game.prefixDir.isEmpty())
+        followOwnVariable(out, game.launchOptions, home);
+    return out;
+}
+
+void followOwnVariable(Owner &owner, const QString &launchOptions, const QString &home)
+{
+    if (const auto folder = LaunchOptions::plainPrefix(launchOptions, home)) {
+        owner.chosen = *folder;
+        owner.ownVariable = true;
+    }
 }
 
 QString customFolder(const QString &written, const QString &home)
@@ -43,7 +118,7 @@ QStringList folders(const Owner &owner, const QStringList &steamLibraries)
         if (!owner.chosen.isEmpty())
             out.append(owner.chosen);
         // Steam keeps a shortcut's prefix in its first library only.
-        else if (owner.shortcut != 0 && !steamLibraries.isEmpty())
+        else if (!owner.ownVariable && owner.shortcut != 0 && !steamLibraries.isEmpty())
             out.append(compatdata(steamLibraries.first(), owner.shortcut));
     } else if (owner.platform.isEmpty() || owner.platform == kSteamPlatform) {
         if (const qint64 appId = GameId::steamAppId(owner.id); appId > 0) {
@@ -59,17 +134,37 @@ QString folder(const Owner &owner, const QStringList &steamLibraries)
     return folders(owner, steamLibraries).value(0);
 }
 
+QString unmountedPoint(const QString &folder)
+{
+    if (folder.isEmpty())
+        return {};
+    const QString written = QDir::cleanPath(folder);
+    const QString real = followed(written);
+    const QList<QStringList> table = mountTable("LATTIS_FSTAB", QStringLiteral("/etc/fstab"));
+    for (const QStringList &fields : table) {
+        const QString point = QDir::cleanPath(fields.value(1));
+        if (!point.startsWith(u'/') || point == u"/")
+            continue;
+        const auto holds = [&point](const QString &path) { return path == point || path.startsWith(point + u'/'); };
+        if ((holds(written) || holds(real)) && !mounted(point))
+            return point;
+    }
+    return {};
+}
+
 bool available(const QString &folder)
 {
+    if (!unmountedPoint(folder).isEmpty())
+        return false;
     const QFileInfo info(folder);
     if (info.isDir())
         return true;
     return !info.exists() && !info.isSymLink() && QFileInfo(info.path()).isDir();
 }
 
-Lookup lookup(const QStringList &steamLibraries)
+Lookup lookup(const QStringList &steamLibraries, const QString &home)
 {
-    return [steamLibraries](const Game &game) { return folder(owner(game), steamLibraries); };
+    return [steamLibraries, home](const Game &game) { return folder(owner(game, home), steamLibraries); };
 }
 
 Layout layout(const QString &folder)

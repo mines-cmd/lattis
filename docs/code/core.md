@@ -216,7 +216,7 @@ A game's id is lowercase ASCII (`a-z`, `0-9`, `-`) because it names files, which
 
 ## Removing folders
 
-`Uninstall` is what stands between an Uninstall button and the user's files. `refusal(folder, places)` says why a folder may not be deleted, or nothing; `places` lists what has to survive (the home folder and its user folders, the data dir, Steam and its libraries, other games' files), and may name one folder, `ownPrefix`, allowed outside the home folder and Steam's libraries (a game's chosen prefix, once the library has checked what's in it). `remove(folder, permanent, trash)` moves it to the trash, and says `needsPermanent` where there is none; it deletes for good only when asked. `systemTrash()` and `systemCanTrash()` are the real trash, and tests pass their own. What the library refuses and what it does afterwards is in [Uninstalling](library.md#uninstalling).
+`Uninstall` is what stands between an Uninstall button and the user's files. `refusal(folder, places)` says why a folder may not be deleted, or nothing; `places` lists what has to survive (the home folder and its user folders, the data dir, Steam and its libraries, other games' files), and may name one folder, `ownPrefix`, allowed outside the home folder and Steam's libraries (a game's chosen prefix, once the library has checked what's in it). `holder(folder, places)` names the first of the other games whose files are the folder or inside it. `remove(folder, permanent, trash)` moves it to the trash, and says `needsPermanent` where there is none; it deletes for good only when asked. `systemTrash()` and `systemCanTrash()` are the real trash, and tests pass their own. What the library refuses and what it does afterwards is in [Uninstalling](library.md#uninstalling).
 
 ---
 

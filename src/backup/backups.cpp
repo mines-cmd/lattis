@@ -32,6 +32,8 @@ QString skippedName(ProtonSaves::Skipped skipped)
     case ProtonSaves::Skipped::Uninstalled: return QStringLiteral("uninstalled");
     case ProtonSaves::Skipped::Unlisted: return QStringLiteral("unlisted");
     case ProtonSaves::Skipped::NotRun: return QStringLiteral("notRun");
+    case ProtonSaves::Skipped::Unfilled: return QStringLiteral("unfilled");
+    case ProtonSaves::Skipped::OwnVariable: return QStringLiteral("ownVariable");
     }
     return {};
 }

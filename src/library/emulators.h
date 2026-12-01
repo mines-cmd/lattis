@@ -130,7 +130,8 @@ QSet<QString> installedFlatpaks(const QStringList &flatpakDirs);
 EmulatorInstall detect(const EmulatorDef &emulator, const InstallLocations &where,
                        const QSet<QString> &flatpaks);
 
-QStringList flatpakFilesystems(const QString &appId, const QStringList &flatpakDirs);
+// `writableOnly`: a read-only grant doesn't count, and takes back an earlier one.
+QStringList flatpakFilesystems(const QString &appId, const QStringList &flatpakDirs, bool writableOnly = false);
 
 bool flatpakCanRead(const QStringList &filesystems, const QString &folder, const InstallLocations &where);
 

@@ -36,7 +36,7 @@ Nothing is blocked while a manager runs: the game's Launch still works, since a 
 
 ## When the game's prefix changes
 
-A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager's shortcut is pointed there too, once Steam is closed. If the manager's program was installed inside a prefix you moved, point it at its new place with **Edit**.
+A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager's shortcut is pointed there too, once Steam is closed. A move also rewrites the manager's program and start folder when they were inside the old folder. A manager whose launch options name a folder in it keeps the prefix from being moved.
 
 ## Links and missing games
 

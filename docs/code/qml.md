@@ -541,6 +541,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/MetadataPage.qml` | API keys for IGDB and SteamGridDB (`KeyFields`), and Missing info |
 | `settings/PathField.qml` | A path shown read-only with `~` for the home folder, elided in the middle, with a copy button (`copyable: false` drops it where copying isn't what you'd want, as in the Epic Install dialog) |
 | `settings/PlatformRow.qml` | One platform row in the Platforms page |
+| `settings/CommandField.qml` | A command to run in a terminal, selectable, with a Copy button (`command`); used by `PlatformRow`, `PrefixField` and the Steam page |
 | `settings/PlatformsPage.qml` | Platforms: order, name, icon |
 | `settings/ProblemsButton.qml` | A Settings page's "%n problem(s)" button: the `Problems.entries` of its `sources`, narrowed to those naming `about` when set, in a popup holding a `ProblemsList` |
 | `settings/ProgramDialog.qml` | Program/exe file picker dialog |

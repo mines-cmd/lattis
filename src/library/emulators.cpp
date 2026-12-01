@@ -881,7 +881,7 @@ QStringList contextFilesystems(const QString &path)
 }
 }
 
-QStringList flatpakFilesystems(const QString &appId, const QStringList &flatpakDirs)
+QStringList flatpakFilesystems(const QString &appId, const QStringList &flatpakDirs, bool writableOnly)
 {
     QStringList grants;
     const auto apply = [&](const QStringList &entries) {
@@ -889,11 +889,12 @@ QStringList flatpakFilesystems(const QString &appId, const QStringList &flatpakD
             const bool negated = entry.startsWith(u'!');
             if (negated)
                 entry.remove(0, 1);
+            const bool readOnly = entry.endsWith(QLatin1String(":ro"));
             for (const QLatin1String suffix : {QLatin1String(":ro"), QLatin1String(":rw"), QLatin1String(":create")}) {
                 if (entry.endsWith(suffix))
                     entry.chop(suffix.size());
             }
-            if (negated)
+            if (negated || (writableOnly && readOnly))
                 grants.removeAll(entry);
             else if (!grants.contains(entry))
                 grants.append(entry);

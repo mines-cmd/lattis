@@ -151,10 +151,21 @@ public:
     }
     QString removedShortcutTitle(quint32 appId) const
     {
-        return m_steamRecord ? m_steamRecord->removed.value(appId) : QString();
+        if (!m_steamRecord)
+            return {};
+        const QString title = m_steamRecord->removed.value(appId);
+        return title.isEmpty() ? m_steamRecord->unprefix.value(appId).title : title;
+    }
+    // The deleted prefix a kept shortcut is still to stop pointing at.
+    QString unprefixFolder(quint32 appId) const
+    {
+        return m_steamRecord ? m_steamRecord->unprefix.value(appId).folder : QString();
     }
 
     QString setGameValues(const QString &id, const QList<std::pair<QString, QVariant>> &values);
+    using Edits = QList<std::pair<QString, QList<std::pair<QString, QVariant>>>>; // values by id
+    // Every edit and then `last`, or none of them: on an error the files get their old contents back.
+    QString setValuesTogether(const Edits &games, const Edits &managers, const std::function<QString()> &last);
     // What PrefixCheck needs to know here; with a Proton version, to warn when a prefix had another's.
     PrefixCheck::Context prefixContext(const QString &proton = {}) const;
     // The folder a Proton game added now would get under [steam] prefix_folder, absolute; empty with none set.
@@ -165,7 +176,8 @@ public:
     // Why a game whose prefix folder isn't available can't launch; empty while it is, or with none chosen.
     QString prefixUnavailable(const QString &gameId) const;
     // A move put the prefix where the game file now says; while that waits for Steam, undoing it is refused.
-    void notePrefixMoved(const QString &gameId) { m_movedPrefixes.insert(gameId); }
+    // By the Steam sync's key: a game, or a mod manager, whose paths a prefix move changed.
+    void notePrefixMoved(const QString &key) { m_movedPrefixes.insert(key); }
     void beginBatch() { ++m_batching; }
     void endBatch();
 
@@ -216,7 +228,8 @@ public:
     };
     // The game prefix a Proton manager's shortcut points Proton at; none when it has its own.
     std::optional<ManagerPrefix> modManagerPrefix(const QString &id) const;
-    QString removeProtonGame(const QString &id, bool fromSteam = true);
+    // `deletedPrefix`: the game's own folder, deleted with it; a shortcut kept in Steam stops pointing there.
+    QString removeProtonGame(const QString &id, bool fromSteam = true, const QString &deletedPrefix = {});
     QString undoSteamQueue(const QString &key);
 
     QString setArt(const QString &id, const QString &kind, const QString &source);

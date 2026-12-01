@@ -32,7 +32,8 @@ Item {
         closedSteam = false
         closeError = ""
         question = what.adding ? ({ ask: "" })
-                 : Library.prefixQuestion(what.id, what.folder, what.kind === "copy" || what.kind === "asis")
+                 : Library.prefixQuestion(what.id, what.folder, what.kind === "copy" || what.kind === "asis",
+                                          what.launchOptions)
         if (question.ask === "") {
             proceed()
             return
@@ -205,6 +206,8 @@ Item {
         readonly property bool moving: root.question.ask === "move"
         // The old prefix is other games' too: it stays, and only the new folder is on offer.
         readonly property bool shared: root.question.ask === "shared"
+        // It holds what isn't this game's, or launch options name a folder in it: it stays too.
+        readonly property bool blocked: root.question.ask === "blocked"
         readonly property string noRoom: moving ? Library.prefixMove.noRoom : ""
         readonly property var managers: root.question.managers ?? []
         readonly property string movedTo: root.question.toSteam ? qsTr("Steam's folder") : ""
@@ -212,7 +215,7 @@ Item {
         carded: false
         scrim: false
         title: moving ? qsTr("Move %1's prefix?").arg(root.plan.title ?? "")
-             : shared ? qsTr("Use another prefix?") : qsTr("Use the other prefix?")
+             : shared || blocked ? qsTr("Use another prefix?") : qsTr("Use the other prefix?")
         closePolicy: Popup.NoAutoClose
         guarded: true
         onCloseRequested: root.cancelQuestion()
@@ -268,7 +271,10 @@ Item {
             wrapMode: Text.WordWrap
             color: Theme.gameEditor.labelColor
             textFormat: Text.PlainText
-            text: !ask.shared
+            text: ask.blocked
+                ? qsTr("%1, so it can't be moved. The old prefix stays where it is, and this game starts without its saves.")
+                      .arg(root.question.why ?? "")
+                : !ask.shared
                 ? qsTr("The new folder already holds a prefix, so the old one can't be moved into it. The old one stays where it is, and the game sees only the new one's saves.")
                 : (root.question.sharerCount === 1
                    ? qsTr("%1 uses the old prefix too, so it can't be moved. It stays where it is, and this game starts without its saves.")

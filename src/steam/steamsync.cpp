@@ -310,6 +310,21 @@ Record readRecord(const QString &path, const QString &library, const QString &st
                 out.removed.insert(appId, node.as_string() ? toQString(node.as_string()->get()) : QString());
         }
     }
+    if (const toml::table *unprefix = root["unprefix"].as_table()) {
+        for (auto &&[key, node] : *unprefix) {
+            bool ok = false;
+            const qint64 appId = toQString(key.str()).toLongLong(&ok);
+            const toml::table *values = node.as_table();
+            if (!ok || appId <= 0 || !values)
+                continue;
+            const auto text = [&](const char *name) {
+                const auto *s = values->get_as<std::string>(name);
+                return s ? toQString(s->get()) : QString();
+            };
+            if (const QString folder = text("folder"); !folder.isEmpty())
+                out.unprefix.insert(appId, {text("title"), folder});
+        }
+    }
     if (const toml::table *grid = root["grid"].as_table()) {
         for (auto &&[key, node] : *grid) {
             bool ok = false;
@@ -397,6 +412,18 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
         for (const qint64 appId : std::as_const(ids)) {
             const toml::value<std::string> title(toStd(record.removed[appId]));
             text << appId << " = " << toml::toml_formatter(title, toml::format_flags::none) << '\n';
+        }
+    }
+    if (!record.unprefix.isEmpty()) {
+        QList<qint64> ids = record.unprefix.keys();
+        std::sort(ids.begin(), ids.end());
+        text << "\n[unprefix]\n";
+        for (const qint64 appId : std::as_const(ids)) {
+            toml::table values;
+            values.is_inline(true);
+            values.insert("title", toStd(record.unprefix[appId].title));
+            values.insert("folder", toStd(record.unprefix[appId].folder));
+            text << appId << " = " << toml::toml_formatter(values, toml::format_flags::none) << '\n';
         }
     }
     QList<qint64> gridIds = record.grid.keys();
@@ -609,6 +636,16 @@ quint32 removedAppId(const QString &key)
     return key.startsWith(QLatin1String("removed:")) ? key.mid(8).toUInt() : 0;
 }
 
+QString unprefixKey(quint32 appId)
+{
+    return QStringLiteral("unprefix:%1").arg(appId);
+}
+
+quint32 unprefixAppId(const QString &key)
+{
+    return key.startsWith(QLatin1String("unprefix:")) ? key.mid(9).toUInt() : 0;
+}
+
 Result sync(const QList<Game> &games, const SteamState &steam, const Record &record,
             const QList<ShortcutGame> &shortcutGames)
 {
@@ -633,6 +670,18 @@ Result sync(const QList<Game> &games, const SteamState &steam, const Record &rec
                 continue;
             }
             out.queued[removedKey(appId)].append(kRemoveShortcut);
+        }
+        for (auto it = record.unprefix.cbegin(); it != record.unprefix.cend(); ++it) {
+            const quint32 appId = quint32(it.key());
+            const bool inLibrary = std::any_of(shortcutGames.cbegin(), shortcutGames.cend(),
+                                               [&](const ShortcutGame &g) { return g.appId == appId; });
+            const bool named = std::any_of(steam.shortcuts.cbegin(), steam.shortcuts.cend(), [&](const SteamShortcut &s) {
+                return s.appId == appId && LaunchOptions::prefixIn(s.launchOptions) == it->folder;
+            });
+            if (inLibrary || !named)
+                out.record.unprefix.remove(appId);
+            else
+                out.queued[unprefixKey(appId)].append(kShortcutPrefix);
         }
     }
     for (const Game &game : games) {

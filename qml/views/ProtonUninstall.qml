@@ -24,10 +24,12 @@ AppDialog {
     readonly property string prefixRefused: choices.prefixRefused ?? ""
     readonly property bool prefixChosen: choices.prefixChosen ?? false
     readonly property bool deletesPrefix: prefixBox.checked && (choices.prefix ?? "") !== "" && prefixRefused === ""
+    // The game is installed inside its prefix, so it goes with it.
+    readonly property bool takesGame: deletesPrefix && (choices.filesInPrefix ?? false)
     readonly property bool linux: game.platform === "linux"
     readonly property bool shortcutOffered: !linux && !(game.uninstalled ?? false)
     // Deleting the files takes the shortcut too: nothing would be left for it to run.
-    readonly property bool removesShortcut: shortcutOffered && (deletesFiles || steamBox.checked)
+    readonly property bool removesShortcut: shortcutOffered && (deletesFiles || takesGame || steamBox.checked)
     readonly property bool removes: removeRadio.checked
     readonly property string action: removes ? "remove" : hideRadio.checked ? "hide" : "keep"
     readonly property string currentAction: (game.hidden ?? false) ? "hide" : "keep"
@@ -54,7 +56,8 @@ AppDialog {
     function stepForScreenshot(step) {
         switch (step) {
         case "files": filesBox.toggle(); filesBox.toggled(); break
-        case "prefix": prefixBox.toggle(); break
+        case "prefix": prefixBox.toggle(); prefixBox.toggled(); break
+        case "remove": removeRadio.checked = true; break
         case "run": run(trashless !== ""); break
         }
     }
@@ -142,6 +145,11 @@ AppDialog {
                               ? qsTr("They stay: %1.").arg(root.choices.installDirRefused)
                               : root.filesSize !== "" ? root.filesSize : qsTr("Adding up…")
                     }
+                    DialogHint {
+                        visible: filesBox.visible && (root.choices.prefixInFiles ?? false)
+                        color: Theme.gameEditor.warningColor
+                        text: qsTr("Its Wine prefix is inside this folder: the game's saves and settings go too.")
+                    }
                     // A Linux game's saves are its own business: often in ~/.local/share or ~/.config.
                     DialogHint {
                         visible: root.linux && root.deletesFiles
@@ -161,17 +169,23 @@ AppDialog {
 
                     SettingsCheckBox {
                         id: steamBox
-                        enabled: !root.deletesFiles
+                        enabled: !root.deletesFiles && !root.takesGame
                         text: qsTr("Remove its shortcut from Steam")
                     }
                     DialogHint {
                         text: {
                             if (root.deletesFiles)
                                 return qsTr("It goes with the game's files: nothing would be left for it to run.")
+                            if (root.takesGame)
+                                return qsTr("It goes with the game, which is inside the prefix: nothing would be "
+                                            + "left for it to run.")
                             if (root.removesShortcut)
                                 return root.removes ? qsTr("Its Proton setting goes too.")
                                                     : qsTr("The game stays as not installed; locating its program "
                                                            + "adds the shortcut again.")
+                            if (root.removes && root.deletesPrefix && root.prefixChosen)
+                                return qsTr("Steam keeps it, with its art and Proton setting, but no longer pointed "
+                                            + "at the deleted prefix once Steam is closed.")
                             return root.removes ? qsTr("Steam keeps it as it is, with its art and Proton setting; "
                                                        + "Settings → Steam → “Add existing shortcuts…” brings "
                                                        + "it back.")
@@ -190,6 +204,7 @@ AppDialog {
                     id: prefixBox
                     enabled: root.prefixRefused === ""
                     text: qsTr("Delete its Wine prefix")
+                    onToggled: if (checked && (root.choices.filesInPrefix ?? false)) steamBox.checked = true
                 }
                 DialogPathHint {
                     textFormat: Text.PlainText
@@ -200,6 +215,11 @@ AppDialog {
                     color: Theme.gameEditor.warningColor
                     textFormat: Text.PlainText
                     text: qsTr("It stays: %1.").arg(root.prefixRefused)
+                }
+                DialogHint {
+                    visible: root.prefixRefused === "" && (root.choices.filesInPrefix ?? false)
+                    color: Theme.gameEditor.warningColor
+                    text: qsTr("The game is installed inside this prefix: it goes too.")
                 }
                 DialogHint {
                     // Lattis makes a chosen folder again for a game it still has; Steam its own.

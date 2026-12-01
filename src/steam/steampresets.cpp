@@ -10,9 +10,10 @@
 
 namespace {
 const QString kCommand = QStringLiteral("%command%");
-const QString kCompatEnv = QStringLiteral("STEAM_COMPAT_DATA_PATH=");
 
 using LaunchOptions::isAssignment;
+using LaunchOptions::kPrefixAssignment;
+using LaunchOptions::prefixWords;
 using LaunchOptions::split;
 using LaunchOptions::Word;
 
@@ -127,21 +128,6 @@ void removeWords(QString &s, qsizetype begin, qsizetype end, bool spaceBefore)
             --begin;
     }
     s.remove(begin, end - begin);
-}
-
-// The words that set the prefix variable: those before %command%, or, without it, among the leading assignments.
-QList<Word> prefixWords(const QString &options)
-{
-    const Layout layout(options);
-    QList<Word> out;
-    for (qsizetype i = 0; i < layout.words.size(); ++i) {
-        const Word &w = layout.words.at(i);
-        if (layout.command >= 0 ? i >= layout.command : !isAssignment(w.text))
-            break;
-        if (w.text.startsWith(kCompatEnv))
-            out.append(w);
-    }
-    return out;
 }
 
 bool isValidId(const QString &id)
@@ -414,7 +400,7 @@ QString withPrefix(const QString &options, const QString &folder)
         .replace(u'"', QStringLiteral("\\\""))
         .replace(u'$', QStringLiteral("\\$"))
         .replace(u'`', QStringLiteral("\\`"));
-    const QString env = kCompatEnv + u'"' + escaped + u'"';
+    const QString env = kPrefixAssignment + u'"' + escaped + u'"';
     const QString rest = options.trimmed();
     if (rest.contains(kCommand))
         return env + u' ' + rest;
@@ -427,7 +413,7 @@ QString withoutPrefix(const QString &options, const QString &only)
     bool removed = false;
     const QList<Word> found = prefixWords(options);
     for (auto it = found.crbegin(); it != found.crend(); ++it) {
-        if (!only.isEmpty() && it->text.mid(kCompatEnv.size()) != only)
+        if (!only.isEmpty() && it->text.mid(kPrefixAssignment.size()) != only)
             continue;
         removeWords(out, it->begin, it->end, false);
         removed = true;
@@ -446,7 +432,7 @@ QString withoutPrefix(const QString &options, const QString &only)
 QString prefixIn(const QString &options)
 {
     const QList<Word> found = prefixWords(options);
-    return found.isEmpty() ? QString() : found.last().text.mid(kCompatEnv.size());
+    return found.isEmpty() ? QString() : found.last().text.mid(kPrefixAssignment.size());
 }
 
 bool setsPrefix(const QString &options)

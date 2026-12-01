@@ -526,7 +526,8 @@ QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QStri
     QString out = QStringLiteral(
         "# A Lattis saves backup. Restore it with Import in the app, or by hand:\n"
         "# tar --zstd -xf <this file>, then copy each emulators/<id>/saves/<n>/ to the n-th\n"
-        "# folder listed below, each proton/<game>/ over compatdata/<shortcut>/ in Steam, and each\n"
+        "# folder listed below, each proton/<game>/ over that game's prefix folder (Steam's\n"
+        "# compatdata/<shortcut>/, or the one chosen in its Properties), and each\n"
         "# games/<game>/files/<n>/ to the place its [[saved.path]] says it came from.\n");
     out += QStringLiteral("kind = \"saves\"\n");
     out += QStringLiteral("format = %1\n").arg(kFormat);

@@ -1,5 +1,6 @@
 #include "launchoptions.h"
 
+#include <QDir>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -72,6 +73,48 @@ bool isAssignment(const QString &word)
 {
     static const QRegularExpression re(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]*="));
     return re.match(word).hasMatch();
+}
+
+QList<Word> prefixWords(const QString &options)
+{
+    const QList<Word> all = split(options);
+    const bool hasCommand =
+        std::any_of(all.cbegin(), all.cend(), [](const Word &w) { return w.text == kCommand; });
+    QList<Word> out;
+    for (const Word &w : all) {
+        if (hasCommand ? w.text == kCommand : !isAssignment(w.text))
+            break;
+        if (w.text.startsWith(kPrefixAssignment))
+            out.append(w);
+    }
+    return out;
+}
+
+std::optional<QString> plainPrefix(const QString &options, const QString &home)
+{
+    const QList<Word> found = prefixWords(options);
+    if (found.isEmpty())
+        return std::nullopt;
+    const Word &word = found.last();
+    const QString raw = options.mid(word.begin, word.end - word.begin);
+    const QString written = raw.mid(raw.indexOf(u'=') + 1);
+    QString path = word.text.mid(kPrefixAssignment.size());
+    if (path == u"~" || path.startsWith(QLatin1String("~/"))) {
+        // The shell leaves a quoted ~ alone.
+        if (!written.startsWith(u'~'))
+            return QString();
+        path = home + path.mid(1);
+    } else if (!written.contains(u'\'') && !written.contains(QLatin1String("\\$"))) {
+        for (const QString &variable : {QStringLiteral("$HOME"), QStringLiteral("${HOME}")}) {
+            if (path == variable || path.startsWith(variable + u'/')) {
+                path = home + path.mid(variable.size());
+                break;
+            }
+        }
+    }
+    if (!path.startsWith(u'/') || path.contains(u'$') || path.contains(u'`'))
+        return QString();
+    return QDir::cleanPath(path);
 }
 
 Parts parse(const QString &options)

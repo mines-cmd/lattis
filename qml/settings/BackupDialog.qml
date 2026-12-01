@@ -459,6 +459,8 @@ AppDialog {
                               : modelData.skipped === "uninstalled" ? qsTr("Not installed")
                               : modelData.skipped === "unlisted" ? qsTr("Its Proton doesn't list its files")
                               : modelData.skipped === "notRun" ? qsTr("Not covered: Proton hasn't run its prefix")
+                              : modelData.skipped === "unfilled" ? qsTr("Not covered until launched once")
+                              : modelData.skipped === "ownVariable" ? qsTr("Not covered: its launch options set the prefix")
                               : root.sizeText(modelData.bytes)
                         DialogHint {
                             indented: false

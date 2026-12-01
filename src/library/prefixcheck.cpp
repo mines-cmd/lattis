@@ -153,6 +153,8 @@ Result checkFolder(const QString &written, const Context &context, bool keepsPre
         return refused(tr("Give the folder's full path, or one starting with ~/"));
     if (!keepsPrefixes)
         r.folder = pickedPrefix(r.folder);
+    if (const QString point = GamePrefix::unmountedPoint(r.folder); !point.isEmpty())
+        return refused(tr("%1 isn't mounted (it's listed in /etc/fstab). Mount it first.").arg(shown(point)));
     const QFileInfo info(r.folder);
     if (present(r.folder) && !info.isDir())
         return refused(tr("%1 isn't a folder.").arg(shown(r.folder)));
@@ -226,6 +228,13 @@ QString resolved(const QString &path)
     const QString existing = nearestExisting(clean);
     const QString canonical = QFileInfo(existing).canonicalFilePath();
     return canonical.isEmpty() ? clean : QDir::cleanPath(canonical + u'/' + clean.mid(existing.size()));
+}
+
+bool within(const QString &path, const QString &folder)
+{
+    const QString there = resolved(folder);
+    const QString inner = resolved(path);
+    return inner == there || inner.startsWith(there + u'/');
 }
 
 QString versionWarning(const QString &last, const Context &context)

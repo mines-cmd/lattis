@@ -62,6 +62,13 @@ const QString kGamesPrefix = QStringLiteral("library/games/");
 const QString kRomsPrefix = QStringLiteral("library/roms/");
 const QString &kModManagersPrefix = ModManagers::kFolder;
 
+// Whether undoing these queued changes could point Steam back into a moved prefix's old folder.
+bool holdsMovedPaths(const QStringList &queued)
+{
+    return queued.contains(SteamSync::kShortcutPrefix) || queued.contains(QStringLiteral("exe"))
+        || queued.contains(QStringLiteral("start_dir")) || queued.contains(QStringLiteral("launch_options"));
+}
+
 QString defaultPlatforms()
 {
     QFile file(QStringLiteral(":/qt/qml/Launcher/resources/platforms.toml"));
@@ -1145,6 +1152,10 @@ void LibraryStore::onScanFinished()
     } else {
         // Even when nothing changed: the disk cache doesn't have it, and the next scan would parse again.
         m_snapshot.heroicScan = result.snapshot.heroicScan;
+        // Before changed(): what waits for Steam for games that left the library is named from the record.
+        const bool firstRecord = !m_steamRecord && result.steamRecord;
+        if (result.steamRecord && !m_versionStatus.readOnly)
+            m_steamRecord = result.steamRecord;
         if (result.changed) {
             m_snapshot = result.snapshot;
             writeRomIndexes(result.romWrites);
@@ -1169,6 +1180,8 @@ void LibraryStore::onScanFinished()
                    || (result.installsDetected && !m_snapshot.installsDetected)) {
             m_snapshot.romsScanned = m_snapshot.romsScanned || result.romsScanned;
             m_snapshot.installsDetected = true;
+            emit changed();
+        } else if (firstRecord && !m_snapshot.steamQueued.isEmpty()) {
             emit changed();
         }
         QStringList added = std::exchange(m_protonAdded, {});
@@ -1505,7 +1518,21 @@ QString LibraryStore::applySteamQueue()
     const QList<SteamSync::ShortcutGame> protonGames = allShortcutGames(
         m_snapshot.content, steam, m_dataDir, m_installLocations.home, m_steamRecord->grid, steam.install);
     QSet<quint32> removed;
+    QSet<quint32> unprefixed;
     for (auto it = m_snapshot.steamQueued.cbegin(); it != m_snapshot.steamQueued.cend(); ++it) {
+        if (const quint32 appId = SteamSync::unprefixAppId(it.key())) {
+            const auto current = std::find_if(steam.shortcuts.cbegin(), steam.shortcuts.cend(),
+                                              [&](const SteamShortcut &s) { return s.appId == appId; });
+            if (current == steam.shortcuts.cend())
+                continue;
+            const SteamSync::Unprefix pending = m_steamRecord->unprefix.value(appId);
+            unprefixed.insert(appId);
+            shortcutGames.insert(appId, pending.title);
+            SteamShortcut wanted = *current;
+            wanted.launchOptions = LaunchOptions::withoutPrefix(wanted.launchOptions, pending.folder);
+            shortcutEdits.append({SteamSync::ShortcutEdit::Kind::Update, wanted, *current});
+            continue;
+        }
         if (const quint32 appId = SteamSync::removedAppId(it.key())) {
             removed.insert(appId);
             shortcutGames.insert(appId, m_steamRecord->removed.value(appId));
@@ -1584,6 +1611,12 @@ QString LibraryStore::applySteamQueue()
                 *current = e.shortcut;
             else
                 steam.shortcuts.append(e.shortcut);
+            // A shortcut kept after its game left gets no record again.
+            if (unprefixed.contains(appId)) {
+                m_steamRecord->unprefix.remove(appId);
+                what = "removed its deleted prefix from its shortcut in";
+                break;
+            }
             SteamSync::ShortcutRecord record = SteamSync::recordOf(e.shortcut, steam.compatTools.value(appId));
             record.startDir = shortcutStartFolder(record.startDir);
             const auto game = std::find_if(protonGames.cbegin(), protonGames.cend(),
@@ -1883,8 +1916,8 @@ void LibraryStore::updateSteamQueue()
                                            m_steamRecord->grid, m_snapshot.steam.install))
               .queued
         : QHash<QString, QStringList>();
-    m_movedPrefixes.removeIf([this](const QString &id) {
-        return !m_snapshot.steamQueued.value(id).contains(SteamSync::kShortcutPrefix);
+    m_movedPrefixes.removeIf([this](const QString &key) {
+        return !holdsMovedPaths(m_snapshot.steamQueued.value(key));
     });
 }
 
@@ -2445,7 +2478,8 @@ QString LibraryStore::preparePrefix(const QString &gameId)
     if (game.platform != kProtonPlatform || game.proton.isEmpty())
         return {};
     const QString folder = GamePrefix::customFolder(game.prefixDir, m_installLocations.home);
-    if (folder.isEmpty() || QFileInfo(folder).isDir())
+    // Before looking for the folder: one left in an empty mount point is not the prefix.
+    if (folder.isEmpty() || (GamePrefix::unmountedPoint(folder).isEmpty() && QFileInfo(folder).isDir()))
         return {};
     // Only the folder itself: with its parent missing too, it would be made on an empty mount point.
     if (const QString why = prefixUnavailable(gameId); !why.isEmpty())
@@ -2459,6 +2493,58 @@ QString LibraryStore::preparePrefix(const QString &gameId)
             qCWarning(lcLibrary).noquote() << error;
     }
     return {};
+}
+
+QString LibraryStore::setValuesTogether(const Edits &games, const Edits &managers,
+                                        const std::function<QString()> &last)
+{
+    QHash<QString, std::optional<QByteArray>> before;
+    const auto keep = [this, &before](const QString &relative) {
+        QFile file(m_dataDir + u'/' + relative);
+        if (file.open(QIODevice::ReadOnly))
+            before.insert(relative, file.readAll());
+        else if (!file.exists())
+            before.insert(relative, std::nullopt);
+        else
+            return tr("Could not read %1: %2").arg(relative, file.errorString());
+        return QString();
+    };
+    QString error;
+    for (const auto &[id, values] : games) {
+        if (error.isEmpty())
+            error = keep(kGamesPrefix + id + QStringLiteral(".toml"));
+    }
+    for (const auto &[id, values] : managers) {
+        if (error.isEmpty())
+            error = keep(kModManagersPrefix + id + QStringLiteral(".toml"));
+    }
+    if (!error.isEmpty())
+        return error;
+
+    beginBatch();
+    for (const auto &[id, values] : games) {
+        if (error.isEmpty())
+            error = setGameValues(id, values);
+    }
+    for (const auto &[id, values] : managers) {
+        if (error.isEmpty())
+            error = setModManagerValues(id, values);
+    }
+    if (error.isEmpty() && last)
+        error = last();
+    if (!error.isEmpty()) {
+        for (auto it = before.cbegin(); it != before.cend(); ++it) {
+            const QString path = m_dataDir + u'/' + it.key();
+            if (!it.value()) {
+                QFile::remove(path);
+            } else if (const QString problem = writeAtomically(path, *it.value()); !problem.isEmpty()) {
+                qCWarning(lcLibrary).noquote() << tr("Could not save %1: %2").arg(it.key(), problem);
+            }
+        }
+        reloadFiles(before.keys());
+    }
+    endBatch();
+    return error;
 }
 
 void LibraryStore::endBatch()
@@ -2822,13 +2908,16 @@ LibraryStore::AddedShortcuts LibraryStore::addShortcuts(const QList<quint32> &ap
         const QString title = s->name.trimmed().isEmpty() ? QFileInfo(s->exe).completeBaseName() : s->name.trimmed();
         const QString id = GameId::forTitle(kProtonPlatform, title, taken);
         const QString proton = steam.compatTools.value(appId);
+        // Still to lose a deleted prefix: the new game file leaves it out, so the sync takes it from Steam too.
+        const QString deleted = record.unprefix.value(appId).folder;
         QList<std::pair<QString, QVariant>> values = {
             {QStringLiteral("title"), title},
             {QStringLiteral("platform"), kProtonPlatform},
             {QStringLiteral("exe"), writtenPath(s->exe)},
             {QStringLiteral("install_dir"), writtenPath(protonInstallDir(s->exe, m_installLocations.home))},
             {QStringLiteral("shortcut"), qint64(appId)},
-            {QStringLiteral("launch_options"), s->launchOptions},
+            {QStringLiteral("launch_options"),
+             deleted.isEmpty() ? s->launchOptions : LaunchOptions::withoutPrefix(s->launchOptions, deleted)},
             {QStringLiteral("proton"), proton},
             {QStringLiteral("added"), QDate::currentDate()},
         };
@@ -2845,7 +2934,10 @@ LibraryStore::AddedShortcuts LibraryStore::addShortcuts(const QList<quint32> &ap
         }
         taken.insert(id);
         inLibrary.insert(appId);
-        record.shortcuts.insert(appId, SteamSync::recordOf(*s, proton));
+        SteamSync::ShortcutRecord known = SteamSync::recordOf(*s, proton);
+        known.prefixDir = deleted;
+        record.shortcuts.insert(appId, known);
+        record.unprefix.remove(appId);
         out.ids.append(id);
     }
     if (!out.ids.isEmpty()) {
@@ -2909,7 +3001,13 @@ LibraryStore::AddedModManager LibraryStore::addShortcutAsModManager(quint32 appI
         m_steamRecord ? *m_steamRecord
                       : SteamSync::readRecord(m_steamSyncRecord, m_versionStatus.id,
                                               m_snapshot.steam.install.userId, &ignored);
-    record.shortcuts.insert(appId, SteamSync::recordOf(*s, manager.proton));
+    SteamSync::ShortcutRecord known = SteamSync::recordOf(*s, manager.proton);
+    if (const QString deleted = record.unprefix.value(appId).folder; !deleted.isEmpty()) {
+        manager.launchOptions = LaunchOptions::withoutPrefix(manager.launchOptions, deleted);
+        known.prefixDir = deleted;
+        record.unprefix.remove(appId);
+    }
+    record.shortcuts.insert(appId, known);
     if (!m_steamSyncRecord.isEmpty()) {
         QString error;
         if (!SteamSync::writeRecord(m_steamSyncRecord, record, m_dataDir, &error)) {
@@ -3045,7 +3143,7 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         if (const QString folder = newPrefixFolder(title.trimmed()); !folder.isEmpty()) {
             // With the default folder gone, as with a drive not mounted, nothing is made there: the game
             // gets the path, and can't launch until the folder is back (preparePrefix()).
-            driveAway = !QFileInfo(QFileInfo(folder).path()).isDir();
+            driveAway = !QFileInfo(QFileInfo(folder).path()).isDir() || !GamePrefix::unmountedPoint(folder).isEmpty();
             all.append({QStringLiteral("prefix_dir"), writtenPath(folder)});
         }
     }
@@ -3350,7 +3448,7 @@ void LibraryStore::reloadFiles(const QStringList &relatives)
     refresh();
 }
 
-QString LibraryStore::removeProtonGame(const QString &id, bool fromSteam)
+QString LibraryStore::removeProtonGame(const QString &id, bool fromSteam, const QString &deletedPrefix)
 {
     if (m_versionStatus.readOnly)
         return tr("Not removed: %1").arg(m_versionStatus.reason);
@@ -3360,9 +3458,21 @@ QString LibraryStore::removeProtonGame(const QString &id, bool fromSteam)
     // Recorded before the file goes: should that fail, the sync sees the game again and forgets it.
     if (game.shortcut > 0 && m_steamRecord && !m_steamSyncRecord.isEmpty()) {
         SteamSync::Record record = *m_steamRecord;
+        record.unprefix.remove(game.shortcut);
         if (fromSteam) {
             record.removed.insert(game.shortcut, game.title);
         } else {
+            if (!deletedPrefix.isEmpty()) {
+                QString folder = deletedPrefix;
+                // A folder changed here and not yet applied: Steam still names the one before, which is gone.
+                const QString last = record.shortcuts.value(game.shortcut).prefixDir;
+                for (const SteamShortcut &s : std::as_const(m_snapshot.steam.shortcuts)) {
+                    if (s.appId == quint32(game.shortcut) && !last.isEmpty()
+                        && LaunchOptions::prefixIn(s.launchOptions) == last && !QFileInfo::exists(last))
+                        folder = last;
+                }
+                record.unprefix.insert(game.shortcut, {game.title, folder});
+            }
             // Forgotten: the shortcut stays in Steam as it is, and the grid files the launcher
             // wrote become Steam's.
             record.removed.remove(game.shortcut);
@@ -3399,6 +3509,8 @@ QString LibraryStore::undoSteamQueue(const QString &key)
     if (const quint32 appId = SteamSync::removedAppId(key); appId != 0) {
         record.removed.remove(appId);
         record.shortcuts.remove(appId);
+    } else if (const quint32 kept = SteamSync::unprefixAppId(key); kept != 0) {
+        record.unprefix.remove(kept);
     } else if (queued.contains(SteamSync::kAddShortcut)) {
         if (key.startsWith(kManagerKeyPrefix))
             return setModManagerValues(key.mid(kManagerKeyPrefix.size()), {{QStringLiteral("in_steam"), false}});
@@ -3407,8 +3519,7 @@ QString LibraryStore::undoSteamQueue(const QString &key)
         return setGameValues(key, {{QStringLiteral("installed"), QVariant()}});
     } else {
         // Going back would point the game at the folder its prefix was moved out of.
-        if (m_movedPrefixes.contains(key)
-            && (queued.contains(SteamSync::kShortcutPrefix) || queued.contains(QStringLiteral("launch_options")))) {
+        if (m_movedPrefixes.contains(key) && holdsMovedPaths(queued)) {
             return tr("This game's prefix was moved, so the change can't be undone; it's applied when Steam closes");
         }
         // The record takes the game file's values, so the next scan sees Steam's as changed
