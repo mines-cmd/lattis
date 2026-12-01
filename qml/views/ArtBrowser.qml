@@ -109,8 +109,15 @@ Item {
         resetSearch()
         resetTabs(0, title, startKind)
         noGame = true
-        searching = true
+        showWithoutGame()
         popup.open()
+    }
+
+    // With no SteamGridDB game its tabs are the search; Steam's needs none.
+    function showWithoutGame() {
+        searching = kind !== "steam" || !steamAvailable
+        if (!searching)
+            loadSteam()
     }
 
     function resetTabs(id, title, startKind) {
@@ -495,6 +502,7 @@ Item {
                     onClicked: {
                         if (root.noGame) {
                             root.kind = modelData.id
+                            root.showWithoutGame()
                             return
                         }
                         root.closeSearch()

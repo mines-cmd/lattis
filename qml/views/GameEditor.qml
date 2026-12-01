@@ -782,6 +782,7 @@ Item {
     LookupArt {
         id: lookupArt
         artEditor: root.artEditor
+        onSteamAppFound: id => root.lookupIds = Object.assign({}, root.lookupIds, { steam: id })
     }
 
     Connections {
@@ -793,11 +794,13 @@ Item {
                 root.browseFound(result)
             } else if (request === root.artRequest && request !== 0) {
                 root.artRequest = 0
-                if (result.error === "" && result.steamgriddb > 0 && root.lookupMatch !== null) {
+                if (root.lookupMatch === null)
+                    return
+                const found = result.error === "" && result.steamgriddb > 0
+                if (found)
                     root.lookupIds = Object.assign({}, root.lookupIds, { steamgriddb: result.steamgriddb })
-                    if (root.adding)
-                        lookupArt.fill(result.steamgriddb)
-                }
+                if (root.adding)
+                    lookupArt.fill(found ? result.steamgriddb : 0, root.steamAppForArt(), root.lookupMatch.name)
             }
         }
     }
@@ -1199,7 +1202,7 @@ Item {
             differs: root.lookupDiffers.map(key => root.fieldNames[key])
             filledAny: Object.keys(root.lookupFilled).length > 0 || root.tagsEditor.marked.length > 0
                        || lookupArt.filledAny
-            gettingArt: lookupArt.busy
+            gettingArt: lookupArt.busy || (root.adding && root.artRequest !== 0)
             canChooseArt: Metadata.hasSteamGridDbKey
             onChooseArt: root.chooseArt()
             onCancel: root.lookUp()
