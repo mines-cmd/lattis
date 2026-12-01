@@ -19,8 +19,15 @@ MotionPopup {
     readonly property bool isSteamClip: current.kind === "clip"
     readonly property bool isClip: isSteamClip || current.kind === "video"
     readonly property rect picture: isClip ? (pictureKnown || lastPicture.width <= 0 ? video.contentRect : lastPicture)
-                                           : Qt.rect((shot.width - shot.paintedWidth) / 2, (shot.height - shot.paintedHeight) / 2,
-                                                     shot.paintedWidth, shot.paintedHeight)
+                                           : visibleSpan()
+    // The part of the picture on screen, which zooming grows up to the whole area.
+    function visibleSpan() {
+        const w = Math.min(shot.width, shot.paintedWidth * zoom)
+        const h = Math.min(shot.height, shot.paintedHeight * zoom)
+        const x = Math.max(0, (shot.width - shot.paintedWidth * zoom) / 2 + panX)
+        const y = Math.max(0, (shot.height - shot.paintedHeight * zoom) / 2 + panY)
+        return Qt.rect(x, y, w, h)
+    }
     // Until the first frame is drawn contentRect is the whole item, even after hasVideo turns true.
     // A picture exactly the item's shape is trusted once playback has moved on a little.
     readonly property bool pictureKnown: file !== "" && player.hasVideo
