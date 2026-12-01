@@ -181,7 +181,7 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `confirm_width`: questions before removing a game or restarting Steam.
 - `sign_in_width`, `qr_size`, `qr_quiet_modules`, `qr_dark`, `qr_light`, `qr_radius`: the Steam sign-in window and its QR code. Keep dark on light for phones to read it.
 - `uninstall_width`, `backup_width`: dialogs that show folder paths.
-- `update_width`: the dialog that updates Lattis.
+- `update_width`: the dialogs that update Lattis, emulators and games.
 - `whats_new_width`, `whats_new_height_percent`: the What's new window.
 - `update_notes_background`, `update_notes_text`, `update_notes_padding`, `update_notes_radius`: the release notes box.
 - `progress_height`, `progress_radius`, `progress_track`, `progress_fill`: progress bars (a backup being made).

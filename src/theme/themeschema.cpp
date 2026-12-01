@@ -1757,7 +1757,7 @@ constexpr Setting kSettings[] = {
     integer("game_editor", "prefix_move_list_height", "@collections.edit_list_height", 40, 1000, "Height of the lists in the dialog that moves prefixes to the default folder before they scroll"),
     integer("game_editor", "prefix_move_bar_height", "2", 1, 40, "Height of the thin bar over that dialog's progress, for all the prefixes together"),
     color("game_editor", "prefix_move_bar_fill", "@text_muted", "That thin bar's done part"),
-    integer("game_editor", "update_width", "560", 280, 1200, "Width of the dialog that updates Lattis"),
+    integer("game_editor", "update_width", "960", 280, 1600, "Width of the update dialogs, which show release notes"),
     integer("game_editor", "whats_new_width", "820", 280, 1600, "Width of the What's new window, which shows long release notes"),
     integer("game_editor", "whats_new_height_percent", "75", 20, 100, "Tallest the What's new window gets, as a percentage of the app window"),
     color("game_editor", "update_notes_background", "@surface_raised", "Behind the release notes"),
