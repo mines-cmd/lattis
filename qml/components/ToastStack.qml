@@ -7,7 +7,13 @@ Item {
 
     // Fans the stack out as the pointer on it would, for a screenshot.
     property bool heldOpen: false
+    // Shows the front toast's close button as the pointer on it would, for a screenshot.
+    property bool heldHover: false
+    // How much of the left edge is taken by what a toast at the bottom left mustn't cover.
+    property real leftInset: 0
     readonly property int actionDuration: 15000
+    // The key of the toast the pointer is dragging; 0: none.
+    property int swiping: 0
 
     // Newest last, in the same order as `order`. An entry is replaced, never edited, so that
     // what binds to it is told.
@@ -17,14 +23,23 @@ Item {
     property int lastKey: 0
 
     readonly property var live: toasts.filter(t => !t.leaving)
-    readonly property bool keepOpen: (hover.hovered || heldOpen) && live.length > 1
+    readonly property bool keepOpen: (hover.hovered || heldOpen || swiping !== 0) && live.length > 1
     property bool open: false
     readonly property bool fanned: open && live.length > 1
-    readonly property bool paused: hover.hovered || fanned || !Window.active
+    readonly property bool paused: hover.hovered || fanned || swiping !== 0 || !Window.active
 
-    // The widest a toast's icon, words and action may be together, so a long one wraps inside what holds the stack.
-    readonly property real room: parent
-        ? parent.width - 2 * Math.max(anchors.leftMargin, 3 * Theme.layout.spacing) - 40 : Infinity
+    // From the window's side to a toast at the bottom left or right.
+    readonly property real edge: 3 * Theme.layout.spacing
+    readonly property bool atLeft: Theme.toast.position === "bottom_left"
+    readonly property bool atRight: Theme.toast.position === "bottom_right"
+    readonly property bool sided: atLeft || atRight
+    readonly property real available: parent ? parent.width - (atLeft ? leftInset : 0) - 2 * edge : Infinity
+    // One width for every toast at a side.
+    readonly property real sideWidth: Math.min(Theme.toast.width, available)
+    // The widest a toast's icon, words and action may be together, so a long one wraps.
+    readonly property real room: (sided ? sideWidth : Math.min(Theme.toast.maxWidth, available)) - 40
+    // How far the close button reaches out past its toast's corner.
+    readonly property int overhang: Math.round(Theme.toast.closeSize / 3)
 
     readonly property var places: {
         const front = live.filter(t => sizes[t.key] !== undefined).reverse()
@@ -211,12 +226,27 @@ Item {
         open = false
     }
 
-    implicitWidth: places.width
+    // Fixed at a side: a width that shrank with the last toast would move it while it fades.
+    implicitWidth: sided ? sideWidth : places.width
     implicitHeight: places.height
     visible: toasts.length > 0
+    x: !parent ? 0 : atLeft ? leftInset + edge
+        : atRight ? parent.width - width - edge : Math.round((parent.width - width) / 2)
 
     // On the whole stack, the gaps between rows too, so the pointer crossing them keeps it open.
-    HoverHandler { id: hover }
+    HoverHandler {
+        id: hover
+        margin: root.overhang
+    }
+
+    // The fanned stack takes the clicks between its rows too.
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.fanned
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        cursorShape: Qt.ArrowCursor
+    }
 
     Timer {
         id: closeTimer
@@ -261,7 +291,7 @@ Item {
                                              + (action ? row.spacing + link.implicitWidth : 0)
                 readonly property real wordsHeight: label.implicitHeight
                     + (description !== "" ? words.spacing + detail.implicitHeight : 0)
-                readonly property real naturalWidth: Math.ceil(words.width + beside) + 40
+                readonly property real naturalWidth: root.sided ? root.sideWidth : Math.ceil(words.width + beside) + 40
                 readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
                     wordsHeight, action ? link.implicitHeight : 0, kind !== "" ? kindIcon.size : 0)) + 24)
 
@@ -273,7 +303,15 @@ Item {
                 property real lift: 0
                 // Arrival and dismissal, on top of its place: a slide and a fade.
                 property real rise: 0
+                property real side: 0
                 property real appear: 0
+                // How far the pointer has dragged it from its place.
+                property real pullX: 0
+                property real pullY: 0
+                // The way it was dragged out: "x", "y", or "" for one that wasn't.
+                property string thrown: ""
+                readonly property bool held: root.swiping === key
+                readonly property bool reachable: !leaving && !hidden && (depth === 0 || fannedOut)
                 // 0 past the visible count.
                 property real shade: 1
                 // 0 behind the front one while folded: only the edge shows.
@@ -327,9 +365,10 @@ Item {
                     }
                 }
 
-                x: Math.round(-width / 2)
-                y: Math.round(rise - lift - height)
-                z: -depth
+                x: Math.round(side + pullX - width / 2)
+                y: Math.round(rise + pullY - lift - height)
+                // A dragged one passes over the others, until it's back in its place.
+                z: pullX !== 0 || pullY !== 0 || thrown !== "" ? 1 : -depth
                 transformOrigin: Item.Bottom
                 opacity: appear * shade
                 radius: Theme.toast.radius
@@ -348,7 +387,15 @@ Item {
                     // Set here: a binding on `leaving` may not have run yet when the animations start.
                     edgeSpeed = "fast"
                     appear = 0
-                    rise = Motion.on ? Theme.toast.leaveOffset : 0
+                    if (held)
+                        root.swiping = 0
+                    // A dragged one goes on the way it was going; the others drop a little.
+                    if (!Motion.on)
+                        return
+                    if (thrown === "x")
+                        side = Math.sign(pullX) * width
+                    else
+                        rise = thrown === "y" ? height : Theme.toast.leaveOffset
                 }
 
                 Component.onCompleted: {
@@ -393,6 +440,18 @@ Item {
                     enabled: Motion.on && card.ready
                     MotionNumber { speed: card.edgeSpeed }
                 }
+                Behavior on side {
+                    enabled: Motion.on && card.ready
+                    MotionNumber { speed: card.edgeSpeed }
+                }
+                Behavior on pullX {
+                    enabled: Motion.on && !card.held
+                    MotionSpring {}
+                }
+                Behavior on pullY {
+                    enabled: Motion.on && !card.held
+                    MotionSpring {}
+                }
                 Behavior on appear {
                     enabled: Motion.fades && card.ready
                     MotionNumber { fade: true; speed: card.edgeSpeed }
@@ -416,74 +475,174 @@ Item {
                     color: Qt.alpha(card.kindColor, Theme.toast.tintOpacity)
                 }
 
-                // Cuts the message off while the toast is still growing to its own size.
+                // The toast and the part of the close button outside it: the pointer on either is on the
+                // toast, as the button's own hover doesn't reach a handler beside it.
                 Item {
-                    anchors.fill: parent
-                    clip: true
+                    x: -root.overhang
+                    y: -root.overhang
+                    width: card.width + root.overhang
+                    height: card.height + root.overhang
 
-                    Row {
-                        id: row
-                        anchors.centerIn: parent
-                        spacing: Theme.layout.spacing
-                        opacity: card.contentShade
-                        enabled: !card.leaving && !card.hidden && (card.depth === 0 || card.fannedOut)
+                    HoverHandler { id: reach }
 
-                        BusyIcon {
-                            id: kindIcon
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: card.kind !== ""
-                            busy: card.kind === "loading"
-                            idlePath: card.kind === "success" ? Icons.check : Icons.alertLine
-                            size: Theme.toast.iconSize
-                            color: card.kindColor
-                        }
+                    Item {
+                        x: root.overhang
+                        y: root.overhang
+                        width: card.width
+                        height: card.height
 
-                        Column {
-                            id: words
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(Math.max(label.implicitWidth, detail.implicitWidth),
-                                            root.room - card.beside)
-                            spacing: 2
+                        // Takes the clicks, so none reaches what is under the toast, and drags it down or sideways.
+                        MouseArea {
+                            id: grip
 
-                            PlainLabel {
-                                id: label
-                                width: words.width
-                                text: card.entry.text ?? ""
-                                // A path has no spaces to break at.
-                                wrapMode: Text.Wrap
-                                color: Theme.toast.text
+                            property point from
+                            property bool pressedToSwipe: false
+                            // The way this drag goes, settled once it's long enough to tell.
+                            property string axis: ""
+
+                            function release(throwable: bool) {
+                                if (!pressedToSwipe)
+                                    return
+                                pressedToSwipe = false
+                                if (axis === "" || card.leaving)
+                                    return
+                                const far = Math.abs(axis === "x" ? card.pullX : card.pullY) > Theme.toast.swipeThreshold
+                                if (throwable && far) {
+                                    card.thrown = axis
+                                    root.dismiss(card.entry.id)
+                                } else {
+                                    root.swiping = 0
+                                    card.pullX = 0
+                                    card.pullY = 0
+                                }
                             }
 
-                            PlainLabel {
-                                id: detail
-                                width: words.width
-                                visible: card.description !== ""
-                                text: card.description
-                                wrapMode: Text.Wrap
-                                color: Theme.toast.descriptionText
-                                font.pixelSize: Theme.font.smallSize
+                            anchors.fill: parent
+                            enabled: !card.leaving && !card.hidden
+                            hoverEnabled: true
+                            acceptedButtons: Qt.AllButtons
+                            cursorShape: Qt.ArrowCursor
+                            preventStealing: true
+
+                            onPressed: mouse => {
+                                pressedToSwipe = mouse.button === Qt.LeftButton && card.reachable
+                                // In the window's coordinates: the toast moves with the pointer.
+                                from = mapToItem(null, mouse.x, mouse.y)
+                                axis = ""
                             }
+                            onPositionChanged: mouse => {
+                                if (!pressedToSwipe)
+                                    return
+                                const at = mapToItem(null, mouse.x, mouse.y)
+                                const x = at.x - from.x, y = at.y - from.y
+                                if (axis === "") {
+                                    if (Math.max(Math.abs(x), Math.abs(y)) < Qt.styleHints.startDragDistance)
+                                        return
+                                    axis = Math.abs(x) > Math.abs(y) ? "x" : "y"
+                                    root.swiping = card.key
+                                }
+                                card.pullX = axis === "x" ? x : 0
+                                card.pullY = axis === "y" ? Math.max(0, y) : 0
+                            }
+                            onReleased: release(true)
+                            onCanceled: release(false)
                         }
 
-                        TextLink {
-                            id: link
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: card.action !== null
-                            text: card.action?.text ?? ""
-                            padding: 0
-                            leftPadding: 0
-                            rightPadding: 0
-                            // Not dimmed while it fades out or sits behind.
-                            opacity: 1
-                            // A click mustn't take the keys from the list.
-                            focusPolicy: Qt.NoFocus
-                            textColor: Theme.toast.link
-                            hoverColor: Theme.toast.linkHover
-                            underlined: true
-                            underlineColor: Qt.alpha(Theme.toast.linkHover, 0)
-                            underlineHoverColor: Theme.toast.linkHover
-                            onClicked: root.act(card.entry)
+                        // Cuts the message off while the toast is still growing to its own size.
+                        Item {
+                            anchors.fill: parent
+                            clip: true
+
+                            Row {
+                                id: row
+                                anchors.centerIn: parent
+                                spacing: Theme.layout.spacing
+                                opacity: card.contentShade
+                                enabled: card.reachable
+
+                                BusyIcon {
+                                    id: kindIcon
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: card.kind !== ""
+                                    busy: card.kind === "loading"
+                                    idlePath: card.kind === "success" ? Icons.check : Icons.alertLine
+                                    size: Theme.toast.iconSize
+                                    color: card.kindColor
+                                }
+
+                                Column {
+                                    id: words
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    // At a side the words take what is left, so the action sits at the right end.
+                                    width: root.sided ? root.room - card.beside
+                                        : Math.min(Math.max(label.implicitWidth, detail.implicitWidth), root.room - card.beside)
+                                    spacing: 2
+
+                                    PlainLabel {
+                                        id: label
+                                        width: words.width
+                                        text: card.entry.text ?? ""
+                                        // A path has no spaces to break at.
+                                        wrapMode: Text.Wrap
+                                        color: Theme.toast.text
+                                    }
+
+                                    PlainLabel {
+                                        id: detail
+                                        width: words.width
+                                        visible: card.description !== ""
+                                        text: card.description
+                                        wrapMode: Text.Wrap
+                                        color: Theme.toast.descriptionText
+                                        font.pixelSize: Theme.font.smallSize
+                                    }
+                                }
+
+                                TextLink {
+                                    id: link
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: card.action !== null
+                                    text: card.action?.text ?? ""
+                                    padding: 0
+                                    leftPadding: 0
+                                    rightPadding: 0
+                                    // Not dimmed while it fades out or sits behind.
+                                    opacity: 1
+                                    // A click mustn't take the keys from the list.
+                                    focusPolicy: Qt.NoFocus
+                                    textColor: Theme.toast.link
+                                    hoverColor: Theme.toast.linkHover
+                                    underlined: true
+                                    underlineColor: Qt.alpha(Theme.toast.linkHover, 0)
+                                    underlineHoverColor: Theme.toast.linkHover
+                                    onClicked: root.act(card.entry)
+                                }
+                            }
                         }
+                    }
+
+                    IconButton {
+                        id: close
+
+                        readonly property bool wanted: Theme.toast.closeButton && card.reachable
+                            && (reach.hovered || (root.heldHover && card.depth === 0))
+
+                        width: Theme.toast.closeSize
+                        height: Theme.toast.closeSize
+                        radius: Theme.radius.pill
+                        fill: hovered ? Theme.toast.closeHoverBackground : Theme.toast.background
+                        fillEnd: fill
+                        border.color: Theme.toast.border
+                        border.width: Theme.toast.borderWidth
+                        icon: Icons.close
+                        iconSize: Theme.toast.closeIconSize
+                        iconColor: Theme.toast.text
+                        tip: qsTr("Dismiss")
+                        opacity: wanted ? 1 : 0
+                        visible: opacity > 0
+                        onClicked: root.dismiss(card.entry.id)
+
+                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                     }
                 }
             }

@@ -119,10 +119,11 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan]": the first n of these messages (up to 5), the last one in front; "<kind>,<kind>…" instead
-    // of n pushes a sample of each ("plain", "success", "error", "loading"); "fan" holds the stack fanned out.
+    // "<n>[/fan][/close]": the first n of these messages (up to 5), the last one in front; "<kind>,<kind>…"
+    // instead of n pushes a sample of each ("plain", "success", "error", "loading"); "fan" holds the stack
+    // fanned out; "close" shows the front one's close button, as the pointer on it would.
     function toastsForScreenshot(spec) {
-        const [which, view] = spec.split("/")
+        const [which, ...views] = spec.split("/")
         const link = text => ({ text, run: () => {} })
         const messages = [
             ["Hidden Hades", { text: "Undo", isUndo: true, run: () => {} }],
@@ -150,7 +151,8 @@ Item {
             for (const [text, action] of messages.slice(0, count))
                 toast.show(text, action)
         }
-        toast.heldOpen = view === "fan"
+        toast.heldOpen = views.includes("fan")
+        toast.heldHover = views.includes("close")
     }
 
     function openFindRomFoldersForScreenshot(path) {

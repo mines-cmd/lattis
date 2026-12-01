@@ -1691,9 +1691,9 @@ ApplicationWindow {
 
     ToastStack {
         id: toast
-        anchors.horizontalCenter: parent.horizontalCenter
+        leftInset: General.railHidden ? 0 : Theme.rail.width
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 3 * Theme.layout.spacing
+        anchors.bottomMargin: edge
     }
 
     WindowControls {
