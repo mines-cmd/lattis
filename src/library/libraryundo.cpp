@@ -6,6 +6,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 bool copyRecursive(const QString &from, const QString &to)
@@ -69,15 +70,13 @@ LibraryUndo::LibraryUndo(QObject *parent)
     : QObject(parent)
 {
     m_timer.setSingleShot(true);
-    connect(&m_timer, &QTimer::timeout, this, [this] {
-        const quint64 token = m_token;
-        dropCurrent();
-        emit expired(token);
-    });
+    connect(&m_timer, &QTimer::timeout, this, [this] { dropCurrent(); });
 }
 
 LibraryUndo::~LibraryUndo()
 {
+    // The Library that would pass it on is half destroyed by now.
+    blockSignals(true);
     clear();
 }
 
@@ -185,10 +184,12 @@ void LibraryUndo::discard()
 void LibraryUndo::dropCurrent()
 {
     m_timer.stop();
-    if (m_token != 0)
-        QDir(folderOf(m_token)).removeRecursively();
-    m_token = 0;
+    const quint64 token = std::exchange(m_token, 0);
     m_items.clear();
+    if (token == 0)
+        return;
+    QDir(folderOf(token)).removeRecursively();
+    emit dropped(token);
 }
 
 QStringList LibraryUndo::restore(quint64 token, QString *error)

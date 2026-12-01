@@ -5,8 +5,6 @@ import QtQuick
 Item {
     id: root
 
-    // A running job's progress: a toast of its own, up for as long as this isn't empty.
-    property string status: ""
     // Fans the stack out as the pointer on it would, for a screenshot.
     property bool heldOpen: false
     readonly property int actionDuration: 15000
@@ -24,7 +22,7 @@ Item {
     readonly property bool fanned: open && live.length > 1
     readonly property bool paused: hover.hovered || fanned || !Window.active
 
-    // The widest a toast's message and action may be together, so a long one wraps inside what holds the stack.
+    // The widest a toast's icon, words and action may be together, so a long one wraps inside what holds the stack.
     readonly property real room: parent
         ? parent.width - 2 * Math.max(anchors.leftMargin, 3 * Theme.layout.spacing) - 40 : Infinity
 
@@ -54,10 +52,13 @@ Item {
     function push(options: var): string {
         const fields = {
             text: options.text ?? "",
+            description: options.description ?? "",
             kind: options.kind ?? "",
             action: options.action ?? null,
             duration: options.duration ?? 0
         }
+        if (fields.action?.isUndo === true)
+            dropActions(action => action.isUndo === true)
         const named = (options.id ?? "") !== ""
         const old = named ? live.find(t => t.id === options.id)
                           : live.find(t => t.text === fields.text && t.kind === fields.kind)
@@ -76,15 +77,29 @@ Item {
     }
 
     function update(id: string, changes: var) {
-        const old = live.find(t => t.id === id)
-        if (!old)
+        if (!live.some(t => t.id === id))
             return
         const fields = {}
-        for (const name of ["text", "kind", "action", "duration"]) {
+        for (const name of ["text", "description", "kind", "action", "duration"]) {
             if (changes[name] !== undefined)
                 fields[name] = changes[name]
         }
-        replace(old, fields)
+        if (fields.action?.isUndo === true)
+            dropActions(action => action.isUndo === true)
+        replace(live.find(t => t.id === id), fields)
+    }
+
+    // Takes the action off the toasts it matches. Their time runs on: only a new stamp restarts it.
+    function dropActions(matches: var) {
+        const drop = t => !t.leaving && t.action !== null && matches(t.action)
+        if (toasts.some(drop))
+            toasts = toasts.map(t => drop(t) ? Object.assign({}, t, { action: null }) : t)
+    }
+
+    // For a job that ended with no result to turn its toast into.
+    function dismissLoading(id: string) {
+        if (live.some(t => t.id === id && t.kind === "loading"))
+            dismiss(id)
     }
 
     // No id: all of them.
@@ -97,6 +112,9 @@ Item {
     function replace(old: var, fields: var) {
         const next = Object.assign({}, old, fields, { stamp: old.stamp + 1 })
         toasts = toasts.map(t => t.key === old.key ? next : t)
+        // A job's result is news, so it doesn't stay behind what arrived while the job ran.
+        if (old.kind === "loading" && next.kind !== "loading")
+            bringToFront(old.key)
     }
 
     function bringToFront(key: int) {
@@ -129,14 +147,19 @@ Item {
     }
 
     function lifetime(entry: var): int {
+        // A running job stays until it's updated to another kind.
+        if (entry.kind === "loading")
+            return -1
         if (entry.duration !== 0)
             return Math.max(-1, entry.duration)
         return entry.action ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
     }
 
     function show(text: string, link, minimum = 0) {
+        // The app's failures read "Couldn't …", or "Could not …" from C++.
+        const kind = /^Could(n't| not) /.test(text) ? "error" : ""
         // A caller's own time wins: an Undo handed over from a popup has only what's left of it.
-        push({ text, action: link, duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
+        push({ text, kind, action: link, duration: minimum > 0 ? Math.max(Theme.toast.duration, minimum) : 0 })
     }
 
     function showUndo(text: string, token) {
@@ -147,6 +170,7 @@ Item {
         show(text, {
             text: qsTr("Undo"),
             isUndo: true,
+            token,
             run: () => {
                 const error = Library.undo(token)
                 if (error !== "")
@@ -168,11 +192,10 @@ Item {
         run()
     }
 
-    onStatusChanged: {
-        if (status === "")
-            dismiss("status")
-        else
-            push({ id: "status", text: status, duration: -1 })
+    // Replaced, restored or expired: its link would only say there is nothing to undo.
+    Connections {
+        target: Library
+        function onUndoDropped(token) { root.dropActions(action => action.token === token) }
     }
 
     onKeepOpenChanged: {
@@ -228,11 +251,19 @@ Item {
                 readonly property var action: entry.action ?? null
                 readonly property bool leaving: entry.leaving === true
                 readonly property var place: root.places.at[card.key]
+                readonly property string kind: entry.kind ?? ""
+                readonly property string description: entry.description ?? ""
+                readonly property color kindColor: kind === "success" ? Theme.toast.successIcon
+                                                 : kind === "error" ? Theme.toast.errorIcon : Theme.toast.loadingIcon
 
-                readonly property real naturalWidth: Math.ceil(
-                    label.width + (action ? row.spacing + link.implicitWidth : 0)) + 40
-                readonly property real naturalHeight: Math.max(44, Math.ceil(
-                    Math.max(label.implicitHeight, action ? link.implicitHeight : 0)) + 24)
+                // What the icon and the action take beside the words.
+                readonly property real beside: (kind !== "" ? kindIcon.size + row.spacing : 0)
+                                             + (action ? row.spacing + link.implicitWidth : 0)
+                readonly property real wordsHeight: label.implicitHeight
+                    + (description !== "" ? words.spacing + detail.implicitHeight : 0)
+                readonly property real naturalWidth: Math.ceil(words.width + beside) + 40
+                readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
+                    wordsHeight, action ? link.implicitHeight : 0, kind !== "" ? kindIcon.size : 0)) + 24)
 
                 property bool ready: false
                 property int depth: 0
@@ -377,6 +408,14 @@ Item {
                     onTriggered: root.drop(card.key)
                 }
 
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: card.border.width
+                    radius: Math.max(0, card.radius - card.border.width)
+                    visible: Theme.toast.richColors && card.kind !== ""
+                    color: Qt.alpha(card.kindColor, Theme.toast.tintOpacity)
+                }
+
                 // Cuts the message off while the toast is still growing to its own size.
                 Item {
                     anchors.fill: parent
@@ -389,14 +428,41 @@ Item {
                         opacity: card.contentShade
                         enabled: !card.leaving && !card.hidden && (card.depth === 0 || card.fannedOut)
 
-                        PlainLabel {
-                            id: label
-                            width: Math.min(implicitWidth,
-                                            root.room - (card.action ? link.implicitWidth + row.spacing : 0))
-                            text: card.entry.text ?? ""
-                            // A path has no spaces to break at.
-                            wrapMode: Text.Wrap
-                            color: Theme.toast.text
+                        BusyIcon {
+                            id: kindIcon
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: card.kind !== ""
+                            busy: card.kind === "loading"
+                            idlePath: card.kind === "success" ? Icons.check : Icons.alertLine
+                            size: Theme.toast.iconSize
+                            color: card.kindColor
+                        }
+
+                        Column {
+                            id: words
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(Math.max(label.implicitWidth, detail.implicitWidth),
+                                            root.room - card.beside)
+                            spacing: 2
+
+                            PlainLabel {
+                                id: label
+                                width: words.width
+                                text: card.entry.text ?? ""
+                                // A path has no spaces to break at.
+                                wrapMode: Text.Wrap
+                                color: Theme.toast.text
+                            }
+
+                            PlainLabel {
+                                id: detail
+                                width: words.width
+                                visible: card.description !== ""
+                                text: card.description
+                                wrapMode: Text.Wrap
+                                color: Theme.toast.descriptionText
+                                font.pixelSize: Theme.font.smallSize
+                            }
                         }
 
                         TextLink {

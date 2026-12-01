@@ -51,6 +51,7 @@ private slots:
     void removeGameRefusesUnknownIds();
     void refusedSaveLeavesArtAndLinks();
     void refusedProgramKeepsTheUndoUntilItSaves();
+    void bulkSaveOffersOneUndo();
 };
 
 namespace {
@@ -92,6 +93,22 @@ void LibraryUndoTest::updateKeysSave()
     QVERIFY(!readFile(file).contains("update_prereleases"));
     QCOMPARE(library->saveGame("linux-supertuxkart", {{"update_source", ""}}), QString());
     QVERIFY(!readFile(file).contains("update_source"));
+}
+
+void LibraryUndoTest::bulkSaveOffersOneUndo()
+{
+    auto library = openLibrary();
+    const QString last = gamePath(QStringLiteral("switch-metroid-dread"));
+    const QByteArray before = readFile(last);
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+
+    QVERIFY(library->saveGames({{QStringLiteral("switch-pikmin-4"), {{"year", 1999}}},
+                                {QStringLiteral("switch-metroid-dread"), {{"year", 1999}}}})
+                .isEmpty());
+    QCOMPARE(offered.count(), 1);
+    QCOMPARE(library->undo(lastToken(offered)), QString());
+    QCOMPARE(readFile(last), before);
+    QVERIFY(readFile(gamePath(QStringLiteral("switch-pikmin-4"))).contains("year = 1999"));
 }
 
 void LibraryUndoTest::editSave()
@@ -290,6 +307,7 @@ void LibraryUndoTest::newerChangeReplacesOlder()
 {
     auto library = openLibrary();
     QSignalSpy offered(library.get(), &Library::undoOffered);
+    QSignalSpy dropped(library.get(), &Library::undoDropped);
     const QString undoDir = m_state + QStringLiteral("/undo");
 
     QCOMPARE(library->removeGame("linux-supertuxkart", true), QString());
@@ -298,11 +316,15 @@ void LibraryUndoTest::newerChangeReplacesOlder()
     QCOMPARE(library->movePlatform("proton", -1), QString());
     const quint64 second = lastToken(offered);
     QVERIFY(second != first);
+    QCOMPARE(dropped.count(), 1);
+    QCOMPARE(dropped.last().at(0).value<quint64>(), first);
     QVERIFY(!QFileInfo::exists(undoDir + u'/' + QString::number(first)));
     QCOMPARE(library->undo(first), QStringLiteral("Nothing to undo"));
     QVERIFY(!QFileInfo::exists(m_data + QStringLiteral("/library/games/linux-supertuxkart.toml")));
     QCOMPARE(library->undo(second), QString());
     QVERIFY(!QFileInfo::exists(undoDir + u'/' + QString::number(second)));
+    QCOMPARE(dropped.count(), 2);
+    QCOMPARE(dropped.last().at(0).value<quint64>(), second);
 }
 
 void LibraryUndoTest::startupRemovesLeftovers()
@@ -318,11 +340,12 @@ void LibraryUndoTest::expires()
 {
     auto library = openLibrary();
     library->undoLog().setLifetime(20);
-    QSignalSpy expired(library.get(), &Library::undoExpired);
+    QSignalSpy dropped(library.get(), &Library::undoDropped);
     QSignalSpy offered(library.get(), &Library::undoOffered);
     QCOMPARE(library->removeGame("linux-supertuxkart", true), QString());
     const quint64 token = lastToken(offered);
-    QTRY_COMPARE(expired.count(), 1);
+    QTRY_COMPARE(dropped.count(), 1);
+    QCOMPARE(dropped.last().at(0).value<quint64>(), token);
     QCOMPARE(library->undo(token), QStringLiteral("Nothing to undo"));
     QVERIFY(!QFileInfo::exists(m_state + QStringLiteral("/undo/") + QString::number(token)));
 }

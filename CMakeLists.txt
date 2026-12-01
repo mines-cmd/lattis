@@ -101,6 +101,7 @@ qt_add_qml_module(lattis
         qml/components/CheckList.qml
         qml/components/CollapseHeading.qml
         qml/components/Icon.qml
+        qml/components/BusyIcon.qml
         qml/components/Spinner.qml
         qml/components/Stars.qml
         qml/components/RangeHistogram.qml

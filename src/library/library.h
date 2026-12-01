@@ -593,7 +593,8 @@ signals:
     void historyChanged(const QStringList &ids);
     // A change the user can undo; token 0 means it can't be, and `text` says so.
     void undoOffered(quint64 token, const QString &text);
-    void undoExpired(quint64 token);
+    // The token undoes nothing from here on.
+    void undoDropped(quint64 token);
 
 private:
     RarityFetcher m_rarityFetcher;
@@ -751,6 +752,8 @@ private:
     std::function<QString(const QString &)> m_prefixGuard;
     std::function<PrefixUse(const QString &)> m_prefixUse;
     std::function<void()> m_afterUndo;
+    // Where commitUndo() leaves its offer instead of sending it, while set.
+    std::pair<quint64, QString> *m_heldOffer = nullptr;
     Uninstall::Trash m_trash = Uninstall::systemTrash;
     Uninstall::CanTrash m_canTrash = Uninstall::systemCanTrash;
     QList<Game> m_games;

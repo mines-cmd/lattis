@@ -380,6 +380,8 @@ The messages that pop up briefly at the bottom of the window ("Copied", "Install
 
 In the main window they stack: the newest is in front, and older ones peek out behind it. Point at the stack to fan it out and read each one or use its link; it folds again shortly after the pointer leaves. A message doesn't time out while you point at the stack or while the window isn't the active one, so one that arrives while you play is still there when you come back. The same message twice shows once. The Settings window and the dialogs show one message at a time.
 
+In the main window a message about a failure has an alert icon, one about a job still running (looking up new games, checking for updates) has a spinner and stays until the job ends, and its result then takes its place with a check mark. Only the newest change offers **Undo**: when another arrives, or Undo runs out about a minute after the change, the older message keeps its text and loses the link.
+
 - `background`, `background_end`, `gradient_direction`: the toast's fill.
 - `border`, `border_width`, `radius`: its outline and roundness.
 - `text`: its message.
@@ -393,3 +395,7 @@ For the main window's stack:
 - `gap`: the space between messages when fanned out.
 - `fan_close_delay`, `fan_stagger`: how long the stack waits after the pointer leaves before folding, and how long each message waits for the one in front as they fan out.
 - `leave_offset`: how far a message drops as it fades out.
+- `description_text`: a second, smaller line under a message.
+- `icon_size`: the size of the icon before a message.
+- `success_icon`, `error_icon`, `loading_icon`: the icon's color for a finished job, a failure and a running job.
+- `rich_colors`: tints a message that has an icon with the icon's color (off to start with); `tint_opacity`: how strongly.

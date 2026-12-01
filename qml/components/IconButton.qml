@@ -47,22 +47,13 @@ Surface {
         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
     }
 
-    Icon {
-        id: icon
+    BusyIcon {
         anchors.centerIn: parent
-        path: root.busy ? Icons.loader : root.icon
+        busy: root.busy
+        idlePath: root.icon
         size: root.iconSize
         color: root.iconColor
         opacity: root.plain && !mouse.containsMouse ? 0.7 : 1
-
-        RotationAnimation on rotation {
-            running: root.busy
-            from: 0
-            to: 360
-            duration: Theme.iconButton.spinDuration
-            loops: Animation.Infinite
-            onStopped: icon.rotation = 0
-        }
     }
 
     Rectangle {

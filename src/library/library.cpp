@@ -5724,12 +5724,18 @@ QList<LookupGame> Library::lookupGames() const
 QHash<QString, QString> Library::saveGames(const QList<std::pair<QString, QVariantMap>> &games)
 {
     QHash<QString, QString> errors;
+    // Offered once for them all: only the last game's change can be undone.
+    std::pair<quint64, QString> offer;
+    m_heldOffer = &offer;
     m_store.beginBatch();
     for (const auto &[id, values] : games) {
         if (const QString error = saveGame(id, values); !error.isEmpty())
             errors.insert(id, error);
     }
     m_store.endBatch();
+    m_heldOffer = nullptr;
+    if (m_undo.valid(offer.first))
+        emit undoOffered(offer.first, offer.second);
     return errors;
 }
 
@@ -6185,7 +6191,7 @@ QString Library::gameFileOf(const QString &id)
 void Library::setUndoDir(const QString &dir)
 {
     m_undo.setFolders(m_store.dataDir(), dir);
-    connect(&m_undo, &LibraryUndo::expired, this, &Library::undoExpired, Qt::UniqueConnection);
+    connect(&m_undo, &LibraryUndo::dropped, this, &Library::undoDropped, Qt::UniqueConnection);
 }
 
 void Library::setViewStateFile(const QString &file)
@@ -6244,7 +6250,9 @@ quint64 Library::commitUndo(const QString &text)
 {
     const quint64 token = m_undo.commit();
     m_afterUndo = nullptr;
-    if (token != 0)
+    if (token != 0 && m_heldOffer)
+        *m_heldOffer = {token, text};
+    else if (token != 0)
         emit undoOffered(token, text);
     return token;
 }

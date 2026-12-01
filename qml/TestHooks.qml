@@ -119,9 +119,10 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan]": the first n of these messages (up to 5), the last one in front; "fan" holds the stack fanned out.
+    // "<n>[/fan]": the first n of these messages (up to 5), the last one in front; "<kind>,<kind>…" instead
+    // of n pushes a sample of each ("plain", "success", "error", "loading"); "fan" holds the stack fanned out.
     function toastsForScreenshot(spec) {
-        const [count, view] = spec.split("/")
+        const [which, view] = spec.split("/")
         const link = text => ({ text, run: () => {} })
         const messages = [
             ["Hidden Hades", { text: "Undo", isUndo: true, run: () => {} }],
@@ -130,8 +131,25 @@ Item {
             ["Update available for Eden: v0.2.1", link("Review")],
             ["Everything is up to date", null],
         ]
-        for (const [text, action] of messages.slice(0, parseInt(count)))
-            toast.show(text, action)
+        const kinds = {
+            plain: { text: "Mario Tennis Aces added" },
+            success: { text: "Looked up 12 new games", kind: "success", action: link("Review") },
+            error: {
+                text: "Couldn't update A Short Hike",
+                description: "Not enough space on the drive: 1.2 GB needed, 300 MB free",
+                kind: "error",
+                action: link("Show")
+            },
+            loading: { text: "Looking up new games: 3 of 12", kind: "loading" },
+        }
+        const count = parseInt(which)
+        if (isNaN(count)) {
+            for (const kind of which.split(","))
+                toast.push(kinds[kind])
+        } else {
+            for (const [text, action] of messages.slice(0, count))
+                toast.show(text, action)
+        }
         toast.heldOpen = view === "fan"
     }
 

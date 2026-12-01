@@ -38,7 +38,8 @@ public:
     void clear();
 
 signals:
-    void expired(quint64 token);
+    // The current entry is gone: replaced, restored, cleared or expired. Not sent on destruction.
+    void dropped(quint64 token);
 
 private:
     struct Item

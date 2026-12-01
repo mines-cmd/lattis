@@ -522,11 +522,14 @@ ApplicationWindow {
             return
         emulatorReleases = emulatorReleases.concat([{ name, version, notes }])
         const count = emulatorReleases.length
-        toast.show(count === 1 ? qsTr("Updated %1 to %2").arg(name).arg(version)
-                               : qsTr("Updated %n item(s)", "", count), {
-            text: qsTr("What's new"),
-            run: () => openEmulatorNotes()
-        }, 10000)
+        toast.push({
+            // One toast for them all: its link opens every update's notes.
+            id: "updated",
+            text: count === 1 ? qsTr("Updated %1 to %2").arg(name).arg(version)
+                              : qsTr("Updated %n item(s)", "", count),
+            action: { text: qsTr("What's new"), run: () => openEmulatorNotes() },
+            duration: Math.max(Theme.toast.duration, 10000)
+        })
     }
 
     function openEmulatorNotes() {
@@ -558,11 +561,15 @@ ApplicationWindow {
             const failure = failed === 0 ? ""
                 : failed === checked ? qsTr("Couldn't reach the releases")
                 : qsTr("couldn't check %n item(s)", "", failed)
-            toast.show(updates.length === 0
-                           ? (failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
-                       : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
-                       : qsTr("%n update(s) available", "", updates.length),
-                       updates.length > 0 ? { text: qsTr("Review"), run: () => window.run("update_emulators") } : null)
+            toast.push({
+                id: "update-check",
+                kind: updates.length === 0 && failed > 0 ? "error" : "success",
+                text: updates.length === 0
+                          ? (failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
+                      : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
+                      : qsTr("%n update(s) available", "", updates.length),
+                action: updates.length > 0 ? { text: qsTr("Review"), run: () => window.run("update_emulators") } : null
+            })
         }
     }
 
@@ -610,13 +617,41 @@ ApplicationWindow {
         }
     }
 
+    // A lookup of new games is one loading toast, which its result takes over. The setup guide's
+    // Done step shows it itself.
+    readonly property bool lookupShown: ScanLookup.running && !(setupGuide.active && !setupGuide.reopened)
+    readonly property string lookupProgress: qsTr("Looking up new games: %1 of %2").arg(ScanLookup.progressDone)
+                                                                                    .arg(ScanLookup.progressTotal)
+    property bool lookupFailed: false
+
+    onLookupShownChanged: {
+        if (lookupShown)
+            toast.push({ id: "scan", kind: "loading", text: lookupProgress })
+        else
+            // Later: the result, if there is one, comes right after the lookup stops running.
+            Qt.callLater(window.endLookupToast)
+    }
+    onLookupProgressChanged: if (lookupShown) toast.update("scan", { text: lookupProgress })
+
+    function endLookupToast() {
+        if (!lookupShown)
+            toast.dismissLoading("scan")
+    }
+
     Connections {
         target: ScanLookup
+        function onFinished(written, unresolved, failed) { window.lookupFailed = written === 0 && failed > 0 }
         function onMessage(text, review) {
             // The setup guide's Done step says it already (on the first start: reopened, it has no summary).
             if (setupGuide.active && !setupGuide.reopened)
                 return
-            toast.show(text, review ? { text: qsTr("Review"), run: () => openBulkLookup() } : null)
+            toast.push({
+                // With more games waiting, the loading toast stays and this one stacks beside it.
+                id: ScanLookup.running ? "" : "scan",
+                text,
+                kind: window.lookupFailed ? "error" : "success",
+                action: review ? { text: qsTr("Review"), run: () => window.openBulkLookup() } : null
+            })
         }
     }
 
@@ -830,10 +865,11 @@ ApplicationWindow {
         case "update_app": openUpdate(); break
         case "check_emulator_updates":
             if (!emulatorCheckAsked) {
-                const looking = Installer.checkUpdatesAsked()
-                emulatorCheckAsked = looking > 0
-                toast.show(looking === 0 ? qsTr("Nothing installed by Lattis to check")
-                                         : qsTr("Checking for updates…"))
+                emulatorCheckAsked = Installer.checkUpdatesAsked() > 0
+                if (emulatorCheckAsked)
+                    toast.push({ id: "update-check", kind: "loading", text: qsTr("Checking for updates…") })
+                else
+                    toast.show(qsTr("Nothing installed by Lattis to check"))
             }
             break
         case "update_emulators":
@@ -1655,11 +1691,6 @@ ApplicationWindow {
 
     ToastStack {
         id: toast
-        // The setup guide's Done step shows this itself.
-        status: ScanLookup.running && !(setupGuide.active && !setupGuide.reopened)
-                ? qsTr("Looking up new games: %1 of %2").arg(ScanLookup.progressDone).arg(ScanLookup.progressTotal)
-                : window.emulatorCheckAsked ? qsTr("Checking for updates…")
-                : ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 3 * Theme.layout.spacing
