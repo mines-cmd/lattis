@@ -510,7 +510,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: card.border.width
                     radius: Math.max(0, card.radius - card.border.width)
-                    visible: Theme.toast.richColors
+                    visible: Theme.toast.richColors && (card.kind === "success" || card.kind === "error")
                     color: Qt.alpha(card.kindColor, Theme.toast.tintOpacity)
                 }
 

@@ -405,4 +405,4 @@ For the main window's stack:
 - `leave_offset`: how far a message drops as it fades out.
 - `icon_size`: the size of the icon before a message.
 - `info_icon`, `success_icon`, `error_icon`, `loading_icon`: the icon's color for a plain message, a finished job, a failure and a running job.
-- `rich_colors`: tints a message with its icon's color (off to start with); `tint_opacity`: how strongly.
+- `rich_colors`: tints success and error messages with its icon's color (off to start with); `tint_opacity`: how strongly.
