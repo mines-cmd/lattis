@@ -1,18 +1,24 @@
 # Windows games
 
-Windows games run through Proton, the way Steam runs them: Lattis adds each one to Steam as a non-Steam game (a shortcut), keeps that shortcut up to date, and launches the game through Steam. You need Steam installed for this. These games show on the **Proton** platform.
+Windows games run through Proton, the compatibility layer Steam uses. Lattis can run one of two ways, set for each game under [Run with](#run-with):
+
+- **Steam**, the default: Lattis adds the game to Steam as a non-Steam game (a shortcut), keeps that shortcut up to date, and launches the game through Steam. You need Steam installed.
+- **umu-launcher**: Lattis runs Proton itself, with no shortcut and no Steam. You need umu-launcher installed, but not Steam.
+
+These games show on the **Proton** platform either way.
 
 ## Adding a game
 
 Click **+** and pick the game's `.exe`. The dialog fills in:
 
+- **Run with:** Steam, or umu-launcher if you've set that as the [default for new games](#the-default-for-new-games). Without Steam installed, only umu-launcher is offered, and it's chosen for you.
 - **The install folder:** the program's folder, skipping generic ones like `Binaries/Win64`, so `Hollow Knight Silksong/Binaries/Win64/Silksong.exe` gets `Hollow Knight Silksong`.
 - **The title**, from that folder's name.
-- **The Proton version:** the one set as **Proton version for new games** on Settings → Steam, else the one Steam uses for other games.
-- **The prefix folder:** Steam's, or a new one in your [default prefixes folder](#a-folder-for-new-games).
+- **The Proton version:** the one set as **Proton version for new games** on Settings → Steam, else the one Steam uses for other games. With umu-launcher it's "umu's Proton (latest)", which umu downloads itself, unless the one you set is in its list too.
+- **The prefix folder:** Steam's, or a new one in your [default prefixes folder](#a-folder-for-new-games). A umu-launcher game with neither gets [a folder of its own](#prefix-folder) when it first launches.
 - **The presets** you've set as defaults, and the launch options.
 
-Change any of them, then Add. The shortcut goes into Steam right away if Steam is closed, or as soon as it closes (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)).
+Change any of them, then Add. A Steam game's shortcut goes into Steam right away if Steam is closed, or as soon as it closes (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)); a umu-launcher game has none.
 
 ### Shortcuts you already have in Steam
 
@@ -20,17 +26,53 @@ Change any of them, then Add. The shortcut goes into Steam right away if Steam i
 
 Picking an `.exe` with + that's already a shortcut in Steam is refused, so Steam doesn't get it twice; use Add existing shortcuts instead.
 
+## Run with
+
+**Run with** is a pair of buttons above the Proton version, in Add a game and on the Launch tab of Properties. Its **?** says what the choice means.
+
+|  | Steam | umu-launcher |
+|---|---|---|
+| Needs | Steam installed | `umu-run` on your `PATH`; Steam needn't be installed or running |
+| In Steam | A shortcut, kept in step with Lattis | Nothing |
+| Runs | Through Steam, with its Proton versions | Proton in the same container Steam uses, started by Lattis |
+| Play time | Steam's | Lattis's, as for [Linux games](linux-games.md) |
+
+### Installing umu-launcher
+
+umu-launcher is a separate program. Install its package from your distribution, or follow the instructions at github.com/Open-Wine-Components/umu-launcher, and check that `umu-run` runs in a terminal. Lattis doesn't bundle or download it, and looks for it only when you launch a umu-launcher game. If it isn't there, the game doesn't start and the message says "umu-launcher isn't installed" and how to get it; Run with shows the same under the buttons while umu-launcher is chosen.
+
+### The first run
+
+The first launch of a umu-launcher game downloads what it runs on: the Proton umu keeps ("umu's Proton (latest)"), if you chose that one, and umu's runtime, the container Proton runs in. That is some 700 MB and can take minutes. Each Proton uses a runtime of its own, fetched the first time it's used. Until it's done the game shows as starting, and its page says "Starting: umu is downloading Proton and its runtime (first run only, can take minutes)…"; no play time is counted for it. Later launches take a few seconds. umu looks for a newer "umu's Proton (latest)" and runtime at each launch, and when you're offline it runs the ones it has.
+
+With no internet and no runtime yet, the game doesn't start and the message says "<game> didn't start: umu has no internet". Connect and launch again.
+
+### What you lose without Steam
+
+A umu-launcher game doesn't run through Steam, so it has none of what Steam adds: the overlay, Steam Input and your controller layouts, Steam's recordings and screenshots, and friends seeing what you're playing. Steam's play time isn't counted either; Lattis counts it instead.
+
+### Switching a game
+
+Change **Run with** on the Launch tab and save. Either way the game keeps its prefix (and so its saves), art and play time, and nothing is deleted. A game in Steam is never switched by itself.
+
+- **To umu-launcher:** the game's shortcut has to leave Steam, which only takes that while it's closed. Save asks "Run <game> with umu-launcher?": **Close Steam and switch**, or **Switch** when Steam is already closed. The time Steam counted is copied into Lattis's, which adds to it from then on.
+- **Back to Steam:** the shortcut is added again, with the same ID, so the prefix, art and Steam's own play time are found again, and Steam counts from then on. The time Lattis counted in between stays in the game's play history but isn't added to Steam's number.
+
+### The default for new games
+
+**Run new Proton games with**, under **Proton games** on Settings → Steam, is the choice Add a game starts from: Steam unless you change it. It applies to games you add from now on; each game can still be changed on its Launch tab. Without Steam installed, new games use umu-launcher whatever it says.
+
 ## Playing
 
-**Launch** starts the game through Steam. Play time and last played are Steam's, as for [Steam games](steam.md#launching-and-play-time).
+**Launch** starts the game, through Steam for a Steam game. Its play time and last played are Steam's, as for [Steam games](steam.md#launching-and-play-time). A umu-launcher game is run by Lattis, whose play time and last played they are, and **Stop** and **Force close** end it as for a [Linux game](linux-games.md). It counts as running until every program in its prefix has ended, so a launcher that starts the game keeps the session going while the game plays. When it can't start, the message says why: umu-launcher missing, a prefix folder Lattis can't use, or no internet on the first run.
 
 If the `.exe` is moved or deleted, the game shows "Game not found" with **Locate** in place of Launch: point it at the program's new place. Its saves, art and play time stay.
 
 ## Properties
 
-A Windows game's Properties have, on the Launch tab, its install location, the program (the pencil changes it), **Start in another folder** (Steam's "Start in"), and the Run card with the Proton version, [prefix folder](#prefix-folder), presets and launch options. "None (runs natively)" runs it without Proton.
+A Windows game's Properties have, on the Launch tab, its install location, the program (the pencil changes it), **Start in another folder** (Steam's "Start in"), and the Run card with [Run with](#run-with), the Proton version, [prefix folder](#prefix-folder), presets and launch options. "None (runs natively)" runs it without Proton.
 
-The title, program, start folder, launch options and Proton version are kept in step with the shortcut both ways: a change in Lattis waits for Steam to close, and a change in Steam's Properties comes back into Lattis. The prefix folder is set in Lattis only.
+For a Steam game, the title, program, start folder, launch options and Proton version are kept in step with the shortcut both ways: a change in Lattis waits for Steam to close, and a change in Steam's Properties comes back into Lattis. The prefix folder is set in Lattis only. A umu-launcher game has no shortcut, so there's nothing to wait for. It offers the Proton versions in Steam's folders (while Steam is installed and has run, since Proton Experimental hangs without Steam's client library), those in `compatibilitytools.d`, and "umu's Proton (latest)".
 
 If you delete the shortcut in Steam, the game stays in Lattis as not installed; **Locate** puts it back.
 
@@ -44,9 +86,11 @@ The **Prefix** row is under the Proton version, in Add a game and in Properties,
 - The folder button, in Properties, opens the prefix.
 - The arrow goes back to Steam's folder.
 
+A umu-launcher game has no Steam folder, so with no folder chosen its first launch picks one and keeps it in the row, which then reads "umu's own folder": the prefix it already has in Steam's `compatdata` if it was in Steam, else a new folder in your [default prefixes folder](#a-folder-for-new-games), else `~/Games/umu/<game's name>`. Switching between Steam and umu-launcher keeps the folder, so the saves stay. umu may add entries of its own to a prefix (`gstreamer-1.0`, `shadercache`, and a `pfx` link to the prefix itself); backups and deleting know them. Lattis won't run a folder whose `pfx` link points elsewhere, since umu would replace the link.
+
 The change takes effect when you save. When the game already has a prefix, Lattis asks [what to do with it](#changing-a-games-prefix). The prefix can't be changed while the game, or a [mod manager](mod-managers.md) in its prefix, is running.
 
-Steam learns of the folder through its shortcut, so a change waits for Steam to close, like other changes; until then, **Old options** on the restart question starts the game with the folder Steam still has. Lattis does this with a `STEAM_COMPAT_DATA_PATH` entry in the shortcut's launch options. You don't see it in the launch options in Lattis, and if you change or remove it in Steam, Lattis puts it back.
+For a Steam game, Steam learns of the folder through its shortcut, so a change waits for Steam to close, like other changes; until then, **Old options** on the restart question starts the game with the folder Steam still has. Lattis does this with a `STEAM_COMPAT_DATA_PATH` entry in the shortcut's launch options. You don't see it in the launch options in Lattis, and if you change or remove it in Steam, Lattis puts it back.
 
 ### A folder for new games
 
@@ -143,7 +187,7 @@ Each game's saves live in its Wine prefix, in Steam's `steamapps/compatdata/` fo
 
 - **Delete the game's files** (its install folder, with its size). A prefix folder inside the install folder goes with it, saves included, even with the next box off; the dialog warns about it. The files stay when another game or mod manager uses that prefix, or when the launch options set a prefix of your own inside them or one Lattis can't follow.
 - **Delete its Wine prefix**, which holds its saves and settings. A game installed inside it goes too, with its shortcut, and the dialog warns about it. Otherwise deleting only the prefix resets the game: it gets a fresh one the next time you launch it. A prefix another game uses stays, as does one your own launch options set, and a [folder you chose](#deleting-a-folder-you-chose) is checked first. When a prefix has to stay, the box is dimmed and says why.
-- **Remove its shortcut from Steam.** Deleting the files removes it too.
+- **Remove its shortcut from Steam.** Deleting the files removes it too. A umu-launcher game has none.
 
 Then choose what happens in Lattis: **Keep it** (as not installed), **Keep it, hidden**, or **Remove it from the library**. The button says what will happen.
 
