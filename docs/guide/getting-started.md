@@ -22,7 +22,7 @@ To build it yourself instead, see the project's README.
 
 The released AppImage looks for a newer version by itself, once a day. When there is one, the app menu gets an **Update to <version>** entry at the top, the logo gets a small dot, and Settings → General and About show "Update available". Nothing pops up on its own.
 
-Open the entry to see the release notes, then click **Update**. Lattis downloads the new AppImage, checks it, and replaces the file you started it from, keeping its name and place, so your menu entries, autostart and Steam shortcut keep working. The old file goes to the trash. Then **Restart now** starts the new version; **Later** leaves it for the next start. Restart is off while a game runs. The first start afterwards shows "Updated to <version>" with a **What's new** link to the notes.
+Open the entry to see the release notes (click a picture in them to enlarge it), then click **Update**. Lattis downloads the new AppImage, checks it, and replaces the file you started it from, keeping its name and place, so your menu entries, autostart and Steam shortcut keep working. The old file goes to the trash. Then **Restart now** starts the new version; **Later** leaves it for the next start. Restart is off while a game runs. The first start afterwards shows "Updated to <version>" with a **What's new** link to the notes.
 
 - **Skip this version** hides the entry and the dot until a newer one comes out; Settings → General still lists it.
 - **Check now** in Settings → General looks right away.

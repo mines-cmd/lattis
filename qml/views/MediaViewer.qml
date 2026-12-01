@@ -225,6 +225,12 @@ MotionPopup {
         }
     }
 
+    // A release note's picture has no file, so it has nothing to favorite or show in a folder.
+    function openMenu(item, x, y) {
+        if (current.path !== undefined)
+            clipMenu.popup(item, x, y)
+    }
+
     function goToGame(id) {
         close()
         gameRequested(id)
@@ -539,7 +545,7 @@ MotionPopup {
             cursorShape: Qt.ArrowCursor
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton)
-                    clipMenu.popup(this, mouse.x, mouse.y)
+                    root.openMenu(this, mouse.x, mouse.y)
                 else
                     root.close()
             }
@@ -581,7 +587,7 @@ MotionPopup {
                     cursorShape: root.barsShown ? Qt.ArrowCursor : Qt.BlankCursor
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton)
-                            clipMenu.popup(this, mouse.x, mouse.y)
+                            root.openMenu(this, mouse.x, mouse.y)
                         else
                             root.toggleWithFlash()
                     }
@@ -639,14 +645,15 @@ MotionPopup {
                     }
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton)
-                            clipMenu.popup(this, mouse.x, mouse.y)
+                            root.openMenu(this, mouse.x, mouse.y)
                     }
                 }
 
                 Icon {
                     id: spinner
                     anchors.centerIn: parent
-                    visible: root.isClip && (root.preparing || (root.file !== "" && !root.pictureKnown))
+                    visible: root.isClip ? root.preparing || (root.file !== "" && !root.pictureKnown)
+                                         : shot.status === Image.Loading
                     path: Icons.loader
                     size: Theme.media.viewerButtonSize
                     color: Theme.media.viewerControlColor
@@ -688,7 +695,7 @@ MotionPopup {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             color: Theme.gameEditor.labelColor
-                            text: !root.isClip ? qsTr("Couldn't open the screenshot")
+                            text: !root.isClip ? qsTr("Couldn't open the picture")
                                                : root.error
                         }
                     }
@@ -759,6 +766,7 @@ MotionPopup {
 
                             Rectangle {
                                 readonly property real pad: Theme.media.viewerPillPadding
+                                visible: root.game !== undefined || !!root.current.time || root.list.length > 1
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 Layout.maximumWidth: implicitWidth
@@ -835,6 +843,7 @@ MotionPopup {
                                 }
                             }
                             ControlPill {
+                                visible: root.current.path !== undefined
                                 ViewerButton {
                                     anchors.verticalCenter: parent.verticalCenter
                                     icon: Icons.star

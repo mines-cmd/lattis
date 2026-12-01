@@ -301,6 +301,7 @@ qt_add_qml_module(lattis
         qml/views/AboutDialog.qml
         qml/views/ProblemsDialog.qml
         qml/views/UpdateRowsDialog.qml
+        qml/views/ReleaseNotes.qml
         qml/views/UpdatesDialog.qml
         qml/views/UpdateDialog.qml
         qml/views/WhatsNewDialog.qml

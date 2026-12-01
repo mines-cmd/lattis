@@ -65,7 +65,8 @@ AppDialog {
         ScrollBar.vertical: SettingsScrollBar { id: bar }
 
         // Set from the handlers, not bound: the notes wrap, so their height depends on the width the bar takes.
-        // It settles, as a narrower card is only taller.
+        // It settles: a narrower card is only taller, and the notes, whose pictures would get shorter with it,
+        // keep one width either way.
         property bool scrolls: false
         function recheck() { scrolls = card.implicitHeight > height + 1 }
         onHeightChanged: recheck()
@@ -298,17 +299,12 @@ AppDialog {
                             open: row.expanded && root.showNotes
                             Layout.fillWidth: true
                             leftPadding: Theme.settingsWindow.rowPadding
-                            rightPadding: Theme.settingsWindow.rowPadding
+                            rightPadding: Theme.settingsWindow.rowPadding + (view.scrolls ? 0 : bar.reserve)
                             topPadding: Theme.settingsWindow.rowPadding * 1.5
                             bottomPadding: Theme.settingsWindow.rowPadding * 1.5
                             lazyContent: Component {
-                                Label {
-                                    wrapMode: Text.WordWrap
-                                    textFormat: Text.RichText
-                                    color: Theme.gameEditor.updateNotesText
-                                    text: AppUpdate.notesHtml(row.modelData.notes !== "" ? row.modelData.notes : qsTr("No release notes."),
-                                                              Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
-                                    onLinkActivated: link => GameRunner.openUrl(link)
+                                ReleaseNotes {
+                                    markdown: row.modelData.notes
                                 }
                             }
                         }

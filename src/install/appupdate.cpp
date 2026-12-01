@@ -441,18 +441,35 @@ QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder,
     QTextCharFormat linkFormat;
     linkFormat.setForeground(linkColor);
     for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
-        // Collected first: recoloring merges the fragments being walked.
+        // Collected first: reformatting merges the fragments being walked.
         QList<std::pair<int, int>> links;
+        QList<std::pair<int, int>> images;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const QTextFragment fragment = it.fragment();
             if (fragment.charFormat().isAnchor())
                 links.append({fragment.position(), fragment.length()});
+            if (fragment.charFormat().isImageFormat())
+                images.append({fragment.position(), fragment.length()});
         }
         for (const auto &[position, length] : links) {
             QTextCursor link(&doc);
             link.setPosition(position);
             link.setPosition(position + length, QTextCursor::KeepAnchor);
             link.mergeCharFormat(linkFormat);
+        }
+        for (const auto &[position, length] : images) {
+            QTextCursor image(&doc);
+            image.setPosition(position);
+            image.setPosition(position + length, QTextCursor::KeepAnchor);
+            QTextImageFormat format;
+            format.setMaximumWidth(QTextLength(QTextLength::PercentageLength, 100));
+            // The anchor is what makes a click reach QML. A picture that is already a link keeps it.
+            const QTextImageFormat current = image.charFormat().toImageFormat();
+            if (!current.isAnchor()) {
+                format.setAnchor(true);
+                format.setAnchorHref(QStringLiteral("lattis-image:") + current.name());
+            }
+            image.mergeCharFormat(format);
         }
         QTextBlockFormat format = block.blockFormat();
         if (format.headingLevel() > 0) {

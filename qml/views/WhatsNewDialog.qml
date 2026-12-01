@@ -37,20 +37,20 @@ AppDialog {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: SettingsScrollBar { id: bar }
 
+            // The notes keep this room whether or not the bar shows: a picture shrinking with them would hide
+            // the bar, grow back and show it again, forever.
+            readonly property real barRoom: Theme.layout.spacing * 2
+
             ColumnLayout {
                 id: column
-                width: notesView.width - (bar.shown ? Theme.layout.spacing * 2 : 0)
+                width: notesView.width - (bar.shown ? notesView.barRoom : 0)
                 spacing: root.sections.length === 0 ? 0 : Theme.layout.spacing
 
-                Label {
+                ReleaseNotes {
                     Layout.fillWidth: true
+                    Layout.rightMargin: bar.shown ? 0 : notesView.barRoom
                     visible: root.sections.length === 0
-                    wrapMode: Text.WordWrap
-                    textFormat: Text.RichText
-                    color: Theme.gameEditor.updateNotesText
-                    text: AppUpdate.notesHtml(root.notes !== "" ? root.notes : qsTr("No release notes."),
-                                              Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
-                    onLinkActivated: link => GameRunner.openUrl(link)
+                    markdown: root.notes
                 }
 
                 Repeater {
@@ -79,14 +79,10 @@ AppDialog {
                                 text: sectionCard.modelData.title
                             }
 
-                            Label {
+                            ReleaseNotes {
                                 Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
-                                textFormat: Text.RichText
-                                color: Theme.gameEditor.updateNotesText
-                                text: AppUpdate.notesHtml(sectionCard.modelData.notes !== "" ? sectionCard.modelData.notes : qsTr("No release notes."),
-                                                          Qt.alpha(Theme.gameEditor.updateNotesText, 0.25), Theme.gameEditor.linkColor)
-                                onLinkActivated: link => GameRunner.openUrl(link)
+                                Layout.rightMargin: bar.shown ? 0 : notesView.barRoom
+                                markdown: sectionCard.modelData.notes
                             }
                         }
                     }
