@@ -341,6 +341,10 @@ void PrefixCheckTest::whatMayBeDeleted_data()
     const auto other = [](const QString &name) { return u"it holds “%1”, which Proton didn't put there"_s.arg(name); };
 
     QTest::newRow("Steam, Proton's own") << steam << proton << QString();
+    QTest::newRow("Steam, after a run with umu") << steam << QStringList{u"gstreamer-1.0/"_s, u"shadercache/"_s}
+                                                 << QString();
+    QTest::newRow("a link named gstreamer-1.0 in Steam's layout") << steam << QStringList{u"gstreamer-1.0>/"_s}
+                                                                  << other(u"gstreamer-1.0"_s);
     QTest::newRow("umu, with a Wine prefix's own") << umu << proton + wines << QString();
     QTest::newRow("a Wine prefix has no pfx/drive_c") << wine << QStringList() << u"there's no pfx/drive_c in it"_s;
     QTest::newRow("an extra file") << steam << QStringList{u"screenshots"_s} << other(u"screenshots"_s);
@@ -350,7 +354,7 @@ void PrefixCheckTest::whatMayBeDeleted_data()
     QTest::newRow("a Wine prefix's file in Steam's layout") << steam << QStringList{u"user.reg"_s} << other(u"user.reg"_s);
     QTest::newRow("a second drive_c in Steam's layout") << steam << QStringList{u"drive_c/"_s} << other(u"drive_c"_s);
     QTest::newRow("a folder named as a file") << steam << QStringList{u"version/"_s} << other(u"version"_s);
-    QTest::newRow("a file named as a folder") << umu << QStringList{u"shadercache"_s} << other(u"shadercache"_s);
+    QTest::newRow("a file named as a folder") << steam << QStringList{u"shadercache"_s} << other(u"shadercache"_s);
     QTest::newRow("a link named as Proton's") << umu << QStringList{u"dosdevices>/"_s} << other(u"dosdevices"_s);
     QTest::newRow("two others") << steam << QStringList{u"b"_s, u"a"_s}
                                 << u"it holds “a” and 1 other thing(s) Proton didn't put there"_s;

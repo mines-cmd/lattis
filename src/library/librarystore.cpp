@@ -533,7 +533,7 @@ QList<SteamSync::ShortcutGame> shortcutSyncGames(const LibraryContent &c, const 
     QList<SteamSync::ShortcutGame> out;
     for (auto it = c.games.cbegin(); it != c.games.cend(); ++it) {
         const GameFile &f = *it;
-        if (f.platform != kProtonPlatform || f.shortcut <= 0 || f.exe.isEmpty())
+        if (f.platform != kProtonPlatform || f.shortcut <= 0 || f.exe.isEmpty() || f.runWith == QLatin1String("umu"))
             continue;
         const QString icon = grid.value(f.shortcut).contains(QStringLiteral("icon"))
             ? SteamArt::gridIconPath(install, f.shortcut)

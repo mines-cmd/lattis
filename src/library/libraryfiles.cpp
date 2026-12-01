@@ -1146,9 +1146,10 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.shortcut = quint32(f.shortcut);
             g.prefixDir = files.prefixDir;
             g.prefixMade = !files.prefixDir.isEmpty() && files.prefixMade == files.prefixDir;
+            g.umu = f.runWith == QLatin1String("umu");
             if (f.exe.isEmpty())
                 warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's .exe>\"").arg(file));
-            if (f.shortcut == 0)
+            if (f.shortcut == 0 && !g.umu)
                 warnings->append(QStringLiteral("%1: no shortcut; add it from Steam with Settings → Steam → "
                                                 "Add existing shortcuts")
                                      .arg(file));

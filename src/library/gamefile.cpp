@@ -50,6 +50,8 @@ constexpr Field kFields[] = {
     {"proton", String, 0, 0, "", "Steam games: the compatibility tool's internal name (`proton_experimental`, `GE-Proton10-4`); empty = Steam's default"},
     {"prefix_dir", String, 0, 0, "", "Proton games: the Wine prefix folder, the one holding pfx/ or drive_c/ (a full path, or `~` for the home folder); Steam's own when not set. Lattis points the shortcut at it"},
     {"prefix_made", String, 0, 0, "", "Proton games: the prefix_dir folder Lattis created itself. Written by Lattis; a prefix_dir that differs from it was there already"},
+    {"run_with", Choice, 0, 0, "", "Proton games: what runs the game, steam (the shortcut in Steam; the default when not set) or umu (umu-launcher, without Steam; the shortcut is then not kept in Steam)",
+     "steam umu"},
     {"skip_steam_art", StringList, 0, 0, "[]", "Steam and Proton games: kinds of art (hero, logo, icon, cover) not to copy from Steam; set when you remove one"},
     {"exe", String, 0, 0, "", "Proton and Linux games: the program to run (`~` for the home folder); a Proton game's is kept in step with the shortcut's target"},
     {"start_dir", String, 0, 0, "", "Proton and Linux games: the folder it starts in (Steam's Start in); the exe's folder when not set"},
@@ -385,6 +387,8 @@ void apply(GameFile &game, const QString &key, const QVariant &value)
         game.prefixDir = value.toString();
     else if (key == QLatin1String("prefix_made"))
         game.prefixMade = value.toString();
+    else if (key == QLatin1String("run_with"))
+        game.runWith = value.toString();
     else if (key == QLatin1String("skip_steam_art"))
         game.skipSteamArt = value.toStringList();
     else if (key == QLatin1String("exe"))

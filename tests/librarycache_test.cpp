@@ -10,7 +10,7 @@
 
 // The cache streams each struct's fields by hand. A struct that gains a field changes its size, and
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
-static_assert(sizeof(GameFile) == 792, "GameFile changed: stream the new field and set it in fullGame()");
+static_assert(sizeof(GameFile) == 816, "GameFile changed: stream the new field and set it in fullGame()");
 static_assert(sizeof(Collection) == 384, "Collection changed: stream the new field and set it in the test");
 static_assert(sizeof(ModManager) == 200, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
@@ -57,6 +57,7 @@ static GameFile fullGame()
     g.mediaFolders = {QStringLiteral("/m")};
     g.prefixDir = QStringLiteral("~/prefixes/g");
     g.prefixMade = QStringLiteral("~/prefixes/g");
+    g.runWith = QStringLiteral("umu");
     g.updateSource = QStringLiteral("github:a/b");
     g.updateAsset = QStringLiteral("*.AppImage");
     g.updatePrereleases = true;

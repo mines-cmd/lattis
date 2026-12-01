@@ -30,6 +30,18 @@ A Proton game is a non-Steam shortcut — it runs through Steam the same way as 
 
 A game with a [chosen prefix folder](library.md#a-chosen-prefix-folder) has it checked first, by `launch()` and by `restartSteamAndLaunch()` before it closes Steam (`LibraryStore::preparePrefix()`): a missing folder under a parent that's there is made, since Proton stops without a word when it is missing; with the parent missing too the launch is refused with "<game>'s prefix folder isn't available: <path>" (`prefixUnavailable(gameId)`, for the toast's Properties link). A launch while Steam runs with a folder change still waiting ("Launch with old options") isn't checked, as it runs in the folder Steam has.
 
+### Running with umu-launcher (`umu.*`)
+
+A Proton game's `run_with` is `steam` (or absent) or `umu`. A umu game has no shortcut in Steam: the shortcut sync skips it (`shortcutSyncGames()`), it isn't warned about for lacking one, and `Game::umu` says so; its `shortcut` number stays in the file, so switching back finds the same prefix, art and play time, and nothing may read that number as "is in Steam". This step only builds the command; running it, the sessions and the UI come with the launch code.
+
+`Umu` is pure functions over plain inputs, so the tests use a fake `umu-run` and scratch folders:
+
+- `find(path)` is `umu-run` in a PATH value (empty when it isn't there; `missingText()` says how to get it). Nothing looks for it before a umu game is launched.
+- `versions(steam, home)` lists what `PROTONPATH` can take: Valve's Protons from Steam's folders, only while `~/.steam/sdk64/steamclient.so` exists (Proton Experimental hangs without it); those in `compatibilitytools.d`, with Steam (its own folders) or without it (`~/.local/share/Steam/compatibilitytools.d` and the system folder, read by `SteamScan::toolsIn()`); and `UMU-Latest`, shown as "umu's Proton (latest)", which umu keeps in `~/.local/share/umu` and asks GitHub about at every launch. `protonPath(name, versions, &problem)` turns a game's `proton` into the folder: Steam's fixed names (`proton_experimental`) become the folder they stand for, empty is `UMU-Latest`, an absolute folder is used as it is, anything else is a problem ("isn't there"). `PROTONPATH` is never left unset: umu would install into Steam's folder.
+- `prefixFolder(chosen, compatdata, defaultParent, title, home, used)`: `prefix_dir`; else Steam's `compatdata/<shortcut>` if it exists; else a new folder in the default prefix folder; else `~/Games/umu/<title>`. `remember` is true for the last three: the caller writes the folder into `prefix_dir`, so Steam and a rename find it.
+- `prefixProblem(folder)`: umu replaces a `pfx` link with one to the folder itself, wherever it pointed, so a folder is run only when `pfx` is absent, a folder or a link to the folder itself.
+- `build(run)` makes `<variables> <wrapper> umu-run <exe> <arguments>` as a `LaunchCommand`, plus the start folder (the program's folder unless the game has one). `WINEPREFIX` is the prefix folder in every layout, never its `pfx/` (umu would take that for a second prefix, and Proton would see a prefix from nowhere), with `PROTONPATH` and `GAMEID=umu-0` before the launch options' variables; those three are not overridden by the options. The command is run with `programEnvironment()`, as other programs are. Without `umu-run`, with a refused `pfx`, bad launch options or no Proton, it returns `problem` and nothing to run.
+
 ### Prefix folders and moves
 
 **Moving a prefix** ([library.md](library.md#moving-a-prefix)) needs the game, the managers in its prefix and Steam closed. `prefixBusy(gameId)` says which of the first two runs (started here or by Steam itself); the runner gives `Library` that and a running Steam as the move's guard. While a move or copy runs, launches that go through Steam are refused. While [every prefix is moving](library.md#moving-every-prefix), `launch()`, `restartSteamAndLaunch()` and `launchModManager()` refuse everything ("Moving prefixes: wait for it to finish, then launch <title>."); that move asks what runs in a prefix through `Library::setPrefixUse()`. `closeSteamForMove()` asks Steam to close, unless a game runs in it (`steamGameRunning()`, its title), and emits `steamClosedForMove()` once it has, without the restart that Close Steam and apply makes; Steam stays closed until `startSteamAgain()`, which writes what waits in the queue and starts it. `cancelCloseSteamForMove()` before then starts it as soon as it has closed. A Steam that doesn't close in time gives the usual message.
@@ -122,6 +134,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `gamerunner.*` | `GameRunner` singleton: launching all game types, session tracking, play-time recording, Steam restart flow, settings |
 | `detachedprocess.*` | `DetachedProcess`: starts a program that outlives the app, watches it via pidfd, optionally follows its session |
 | `launchcommand.*` | `LaunchCommand` struct and `buildLaunchCommand()`, `buildProgramCommand()`, `programEnvironment()` |
+| `umu.*` | Running a Proton game with umu-launcher: finding `umu-run`, the Proton versions, the prefix folder and `build()` |
 | `launchoptions.*` | Parsing Steam launch options strings into env vars, wrapper and arguments |
 | `launchsettings.*` | `LaunchSettings` struct and `parseLaunchSettings()` |
 

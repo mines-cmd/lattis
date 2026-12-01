@@ -113,9 +113,10 @@ constexpr Entry kProtonEntries[] = {
     {QLatin1String("creation_sync_guard"), false, true},
     {QLatin1String("dosdevices"), true, true},
     {QLatin1String("drive_c"), true, true},
-    {QLatin1String("gstreamer-1.0"), true, true},
+    // umu adds these two beside pfx in the Steam layout too.
+    {QLatin1String("gstreamer-1.0"), true},
     {QLatin1String("installed_games"), false, true},
-    {QLatin1String("shadercache"), true, true},
+    {QLatin1String("shadercache"), true},
     {QLatin1String("system.reg"), false, true},
     {QLatin1String("system.reg.old"), false, true},
     {QLatin1String("user.reg"), false, true},

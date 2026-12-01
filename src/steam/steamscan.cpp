@@ -326,7 +326,7 @@ QString valveToolName(qint64 appId, const QString &name)
     return QStringLiteral("proton_") + name.mid(7).toLower().replace(u' ', u'_');
 }
 
-QString prefixVersion(const SteamState &state, const QString &tool)
+QStringList toolFolders(const SteamState &state, const QString &tool)
 {
     QStringList folders;
     for (const SteamManifest &m : state.manifests) {
@@ -344,6 +344,38 @@ QString prefixVersion(const SteamState &state, const QString &tool)
             folders.append(QDir::cleanPath(QDir(QFileInfo(it.key()).path())
                                                .absoluteFilePath(entry->valueOf(u"install_path", QStringLiteral(".")))));
     }
+    return folders;
+}
+
+QList<ToolFolder> toolsIn(const QStringList &dirs)
+{
+    QList<ToolFolder> out;
+    for (const QString &dir : dirs) {
+        QStringList names = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QString &name : std::as_const(names)) {
+            const QString file = dir + u'/' + name + QStringLiteral("/compatibilitytool.vdf");
+            QStringList ignored;
+            Vdf::Document doc;
+            if (!readVdf(file, &doc, &ignored))
+                continue;
+            const Vdf::Node *tools = doc.root.find({QStringLiteral("compatibilitytools"), QStringLiteral("compat_tools")});
+            if (!tools)
+                continue;
+            for (const Vdf::Node &tool : tools->children) {
+                if (!tool.isBlock)
+                    continue;
+                out.append({{tool.key, tool.valueOf(u"display_name", tool.key)},
+                            QDir::cleanPath(QDir(QFileInfo(file).path())
+                                                .absoluteFilePath(tool.valueOf(u"install_path", QStringLiteral("."))))});
+            }
+        }
+    }
+    return out;
+}
+
+QString prefixVersion(const SteamState &state, const QString &tool)
+{
+    const QStringList folders = toolFolders(state, tool);
     static const QRegularExpression assignment(QStringLiteral("^CURRENT_PREFIX_VERSION\\s*=\\s*[\"']([^\"']+)[\"']"),
                                                QRegularExpression::MultilineOption);
     for (const QString &folder : std::as_const(folders)) {

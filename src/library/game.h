@@ -92,6 +92,8 @@ struct Game
     // A Proton game's chosen prefix folder, absolute; empty = Steam's. prefixMade: Lattis created it.
     QString prefixDir;
     bool prefixMade = false;
+    // A Proton game that umu-launcher runs (run_with): no shortcut in Steam, so `shortcut` isn't "in Steam".
+    bool umu = false;
 
     // Copies of the same game (same_as): the group's main copy, the others in it, and its totals.
     QString groupId;

@@ -132,6 +132,8 @@ The record lives in the state dir, not the data dir, and includes the library's 
 
 The record keeps `prefix_dir` per shortcut: the game's folder the last time the launch options matched.
 
+`SteamScan::toolFolders(state, tool)` is where an installed tool lives (a Valve Proton's install folder, or a `compatibilitytool.vdf`'s `install_path`), and `SteamScan::toolsIn(dirs)` reads the tools in some `compatibilitytools.d` folders when there's no Steam to scan; both serve the Proton versions umu can run ([launch.md](launch.md#running-with-umu-launcher-umu)).
+
 `SteamScan::prefixVersion(state, tool)` is the `CURRENT_PREFIX_VERSION` in an installed compatibility tool's `proton` script, which is what that Proton writes in a prefix's `version` file.
 
 ## Art in Steam's grid

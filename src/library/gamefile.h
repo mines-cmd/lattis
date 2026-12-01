@@ -66,6 +66,7 @@ struct GameFile
     // As written, with ~; GamePrefix::customFolder() resolves them.
     QString prefixDir;
     QString prefixMade;
+    QString runWith; // Proton games: empty or "steam" = Steam, "umu" = umu-launcher
     QStringList skipSteamArt;
     QString exe;
     QString startDir;
