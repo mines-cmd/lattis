@@ -27,6 +27,13 @@ fs::path toPath(const QString &path)
     return fs::path(QFile::encodeName(path).toStdString());
 }
 
+// LATTIS_PREFIX_ONLY keeps the holds and failures to the prefixes whose path has it, for
+// one game in the middle of a bulk move.
+bool picked(const QString &from)
+{
+    return from.contains(qEnvironmentVariable("LATTIS_PREFIX_ONLY"));
+}
+
 // The LATTIS_PREFIX_ and LATTIS_FREE_SPACE variables, which show states a scratch
 // folder can't: another drive, a full one, a bad copy.
 class FixtureFiles : public PrefixMove::Files
@@ -34,7 +41,9 @@ class FixtureFiles : public PrefixMove::Files
 public:
     bool sameDrive(const fs::path &from, const fs::path &folder) const override
     {
-        return qEnvironmentVariable("LATTIS_PREFIX_DRIVE") != QLatin1String("other") && Files::sameDrive(from, folder);
+        if (qEnvironmentVariable("LATTIS_PREFIX_DRIVE") == QLatin1String("other") && picked(QFile::decodeName(from.c_str())))
+            return false;
+        return Files::sameDrive(from, folder);
     }
     qint64 freeSpace(const fs::path &folder) const override
     {
@@ -45,7 +54,8 @@ public:
     std::error_code copyFile(const fs::path &from, const fs::path &to,
                              const std::function<bool(qint64)> &wrote) override
     {
-        const QString fail = qEnvironmentVariable("LATTIS_PREFIX_FAIL");
+        const QString fail = picked(QFile::decodeName(from.c_str()))
+            ? qEnvironmentVariable("LATTIS_PREFIX_FAIL") : QString();
         if (fail == QLatin1String("copy") && m_files++ > 0)
             return {ENOSPC, std::generic_category()};
         const std::error_code ec = Files::copyFile(from, to, wrote);
@@ -61,9 +71,9 @@ private:
 };
 }
 
-bool PrefixMoveJob::held(const char *stage)
+bool PrefixMoveJob::held(const char *stage, const QString &from)
 {
-    return qEnvironmentVariable("LATTIS_PREFIX_HOLD").split(u',').contains(QLatin1String(stage));
+    return qEnvironmentVariable("LATTIS_PREFIX_HOLD").split(u',').contains(QLatin1String(stage)) && picked(from);
 }
 
 PrefixMoveJob::PrefixMoveJob(QObject *parent)
@@ -110,7 +120,7 @@ void PrefixMoveJob::measure(const QString &from, const QString &to, bool otherDr
     m_measureRoom = otherDrive;
     emit measured();
     m_measure.setFuture(QtConcurrent::run([from, cancel = m_cancelMeasure] {
-        while (held("adding") && !cancel->load())
+        while (held("adding", from) && !cancel->load())
             QThread::msleep(20);
         return PrefixMove::measure(from, cancel.get());
     }));
@@ -144,6 +154,7 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
     m_move = std::shared_ptr<PrefixMove::Move>(new PrefixMove::Move(*files, from, to, keepSource),
                                                [files](PrefixMove::Move *move) { delete move; });
     m_hooks = hooks;
+    m_from = from;
     m_keepSource = keepSource;
     m_trashing = false;
     m_progress = {};
@@ -168,15 +179,15 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
         }
     }
     emit changed();
-    m_copy.setFuture(QtConcurrent::run([this, move = m_move, cancel = m_cancel] {
+    m_copy.setFuture(QtConcurrent::run([this, from, move = m_move, cancel = m_cancel] {
         QElapsedTimer since;
         PrefixMove::Stage last = PrefixMove::Stage::Copying;
         return move->copy(*cancel, [&](const PrefixMove::Progress &progress) {
-            const bool hold = (progress.stage == PrefixMove::Stage::Copying && held("copying")
+            const bool hold = (progress.stage == PrefixMove::Stage::Copying && held("copying", from)
                                && progress.done * 4 >= progress.total)
-                || (progress.stage == PrefixMove::Stage::Checking && held("checking")
+                || (progress.stage == PrefixMove::Stage::Checking && held("checking", from)
                     && progress.done * 7 >= progress.total * 4)
-                || (progress.stage == PrefixMove::Stage::Removing && held("removing"));
+                || (progress.stage == PrefixMove::Stage::Removing && held("removing", from));
             if (hold || !since.isValid() || progress.stage != last || progress.done == progress.total
                 || since.elapsed() >= 80) {
                 since.restart();
@@ -237,16 +248,17 @@ void PrefixMoveJob::putInPlace()
     }
     m_trashing = true;
     emit changed();
-    const auto remove = [move = m_move, trash = m_hooks.trash] {
-        if (qEnvironmentVariable("LATTIS_PREFIX_FAIL") != QLatin1String("trash"))
+    const bool refuse = picked(m_from) && qEnvironmentVariable("LATTIS_PREFIX_FAIL") == QLatin1String("trash");
+    const auto remove = [move = m_move, trash = m_hooks.trash, refuse] {
+        if (!refuse)
             return move->removeSource(trash);
         return move->removeSource([](const QString &, QString *error) {
             *error = QStringLiteral("LATTIS_PREFIX_FAIL");
             return false;
         });
     };
-    m_trash.setFuture(QtConcurrent::run([this, remove] {
-        while (held("trashing") && !m_quit.load())
+    m_trash.setFuture(QtConcurrent::run([this, remove, from = m_from] {
+        while (held("trashing", from) && !m_quit.load())
             QThread::msleep(20);
         return remove();
     }));

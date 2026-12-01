@@ -10,6 +10,11 @@ ColumnLayout {
     // Rows are { id, title, info, enabled }; info is the muted text at the row's right, enabled
     // defaults to true. A disabled row can't be ticked and is drawn dimmed.
     property var model: []
+    // (id) => text, for notes that change while the list is open: a new model would lose the scroll position.
+    property var infoOf: null
+    property int infoFontSize: Theme.controls.labelFontSize
+    // The note under the box.
+    property string hint
     property var ticked: []
     property string label
     property color labelColor: Theme.controls.labelColor
@@ -117,6 +122,7 @@ ColumnLayout {
     }
 
     spacing: Theme.layout.spacing
+    opacity: enabled ? 1 : 0.5
 
     component Tally: Label {
         anchors.right: parent.right
@@ -124,6 +130,9 @@ ColumnLayout {
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.collections.rowCountColor
         font.pixelSize: Theme.controls.labelFontSize
+        // A path or a size keeps its start and its end.
+        elide: Text.ElideMiddle
+        textFormat: Text.PlainText
     }
 
     RowLayout {
@@ -298,7 +307,7 @@ ColumnLayout {
                     width: list.width - (bar.visible ? bar.thickness + Theme.layout.spacing : 0)
                     height: Theme.collections.checklistRowHeight
                     leftPadding: Theme.collections.checklistRowPadding
-                    rightPadding: Theme.collections.checklistRowPadding + info.implicitWidth + spacing
+                    rightPadding: Theme.collections.checklistRowPadding + info.width + spacing
                     enabled: !off
                     focusPolicy: Qt.NoFocus
                     opacity: off ? 0.5 : 1
@@ -326,10 +335,20 @@ ColumnLayout {
 
                     Tally {
                         id: info
-                        text: row.modelData.info ?? ""
+                        width: Math.min(implicitWidth,
+                                        Math.floor(row.width * Theme.collections.checklistInfoPercent / 100))
+                        font.pixelSize: root.infoFontSize
+                        text: root.infoOf ? root.infoOf(row.modelData.id) : row.modelData.info ?? ""
                     }
                 }
             }
         }
+    }
+
+    DialogHint {
+        visible: root.hint !== ""
+        indented: false
+        Layout.preferredWidth: 0
+        text: root.hint
     }
 }

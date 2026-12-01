@@ -167,6 +167,34 @@ Item {
         window.settingsWindow.pickPrefixFolderForScreenshot(path)
     }
 
+    // ";"-joined steps on the Steam page's "Move them here" dialog, 600 ms apart: "open", "tick=<game id>"
+    // (ticks or unticks), "search=<text>", "move", "cancel" (the footer's Cancel), "wait".
+    function prefixMoveInSettings(spec) {
+        prefixMoveSteps.queue = spec.split(";")
+        prefixMoveSteps.start()
+    }
+
+    Timer {
+        id: prefixMoveSteps
+        property var queue: []
+        interval: 600
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (queue.length === 0) {
+                stop()
+                return
+            }
+            const step = queue[0]
+            queue = queue.slice(1)
+            root.window.settingsWindow.prefixMoveStepForScreenshot(step)
+        }
+    }
+
+    function prefixBatchForScreenshot(ids) {
+        Library.movePrefixes(ids.split(","))
+    }
+
     function lookUpInEditor() {
         editorLoader.item?.lookUp()
     }

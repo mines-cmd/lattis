@@ -17,6 +17,50 @@ SettingsPage {
         root.errorText = Library.setSteamValue(key, value)
     }
 
+    readonly property bool busy: (prefixMove.item as PrefixMoveDialog)?.busy ?? false
+    // The games whose prefix could move to the default folder.
+    property int movablePrefixes
+
+    // Asks the disk about each Proton game, so only while the page is on screen.
+    function countMovablePrefixes() {
+        if (visible)
+            movablePrefixes = Library.prefixMoveCandidates().filter(c => c.state !== "blocked").length
+    }
+
+    function openPrefixMove() {
+        prefixMove.active = true
+        const dialog = prefixMove.item as PrefixMoveDialog
+        dialog.ask()
+    }
+
+    function prefixMoveStep(step) {
+        if (step === "open")
+            openPrefixMove()
+        else
+            (prefixMove.item as PrefixMoveDialog)?.screenshotStep(step)
+    }
+
+    Component.onCompleted: Qt.callLater(countMovablePrefixes)
+    onVisibleChanged: Qt.callLater(countMovablePrefixes)
+
+    Connections {
+        target: Library
+        function onSteamChanged() { Qt.callLater(root.countMovablePrefixes) }
+        function onGamesChanged() { Qt.callLater(root.countMovablePrefixes) }
+    }
+    Connections {
+        target: Library.prefixBatch
+        function onFinished() { Qt.callLater(root.countMovablePrefixes) }
+    }
+    Connections {
+        target: Library.prefixMove
+        function onFinished() { Qt.callLater(root.countMovablePrefixes) }
+    }
+    Connections {
+        target: GameRunner
+        function onRunningChanged() { Qt.callLater(root.countMovablePrefixes) }
+    }
+
     // Why the folder picked was refused, shown under it.
     property string prefixRefusal
 
@@ -109,6 +153,14 @@ SettingsPage {
             id: signIn
             active: false
             sourceComponent: SteamSignInPopup {}
+        },
+        Loader {
+            id: prefixMove
+            active: false
+            sourceComponent: PrefixMoveDialog {
+                onMessage: text => root.message(text, null)
+                onClosed: root.countMovablePrefixes()
+            }
         },
         LazyFolderDialog {
             id: folderDialog
@@ -333,9 +385,22 @@ SettingsPage {
                 visible: command !== ""
                 command: root.steam.prefixFolder === "" ? "" : (prefixField.shown.accessCommand ?? "")
             }
+            SettingsLabeledRow {
+                Layout.topMargin: Theme.layout.spacing
+                Layout.bottomMargin: Theme.layout.spacing / 2
+                visible: root.steam.prefixFolder !== "" && prefixField.shown.there && root.movablePrefixes > 0
+                label: qsTr("Existing games")
+                note: root.movablePrefixes === 1 ? qsTr("1 game keeps its prefix outside this folder.")
+                      : qsTr("%1 games keep their prefix outside this folder.").arg(root.movablePrefixes)
+
+                SettingsButton {
+                    text: qsTr("Move them here")
+                    onClicked: root.openPrefixMove()
+                }
+            }
             SettingsNote {
                 Layout.fillWidth: true
-                text: qsTr("New games get their own folder in it. Games already in the library keep their prefix; move one in its Properties.")
+                text: qsTr("New games get their own folder in it. Games already in the library keep their prefix until you move them.")
             }
         }
     }

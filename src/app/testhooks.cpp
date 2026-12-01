@@ -182,9 +182,11 @@ QVariantList bulkChoices()
 //     LATTIS_METADATA_FIXTURES (metadata/, library/romdbfetch.cpp), LATTIS_ROMDB_URL (library/romdbfetch.cpp),
 //     LATTIS_SAVES_MANIFEST_URL (saves/savesmanifest.cpp), LATTIS_BACKUP_TO, LATTIS_IMPORT_FROM and
 //     LATTIS_IMPORT_START (backup/backups.cpp), LATTIS_PREFIX_DRIVE (library/librarystore.cpp, prefixmovejob.cpp),
-//     LATTIS_PREFIX_HOLD and LATTIS_PREFIX_FAIL (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too),
+//     LATTIS_PREFIX_HOLD, _FAIL and _ONLY (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too),
 //     LATTIS_NO_TRASH (core/uninstall.cpp)
 const Hook kHooks[] = {
+    // Starts moving these games' prefixes to the default folder, with no dialog: before the launch it refuses.
+    {"LATTIS_PREFIX_BATCH", {2}, "prefixBatchForScreenshot"},
     // Selects the game and launches it, as a click would.
     {"LATTIS_SCREENSHOT_LAUNCH", {4}, "selectAndLaunch"},
     // Starts these Epic games' updates, file checks or installs.
@@ -294,6 +296,8 @@ const Hook kSettingsHooks[] = {
     {"LATTIS_THEME_DIALOG", {4}, "themeDialogInSettings"},
     // Picks the default prefixes folder, as its folder dialog would.
     {"LATTIS_PREFIX_FOLDER", {4}, "prefixFolderInSettings"},
+    // Does these ";"-joined things to the Steam page's dialog that moves prefixes to the default folder.
+    {"LATTIS_PREFIX_MOVE", {5}, "prefixMoveInSettings"},
     // Opens the shown page's problems button.
     {"LATTIS_SETTINGS_PROBLEMS", {4}, "problemsInSettings", Argument::Presence},
 };

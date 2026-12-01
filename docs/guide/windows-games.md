@@ -54,6 +54,14 @@ Choose a **Default prefixes folder** on Settings → Steam, and each Windows gam
 
 The default folder may hold other things, but it can't be a prefix itself. Changing it, or renaming a game, moves nothing: games already in the library, and shortcuts you bring in from Steam, keep their prefix. If the default folder isn't there when you add a game (its drive isn't connected, say), the game is added with that path but can't launch until the folder is back.
 
+### Moving existing prefixes there
+
+While games keep their prefix outside the default folder, Settings → Steam says how many under **Existing games**. **Move them here** lists every Windows game with a Proton version whose prefix is elsewhere, with where it is and its size. Prefixes in Steam's folder, folders Lattis made and games with no prefix yet are ticked; a folder Lattis didn't make isn't, as another launcher such as Lutris may still use it. A game that can't be moved is dimmed and says why.
+
+Each ticked prefix goes into its own folder, named after the game, one after another, [as a single move does](#changing-a-games-prefix); a game with no prefix yet only gets the folder as its setting. The line under the list says how much is renamed and how much is copied to another drive, and the button stays off while that drive lacks room. With Steam running it reads **Close Steam and move**. No game or mod manager can be launched from Lattis until the move ends.
+
+A prefix that fails is skipped, and the others go on. **Cancel** takes back the copy under way and moves no more; the ones already moved stay moved. When anything was skipped, cancelled or left behind (an old folder the trash refused), the dialog says which. There's no Undo: move a game back in its Properties.
+
 ### Changing a game's prefix
 
 When a game has a prefix and you pick another folder, or go back to Steam's, Save asks what to do with the old one:

@@ -57,8 +57,8 @@ public:
 
     // Bytes free on the drive a folder at `to` would go to; -1 when unknown.
     qint64 freeSpace(const QString &to) const;
-    // Whether LATTIS_PREFIX_HOLD names the stage.
-    static bool held(const char *stage);
+    // Whether LATTIS_PREFIX_HOLD names the stage, for the prefix at `from`.
+    static bool held(const char *stage, const QString &from);
 
     // Tests stand in for the drive.
     void setFiles(std::shared_ptr<PrefixMove::Files> files) { m_files = std::move(files); }
@@ -91,6 +91,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_cancel = std::make_shared<std::atomic_bool>(false);
     Hooks m_hooks;
     PrefixMove::Progress m_progress;
+    QString m_from;
     bool m_keepSource = false;
     bool m_trashing = false;
     std::atomic_bool m_quit = false;

@@ -1,12 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// An emulator install's bar: filled to `progress` (0 to 1), or a part sliding across while it's unknown (-1).
+// An emulator install's bar, and other jobs': filled to `progress` (0 to 1), or a part sliding across while it's unknown (-1).
 Rectangle {
     id: track
 
     property real progress: -1
     readonly property bool unknown: progress < 0
+    property color fillColor: Theme.settingsWindow.installProgressFill
 
     implicitHeight: Theme.settingsWindow.installProgressHeight
     radius: Theme.settingsWindow.installProgressRadius
@@ -17,7 +18,7 @@ Rectangle {
         id: fill
         height: parent.height
         radius: parent.radius
-        color: Theme.settingsWindow.installProgressFill
+        color: track.fillColor
         width: track.unknown ? track.width / 3 : track.width * Math.min(1, track.progress)
         // Without motion the unknown part can't slide, so it fills the bar faintly instead.
         opacity: track.unknown && !Motion.on ? 0.5 : 1

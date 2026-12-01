@@ -45,7 +45,7 @@ ApplicationWindow {
             return
         }
         for (const category of categories) {
-            if (!category.page.current)
+            if (!category.page.current && !(category.page === steam && (steam.item as SteamPage)?.busy))
                 category.page.visited = false
         }
         releaseTimer.restart()
@@ -839,6 +839,10 @@ ApplicationWindow {
 
     function pickPrefixFolderForScreenshot(path) {
         (steam.item as SteamPage)?.setPrefixFolder(path)
+    }
+
+    function prefixMoveStepForScreenshot(step) {
+        (steam.item as SteamPage)?.prefixMoveStep(step)
     }
 
     function openProblemsForScreenshot() {

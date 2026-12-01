@@ -51,7 +51,7 @@ void PrefixBatch::runMeasure(const QList<Item> &items)
         return;
     m_measures.append(QtConcurrent::run([this, walk, cancel = m_cancelMeasure] {
         for (const Item &item : walk) {
-            while (PrefixMoveJob::held("adding") && !cancel->load())
+            while (PrefixMoveJob::held("adding", item.from) && !cancel->load())
                 QThread::msleep(20);
             PrefixMove::Size size = PrefixMove::measure(item.from, cancel.get());
             // A rename may have taken the folder to its new place first.
