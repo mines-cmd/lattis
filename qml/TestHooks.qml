@@ -120,7 +120,7 @@ Item {
     }
 
     // "<n>[/fan][/close][/details]": the first n of these messages (up to 5), the last one in front;
-    // "<kind>,<kind>…" instead of n pushes a sample of each ("plain", "success", "error", "fix", "short",
+    // "<kind>,<kind>…" instead of n pushes a sample of each ("info" or "plain", "success", "error", "fix", "short",
     // "loading"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
     // pointer on it would; "details" opens the front one's details, as "Show" would.
     function toastsForScreenshot(spec) {
@@ -134,6 +134,7 @@ Item {
             ["Everything is up to date", null],
         ]
         const kinds = {
+            info: { text: "Mario Tennis Aces added" },
             plain: { text: "Mario Tennis Aces added" },
             success: { text: "Looked up 12 new games", kind: "success", action: link("Review") },
             // Too long for one line, so the title and "Show"; "fix" has a button for the dialog too.

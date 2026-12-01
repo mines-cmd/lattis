@@ -404,5 +404,5 @@ For the main window's stack:
 - `fan_close_delay`, `fan_stagger`: how long the stack waits after the pointer leaves before folding, and how long each message waits for the one in front as they fan out.
 - `leave_offset`: how far a message drops as it fades out.
 - `icon_size`: the size of the icon before a message.
-- `success_icon`, `error_icon`, `loading_icon`: the icon's color for a finished job, a failure and a running job.
-- `rich_colors`: tints a message that has an icon with the icon's color (off to start with); `tint_opacity`: how strongly.
+- `info_icon`, `success_icon`, `error_icon`, `loading_icon`: the icon's color for a plain message, a finished job, a failure and a running job.
+- `rich_colors`: tints a message with its icon's color (off to start with); `tint_opacity`: how strongly.

@@ -308,18 +308,18 @@ Item {
                 readonly property var place: root.places.at[card.key]
                 readonly property string kind: entry.kind ?? ""
                 readonly property color kindColor: kind === "success" ? Theme.toast.successIcon
-                                                 : kind === "error" ? Theme.toast.errorIcon : Theme.toast.loadingIcon
+                                                 : kind === "error" ? Theme.toast.errorIcon
+                                                 : kind === "loading" ? Theme.toast.loadingIcon : Theme.toast.infoIcon
 
                 // Its message doesn't fit one line: the title and "Show" stand for it.
                 readonly property bool shortened: tooLong(entry)
                 readonly property string shownText: (shortened ? entry.text : entry.details || entry.text) ?? ""
                 readonly property string linkText: shortened ? qsTr("Show") : action?.text ?? ""
                 // What the icon and the link take beside the words.
-                readonly property real beside: (kind !== "" ? kindIcon.size + row.spacing : 0)
+                readonly property real beside: kindIcon.size + row.spacing
                                              + (linkText !== "" ? row.spacing + link.implicitWidth : 0)
                 readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
-                    label.implicitHeight, linkText !== "" ? link.implicitHeight : 0,
-                    kind !== "" ? kindIcon.size : 0)) + 24)
+                    label.implicitHeight, linkText !== "" ? link.implicitHeight : 0, kindIcon.size)) + 24)
 
                 // Measured from the entry itself: the text and link shown follow from the answer, and the
                 // clock asks before the bindings have caught up with a new entry.
@@ -330,7 +330,7 @@ Item {
                     // metrics.height is read so that a change of font asks again.
                     if (message.includes("\n") || metrics.height <= 0)
                         return true
-                    const icon = (toast.kind ?? "") !== "" ? Theme.toast.iconSize + row.spacing : 0
+                    const icon = Theme.toast.iconSize + row.spacing
                     const action = toast.action ? row.spacing + Math.ceil(metrics.advanceWidth(toast.action.text)) : 0
                     return Math.ceil(metrics.advanceWidth(message)) > root.room - icon - action
                 }
@@ -510,7 +510,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: card.border.width
                     radius: Math.max(0, card.radius - card.border.width)
-                    visible: Theme.toast.richColors && card.kind !== ""
+                    visible: Theme.toast.richColors
                     color: Qt.alpha(card.kindColor, Theme.toast.tintOpacity)
                 }
 
@@ -602,9 +602,8 @@ Item {
                                 BusyIcon {
                                     id: kindIcon
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: card.kind !== ""
                                     busy: card.kind === "loading"
-                                    idlePath: card.kind === "success" ? Icons.check : Icons.alertLine
+                                    idlePath: card.kind === "success" ? Icons.check : card.kind === "error" ? Icons.alertLine : Icons.informationLine
                                     size: Theme.toast.iconSize
                                     color: card.kindColor
                                 }
