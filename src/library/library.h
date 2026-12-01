@@ -11,6 +11,7 @@
 #include "libraryundo.h"
 #include "listsettings.h"
 #include "lookupgame.h"
+#include "prefixbatch.h"
 #include "prefixmovejob.h"
 #include "steamdownloads.h"
 #include "uninstall.h"
@@ -118,6 +119,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList hiddenGames READ hiddenGames NOTIFY hiddenGamesChanged)
     Q_PROPERTY(QVariantMap steam READ steam NOTIFY steamChanged)
     Q_PROPERTY(PrefixMoveJob *prefixMove READ prefixMove CONSTANT)
+    Q_PROPERTY(PrefixBatch *prefixBatch READ prefixBatch CONSTANT)
     Q_PROPERTY(QVariantMap heroic READ heroic NOTIFY heroicChanged)
     Q_PROPERTY(QVariantList steamWaiting READ steamWaiting NOTIFY steamWaitingChanged)
     Q_PROPERTY(QVariantList heroicWaiting READ heroicWaiting NOTIFY heroicWaitingChanged)
@@ -505,6 +507,22 @@ public:
     Q_INVOKABLE QString movePrefix(const QString &id, const QString &folder, const QString &launchOptions);
     Q_INVOKABLE QString copyPrefix(const QString &source, const QString &target);
     PrefixMoveJob *prefixMove() { return &m_prefixMove; }
+    // Moving every game's prefix into the default folder. The candidates, by title, are the Proton games
+    // whose prefix isn't directly in it: {id, title, from, to, state ("move", "assign", "blocked"), why,
+    // madeHere, fromSteam (from is Steam's own folder), otherDrive}. None while that folder isn't there.
+    Q_INVOKABLE QVariantList prefixMoveCandidates() const;
+    // Measures their prefixes: prefixBatch()'s sizes and measuring.
+    Q_INVOKABLE void moveSize(const QStringList &ids);
+    // Bytes free on the default folder's drive; -1 when unknown.
+    Q_INVOKABLE double prefixFolderFree() const;
+    // Starts prefixBatch() on these candidates, or says why it can't.
+    Q_INVOKABLE QString movePrefixes(const QStringList &ids);
+    PrefixBatch *prefixBatch() { return &m_prefixBatch; }
+    // A move, a copy or a batch of moves is under way.
+    bool movingPrefixes() const { return m_prefixMove.running() || m_prefixBatch.running(); }
+    // What runs in a game's prefix, or could write to it.
+    enum class PrefixUse { Free, Game, ModManager, Steam };
+    void setPrefixUse(std::function<PrefixUse(const QString &id)> use) { m_prefixUse = std::move(use); }
     // A path as the last prefix move left it; unchanged when it wasn't in the moved folder.
     Q_INVOKABLE QString movedPath(const QString &path) const;
     // The mod managers that run in the game's prefix.
@@ -613,6 +631,24 @@ private:
     void addPrefixContents(Uninstall::Places &places, const QString &id, const QStringList &skipManagers = {}) const;
     // Why a game's prefix mustn't be moved, besides other games using it; empty = it can be.
     QString prefixMoveRefusal(const QString &id, const QString &from, const QString &launchOptions) const;
+    // The same, as who is in the way: whose files the folder holds, else whose launch options name it.
+    struct PrefixHold
+    {
+        QString holds;
+        QString namedBy;
+    };
+    PrefixHold prefixHold(const QString &id, const QString &from, const QString &launchOptions) const;
+    // A Proton game as a bulk move sees it; nullopt when it isn't one, or its prefix is in the default
+    // folder already. `recheck` words the reasons for a game the batch skips.
+    std::optional<PrefixBatch::Item> prefixCandidate(const QString &id, const QString &defaultFolder,
+                                                     const QStringList &reserved, bool recheck) const;
+    QList<PrefixBatch::Item> prefixCandidates() const;
+    QString sharedReason(const QString &id, const QString &folder, bool recheck) const;
+    QString useReason(const QString &id, bool recheck) const;
+    QString assignPrefix(const PrefixBatch::Item &item);
+    static QString holdReason(const PrefixHold &hold);
+    // movePrefix() once nothing else runs; `batch` words the guard's refusals for the batch's results.
+    QString startPrefixMove(const QString &id, const QString &folder, const QString &launchOptions, bool batch);
     MovedFolder noteMove(const QString &from, const QString &to);
     QString commitPrefixMove(const QString &id, const QList<std::pair<QString, QVariant>> &values,
                              const MovedFolder &folder);
@@ -708,8 +744,11 @@ private:
     LibraryUndo m_undo;
     // After the store, which its commits write to, so it stops first.
     PrefixMoveJob m_prefixMove;
+    // After the job it runs on, so it stops listening first.
+    PrefixBatch m_prefixBatch{m_prefixMove};
     MovedFolder m_movedFolder;
     std::function<QString(const QString &)> m_prefixGuard;
+    std::function<PrefixUse(const QString &)> m_prefixUse;
     std::function<void()> m_afterUndo;
     Uninstall::Trash m_trash = Uninstall::systemTrash;
     Uninstall::CanTrash m_canTrash = Uninstall::systemCanTrash;

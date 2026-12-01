@@ -494,8 +494,9 @@ QString GameRunner::closeSteamAndApply()
 QString GameRunner::restartSteamAndLaunch(const QString &gameId)
 {
     const Game *game = m_library->game(gameId);
+    // Before Steam is closed too: launch() has the refusal.
     if (!game || !steamRefOf(*game) || !game->installed || game->update != GameUpdate::None
-        || m_steamSessions.contains(gameId))
+        || m_steamSessions.contains(gameId) || m_library->prefixBatch()->running())
         return launch(gameId);
     // Before Steam is closed for a game that then couldn't start.
     if (game->platform == kProtonPlatform) {
@@ -507,7 +508,13 @@ QString GameRunner::restartSteamAndLaunch(const QString &gameId)
 
 QString GameRunner::prefixBusy(const QString &gameId) const
 {
-    const Game *game = m_library->game(gameId);
+    const QString name = prefixRunner(gameId).first;
+    return name.isEmpty() ? QString() : tr("%1 is running; close it first").arg(name);
+}
+
+std::pair<QString, bool> GameRunner::prefixRunner(const QString &gameId) const
+{
+    const Game *game = m_library->gameIncludingHidden(gameId);
     if (!game)
         return {};
     // Steam may have started it without us.
@@ -515,10 +522,10 @@ QString GameRunner::prefixBusy(const QString &gameId) const
         return running().contains(key) || (shortcut != 0 && SteamLocate::gamePid(shortcut, m_procDir) > 0);
     };
     if (runs(gameId, game->shortcut))
-        return tr("%1 is running; close it first").arg(game->title);
+        return {game->title, false};
     for (const ModManager &manager : m_library->prefixManagers(gameId)) {
         if (runs(ModManagers::kKeyPrefix + manager.id, manager.shortcut))
-            return tr("%1 is running; close it first").arg(manager.name);
+            return {manager.name, true};
     }
     return {};
 }
@@ -1028,6 +1035,11 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
         // The shortcut can't change while it runs, and a launch in between would make a new prefix.
         return steamRunning() ? tr("Steam is running; close it first") : QString();
     });
+    m_library->setPrefixUse([this](const QString &gameId) {
+        if (const auto [name, manager] = prefixRunner(gameId); !name.isEmpty())
+            return manager ? Library::PrefixUse::ModManager : Library::PrefixUse::Game;
+        return steamRunning() ? Library::PrefixUse::Steam : Library::PrefixUse::Free;
+    });
     connect(&m_legendaryJobs, &LegendaryJobs::finished, this, &GameRunner::onLegendaryFinished);
     connect(&m_legendaryJobs, &LegendaryJobs::infoReady, this, &GameRunner::onInfoReady);
     connect(&m_legendaryJobs, &LegendaryJobs::jobsChanged, this,
@@ -1201,6 +1213,8 @@ QString GameRunner::launch(const QString &gameId)
     const Game *game = m_library->game(gameId);
     if (!game)
         return {};
+    if (m_library->prefixBatch()->running())
+        return tr("Moving prefixes: wait for it to finish, then launch %1.").arg(game->title);
     // Steam started now would write the shortcut late, or take the move for nothing.
     if (m_library->prefixMove()->running() && steamRefOf(*game))
         return tr("A prefix is being moved; try again once it's done");
@@ -1402,6 +1416,8 @@ QString GameRunner::launchModManager(const QString &id)
     const QString key = ModManagers::kKeyPrefix + id;
     if (m_sessions.contains(key) || m_steamSessions.contains(key))
         return {};
+    if (m_library->prefixBatch()->running())
+        return tr("Moving prefixes: wait for it to finish, then launch %1.").arg(manager.name);
     if (manager.exe.isEmpty())
         return tr("%1 has no program; choose it in Settings → Mod managers").arg(manager.name);
 

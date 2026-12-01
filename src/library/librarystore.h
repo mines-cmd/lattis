@@ -169,7 +169,10 @@ public:
     // What PrefixCheck needs to know here; with a Proton version, to warn when a prefix had another's.
     PrefixCheck::Context prefixContext(const QString &proton = {}) const;
     // The folder a Proton game added now would get under [steam] prefix_folder, absolute; empty with none set.
-    QString newPrefixFolder(const QString &title) const;
+    // Also not one of `reserved`, which nothing on disk or in a game file shows yet.
+    QString newPrefixFolder(const QString &title, const QStringList &reserved = {}) const;
+    // [steam] prefix_folder as settings.toml has it now, absolute; empty while unset.
+    QString defaultPrefixFolder() const;
     // Before a Proton game runs: makes its prefix folder when only that is missing. An error when it isn't
     // available (a drive not mounted).
     QString preparePrefix(const QString &gameId);

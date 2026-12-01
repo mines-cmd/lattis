@@ -55,6 +55,11 @@ public:
     void start(const QString &from, const QString &to, bool keepSource, const Hooks &hooks);
     Q_INVOKABLE void cancel();
 
+    // Bytes free on the drive a folder at `to` would go to; -1 when unknown.
+    qint64 freeSpace(const QString &to) const;
+    // Whether LATTIS_PREFIX_HOLD names the stage.
+    static bool held(const char *stage);
+
     // Tests stand in for the drive.
     void setFiles(std::shared_ptr<PrefixMove::Files> files) { m_files = std::move(files); }
 

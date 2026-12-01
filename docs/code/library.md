@@ -307,7 +307,8 @@ The rest of what Properties and Settings ask is in `libraryprefix.cpp`:
 | `wineCopyTarget(source, title)` | Where "Use a copy" goes: a new folder in the default one, else `<source>-proton` beside it |
 | `copyPrefix(source, target)` | Copies a Wine prefix on `prefixMove()` and runs `linkForProton()` on the copy |
 | `setsPrefix(launchOptions)` | Whether they set the variable themselves |
-| `prefixManagers(id)`, `setPrefixGuard(guard)` | For `GameRunner`: the managers in the game's prefix, and why a move can't be done now |
+| `prefixMoveCandidates()`, `moveSize(ids)`, `prefixFolderFree()`, `movePrefixes(ids)` | [Moving every prefix](#moving-every-prefix) |
+| `prefixManagers(id)`, `setPrefixGuard(guard)`, `setPrefixUse(use)` | For `GameRunner`: the managers in the game's prefix, why a move can't be done now, and what runs in a prefix for a bulk move (`PrefixUse`: `Free`, `Game`, `ModManager`, `Steam`) |
 
 ### Sharing a prefix
 
@@ -331,7 +332,21 @@ Moving a prefix, or copying a Wine prefix, is two classes: one does the file wor
 
 `commitPrefixMove()` writes the setting and every stored path into the old folder through `LibraryStore::setValuesTogether()`: game files' `exe`, `start_dir`, `install_dir`, `rom`, `save_paths` (dropping `save_folder`) and `media_folders`, mod managers' `exe` and `start_dir`, and the favorites in `library/media.toml`. On any error the files get their old bytes back and the job takes the folder back. `MovedFolder` says where a path went: textually under the old folder or its canonical path, or reaching into it through a link, which `noteMove()` records while the folder is still there. `movedPath(path)` is that for the editor's unsaved picks.
 
-`prefixMoveRefusal()` refuses (`ask` = `"blocked"`, with `why`) a folder that holds another game's files (`Uninstall::holder()`; managers that follow the game excluded) or that any game's or manager's launch options name, as those aren't rewritten.
+`prefixMoveRefusal()` refuses (`ask` = `"blocked"`, with `why`) a folder that holds another game's files (`Uninstall::holder()`; managers that follow the game excluded) or that any game's or manager's launch options name, as those aren't rewritten. `prefixHold()` is the same as who is in the way, for the bulk move's shorter wording.
+
+#### Moving every prefix
+
+`prefixMoveCandidates()` lists, by title, the Proton games with a Proton version (hidden ones too) whose prefix isn't directly in `[steam] prefix_folder`; it is empty while that folder is unset or isn't there. Each is `{id, title, from, to, state, why, madeHere (Lattis made the folder), fromSteam (from is Steam's own folder), otherDrive}`, paths with `~`. `to` comes from `LibraryStore::newPrefixFolder()`, which also skips the names the games listed before it took. `state` is:
+
+- `"move"`: there is a prefix to move (`prefixQuestion()` answers `"move"`).
+- `"assign"`: no prefix yet, so only `prefix_dir` is written.
+- `"blocked"`, with `why` and no `to`: its own launch options set the prefix, its drive isn't connected, it or one of its mod managers runs, another game uses the folder, or `prefixHold()` refuses it. A running Steam blocks nothing, since the move starts by closing it.
+
+`moveSize(ids)` adds their prefixes up off the main thread, into `prefixBatch`'s `sizes` (bytes by id: 0 with no prefix yet, -1 unreadable, absent until measured) and `measuring`; a new call starts over, and none is taken while a batch runs. `prefixFolderFree()` is the free space on the default folder's drive.
+
+`movePrefixes(ids)` starts `PrefixBatch` (`prefixbatch.*`, QML `Library.prefixBatch`), or returns why it can't. The batch runs the games one by one, in the order given with those that have no prefix yet last, and always through the event loop, so it never ends before the call returns. Right before each game it asks the library for the candidate again, so what changed since the list is skipped, with its reason worded for the results ("It's running now.", "Now shared with …", "Steam was started."). A move is `movePrefix()`'s own, on `prefixMove()`, with the same rewrites, trash and dropped Undo; its guard asks those questions again before the folder is placed. A failure skips that game and goes on. `cancel()` takes back the copy under way and starts no more (not while an old folder goes to the trash); quitting does the same. It starts nothing itself that the caller hasn't: closing Steam first is the dialog's part.
+
+It reports `running`, `cancelling`, `cancellable`, `index` (from 1), `count`, `current` (the title), `moved` (`{id, title}`), `skipped` (also `why` and `from`), `left` (also `path`, an old folder the trash refused), and for the overall bar `doneBytes`, `totalBytes` and `progress` (by bytes once every size is known, else by games). `finished({cancelled, moved, skipped, left})` ends it. While it runs, `movePrefix()`, `copyPrefix()`, deleting a prefix and [launching anything](launch.md#prefix-folders-and-moves) are refused (`movingPrefixes()`).
 
 ### Games from Heroic
 
@@ -594,6 +609,7 @@ It runs when the dialog opens, when Uninstall is pressed, and again with nothing
 | `prefixcheck.*` | `PrefixCheck`: whether a folder can be a prefix, making it, linking a Wine prefix for Proton |
 | `prefixmove.*` | `PrefixMove`: moving or copying a prefix folder |
 | `prefixmovejob.*` | `PrefixMoveJob`: one move or copy at a time, off the main thread, with its progress |
+| `prefixbatch.*` | `PrefixBatch`: measuring and moving several games' prefixes, one after another |
 | `libraryprefix.cpp` | `Library`'s methods for choosing, moving and copying a prefix |
 | `modmanagers.*` | `ModManager`: parsing and formatting `mod-managers/<id>.toml`, and which linked games are missing |
 | `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none |
@@ -659,6 +675,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `steam` | Settings → Steam (below) |
 | `steamWaiting` | Games with edits waiting for Steam (below) |
 | `prefixMove` | The `PrefixMoveJob` that moves or copies a prefix ([Moving a prefix](#moving-a-prefix)) |
+| `prefixBatch` | The `PrefixBatch` that moves every prefix to the default folder ([Moving every prefix](#moving-every-prefix)) |
 | `heroicWaiting` | Epic games with edits waiting for Heroic to close: `id`, `title`, `changes` |
 | `download` | The game downloading now, for the download bar: `gameId`, `name`, `icon`, `state` (`"downloading"` or `"paused"`), `percent` (`-1` unknown), `installing`, `epic` and, for an Epic game, its `appName`; empty when none. Steam runs one download at a time: the running game, else the first paused one in library order. Steam's comes first; without one the bar shows the Epic game whose Legendary job runs (`LegendaryJobs` runs one at a time). `setEpicJobs(jobs)` (`GameRunner` calls it with `LegendaryJobs::jobs()` on every change) sets an installed Epic game with a running update job to `Downloading` with the job's percentage and one with a queued job to `Queued` (`"queued"`, chip text "Queued"); a game whose job left goes back to `Waiting`, and the scan corrects that when the update finished. `downloadChanged` is emitted only when the map changes |
 

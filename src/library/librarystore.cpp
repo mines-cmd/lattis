@@ -2439,19 +2439,24 @@ QString LibraryStore::takePrefixFolder(const QString &written, QString *value, Q
     return {};
 }
 
-QString LibraryStore::newPrefixFolder(const QString &title) const
+QString LibraryStore::defaultPrefixFolder() const
 {
     QFile file(m_dataDir + QStringLiteral("/settings.toml"));
     const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    return GamePrefix::customFolder(parseSteamSettings(bytes, QStringLiteral("settings.toml")).value.prefixFolder,
+                                    m_installLocations.home);
+}
+
+QString LibraryStore::newPrefixFolder(const QString &title, const QStringList &reserved) const
+{
     const QString &home = m_installLocations.home;
-    const QString parent = GamePrefix::customFolder(
-        parseSteamSettings(bytes, QStringLiteral("settings.toml")).value.prefixFolder, home);
+    const QString parent = defaultPrefixFolder();
     if (parent.isEmpty())
         return {};
     QString name = PrefixCheck::folderName(title);
     if (name.isEmpty())
         name = QStringLiteral("prefix");
-    QStringList used;
+    QStringList used = reserved;
     for (const GameFile &g : m_snapshot.content.games) {
         if (const QString folder = GamePrefix::customFolder(g.prefixDir, home); !folder.isEmpty())
             used.append(folder);

@@ -303,6 +303,14 @@ void Library::addPrefixContents(Uninstall::Places &places, const QString &id, co
 
 QString Library::prefixMoveRefusal(const QString &id, const QString &from, const QString &launchOptions) const
 {
+    const PrefixHold hold = prefixHold(id, from, launchOptions);
+    if (!hold.holds.isEmpty())
+        return tr("It holds %1's files too").arg(hold.holds);
+    return hold.namedBy.isEmpty() ? QString() : tr("%1's launch options name a folder in it").arg(hold.namedBy);
+}
+
+Library::PrefixHold Library::prefixHold(const QString &id, const QString &from, const QString &launchOptions) const
+{
     const LibraryContent &content = m_store.snapshot().content;
     const QString &home = m_store.installLocations().home;
     QStringList following;
@@ -311,22 +319,21 @@ QString Library::prefixMoveRefusal(const QString &id, const QString &from, const
     Uninstall::Places places = uninstallPlaces(id, following);
     addPrefixContents(places, id, following);
     if (const QString title = Uninstall::holder(from, places); !title.isEmpty())
-        return tr("It holds %1's files too").arg(title);
+        return {title, {}};
 
     // Launch options are the user's own text, so a path in them refuses the move instead of being rewritten.
     QStringList folders{QDir::cleanPath(from)};
     if (const QString real = QFileInfo(from).canonicalFilePath(); !real.isEmpty() && !folders.contains(real))
         folders.append(real);
-    const auto named = [](const QString &title) { return tr("%1's launch options name a folder in it").arg(title); };
     for (auto it = content.games.cbegin(); it != content.games.cend(); ++it) {
         if (mentions(it.key() == id ? launchOptions : it->launchOptions, folders, home)) {
             const Game *g = gameIncludingHidden(it.key());
-            return named(g ? g->title : it.key());
+            return {{}, g ? g->title : it.key()};
         }
     }
     for (const ModManager &manager : content.modManagers) {
         if (mentions(manager.launchOptions, folders, home))
-            return named(manager.name);
+            return {{}, manager.name};
     }
     return {};
 }
@@ -586,8 +593,13 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
 {
     if (m_store.readOnly())
         return tr("Not saved: %1").arg(m_store.versionStatus().reason);
-    if (m_prefixMove.running())
+    if (movingPrefixes())
         return tr("Another prefix is being moved.");
+    return startPrefixMove(id, folder, launchOptions, false);
+}
+
+QString Library::startPrefixMove(const QString &id, const QString &folder, const QString &launchOptions, bool batch)
+{
     const QVariantMap question = prefixQuestion(id, folder, false, launchOptions);
     const QString from = question.value(QStringLiteral("from")).toString();
     const auto sharedRefusal = [this, id, from] {
@@ -626,7 +638,15 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
 
     PrefixMoveJob::Hooks hooks;
     // Asked again before the setting changes and the old folder goes: another game may have taken it up.
-    hooks.guard = [this, id, from, launchOptions, sharedRefusal] {
+    hooks.guard = [this, id, from, launchOptions, sharedRefusal, batch] {
+        // A batch words what changed under it its own way.
+        if (batch) {
+            if (const QString why = sharedReason(id, from, true); !why.isEmpty())
+                return why;
+            if (const QString why = holdReason(prefixHold(id, from, launchOptions)); !why.isEmpty())
+                return why + u'.';
+            return useReason(id, true);
+        }
         if (const QString why = sharedRefusal(); !why.isEmpty())
             return why;
         if (const QString why = prefixMoveRefusal(id, from, launchOptions); !why.isEmpty())
@@ -639,9 +659,216 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
     return {};
 }
 
+QString Library::sharedReason(const QString &id, const QString &folder, bool recheck) const
+{
+    QStringList names;
+    for (const PrefixUser &user : prefixGames(id, folder))
+        names.append(user.name);
+    if (names.isEmpty())
+        return {};
+    const QString who = names.size() > 2 ? tr("%1 games").arg(names.size()) : listed(names);
+    return (recheck ? tr("Now shared with %1.") : tr("Shared with %1")).arg(who);
+}
+
+QString Library::holdReason(const PrefixHold &hold)
+{
+    if (!hold.holds.isEmpty())
+        return tr("Holds %1's files").arg(hold.holds);
+    return hold.namedBy.isEmpty() ? QString() : tr("%1's launch options name a folder in it").arg(hold.namedBy);
+}
+
+QString Library::useReason(const QString &id, bool recheck) const
+{
+    switch (m_prefixUse ? m_prefixUse(id) : PrefixUse::Free) {
+    case PrefixUse::Game:
+        return recheck ? tr("It's running now.") : tr("Running now");
+    case PrefixUse::ModManager:
+        return recheck ? tr("Its mod manager is running.") : tr("Its mod manager is running");
+    // Steam is closed by the move itself; one that starts during it stops the game it reaches.
+    case PrefixUse::Steam:
+        return recheck ? tr("Steam was started.") : QString();
+    case PrefixUse::Free:
+        break;
+    }
+    return {};
+}
+
+std::optional<PrefixBatch::Item> Library::prefixCandidate(const QString &id, const QString &defaultFolder,
+                                                          const QStringList &reserved, bool recheck) const
+{
+    const LibrarySnapshot &s = m_store.snapshot();
+    const GameFile game = s.content.games.value(id);
+    const Game *shown = gameIncludingHidden(id);
+    if (!shown || game.platform != kProtonPlatform || game.proton.isEmpty())
+        return std::nullopt;
+    const QString &home = m_store.installLocations().home;
+    PrefixBatch::Item item;
+    item.id = id;
+    item.title = shown->title;
+    const bool ownVariable = LaunchOptions::setsPrefix(game.launchOptions);
+    if (!game.prefixDir.isEmpty()) {
+        item.from = GamePrefix::customFolder(game.prefixDir, home);
+        item.madeHere = shown->prefixMade;
+    } else if (ownVariable) {
+        item.from = LaunchOptions::plainPrefix(game.launchOptions, home).value_or(QString());
+    } else {
+        item.from = GamePrefix::folder({id, game.platform, quint32(game.shortcut)}, s.steam.libraries);
+        item.fromSteam = true;
+    }
+    if (!item.from.isEmpty()) {
+        const auto inDefault = [&defaultFolder](const QString &path) {
+            return sameFolder(QFileInfo(path).path(), defaultFolder);
+        };
+        if (inDefault(item.from) || inDefault(PrefixCheck::resolved(item.from)))
+            return std::nullopt;
+    }
+
+    const auto blocked = [&item](const QString &why) {
+        item.state = PrefixBatch::State::Blocked;
+        item.why = why;
+        return item;
+    };
+    const auto reason = [recheck](const QString &text) { return recheck ? text + u'.' : text; };
+    if (ownVariable)
+        return blocked(reason(tr("Its launch options set the prefix")));
+    // Steam's compatdata may not be made yet, so there only the drive itself is asked about.
+    const bool there = !item.fromSteam ? !item.from.isEmpty() && GamePrefix::available(item.from)
+        : !s.steam.libraries.isEmpty() && GamePrefix::unmountedPoint(item.from).isEmpty()
+            && QFileInfo(s.steam.libraries.first()).isDir();
+    if (!there)
+        return blocked(reason(tr("Its drive isn't connected")));
+    if (const QString why = useReason(id, recheck); !why.isEmpty())
+        return blocked(why);
+    // A game Steam has no shortcut for yet has no folder of Steam's.
+    if (!item.from.isEmpty()) {
+        if (const QString why = sharedReason(id, item.from, recheck); !why.isEmpty())
+            return blocked(why);
+    }
+
+    const QString to = m_store.newPrefixFolder(item.title, reserved);
+    const QVariantMap question = item.from.isEmpty() ? QVariantMap() : prefixQuestion(id, to, false);
+    const QString ask = question.value(QStringLiteral("ask")).toString();
+    if (ask == QLatin1String("blocked"))
+        return blocked(reason(holdReason(prefixHold(id, item.from, game.launchOptions))));
+    item.to = to;
+    item.state = ask.isEmpty() ? PrefixBatch::State::Assign : PrefixBatch::State::Move;
+    item.otherDrive = !ask.isEmpty() && !question.value(QStringLiteral("sameDrive")).toBool();
+    return item;
+}
+
+QList<PrefixBatch::Item> Library::prefixCandidates() const
+{
+    const QString folder = m_store.defaultPrefixFolder();
+    QList<PrefixBatch::Item> out;
+    if (folder.isEmpty() || !GamePrefix::unmountedPoint(folder).isEmpty() || !QFileInfo(folder).isDir())
+        return out;
+    QStringList reserved;
+    for (const Game &g : m_games) {
+        if (const auto item = prefixCandidate(g.id, folder, reserved, false)) {
+            if (!item->to.isEmpty())
+                reserved.append(item->to);
+            out.append(*item);
+        }
+    }
+    return out;
+}
+
+QVariantList Library::prefixMoveCandidates() const
+{
+    const auto written = [this](const QString &path) {
+        return path.isEmpty() ? QString() : m_store.writtenPath(path);
+    };
+    QVariantList out;
+    for (const PrefixBatch::Item &item : prefixCandidates()) {
+        const QString state = item.state == PrefixBatch::State::Move ? QStringLiteral("move")
+            : item.state == PrefixBatch::State::Assign ? QStringLiteral("assign")
+                                                       : QStringLiteral("blocked");
+        out.append(QVariantMap{{QStringLiteral("id"), item.id},
+                               {QStringLiteral("title"), item.title},
+                               {QStringLiteral("from"), written(item.from)},
+                               {QStringLiteral("to"), written(item.to)},
+                               {QStringLiteral("state"), state},
+                               {QStringLiteral("why"), item.why},
+                               {QStringLiteral("madeHere"), item.madeHere},
+                               {QStringLiteral("fromSteam"), item.fromSteam},
+                               {QStringLiteral("otherDrive"), item.otherDrive}});
+    }
+    return out;
+}
+
+void Library::moveSize(const QStringList &ids)
+{
+    // The running batch's bar is counted from the sizes it has.
+    if (m_prefixBatch.running())
+        return;
+    QList<PrefixBatch::Item> items = prefixCandidates();
+    items.removeIf([&ids](const PrefixBatch::Item &item) { return !ids.contains(item.id); });
+    m_prefixBatch.measure(items);
+}
+
+double Library::prefixFolderFree() const
+{
+    const QString folder = m_store.defaultPrefixFolder();
+    // The drive of the folders in it.
+    return folder.isEmpty() ? -1.0 : double(m_prefixMove.freeSpace(folder + QStringLiteral("/prefix")));
+}
+
+QString Library::movePrefixes(const QStringList &ids)
+{
+    if (m_store.readOnly())
+        return tr("Not saved: %1").arg(m_store.versionStatus().reason);
+    if (movingPrefixes())
+        return tr("Another prefix is being moved.");
+    const QList<PrefixBatch::Item> candidates = prefixCandidates();
+    QList<PrefixBatch::Item> items;
+    for (const QString &id : ids) {
+        const auto it = std::find_if(candidates.cbegin(), candidates.cend(),
+                                     [&id](const PrefixBatch::Item &item) { return item.id == id; });
+        if (it != candidates.cend())
+            items.append(*it);
+    }
+    if (items.isEmpty())
+        return tr("There's no prefix to move there.");
+
+    PrefixBatch::Hooks hooks;
+    hooks.check = [this](const QString &id) {
+        const QString folder = m_store.defaultPrefixFolder();
+        PrefixBatch::Item gone;
+        gone.id = id;
+        if (folder.isEmpty() || !GamePrefix::unmountedPoint(folder).isEmpty() || !QFileInfo(folder).isDir()) {
+            gone.why = tr("The default folder isn't available.");
+            return gone;
+        }
+        if (const auto item = prefixCandidate(id, folder, {}, true))
+            return *item;
+        gone.why = tr("There's nothing to move any more.");
+        return gone;
+    };
+    hooks.move = [this](const PrefixBatch::Item &item) {
+        const QString options = m_store.snapshot().content.games.value(item.id).launchOptions;
+        return startPrefixMove(item.id, item.to, options, true);
+    };
+    hooks.assign = [this](const PrefixBatch::Item &item) { return assignPrefix(item); };
+    hooks.written = [this](const QString &path) { return m_store.writtenPath(path); };
+    m_prefixBatch.start(items, hooks);
+    return {};
+}
+
+QString Library::assignPrefix(const PrefixBatch::Item &item)
+{
+    const QString error =
+        m_store.setGameValues(item.id, {{QStringLiteral("prefix_dir"), m_store.writtenPath(item.to)}});
+    if (!error.isEmpty())
+        return error;
+    // As after a move: an Undo from before would point the game back at the old folder.
+    m_store.notePrefixMoved(item.id);
+    m_undo.clear();
+    return {};
+}
+
 QString Library::copyPrefix(const QString &source, const QString &target)
 {
-    if (m_prefixMove.running())
+    if (movingPrefixes())
         return tr("Another prefix is being moved.");
     const PrefixCheck::Result from = PrefixCheck::check(source, m_store.prefixContext());
     if (!from.ok())

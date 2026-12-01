@@ -59,11 +59,11 @@ public:
 private:
     int m_files = 0;
 };
+}
 
-bool held(const char *stage)
+bool PrefixMoveJob::held(const char *stage)
 {
     return qEnvironmentVariable("LATTIS_PREFIX_HOLD").split(u',').contains(QLatin1String(stage));
-}
 }
 
 PrefixMoveJob::PrefixMoveJob(QObject *parent)
@@ -77,8 +77,7 @@ PrefixMoveJob::PrefixMoveJob(QObject *parent)
             return;
         m_size = sizeText(size.bytes);
         if (m_measureRoom) {
-            const QString folder = PrefixMove::existingPart(QFileInfo(m_measureTarget).path());
-            const qint64 room = FixtureFiles().freeSpace(toPath(folder));
+            const qint64 room = freeSpace(m_measureTarget);
             if (room >= 0 && room < size.bytes)
                 m_noRoom = tr("Only %1 free on that drive.").arg(sizeText(room));
         }
@@ -123,6 +122,13 @@ bool PrefixMoveJob::sameDrive(const QString &from, const QString &to) const
     const QString source = QFileInfo(from).canonicalFilePath();
     const std::shared_ptr<PrefixMove::Files> files = m_files ? m_files : std::make_shared<FixtureFiles>();
     return files->sameDrive(toPath(source.isEmpty() ? from : source), toPath(folder));
+}
+
+qint64 PrefixMoveJob::freeSpace(const QString &to) const
+{
+    const QString folder = PrefixMove::existingPart(QFileInfo(to).path());
+    const std::shared_ptr<PrefixMove::Files> files = m_files ? m_files : std::make_shared<FixtureFiles>();
+    return files->freeSpace(toPath(folder));
 }
 
 void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSource, const Hooks &hooks)

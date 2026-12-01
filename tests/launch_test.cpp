@@ -238,6 +238,7 @@ private slots:
     void closeSteamAndApply();
     void steamClosedForAMove();
     void prefixBusyWhileItRuns();
+    void noLaunchWhileMovingPrefixes();
     void steamForceClose();
     void killTreeEndsOnlyItsTree();
     void launchWithQueuedEdits();
@@ -1865,6 +1866,35 @@ void LaunchTest::prefixBusyWhileItRuns()
     QCOMPARE(m_runner->prefixBusy(ffxiv), QStringLiteral("Mod Organizer 2 is running; close it first"));
     listProcess(4243, {"reaper", "SteamLaunch", "AppId=2458135266", "--", "game"});
     QCOMPARE(m_runner->prefixBusy(ffxiv), QStringLiteral("Final Fantasy XIV Online is running; close it first"));
+}
+
+void LaunchTest::noLaunchWhileMovingPrefixes()
+{
+    const QString ffxiv = QStringLiteral("proton-final-fantasy-xiv-online");
+    const QString file = m_data + "/library/games/" + ffxiv + ".toml";
+    writeFile(file, readFile(file) + "prefix_dir = \"~/old/ffxiv\"\n");
+    QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("home/old"))));
+    QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("home/prefixes"))));
+    const QString exe = m_data + "/mods/run.sh";
+    writeFile(exe, kFakeGame, true);
+    writeFile(m_data + "/library/mod-managers/tool.toml",
+              "name = \"Tool\"\nexe = \"" + QFile::encodeName(exe) + "\"\n");
+    openLibrary("[steam]\npath = \"steam\"\nprefix_folder = \"~/prefixes\"\n");
+
+    QSignalSpy finished(m_library->prefixBatch(), &PrefixBatch::finished);
+    QCOMPARE(m_library->movePrefixes({ffxiv}), QString());
+    // Any game, not only Steam's, and the mod managers.
+    const QString why = QStringLiteral("Moving prefixes: wait for it to finish, then launch %1.");
+    QCOMPARE(m_runner->launch(ffxiv), why.arg(QStringLiteral("Final Fantasy XIV Online")));
+    QCOMPARE(m_runner->restartSteamAndLaunch(ffxiv), why.arg(QStringLiteral("Final Fantasy XIV Online")));
+    QCOMPARE(m_runner->launch(QStringLiteral("linux-supertuxkart")), why.arg(QStringLiteral("SuperTuxKart")));
+    QCOMPARE(m_runner->launchModManager(QStringLiteral("tool")), why.arg(QStringLiteral("Tool")));
+    QVERIFY(m_runner->running().isEmpty());
+    QVERIFY(!QFile::exists(fakeDir() + "/steam.txt"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 5000);
+    QCOMPARE(m_library->store().snapshot().content.games.value(ffxiv).prefixDir,
+             QStringLiteral("~/prefixes/Final Fantasy XIV Online"));
+    QCOMPARE(m_runner->launch(ffxiv), QString());
 }
 
 void LaunchTest::closeSteamAndApply()

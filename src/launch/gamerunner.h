@@ -210,6 +210,8 @@ private:
     QString guessedSaveFolder(const QString &gameId) const;
     QString launchProgram(const Game &game);
     QString launchProtonManager(const ModManager &manager, const QString &key);
+    // The name of what runs in a game's prefix (empty: nothing), and whether it's a mod manager.
+    std::pair<QString, bool> prefixRunner(const QString &gameId) const;
     // The name of a manager of the game that is running, or empty.
     QString runningManagerFor(const QString &gameId) const;
     QString startSession(const QString &gameId, const QString &name, const LaunchCommand &command,

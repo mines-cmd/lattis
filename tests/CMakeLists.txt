@@ -95,6 +95,7 @@ set(LIBRARY_SOURCES
     ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
     ../src/library/prefixmove.h ../src/library/prefixmove.cpp
     ../src/library/prefixmovejob.h ../src/library/prefixmovejob.cpp
+    ../src/library/prefixbatch.h ../src/library/prefixbatch.cpp
     ../src/library/libraryprefix.cpp
     ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
     ../src/library/libraryundo.h ../src/library/libraryundo.cpp

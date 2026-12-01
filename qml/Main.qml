@@ -25,7 +25,9 @@ ApplicationWindow {
         // Edits waiting for Steam to close: ask whether to restart it. With Steam closed,
         // they're written first without asking.
         if ((game.platform === "steam" || game.platform === "proton") && game.installed && game.pendingEdits === "steam"
-                && !GameRunner.running.includes(game.id) && GameRunner.steamRunning()) {
+                && !GameRunner.running.includes(game.id) && GameRunner.steamRunning()
+                // GameRunner refuses the launch; asking to restart Steam first would be for nothing.
+                && !Library.prefixBatch.running) {
             steamPrompt.active = true
             steamPrompt.item.ask(game)
             return
@@ -464,7 +466,8 @@ ApplicationWindow {
             toast.show(text, { text: qsTr("Properties"), run: () => editGame(gameId, 2) })
             return
         }
-        const emulator = GameRunner.missingEmulator(gameId)
+        // A launch refused for a bulk move has nothing to do with the emulator.
+        const emulator = Library.prefixBatch.running ? "" : GameRunner.missingEmulator(gameId)
         toast.show(text, emulator === "" ? null
                    : { text: qsTr("Emulators"), run: () => openSettingsAt("emulators", emulator) })
     }

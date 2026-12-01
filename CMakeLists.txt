@@ -454,6 +454,7 @@ qt_add_qml_module(lattis
         src/library/prefixcheck.h src/library/prefixcheck.cpp
         src/library/prefixmove.h src/library/prefixmove.cpp
         src/library/prefixmovejob.h src/library/prefixmovejob.cpp
+        src/library/prefixbatch.h src/library/prefixbatch.cpp
         src/library/libraryprefix.cpp
         src/library/collection.h src/library/collection.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp

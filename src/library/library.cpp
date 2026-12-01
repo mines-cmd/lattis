@@ -6732,7 +6732,7 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
             {QStringLiteral("prefixRefused"), why}};
     };
     if (prefix) {
-        if (m_prefixMove.running())
+        if (movingPrefixes())
             return withError(tr("Another prefix is being moved."));
         if (!chosen && LaunchOptions::setsPrefix(game.launchOptions))
             return withError(tr("The Wine prefix can't be deleted: %1")
