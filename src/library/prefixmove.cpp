@@ -445,6 +445,7 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
         return failed({});
     for (const Entry &entry : entries)
         progress.total += entry.size;
+    progress.totalBytes = progress.total;
 
     const qint64 room = m_files.freeSpace(existing(m_target.parent_path()));
     if (room >= 0 && room < progress.total)
@@ -479,6 +480,7 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
             progress.file = toString(entry.relative);
             ec = m_files.copyFile(m_source / entry.relative, to, [&](qint64 bytes) {
                 progress.done += bytes;
+                progress.bytes = progress.done;
                 report(progress);
                 return !cancel.load();
             });
@@ -497,8 +499,10 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
     if (const Failure error = walk(m_source, &cancel, &originals); !error.isEmpty())
         return failed(error);
     progress = {Stage::Checking, 0, 0, {}};
-    for (const Entry &entry : originals)
+    for (const Entry &entry : originals) {
         progress.total += S_ISDIR(entry.mode) ? 0 : 1;
+        progress.totalBytes += entry.size;
+    }
     qint64 missing = 0;
     qint64 different = 0;
     for (const Entry &entry : originals) {
@@ -516,6 +520,7 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
         }
         if (!S_ISDIR(entry.mode)) {
             ++progress.done;
+            progress.bytes += entry.size;
             report(progress);
         }
     }

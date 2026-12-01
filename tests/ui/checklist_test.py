@@ -30,7 +30,7 @@ def with_managers(dirs):
 
 # The Edit mod manager dialog lists the Steam, Proton and Linux games; "Final" matches two of them.
 MOD_MANAGER = (FIRST + "key Ctrl+Comma\nwait 800\nexpect General\nclick Mod managers\nwait 500\nclick Edit\nwait 600\n"
-               "expect Games it mods\nexpect-has 1 selected\n")
+               "expect Games it mods\nexpect 1 of 12 selected\nexpect-not-has games ·\n")
 FINAL = "click Search games\ntype final\nwait 300\n"
 
 SCENARIOS = [

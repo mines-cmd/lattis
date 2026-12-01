@@ -200,7 +200,8 @@ Lists of rows with a check box each: Steam's collections, a collection's games, 
 
 - `checklist_row_height`, `checklist_row_padding`: each row's height, and the space before its check box and after its note.
 - `checklist_padding`: the space around the rows inside the list's box.
-- `checklist_count_color`: the count line above the list ("12 games · 3 selected").
+- `checklist_count_color`: the count line above the list ("12 games · 3 selected"). It is left out while Select all shows and nothing narrows the list.
+- `checklist_detail_color`: what follows a row's note, like a prefix's size.
 
 ### Banner above the list
 

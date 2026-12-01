@@ -13,6 +13,8 @@ ColumnLayout {
     // (id) => text, for notes that change while the list is open: a new model would lose the scroll position.
     property var infoOf: null
     property int infoFontSize: Theme.controls.labelFontSize
+    // (id) => text kept whole after the note, in the body color, like a size.
+    property var detailOf: null
     // The note under the box.
     property string hint
     property var ticked: []
@@ -30,6 +32,19 @@ ColumnLayout {
     property int maxListHeight: Theme.collections.importListHeight
     // Lets a taller parent squeeze the list below maxListHeight (it never grows past its rows).
     property bool fill: false
+    // The box and rows, for a list drawn as the ones around it.
+    property int rowHeight: Theme.collections.checklistRowHeight
+    property int rowRadius: Theme.collections.rowRadius
+    property color rowHover: Theme.collections.rowHover
+    property color boxColor: Theme.controls.inputBackground
+    property color boxBorderColor: Theme.controls.inputBorder
+    property int boxBorderWidth: Theme.controls.inputBorderWidth
+    property int boxRadius: Theme.controls.inputRadius
+    property int boxPadding: Theme.collections.checklistPadding
+    property color selectAllColor: Theme.controls.labelColor
+    // Around the line under Select all.
+    property int separatorInset: 0
+    property int separatorMargin: 0
 
     readonly property string query: search.text.trim()
     readonly property alias onlySelected: onlyTicked.checked
@@ -38,7 +53,11 @@ ColumnLayout {
     signal toggled(string id)
     signal toggledMany(var ids, bool on)
 
-    readonly property int rowsThatFit: Math.max(1, Math.floor(maxListHeight / Theme.collections.checklistRowHeight))
+    readonly property int rowsThatFit: Math.max(1, Math.floor(maxListHeight / rowHeight))
+    // Select all counts for itself until a search or Selected leaves rows out of its count.
+    readonly property bool countShown: noun !== "" && (!withSelectAll || query !== "" || onlySelected)
+    // With no label to hold it, the count's row stays under a search field, or typing would move the field.
+    readonly property bool countRoom: noun !== "" && label === "" && searchShown
     // A lookup instead of `ticked.includes()` per row: libraries have a thousand games.
     readonly property var tickedSet: {
         const set = {}
@@ -133,10 +152,11 @@ ColumnLayout {
         // A path or a size keeps its start and its end.
         elide: Text.ElideMiddle
         textFormat: Text.PlainText
+        font.features: { "tnum": 1 }
     }
 
     RowLayout {
-        visible: root.label !== "" || root.noun !== ""
+        visible: root.label !== "" || root.countShown || root.countRoom
         Layout.fillWidth: true
         spacing: Theme.controls.controlSpacing
 
@@ -149,14 +169,15 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Label {
-            visible: root.noun !== ""
+            visible: root.countShown || root.countRoom
             // With customSearch the model already is the search's results, so only Selected narrows it.
             readonly property bool results: root.customSearch && root.query !== "" && !root.onlySelected
             readonly property bool narrowed: root.onlySelected || (root.query !== "" && !root.customSearch)
-            text: (results ? qsTr("%1 shown").arg(root.shown.length)
-                  : narrowed ? qsTr("%1 of %2 shown").arg(root.shown.length).arg(root.model.length)
-                  : root.noun.replace("%n", root.model.length))
-                  + " · " + qsTr("%1 selected").arg(root.ticked.length)
+            text: !root.countShown ? ""
+                  : (results ? qsTr("%1 shown").arg(root.shown.length)
+                     : narrowed ? qsTr("%1 of %2 shown").arg(root.shown.length).arg(root.model.length)
+                     : root.noun.replace("%n", root.model.length))
+                    + " · " + qsTr("%1 selected").arg(root.ticked.length)
             color: Theme.collections.checklistCountColor
             font.pixelSize: Theme.controls.descriptionFontSize
         }
@@ -198,16 +219,16 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: root.fill
         Layout.maximumHeight: root.fill ? implicitHeight : Infinity
-        implicitHeight: box.implicitHeight + 2 * Theme.collections.checklistPadding
-        radius: Theme.controls.inputRadius
-        color: Theme.controls.inputBackground
-        border.color: Theme.controls.inputBorder
-        border.width: Theme.controls.inputBorderWidth
+        implicitHeight: box.implicitHeight + 2 * root.boxPadding
+        radius: root.boxRadius
+        color: root.boxColor
+        border.color: root.boxBorderColor
+        border.width: root.boxBorderWidth
 
         ColumnLayout {
             id: box
             anchors.fill: parent
-            anchors.margins: Theme.collections.checklistPadding
+            anchors.margins: root.boxPadding
             spacing: 0
 
             SettingsCheckBox {
@@ -215,7 +236,8 @@ ColumnLayout {
                 readonly property int count: root.shownSelectable.filter(id => root.isTicked(id)).length
                 visible: root.withSelectAll
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.collections.checklistRowHeight
+                Layout.preferredHeight: root.rowHeight
+                textColor: root.selectAllColor
                 leftPadding: Theme.collections.checklistRowPadding
                 rightPadding: Theme.collections.checklistRowPadding + tally.implicitWidth + spacing
                 enabled: root.shownSelectable.length > 0
@@ -229,6 +251,7 @@ ColumnLayout {
 
                 Tally {
                     id: tally
+                    font.pixelSize: root.infoFontSize
                     text: qsTr("%1 of %2 selected").arg(selectAll.count).arg(root.shownSelectable.length)
                 }
             }
@@ -236,14 +259,18 @@ ColumnLayout {
             Rectangle {
                 visible: root.withSelectAll
                 Layout.fillWidth: true
+                Layout.leftMargin: root.separatorInset
+                Layout.rightMargin: root.separatorInset
+                Layout.topMargin: root.separatorMargin
+                Layout.bottomMargin: root.separatorMargin
                 implicitHeight: 1
-                color: Theme.controls.inputBorder
+                color: root.boxBorderColor
             }
 
             Label {
                 visible: root.shown.length === 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: 2 * Theme.collections.checklistRowHeight
+                Layout.preferredHeight: 2 * root.rowHeight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 text: root.query !== "" || root.onlySelected ? qsTr("No games match") : root.emptyText
@@ -256,7 +283,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: root.fill
                 Layout.maximumHeight: root.fill ? contentHeight : Infinity
-                Layout.preferredHeight: Math.min(contentHeight, root.rowsThatFit * Theme.collections.checklistRowHeight)
+                Layout.preferredHeight: Math.min(contentHeight, root.rowsThatFit * root.rowHeight)
                 clip: true
                 // A curve-rendered check mark in a row cut off by the edge isn't clipped, only a layer is.
                 layer.enabled: interactive
@@ -305,9 +332,10 @@ ColumnLayout {
                     required property int index
                     readonly property bool off: modelData.enabled === false
                     width: list.width - (bar.visible ? bar.thickness + Theme.layout.spacing : 0)
-                    height: Theme.collections.checklistRowHeight
+                    height: root.rowHeight
                     leftPadding: Theme.collections.checklistRowPadding
-                    rightPadding: Theme.collections.checklistRowPadding + info.width + spacing
+                    readonly property real detailRoom: detail.text !== "" ? detail.implicitWidth + Theme.layout.spacing : 0
+                    rightPadding: Theme.collections.checklistRowPadding + info.width + detailRoom + spacing
                     enabled: !off
                     focusPolicy: Qt.NoFocus
                     opacity: off ? 0.5 : 1
@@ -326,8 +354,8 @@ ColumnLayout {
                     }
 
                     background: Rectangle {
-                        radius: Theme.collections.rowRadius
-                        color: row.hovered ? Theme.collections.rowHover : "transparent"
+                        radius: root.rowRadius
+                        color: row.hovered ? root.rowHover : "transparent"
                         border.color: Theme.controls.inputBorderFocus
                         border.width: list.activeFocus && row.index === list.currentIndex ? Math.max(1, Theme.controls.inputBorderWidth) : 0
                         Behavior on color { enabled: Motion.fades; MotionColor {} }
@@ -335,10 +363,18 @@ ColumnLayout {
 
                     Tally {
                         id: info
-                        width: Math.min(implicitWidth,
-                                        Math.floor(row.width * Theme.collections.checklistInfoPercent / 100))
+                        anchors.rightMargin: Theme.collections.checklistRowPadding + row.detailRoom
+                        width: Math.min(implicitWidth, Math.floor(row.width * Theme.collections.checklistInfoPercent / 100)
+                                                       - row.detailRoom)
                         font.pixelSize: root.infoFontSize
                         text: root.infoOf ? root.infoOf(row.modelData.id) : row.modelData.info ?? ""
+                    }
+                    Tally {
+                        id: detail
+                        visible: text !== ""
+                        color: Theme.collections.checklistDetailColor
+                        font.pixelSize: root.infoFontSize
+                        text: root.detailOf ? root.detailOf(row.modelData.id) : ""
                     }
                 }
             }

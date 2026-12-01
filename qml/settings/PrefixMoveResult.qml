@@ -65,34 +65,6 @@ ColumnLayout {
         return parts.join("\n\n")
     }
 
-    component Legend: RowLayout {
-        id: legend
-        required property color dot
-        required property int count
-        required property string text
-
-        spacing: 0
-
-        Rectangle {
-            Layout.rightMargin: Theme.gameEditor.labelSpacing
-            implicitWidth: Theme.gameEditor.prefixResultDotSize
-            implicitHeight: Theme.gameEditor.prefixResultDotSize
-            radius: Theme.radius.pill
-            color: legend.dot
-        }
-        Label {
-            text: legend.count
-            color: Theme.gameEditor.headingColor
-            font.pixelSize: Theme.gameEditor.hintFontSize
-            font.weight: Theme.font.emphasisWeight
-        }
-        Label {
-            text: " " + legend.text
-            color: Theme.gameEditor.hintColor
-            font.pixelSize: Theme.gameEditor.hintFontSize
-        }
-    }
-
     component Section: ColumnLayout {
         id: section
         required property string title
@@ -125,15 +97,7 @@ ColumnLayout {
             Layout.preferredWidth: 0
             text: section.note
         }
-        RowCard {
-            id: card
-            padding: Theme.layout.spacingSmall
-            radius: Theme.gameEditor.prefixResultBoxRadius
-            fill: "transparent"
-            fillEnd: "transparent"
-            border.color: Theme.gameEditor.prefixResultBoxBorder
-            border.width: Theme.gameEditor.borderWidth
-        }
+        PrefixMoveBox { id: card }
     }
 
     component RowBackground: Rectangle {
@@ -377,51 +341,6 @@ ColumnLayout {
         textFormat: Text.PlainText
         color: Theme.gameEditor.labelColor
         text: root.cancelledText
-    }
-
-    // One piece per game.
-    ColumnLayout {
-        id: tally
-        readonly property int total: root.moved.length + root.skipped.length
-
-        visible: !root.outcome.cancelled && root.skipped.length > 0
-        Layout.fillWidth: true
-        spacing: Theme.layout.spacing
-
-        Row {
-            id: bar
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.gameEditor.prefixResultBarHeight
-            // A very long batch gives up its gaps before its pieces.
-            spacing: Math.min(Theme.gameEditor.prefixResultBarGap, width / Math.max(1, 2 * tally.total))
-
-            Repeater {
-                model: tally.total
-
-                Rectangle {
-                    required property int index
-
-                    width: (bar.width - (tally.total - 1) * bar.spacing) / tally.total
-                    height: bar.height
-                    radius: Theme.radius.pill
-                    color: index < root.moved.length ? Theme.gameEditor.prefixMovedColor : Theme.gameEditor.warningColor
-                }
-            }
-        }
-        RowLayout {
-            spacing: Theme.gameEditor.prefixResultSpacing
-
-            Legend {
-                dot: Theme.gameEditor.prefixMovedColor
-                count: root.moved.length
-                text: qsTr("moved")
-            }
-            Legend {
-                dot: Theme.gameEditor.warningColor
-                count: root.skipped.length
-                text: qsTr("not moved")
-            }
-        }
     }
 
     Flickable {

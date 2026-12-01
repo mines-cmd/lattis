@@ -101,6 +101,7 @@ qt_add_qml_module(lattis
         qml/components/CheckList.qml
         qml/components/CollapseHeading.qml
         qml/components/Icon.qml
+        qml/components/Spinner.qml
         qml/components/Stars.qml
         qml/components/RangeHistogram.qml
         qml/components/CalendarPopup.qml
@@ -357,8 +358,11 @@ qt_add_qml_module(lattis
         qml/settings/MetadataPage.qml
         qml/settings/HeroicPage.qml
         qml/settings/SteamPage.qml
+        qml/settings/PrefixMoveBox.qml
         qml/settings/PrefixMoveDialog.qml
+        qml/settings/PrefixMoveProgress.qml
         qml/settings/PrefixMoveResult.qml
+        qml/settings/PrefixMoveTally.qml
         qml/settings/ShortcutPicker.qml
         qml/settings/SteamAccountBox.qml
         qml/settings/SteamSignInPopup.qml

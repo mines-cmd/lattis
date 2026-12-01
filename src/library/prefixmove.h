@@ -61,6 +61,9 @@ struct Progress
     qint64 done = 0;
     qint64 total = 0;
     QString file; // the one being copied, relative to the folder
+    // Bytes in both stages.
+    qint64 bytes = 0;
+    qint64 totalBytes = 0;
 };
 using Report = std::function<void(const Progress &)>;
 

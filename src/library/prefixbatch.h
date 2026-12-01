@@ -28,6 +28,8 @@ class PrefixBatch : public QObject
     Q_PROPERTY(int index READ index NOTIFY changed)
     Q_PROPERTY(int count READ count NOTIFY changed)
     Q_PROPERTY(QString current READ current NOTIFY changed)
+    // {id, title} of every game, in the order they run.
+    Q_PROPERTY(QVariantList items READ items NOTIFY changed)
     // {id, title}; skipped adds why, reason, action, file (as PrefixMove::Failure has them) and from (the
     // prefix that stayed), left adds path (the old folder the trash refused). Paths have "~".
     Q_PROPERTY(QVariantList moved READ moved NOTIFY changed)
@@ -87,6 +89,7 @@ public:
     int index() const { return m_running ? m_at + 1 : 0; }
     int count() const { return int(m_items.size()); }
     QString current() const { return m_running ? m_items.value(m_at).title : QString(); }
+    QVariantList items() const;
     QVariantList moved() const { return m_moved; }
     QVariantList skipped() const { return m_skipped; }
     QVariantList left() const { return m_left; }

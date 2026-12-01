@@ -217,6 +217,14 @@ void PrefixBatch::end(bool cancelled)
                    {QStringLiteral("left"), m_left}});
 }
 
+QVariantList PrefixBatch::items() const
+{
+    QVariantList out;
+    for (const Item &item : m_items)
+        out.append(QVariantMap{{QStringLiteral("id"), item.id}, {QStringLiteral("title"), item.title}});
+    return out;
+}
+
 double PrefixBatch::totalBytes() const
 {
     double total = 0;

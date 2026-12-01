@@ -164,7 +164,7 @@ SCENARIOS += [
     Scenario("Move them here lists the games, moves the ticked ones, says how many and takes the row away",
              [(FIRST + "key Ctrl+Comma\nwait 800\nclick Steam\nwait 600\n"
                + "expect 2 games keep their prefix outside this folder.\nclick Move them here\nwait 600\n"
-               + "expect Move prefixes to the default folder\nexpect 2 games · 2 selected\nexpect No prefix yet\n"
+               + "expect Move prefixes\nexpect 2 of 2 selected\nexpect-not-has games ·\nexpect No prefix yet\n"
                + "click Diablo IV\nwait 300\nexpect Move 1 prefix\nclick Diablo IV\nwait 300\n"
                + "click Move 2 prefixes\nwait 1500\nexpect 2 prefixes moved to ~/Games/prefixes\n"
                + "expect-not Move them here\n", None)], prefixes_outside),

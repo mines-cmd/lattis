@@ -38,48 +38,25 @@ AppDialog {
     readonly property var copies: chosenMoves.filter(c => c.otherDrive)
     readonly property bool measuringChosen: chosenMoves.some(c => sizes[c.id] === undefined)
     readonly property double needed: sum(copies)
-    readonly property string noRoom: free >= 0 && needed > free
-        ? qsTr("Not enough room on that drive: %1 needed, %2 free. Untick some games or free up %3.")
-              .arg(bytesText(needed)).arg(freeText(free)).arg(bytesText(needed - free))
-        : ""
+    readonly property bool noRoom: free >= 0 && needed > free
     readonly property string warning: closeError !== "" ? closeError
-        : noRoom !== "" ? noRoom
         : steamRunning && steamGame !== ""
           ? qsTr("Close Steam to move the prefixes. %1 is running, so Lattis won't close it for you.").arg(steamGame)
           : ""
-    readonly property string summary: {
-        if (measuringChosen)
-            return qsTr("Measuring the prefixes…")
-        if (chosenMoves.length === 0)
-            return ""
-        const total = bytesText(sum(chosenMoves))
-        if (copies.length === 0)
-            return qsTr("%1, all on this drive: each prefix is renamed, nothing is copied.").arg(total)
-        const room = free < 0 ? "" : " " + qsTr("(%1 free)").arg(freeText(free))
-        if (copies.length === chosenMoves.length)
-            return qsTr("%1, copied to another drive%2. Each is checked before its old folder goes to the trash.")
-                .arg(total).arg(room)
-        return qsTr("%1: %2 renamed on this drive, %3 copied to another%4.")
-            .arg(total).arg(bytesText(sum(chosenMoves) - needed)).arg(bytesText(needed)).arg(room)
-    }
-
-    // The batch in the order it runs, and what it is doing; kept while the screen fades out.
-    property var order: []
-    property int at
-    property int count
-    property string current
-    property bool sized: false
-    property double doneBytes
-    property double totalBytes
-    property double batchProgress
-    property bool cancelling: false
-    property bool cancellable: true
-    readonly property bool copying: order[at - 1]?.otherDrive ?? false
-    property string status
-    property string file
-    property real fileProgress
+    readonly property string roomText: free < 0 ? ""
+        : noRoom ? qsTr("Needs %1, %2 free").arg(bytesText(needed)).arg(freeText(free))
+        : qsTr("%1 free").arg(freeText(free))
 
     property var outcome: ({ cancelled: false, moved: [], skipped: [], left: [] })
+    readonly property bool stopping: screen === "moving" && progress.cancelling
+    // The bar's pieces once it ends, in the order the games ran.
+    readonly property var outcomeStates: {
+        const skipped = outcome.skipped.map(row => row.id)
+        return progress.items.map(item => skipped.includes(item.id) ? "skipped" : "moved")
+    }
+    // Where the dialog's top stays from the move on, so the title and bar don't shift as the rest changes.
+    // -1 = centered, as the list is.
+    property real heldTop: -1
 
     function tickedAtFirst(c) {
         return c.state === "assign" || c.fromSteam || c.madeHere
@@ -106,9 +83,14 @@ AppDialog {
             return c.why
         if (c.state === "assign")
             return qsTr("No prefix yet")
-        const where = c.fromSteam ? qsTr("Steam's folder") : c.from
+        return c.fromSteam ? qsTr("Steam's folder") : c.from
+    }
+
+    function sizeOf(id) {
+        if (byId[id]?.state !== "move")
+            return ""
         const bytes = sizes[id]
-        return bytes === undefined ? where + " · …" : bytes < 0 ? where : where + " · " + bytesText(bytes)
+        return bytes === undefined ? "…" : bytes < 0 ? "" : bytesText(bytes)
     }
 
     function ask() {
@@ -172,19 +154,13 @@ AppDialog {
     }
 
     function startMove() {
-        const rows = chosen
-        order = rows.filter(c => c.state !== "assign").concat(rows.filter(c => c.state === "assign"))
-        at = 0
-        status = ""
-        file = ""
-        fileProgress = 0
         const error = Library.movePrefixes(ticked)
         if (error !== "") {
             closeError = error
             restartSteam()
             return
         }
-        readBatch()
+        progress.start()
         swap("moving")
     }
 
@@ -193,35 +169,6 @@ AppDialog {
             closedSteam = false
             GameRunner.startSteamAgain()
         }
-    }
-
-    function readBatch() {
-        const batch = Library.prefixBatch
-        if (!batch.running)
-            return
-        if (batch.index !== at) {
-            at = batch.index
-            status = ""
-            file = ""
-            fileProgress = 0
-        }
-        count = batch.count
-        current = batch.current
-        doneBytes = batch.doneBytes
-        totalBytes = batch.totalBytes
-        batchProgress = batch.progress
-        cancelling = batch.cancelling
-        cancellable = batch.cancellable
-        sized = order.every(c => batch.sizes[c.id] >= 0)
-    }
-
-    function readJob() {
-        const job = Library.prefixMove
-        if (!job.running)
-            return
-        status = job.status
-        file = job.file
-        fileProgress = job.progress
     }
 
     function finished(result) {
@@ -241,6 +188,10 @@ AppDialog {
     }
 
     function swap(to) {
+        if (to === "list")
+            heldTop = -1
+        else if (heldTop < 0)
+            heldTop = y
         movingScreen.side = to === "result" ? -1 : 1
         screens.sliding = opened
         screen = to
@@ -271,7 +222,10 @@ AppDialog {
 
     carded: false
     size: "medium"
-    title: screen === "list" ? qsTr("Move prefixes to the default folder")
+    y: Math.round(heldTop < 0 ? (parent.height - height) / 2
+                  : Math.max(0, Math.min(heldTop, parent.height - height - Theme.gameEditor.padding)))
+    title: screen === "list" ? qsTr("Move prefixes")
+         : stopping ? qsTr("Stopping…")
          : screen === "moving" ? qsTr("Moving prefixes")
          : outcome.cancelled ? qsTr("Moving stopped")
          : outcome.skipped.length === 0
@@ -280,8 +234,8 @@ AppDialog {
          : outcome.moved.length === 0 ? qsTr("No prefixes moved")
          : qsTr("%1 of %2 prefixes moved").arg(outcome.moved.length)
                .arg(outcome.moved.length + outcome.skipped.length)
-    subheader: screen === "result" && !outcome.cancelled ? destination : null
-    sectionSpacing: screen === "result" ? Theme.gameEditor.prefixResultSpacing : Theme.gameEditor.rowSpacing
+    subheader: stopping ? takingBack : screen === "result" && outcome.cancelled ? null : destination
+    sectionSpacing: Theme.gameEditor.prefixResultSpacing
     closable: screen !== "moving"
     closePolicy: screen === "moving" ? Popup.NoAutoClose : Popup.CloseOnEscape
     onOpened: focusFooter()
@@ -295,14 +249,7 @@ AppDialog {
     Connections {
         target: Library.prefixBatch
         enabled: root.screen === "moving"
-        function onChanged() { root.readBatch() }
         function onFinished(result) { root.finished(result) }
-    }
-
-    Connections {
-        target: Library.prefixMove
-        enabled: root.screen === "moving"
-        function onChanged() { root.readJob() }
     }
 
     Connections {
@@ -346,14 +293,6 @@ AppDialog {
         }
     }
 
-    component Line: Label {
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-        wrapMode: Text.WordWrap
-        textFormat: Text.PlainText
-        color: Theme.gameEditor.labelColor
-    }
-
     component Warning: PlainLabel {
         Layout.fillWidth: true
         Layout.preferredWidth: 0
@@ -386,157 +325,148 @@ AppDialog {
         }
     }
 
-    Item {
-        id: screens
+    Component {
+        id: takingBack
 
-        readonly property Item shownScreen: root.screen === "list" ? listScreen
-                                          : root.screen === "moving" ? movingScreen : resultScreen
-        property bool sliding: false
+        Label {
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.hintColor
+            text: progress.stoppingText
+        }
+    }
 
+    ColumnLayout {
         Layout.fillWidth: true
-        clip: sliding
+        spacing: 0
 
-        // A screen that isn't visible yet has no height; the old one is kept until it has.
-        Binding on implicitHeight {
-            when: screens.shownScreen.implicitHeight > 0
-            value: screens.shownScreen.implicitHeight
-            restoreMode: Binding.RestoreNone
-        }
-        Behavior on implicitHeight { enabled: screens.sliding && Motion.on; MotionNumber {} }
+        // Outside the screens, so it stays put while the list under it turns into the next one.
+        Unfold {
+            Layout.fillWidth: true
+            open: root.screen !== "result" || (!root.outcome.cancelled && root.outcome.skipped.length > 0)
+            openDuration: root.opened ? Motion.duration(Theme.motion.normal) : 0
+            bottomPadding: Theme.gameEditor.prefixResultSpacing
 
-        Timer {
-            id: settle
-            interval: Motion.duration(Theme.motion.normal) + 50
-            onTriggered: screens.sliding = false
-        }
+            PrefixMoveTally {
+                readonly property bool done: root.screen === "result" && !root.outcome.cancelled
 
-        ScreenSwap {
-            id: listScreen
-            anchors.fill: undefined
-            width: parent.width
-            shown: root.screen === "list"
-            side: -1
-            spacing: Theme.gameEditor.rowSpacing
-
-            Line {
-                text: qsTr("Each ticked game's prefix goes into its own folder, named after the game, in:")
-            }
-            DialogPathHint {
-                indented: false
-                Layout.preferredWidth: 0
-                textFormat: Text.PlainText
-                text: root.folder
-            }
-            CheckList {
-                id: list
                 Layout.fillWidth: true
-                enabled: !root.waiting
-                withSelectAll: true
-                noun: qsTr("%n game(s)", "", root.candidates.length)
-                // Shorter in a low window, so the footer stays inside it: the rest of the dialog is about 13 rows high.
-                maxListHeight: Math.min(Theme.gameEditor.prefixMoveListHeight,
-                                        Math.max(3, root.parent.height / Theme.collections.checklistRowHeight - 13)
-                                            * Theme.collections.checklistRowHeight)
-                model: root.candidates.map(c => ({ id: c.id, title: c.title, enabled: c.state !== "blocked" }))
-                infoOf: id => root.infoOf(id)
-                infoFontSize: Theme.controls.descriptionFontSize
-                ticked: root.ticked
-                hint: root.candidates.some(c => c.state !== "blocked" && !root.tickedAtFirst(c))
-                      ? qsTr("Folders Lattis didn't make start unticked: another launcher, such as Lutris, "
-                             + "may still use them, and moving one breaks its entry there.")
-                      : ""
-                onToggled: id => root.setTicked([id], !root.ticked.includes(id))
-                onToggledMany: (ids, on) => root.setTicked(ids, on)
-            }
-            Line {
-                visible: text !== "" && root.warning === ""
-                text: root.summary
-            }
-            DialogHint {
-                indented: false
-                visible: root.steamRunning && root.steamGame === "" && root.warning === ""
-                Layout.preferredWidth: 0
-                color: Theme.gameEditor.pendingColor
-                text: qsTr("Steam is running. Moving needs it closed: Lattis closes it, moves the prefixes, "
-                           + "writes the changes and starts Steam again.")
-            }
-            Warning {
-                visible: text !== ""
-                text: root.warning
+                selecting: root.screen === "list"
+                animated: root.opened && selecting
+                states: selecting ? root.ticked.map(() => root.noRoom ? "short" : "ticked")
+                      : done ? root.outcomeStates : progress.states
+                fraction: progress.fraction
+                stopping: root.stopping
+                at: selecting || done || root.stopping ? 0 : progress.at
+                size: root.measuringChosen || root.chosenMoves.length === 0
+                      ? "" : root.bytesText(root.sum(root.chosenMoves))
+                note: root.measuringChosen ? qsTr("Measuring…")
+                    : root.needed > 0 ? qsTr("%1 to another drive").arg(root.bytesText(root.needed)) : ""
+                bytes: selecting ? root.roomText : done ? "" : progress.bytes
+                warns: selecting && root.noRoom
             }
         }
 
-        ScreenSwap {
-            id: movingScreen
-            anchors.fill: undefined
-            width: parent.width
-            shown: root.screen === "moving"
-            spacing: Theme.gameEditor.rowSpacing
+        Item {
+            id: screens
 
-            RowLayout {
-                Layout.fillWidth: true
+            readonly property Item shownScreen: root.screen === "list" ? listScreen
+                                              : root.screen === "moving" ? movingScreen : resultScreen
+            property bool sliding: false
+
+            Layout.fillWidth: true
+            clip: sliding
+
+            // A screen that isn't visible yet has no height; the old one is kept until it has.
+            Binding on implicitHeight {
+                when: screens.shownScreen.implicitHeight > 0
+                value: screens.shownScreen.implicitHeight
+                restoreMode: Binding.RestoreNone
+            }
+            Behavior on implicitHeight { enabled: screens.sliding && Motion.on; MotionNumber {} }
+
+            Timer {
+                id: settle
+                interval: Motion.duration(Theme.motion.normal) + 50
+                onTriggered: screens.sliding = false
+            }
+
+            ScreenSwap {
+                id: listScreen
+                anchors.fill: undefined
+                width: parent.width
+                shown: root.screen === "list"
+                side: -1
                 spacing: Theme.gameEditor.rowSpacing
 
-                Label {
+                CheckList {
+                    id: list
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 0
-                    Layout.alignment: Qt.AlignBaseline
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: Theme.gameEditor.labelColor
-                    text: qsTr("%1 of %2 · %3").arg(root.at).arg(root.count).arg(root.current)
+                    enabled: !root.waiting
+                    withSelectAll: true
+                    noun: qsTr("%n game(s)", "", root.candidates.length)
+                    // Shorter in a low window, so the footer stays inside it: the rest of the dialog is about 10 rows high.
+                    maxListHeight: Math.min(Theme.gameEditor.prefixMoveListHeight,
+                                            Math.max(3, root.parent.height / rowHeight - 10) * rowHeight)
+                    model: root.candidates.map(c => ({ id: c.id, title: c.title, enabled: c.state !== "blocked" }))
+                    infoOf: id => root.infoOf(id)
+                    detailOf: id => root.sizeOf(id)
+                    infoFontSize: Theme.controls.descriptionFontSize
+                    ticked: root.ticked
+                    hint: {
+                        const own = qsTr("Each goes into its own folder, named after the game.")
+                        return root.candidates.some(c => c.state !== "blocked" && !root.tickedAtFirst(c))
+                            ? own + "\n" + qsTr("Folders Lattis didn't make start unticked: another launcher, such as "
+                                                + "Lutris, may still use them, and moving one breaks its entry there.")
+                            : own
+                    }
+                    onToggled: id => root.setTicked([id], !root.ticked.includes(id))
+                    onToggledMany: (ids, on) => root.setTicked(ids, on)
+                    spacing: Theme.gameEditor.labelSpacing
+                    rowHeight: Theme.gameEditor.prefixResultRowHeight
+                    rowRadius: Theme.gameEditor.prefixResultRowRadius
+                    rowHover: Theme.gameEditor.prefixResultRowHover
+                    boxColor: "transparent"
+                    boxBorderColor: Theme.gameEditor.prefixResultBoxBorder
+                    boxBorderWidth: Theme.gameEditor.borderWidth
+                    boxRadius: Theme.gameEditor.prefixResultBoxRadius
+                    boxPadding: Theme.layout.spacingSmall
+                    selectAllColor: Theme.gameEditor.hintColor
+                    separatorInset: Theme.gameEditor.labelSpacing
+                    separatorMargin: 2
                 }
-                Label {
-                    visible: root.sized && root.totalBytes > 0
-                    Layout.alignment: Qt.AlignBaseline
-                    color: Theme.gameEditor.hintColor
-                    font.pixelSize: Theme.gameEditor.hintFontSize
-                    text: qsTr("%1 of %2").arg(root.bytesText(root.doneBytes)).arg(root.bytesText(root.totalBytes))
+                Warning {
+                    visible: text !== ""
+                    text: root.warning
                 }
             }
-            InstallProgress {
-                Layout.fillWidth: true
-                implicitHeight: Theme.gameEditor.prefixMoveBarHeight
-                fillColor: Theme.gameEditor.prefixMoveBarFill
-                progress: root.batchProgress
-            }
-            Line {
-                visible: root.copying
-                text: root.status
-            }
-            InstallProgress {
-                visible: root.copying
-                Layout.fillWidth: true
-                progress: root.fileProgress
-            }
-            DialogHint {
-                indented: false
-                visible: root.copying && root.file !== ""
-                Layout.preferredWidth: 0
-                wrapMode: Text.NoWrap
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: root.file
-            }
-            DialogHint {
-                indented: false
-                Layout.preferredWidth: 0
-                text: qsTr("Each prefix stays as it is until its copy is checked. If you cancel, the ones "
-                           + "already moved stay moved.")
-            }
-        }
 
-        ScreenSwap {
-            id: resultScreen
-            anchors.fill: undefined
-            width: parent.width
-            shown: root.screen === "result"
+            ScreenSwap {
+                id: movingScreen
+                anchors.fill: undefined
+                width: parent.width
+                shown: root.screen === "moving"
 
-            PrefixMoveResult {
-                id: result
-                Layout.fillWidth: true
-                outcome: root.outcome
-                onMessage: text => root.message(text)
+                PrefixMoveProgress {
+                    id: progress
+                    Layout.fillWidth: true
+                    live: root.screen === "moving"
+                    sizeText: bytes => root.bytesText(bytes)
+                }
+            }
+
+            ScreenSwap {
+                id: resultScreen
+                anchors.fill: undefined
+                width: parent.width
+                shown: root.screen === "result"
+
+                PrefixMoveResult {
+                    id: result
+                    Layout.fillWidth: true
+                    outcome: root.outcome
+                    onMessage: text => root.message(text)
+                }
             }
         }
     }
@@ -556,6 +486,29 @@ AppDialog {
             }
 
             TextEdit { id: clipboard; visible: false }
+        },
+        RowLayout {
+            visible: root.screen === "list" && root.steamRunning && root.steamGame === ""
+            spacing: Theme.gameEditor.labelSpacing
+
+            Icon {
+                path: Icons.alertLine
+                size: Theme.gameEditor.prefixResultWarningIconSize
+                color: Theme.gameEditor.hintColor
+            }
+            DialogHint {
+                indented: false
+                Layout.fillWidth: false
+                wrapMode: Text.NoWrap
+                text: qsTr("Steam is running. Lattis restarts it after.")
+            }
+        },
+        DialogHint {
+            visible: root.screen === "moving" && !root.stopping
+            indented: false
+            Layout.fillWidth: false
+            wrapMode: Text.NoWrap
+            text: qsTr("A game keeps its prefix until the copy is checked.")
         }
     ]
 
@@ -575,7 +528,7 @@ AppDialog {
                 : root.ticked.length === 0 ? qsTr("Move prefixes")
                 : root.ticked.length === 1 ? qsTr("Move 1 prefix")
                 : qsTr("Move %1 prefixes").arg(root.ticked.length)
-            enabled: !root.waiting && root.ticked.length > 0 && root.noRoom === ""
+            enabled: !root.waiting && root.ticked.length > 0 && !root.noRoom
                      && !(root.steamRunning && root.steamGame !== "")
                      && !root.copies.some(c => root.sizes[c.id] === undefined)
             onClicked: root.move()
@@ -583,8 +536,8 @@ AppDialog {
         SettingsButton {
             id: stopButton
             visible: root.screen === "moving"
-            text: root.cancelling ? qsTr("Cancelling") : qsTr("Cancel")
-            enabled: root.cancellable
+            text: qsTr("Cancel")
+            enabled: progress.cancellable
             onClicked: Library.prefixBatch.cancel()
         },
         SettingsButton {

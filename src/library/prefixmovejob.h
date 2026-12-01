@@ -25,6 +25,9 @@ class PrefixMoveJob : public QObject
     Q_PROPERTY(double progress READ progress NOTIFY changed) // 0 to 1; -1 = unknown
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString file READ file NOTIFY changed)
+    // The bytes copied or checked so far, and of how many; 0 until they're added up.
+    Q_PROPERTY(double doneBytes READ doneBytes NOTIFY changed)
+    Q_PROPERTY(double totalBytes READ totalBytes NOTIFY changed)
     Q_PROPERTY(bool cancelling READ cancelling NOTIFY changed)
     Q_PROPERTY(bool cancellable READ cancellable NOTIFY changed)
     // The folder measure() was asked about: its size as text (empty until known), and why the drive
@@ -69,6 +72,8 @@ public:
     double progress() const;
     QString status() const;
     QString file() const;
+    double doneBytes() const { return double(m_progress.bytes); }
+    double totalBytes() const { return double(m_progress.totalBytes); }
     bool cancelling() const { return running() && m_cancel->load(); }
     bool cancellable() const { return running() && !m_trashing && !m_cancel->load(); }
     QString size() const { return m_size; }

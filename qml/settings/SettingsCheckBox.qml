@@ -10,6 +10,7 @@ CheckBox {
     hoverEnabled: true
     property bool bordered: true
     property bool partial: false
+    property color textColor: Theme.controls.labelColor
     // As SettingsButton dims.
     opacity: enabled ? 1 : 0.45
 
@@ -30,7 +31,7 @@ CheckBox {
     contentItem: Label {
         leftPadding: root.indicator.width + root.spacing
         text: root.text
-        color: Theme.controls.labelColor
+        color: root.textColor
         font.pixelSize: Theme.controls.labelFontSize
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
