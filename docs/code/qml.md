@@ -157,7 +157,7 @@ The `LATTIS_STATS=<yyyy-mm>` hook opens it on a month, `<yyyy>` on a year, or `n
 
 `GameEditor.qml` is both the game settings dialog (opening a game) and the "+" flow (adding a new one). It opens as a dialog over the main window, created on first use. It handles four game kinds, each with a different set of fields.
 
-A game's Properties is five tabs behind a rail on the dialog's left (`tab`, `tabs`): 0 General, 1 Images, 2 Launch, 3 Saves ("Saves & mods" while `managerGame`), 4 Copies (`EditorCopiesPage`, not while adding; see below). Each tab is its own file, `EditorGeneralPage`, `EditorImagesPage`, `EditorLaunchPage` and `EditorSavesPage`, built from `EditorCard`, `EditorField`, `EditorHint`, `EditorTextAction` and `EditorMediaFolderRow`. `GameEditor` keeps the state (`game`, `pick`, `new*`, `changes()`, `save()`) and the pages expose their controls as `property alias`, which `show()`, `changes()` and `save()` read by id; so every page is instantiated and shown by `visible` (`pageShown(n)`), in the one `ScrollView`, and the editor stays behind `editorLoader`. The dialog is `game_editor.width` by `game_editor.height` (capped by `max_height`) so a tab switch doesn't resize it; switching is instant. `openFor(id, tabIndex)` takes an optional tab (General by default, nothing remembered); `openMediaFolders()` and `browseArt(kind)` switch to Images first. `save()` switches to the tab of the field in error before focusing it. `changeTabs` maps `changes()`'s keys to tabs, and with `artEditor`, `tagsEditor` and `managerLinks` decides which rail items show the unsaved dot (`changed_dot`). Ctrl+Tab and Ctrl+Shift+Tab (`stepTab()`) go through the tabs, and the rail takes focus with Up and Down. Adding a game (`adding`) has no rail: the General and Launch pages show together.
+A game's Properties is five tabs behind a rail on the dialog's left (`tab`, `tabs`): 0 General, 1 Images, 2 Launch, 3 Saves ("Saves & mods" while `managerGame`), 4 Copies (`EditorCopiesPage`, not while adding; see below). Each tab is its own file, `EditorGeneralPage`, `EditorImagesPage`, `EditorLaunchPage` and `EditorSavesPage`, built from `EditorCard`, `EditorField`, `EditorHint`, `EditorTextAction` and `EditorMediaFolderRow`. `GameEditor` keeps the state (`game`, `pick`, `new*`, `changes()`, `save()`) and the pages expose their controls as `property alias`, which `show()`, `changes()` and `save()` read by id; so every page is instantiated and shown by `visible` (`pageShown(n)`), in the one `ScrollView`, and the editor stays behind `editorLoader`. The dialog is `game_editor.width` by `game_editor.height` (capped by `max_height`) so a tab switch doesn't resize it; switching is instant. `openFor(id, tabIndex)` takes an optional tab (General by default, nothing remembered); `openMediaFolders()` and `browseArt(kind)` switch to Images first. `save()` switches to the tab of the field in error before focusing it. `changeTabs` maps `changes()`'s keys to tabs, and with `artEditor`, `tagsEditor` and `managerLinks` decides which rail items show the unsaved dot (`changed_dot`). Ctrl+Tab and Ctrl+Shift+Tab (`stepTab()`) go through the tabs, and the rail takes focus with Up and Down. Adding a game (`adding`) has no rail: the General, Launch and Images pages show together.
 
 The kinds:
 
@@ -189,6 +189,8 @@ The editor tracks `steamPending` (edits waiting for Steam to close) and `steamEd
 The lookup, art browser, and detailed lookup live in the editor's own sub-views (`LookupRow`, `ArtBrowser`, `DetailedLookup`), created on first use. Nothing is saved until the editor's own Save.
 
 ## Metadata lookups
+
+**`LookupArt.qml`** fills Add a game's empty art after a match: once `findArt` gives a SteamGridDB id, it asks `artChoices` for each free kind, downloads the first image and `set`s it on `ArtEditor` as a pending pick. A kind the user has picked or emptied is left alone, even while its download runs. `undo()` (from the editor's `undoFill`) removes only what still shows the filled file. `busy` drives the lookup row's "Getting art…".
 
 **`LookupRow.qml`** is the thin bar under the game editor's title field. It transitions between four states — `running`, `matched`, `pick` (a list of candidates), and `hint` — as the lookup progresses. "Not this game?" triggers a re-search; "Undo" puts the fields back.
 
@@ -426,6 +428,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `views/GamePageNames.qml` | What each game page choice is called, for the menus and the settings page |
 | `views/ArtBrowser.qml` | SteamGridDB art per kind, for editor and bulk; lazy |
 | `views/ArtEditor.qml` | Art section inside the game editor: previews shaped like each kind, click to choose |
+| `views/LookupArt.qml` | Fills Add a game's empty art from SteamGridDB after a lookup |
 | `views/ArtThumb.qml` | A picture with rounded corners, a loading spinner and a mark when it fails (the editor's art and the lookup's review) |
 | `views/Backdrop.qml` | Blurred hero art behind the main window |
 | `shaders/backdropfade.frag` | The backdrop's fade into the background, with dither |

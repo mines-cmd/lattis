@@ -49,7 +49,7 @@ For a game you have from two sources, such as a Steam game and a Proton shortcut
 
 Link changes wait for **Save** like the rest: a copy to be linked says **New**, one to be unlinked is dimmed and says "Unlinks when you save" (**Keep it linked** in its ⋯ menu brings it back), and the tab gets a dot. One Undo reverts everything Save wrote here.
 
-Adding a game (the + button) has no tabs: the General and Launch pages show together, as one short form.
+Adding a game (the + button) has no tabs: the General, Launch and Images pages show together, as one form. The art is at the bottom.
 
 **Save** (or Enter in a one-line field) writes what you changed. **Cancel**, Escape or the ✕ throws everything away, art included. When something isn't saved (a tab shows its dot, or, in Add a game, any field differs from the empty form), they ask **Discard your changes?** first: **Keep editing** returns to the dialog, **Discard and close** drops it. With nothing changed they close at once.
 

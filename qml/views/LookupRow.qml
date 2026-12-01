@@ -15,6 +15,7 @@ Rectangle {
     property var differs: []
     property bool filledAny: false
     property bool canChooseArt: false
+    property bool gettingArt: false
 
     signal cancel()
     signal undo()
@@ -105,6 +106,13 @@ Rectangle {
                     text: root.filledAny ? qsTr("Filled in from IGDB: %1").arg(game) : qsTr("Found on IGDB: %1").arg(game)
                     color: Theme.gameEditor.lookupText
                     elide: Text.ElideRight
+                }
+                Label {
+                    visible: root.gettingArt
+                    Layout.fillWidth: true
+                    text: qsTr("Getting art…")
+                    color: Theme.gameEditor.hintColor
+                    font.pixelSize: Theme.gameEditor.hintFontSize
                 }
                 RowLayout {
                     visible: root.differs.length > 0

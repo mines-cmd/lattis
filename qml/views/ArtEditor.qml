@@ -23,6 +23,12 @@ Item {
         pending = p
     }
 
+    function unset(kind) {
+        const p = Object.assign({}, pending)
+        delete p[kind]
+        pending = p
+    }
+
     function picked() {
         const out = {}
         for (const kind of Object.keys(pending)) {

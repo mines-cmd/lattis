@@ -278,6 +278,7 @@ qt_add_qml_module(lattis
         qml/views/BulkOption.qml
         qml/views/BulkTagsPopup.qml
         qml/views/ArtEditor.qml
+        qml/views/LookupArt.qml
         qml/views/ArtThumb.qml
         qml/views/MediaTile.qml
         qml/views/ImageFileDialog.qml

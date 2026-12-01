@@ -361,7 +361,7 @@ Item {
     ]
 
     function pageShown(n) {
-        return adding ? (n === 0 || n === 2) : tab === n
+        return adding ? n <= 2 : tab === n
     }
 
     readonly property var changeTabs: ({
@@ -442,7 +442,11 @@ Item {
         const [name, value] = step.split("=")
         const flow = prefixFlow
         switch (name) {
-        case "show": scroll.ScrollBar.vertical.position = 1 - scroll.ScrollBar.vertical.size; break
+        case "show":
+            scroll.ScrollBar.vertical.position = Math.max(0, (launchPage.y + launchPage.height) / scroll.contentHeight
+                                                             - scroll.ScrollBar.vertical.size)
+            break
+        case "end": scroll.ScrollBar.vertical.position = 1 - scroll.ScrollBar.vertical.size; break
         case "pick": prefixField.pick(value); break
         case "reset": prefixField.useSteamFolder(); break
         case "copy":
@@ -585,6 +589,7 @@ Item {
         Metadata.cancel(lookupRequest)
         Metadata.cancel(artRequest)
         Metadata.cancel(browseRequest)
+        lookupArt.reset()
         lookupRequest = 0
         artRequest = 0
         browseRequest = 0
@@ -716,6 +721,7 @@ Item {
         }
         Metadata.cancel(artRequest)
         artRequest = 0
+        lookupArt.undo()
         lookupMatch = null
         lookupBefore = {}
         lookupFilled = {}
@@ -773,6 +779,11 @@ Item {
         browseArt(browseKind)
     }
 
+    LookupArt {
+        id: lookupArt
+        artEditor: root.artEditor
+    }
+
     Connections {
         target: Metadata
         function onFinished(request, result) {
@@ -782,8 +793,11 @@ Item {
                 root.browseFound(result)
             } else if (request === root.artRequest && request !== 0) {
                 root.artRequest = 0
-                if (result.error === "" && result.steamgriddb > 0 && root.lookupMatch !== null)
+                if (result.error === "" && result.steamgriddb > 0 && root.lookupMatch !== null) {
                     root.lookupIds = Object.assign({}, root.lookupIds, { steamgriddb: result.steamgriddb })
+                    if (root.adding)
+                        lookupArt.fill(result.steamgriddb)
+                }
             }
         }
     }
@@ -1184,6 +1198,8 @@ Item {
             candidates: root.lookupCandidates
             differs: root.lookupDiffers.map(key => root.fieldNames[key])
             filledAny: Object.keys(root.lookupFilled).length > 0 || root.tagsEditor.marked.length > 0
+                       || lookupArt.filledAny
+            gettingArt: lookupArt.busy
             canChooseArt: Metadata.hasSteamGridDbKey
             onChooseArt: root.chooseArt()
             onCancel: root.lookUp()
@@ -1381,6 +1397,12 @@ Item {
                         visible: root.pageShown(2)
                     }
 
+                    EditorImagesPage {
+                        id: imagesPage
+                        editor: root
+                        visible: root.pageShown(1)
+                    }
+
                     EditorSavesPage {
                         id: savesPage
                         editor: root
@@ -1391,12 +1413,6 @@ Item {
                         id: copiesPage
                         editor: root
                         visible: root.pageShown(4)
-                    }
-
-                    EditorImagesPage {
-                        id: imagesPage
-                        editor: root
-                        visible: root.pageShown(1)
                     }
                 }
             }
