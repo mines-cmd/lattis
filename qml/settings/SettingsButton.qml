@@ -8,6 +8,8 @@ AbstractButton {
 
     property string iconPath
     property real iconRotation: 0
+    property int iconSize: Theme.controls.iconSize
+    property int iconSpacing: Theme.controls.controlSpacing
     property bool flat: false
     property bool bordered: false
     property bool primary: false
@@ -51,12 +53,12 @@ AbstractButton {
         RowLayout {
             id: content
             anchors.centerIn: parent
-            spacing: Theme.controls.controlSpacing
+            spacing: root.iconSpacing
 
             Icon {
                 visible: root.iconPath !== ""
                 path: root.iconPath
-                size: Theme.controls.iconSize
+                size: root.iconSize
                 color: root.textColor
                 rotation: root.iconRotation
 

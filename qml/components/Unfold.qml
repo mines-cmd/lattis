@@ -20,8 +20,16 @@ Item {
     onOpenChanged: if (open) opened = true
     Component.onCompleted: if (open) opened = true
 
+    property int openDuration: Motion.duration(Theme.motion.normal)
+    property int closeDuration: openDuration
+
     property real progress: open ? 1 : 0
-    Behavior on progress { enabled: Motion.on; MotionNumber { speed: "normal" } }
+    Behavior on progress {
+        id: slide
+        enabled: Motion.on
+        // targetValue, as a binding on `open` may not have changed yet when the animation starts.
+        MotionNumber { duration: slide.targetValue > 0 ? root.openDuration : root.closeDuration }
+    }
 
     implicitHeight: (column.implicitHeight + topPadding + bottomPadding) * progress
 

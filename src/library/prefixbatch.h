@@ -28,8 +28,8 @@ class PrefixBatch : public QObject
     Q_PROPERTY(int index READ index NOTIFY changed)
     Q_PROPERTY(int count READ count NOTIFY changed)
     Q_PROPERTY(QString current READ current NOTIFY changed)
-    // {id, title}; skipped adds why and from (the prefix that stayed), left adds path (the old folder
-    // the trash refused). Paths have "~".
+    // {id, title}; skipped adds why, reason, action, file (as PrefixMove::Failure has them) and from (the
+    // prefix that stayed), left adds path (the old folder the trash refused). Paths have "~".
     Q_PROPERTY(QVariantList moved READ moved NOTIFY changed)
     Q_PROPERTY(QVariantList skipped READ skipped NOTIFY changed)
     Q_PROPERTY(QVariantList left READ left NOTIFY changed)
@@ -53,6 +53,7 @@ public:
         QString to;   // empty when blocked
         State state = State::Blocked;
         QString why;
+        QString reason; // `why` in a few words
         bool madeHere = false;
         bool fromSteam = false;
         bool otherDrive = false;
@@ -63,7 +64,7 @@ public:
         // The game as it is right now; a blocked one is skipped with its why.
         std::function<Item(const QString &id)> check;
         // Starts the job, whose finished() ends the item; an error means nothing started.
-        std::function<QString(const Item &)> move;
+        std::function<PrefixMove::Failure(const Item &)> move;
         // Writes the new folder for a game that has no prefix yet.
         std::function<QString(const Item &)> assign;
         // A path as the results show it.
@@ -106,7 +107,7 @@ private:
     void next();
     void jobChanged();
     void jobFinished(const QVariantMap &result);
-    void skip(const Item &item, const QString &why);
+    void skip(const Item &item, const PrefixMove::Failure &why);
     void advance();
     void end(bool cancelled);
     double sizeOf(const QString &id) const { return qMax(0.0, m_sizes.value(id).toDouble()); }

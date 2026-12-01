@@ -5,9 +5,10 @@ import QtQuick.Layouts
 Surface {
     default property alias rows: column.data
     property bool panel: false
+    property int padding: Theme.settingsWindow.cardPadding
 
     Layout.fillWidth: true
-    implicitHeight: column.implicitHeight + Theme.settingsWindow.cardPadding * 2
+    implicitHeight: column.implicitHeight + padding * 2
     radius: Theme.settingsWindow.cardRadius
     fill: panel ? Theme.onboarding.panelBackground : Theme.settingsWindow.cardBackground
     fillEnd: panel ? Theme.onboarding.panelBackgroundEnd : Theme.settingsWindow.cardBackground
@@ -18,7 +19,7 @@ Surface {
     ColumnLayout {
         id: column
         anchors.fill: parent
-        anchors.margins: Theme.settingsWindow.cardPadding
+        anchors.margins: parent.padding
         spacing: 0
     }
 }

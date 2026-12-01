@@ -20,6 +20,9 @@ MotionPopup {
     property alias footerStart: footerStartRow.data
     // Replaces the title text where the heading is more than a line of text (a game's icon and name).
     property Component header: null
+    // A line under the title.
+    property Component subheader: null
+    property int sectionSpacing: Theme.gameEditor.rowSpacing
     property bool scrim: true
     // False while the dialog does something its Escape would not interrupt: the ✕ goes too.
     property bool closable: true
@@ -60,7 +63,7 @@ MotionPopup {
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.gameEditor.rowSpacing
+        spacing: root.sectionSpacing
         Keys.onEscapePressed: event => {
             if (root.guarded)
                 root.closeRequested()
@@ -79,16 +82,30 @@ MotionPopup {
                 Layout.fillWidth: true
                 sourceComponent: root.header
             }
-            Label {
+            ColumnLayout {
                 visible: root.header === null
                 Layout.fillWidth: true
-                // A title may hold a game's name.
-                textFormat: Text.PlainText
-                text: root.title
-                color: Theme.gameEditor.headingColor
-                font.pixelSize: root.windowLike ? Theme.gameEditor.headingFontSize : Theme.font.headingSize
-                font.weight: Theme.font.strongWeight
-                wrapMode: Text.WordWrap
+                // With a second line, the title stays level with the ✕.
+                Layout.alignment: root.subheader !== null ? Qt.AlignTop : Qt.AlignVCenter
+                Layout.topMargin: root.subheader !== null ? 2 : 0
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    // A title may hold a game's name.
+                    textFormat: Text.PlainText
+                    text: root.title
+                    color: Theme.gameEditor.headingColor
+                    font.pixelSize: root.windowLike ? Theme.gameEditor.headingFontSize : Theme.font.headingSize
+                    font.weight: Theme.font.strongWeight
+                    wrapMode: Text.WordWrap
+                }
+                Loader {
+                    active: root.subheader !== null
+                    visible: active
+                    Layout.fillWidth: true
+                    sourceComponent: root.subheader
+                }
             }
             WindowControls {
                 visible: root.windowLike && root.closable && buttons.length > 0

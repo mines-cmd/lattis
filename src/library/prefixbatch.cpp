@@ -125,18 +125,18 @@ void PrefixBatch::next()
     if (m_item.from.isEmpty())
         m_item.from = listed.from;
     if (m_item.state == State::Blocked) {
-        skip(m_item, m_item.why);
+        skip(m_item, {m_item.why, m_item.reason});
         advance();
     } else if (m_item.state == State::Assign) {
         if (const QString error = hooks.assign(m_item); !error.isEmpty())
-            skip(m_item, error);
+            skip(m_item, {error, tr("Not saved")});
         else
             m_moved.append(QVariantMap{{QStringLiteral("id"), m_item.id}, {QStringLiteral("title"), m_item.title}});
         advance();
     } else {
         // Set first: a rename that fails is finished() before move() returns.
         m_waiting = true;
-        if (const QString error = hooks.move(m_item); !error.isEmpty()) {
+        if (const PrefixMove::Failure error = hooks.move(m_item); !error.isEmpty()) {
             m_waiting = false;
             skip(m_item, error);
             advance();
@@ -168,7 +168,8 @@ void PrefixBatch::jobFinished(const QVariantMap &result)
         return;
     }
     if (const QString error = result.value(QStringLiteral("error")).toString(); !error.isEmpty()) {
-        skip(m_item, error);
+        skip(m_item, {error, result.value(QStringLiteral("reason")).toString(),
+                      result.value(QStringLiteral("action")).toString(), result.value(QStringLiteral("file")).toString()});
     } else {
         m_moved.append(game);
         if (const QString left = result.value(QStringLiteral("left")).toString(); !left.isEmpty()) {
@@ -180,11 +181,14 @@ void PrefixBatch::jobFinished(const QVariantMap &result)
     advance();
 }
 
-void PrefixBatch::skip(const Item &item, const QString &why)
+void PrefixBatch::skip(const Item &item, const PrefixMove::Failure &why)
 {
     m_skipped.append(QVariantMap{{QStringLiteral("id"), item.id},
                                  {QStringLiteral("title"), item.title},
-                                 {QStringLiteral("why"), why},
+                                 {QStringLiteral("why"), why.text},
+                                 {QStringLiteral("reason"), why.reason.isEmpty() ? tr("Not moved") : why.reason},
+                                 {QStringLiteral("action"), why.action},
+                                 {QStringLiteral("file"), why.file},
                                  {QStringLiteral("from"), item.from.isEmpty() ? QString() : m_hooks.written(item.from)}});
 }
 

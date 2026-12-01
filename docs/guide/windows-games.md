@@ -60,7 +60,7 @@ While games keep their prefix outside the default folder, Settings → Steam say
 
 Each ticked prefix goes into its own folder, named after the game, one after another, [as a single move does](#changing-a-games-prefix); a game with no prefix yet only gets the folder as its setting. The line under the list says how much is renamed and how much is copied to another drive, and the button stays off while that drive lacks room. With Steam running it reads **Close Steam and move**. No game or mod manager can be launched from Lattis until the move ends.
 
-A prefix that fails is skipped, and the others go on. **Cancel** takes back the copy under way and moves no more; the ones already moved stay moved. When anything was skipped, cancelled or left behind (an old folder the trash refused), the dialog says which. There's no Undo: move a game back in its Properties.
+A prefix that fails is skipped, and the others go on. **Cancel** takes back the copy under way and moves no more; the ones already moved stay moved. When anything was skipped, cancelled or left behind (an old folder the trash refused), the dialog says which. Each game that wasn't moved shows why in a few words; click it for the file or error and the prefix's path, with **Open prefix**. Old folders left behind each have a button that opens them in the file manager, and **Copy details** copies every error and full path. There's no Undo: move a game back in its Properties.
 
 ### Changing a game's prefix
 

@@ -147,6 +147,7 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
         emit finished({{QStringLiteral("ok"), false},
                        {QStringLiteral("cancelled"), false},
                        {QStringLiteral("error"), tr("Another prefix is being moved.")},
+                       {QStringLiteral("reason"), tr("Another move running")},
                        {QStringLiteral("left"), QString()}});
         return;
     }
@@ -161,7 +162,7 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
     m_cancel = std::make_shared<std::atomic_bool>(false);
     qCInfo(lcLibrary).noquote() << QStringLiteral("%1 the prefix %2 to %3")
                                        .arg(keepSource ? QStringLiteral("copying") : QStringLiteral("moving"), from, to);
-    if (const QString why = m_hooks.guard ? m_hooks.guard() : QString(); !why.isEmpty()) {
+    if (const PrefixMove::Failure why = m_hooks.guard ? m_hooks.guard() : PrefixMove::Failure(); !why.isEmpty()) {
         end(why);
         return;
     }
@@ -172,7 +173,7 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
             putInPlace();
             return;
         case PrefixMove::Move::Renamed::Failed:
-            end(error);
+            end(m_move->failure());
             return;
         case PrefixMove::Move::Renamed::OtherDrive:
             break;
@@ -227,12 +228,13 @@ void PrefixMoveJob::copied()
         m_move->discard();
         end({}, true);
     } else if (!outcome.ok()) {
-        end(outcome.error);
-    } else if (const QString why = m_hooks.guard ? m_hooks.guard() : QString(); !why.isEmpty()) {
+        end(m_move->failure());
+    } else if (const PrefixMove::Failure why = m_hooks.guard ? m_hooks.guard() : PrefixMove::Failure();
+               !why.isEmpty()) {
         m_move->discard();
         end(why);
     } else if (const QString error = m_move->place(); !error.isEmpty()) {
-        end(error);
+        end(m_move->failure());
     } else {
         putInPlace();
     }
@@ -240,9 +242,9 @@ void PrefixMoveJob::copied()
 
 void PrefixMoveJob::putInPlace()
 {
-    if (QString error = m_hooks.commit ? m_hooks.commit() : QString(); !error.isEmpty()) {
+    if (PrefixMove::Failure error = m_hooks.commit ? m_hooks.commit() : PrefixMove::Failure(); !error.isEmpty()) {
         if (const QString back = m_move->takeBack(); !back.isEmpty())
-            error += u'\n' + back;
+            error.text += u'\n' + back;
         end(error);
         return;
     }
@@ -264,17 +266,22 @@ void PrefixMoveJob::putInPlace()
     }));
 }
 
-void PrefixMoveJob::end(const QString &error, bool cancelled, const QString &left)
+void PrefixMoveJob::end(const PrefixMove::Failure &failure, bool cancelled, const QString &left)
 {
-    if (!error.isEmpty())
-        qCWarning(lcLibrary).noquote() << QStringLiteral("prefix not moved: %1").arg(error);
+    // A copy: `failure` may be the one in m_move, which goes now.
+    const PrefixMove::Failure why = failure;
+    if (!why.isEmpty())
+        qCWarning(lcLibrary).noquote() << QStringLiteral("prefix not moved: %1").arg(why.text);
     m_move.reset();
     m_hooks = {};
     m_trashing = false;
     emit changed();
-    emit finished({{QStringLiteral("ok"), error.isEmpty() && !cancelled},
+    emit finished({{QStringLiteral("ok"), why.isEmpty() && !cancelled},
                    {QStringLiteral("cancelled"), cancelled},
-                   {QStringLiteral("error"), error},
+                   {QStringLiteral("error"), why.text},
+                   {QStringLiteral("reason"), why.reason},
+                   {QStringLiteral("action"), why.action},
+                   {QStringLiteral("file"), why.file},
                    {QStringLiteral("left"), left}});
 }
 

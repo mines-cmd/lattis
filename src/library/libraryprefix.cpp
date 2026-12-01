@@ -595,10 +595,11 @@ QString Library::movePrefix(const QString &id, const QString &folder, const QStr
         return tr("Not saved: %1").arg(m_store.versionStatus().reason);
     if (movingPrefixes())
         return tr("Another prefix is being moved.");
-    return startPrefixMove(id, folder, launchOptions, false);
+    return startPrefixMove(id, folder, launchOptions, false).text;
 }
 
-QString Library::startPrefixMove(const QString &id, const QString &folder, const QString &launchOptions, bool batch)
+PrefixMove::Failure Library::startPrefixMove(const QString &id, const QString &folder,
+                                             const QString &launchOptions, bool batch)
 {
     const QVariantMap question = prefixQuestion(id, folder, false, launchOptions);
     const QString from = question.value(QStringLiteral("from")).toString();
@@ -613,19 +614,21 @@ QString Library::startPrefixMove(const QString &id, const QString &folder, const
             .arg(listed(names));
     };
     if (question.value(QStringLiteral("ask")).toString() == QLatin1String("shared"))
-        return sharedRefusal();
-    if (question.value(QStringLiteral("ask")).toString() == QLatin1String("blocked"))
-        return question.value(QStringLiteral("why")).toString();
+        return {sharedRefusal(), tr("Shared prefix")};
+    if (question.value(QStringLiteral("ask")).toString() == QLatin1String("blocked")) {
+        return {question.value(QStringLiteral("why")).toString(),
+                holdReason(prefixHold(id, from, launchOptions)).reason};
+    }
     if (question.value(QStringLiteral("ask")).toString() != QLatin1String("move"))
-        return tr("There's no prefix to move there.");
+        return {tr("There's no prefix to move there."), tr("Nothing to move")};
     const GameFile game = m_store.snapshot().content.games.value(id);
     QString to = question.value(QStringLiteral("to")).toString();
     if (!folder.isEmpty()) {
         if (LaunchOptions::setsPrefix(launchOptions))
-            return tr("Remove STEAM_COMPAT_DATA_PATH from the launch options first");
+            return {tr("Remove STEAM_COMPAT_DATA_PATH from the launch options first"), tr("Set in launch options")};
         const PrefixCheck::Result r = PrefixCheck::check(folder, m_store.prefixContext());
         if (!r.ok())
-            return r.problem;
+            return {r.problem, tr("Folder not usable")};
         to = r.folder;
     }
     QList<std::pair<QString, QVariant>> values{
@@ -638,13 +641,15 @@ QString Library::startPrefixMove(const QString &id, const QString &folder, const
 
     PrefixMoveJob::Hooks hooks;
     // Asked again before the setting changes and the old folder goes: another game may have taken it up.
-    hooks.guard = [this, id, from, launchOptions, sharedRefusal, batch] {
+    hooks.guard = [this, id, from, launchOptions, sharedRefusal, batch]() -> PrefixMove::Failure {
         // A batch words what changed under it its own way.
         if (batch) {
-            if (const QString why = sharedReason(id, from, true); !why.isEmpty())
+            if (const PrefixMove::Failure why = sharedReason(id, from, true); !why.isEmpty())
                 return why;
-            if (const QString why = holdReason(prefixHold(id, from, launchOptions)); !why.isEmpty())
-                return why + u'.';
+            if (PrefixMove::Failure why = holdReason(prefixHold(id, from, launchOptions)); !why.isEmpty()) {
+                why.text += u'.';
+                return why;
+            }
             return useReason(id, true);
         }
         if (const QString why = sharedRefusal(); !why.isEmpty())
@@ -653,13 +658,15 @@ QString Library::startPrefixMove(const QString &id, const QString &folder, const
             return why;
         return m_prefixGuard ? m_prefixGuard(id) : QString();
     };
-    hooks.commit = [this, id, values, moved = noteMove(from, to)] { return commitPrefixMove(id, values, moved); };
+    hooks.commit = [this, id, values, moved = noteMove(from, to)]() -> PrefixMove::Failure {
+        return {commitPrefixMove(id, values, moved), tr("Not saved")};
+    };
     hooks.trash = m_trash;
     m_prefixMove.start(from, to, false, hooks);
     return {};
 }
 
-QString Library::sharedReason(const QString &id, const QString &folder, bool recheck) const
+PrefixMove::Failure Library::sharedReason(const QString &id, const QString &folder, bool recheck) const
 {
     QStringList names;
     for (const PrefixUser &user : prefixGames(id, folder))
@@ -667,26 +674,28 @@ QString Library::sharedReason(const QString &id, const QString &folder, bool rec
     if (names.isEmpty())
         return {};
     const QString who = names.size() > 2 ? tr("%1 games").arg(names.size()) : listed(names);
-    return (recheck ? tr("Now shared with %1.") : tr("Shared with %1")).arg(who);
+    return {(recheck ? tr("Now shared with %1.") : tr("Shared with %1")).arg(who), tr("Shared prefix")};
 }
 
-QString Library::holdReason(const PrefixHold &hold)
+PrefixMove::Failure Library::holdReason(const PrefixHold &hold)
 {
     if (!hold.holds.isEmpty())
-        return tr("Holds %1's files").arg(hold.holds);
-    return hold.namedBy.isEmpty() ? QString() : tr("%1's launch options name a folder in it").arg(hold.namedBy);
+        return {tr("Holds %1's files").arg(hold.holds), tr("Holds other files")};
+    if (hold.namedBy.isEmpty())
+        return {};
+    return {tr("%1's launch options name a folder in it").arg(hold.namedBy), tr("Named in launch options")};
 }
 
-QString Library::useReason(const QString &id, bool recheck) const
+PrefixMove::Failure Library::useReason(const QString &id, bool recheck) const
 {
     switch (m_prefixUse ? m_prefixUse(id) : PrefixUse::Free) {
     case PrefixUse::Game:
-        return recheck ? tr("It's running now.") : tr("Running now");
+        return {recheck ? tr("It's running now.") : tr("Running now"), tr("In use")};
     case PrefixUse::ModManager:
-        return recheck ? tr("Its mod manager is running.") : tr("Its mod manager is running");
+        return {recheck ? tr("Its mod manager is running.") : tr("Its mod manager is running"), tr("In use")};
     // Steam is closed by the move itself; one that starts during it stops the game it reaches.
     case PrefixUse::Steam:
-        return recheck ? tr("Steam was started.") : QString();
+        return recheck ? PrefixMove::Failure(tr("Steam was started."), tr("Steam started")) : PrefixMove::Failure();
     case PrefixUse::Free:
         break;
     }
@@ -723,25 +732,30 @@ std::optional<PrefixBatch::Item> Library::prefixCandidate(const QString &id, con
             return std::nullopt;
     }
 
-    const auto blocked = [&item](const QString &why) {
+    const auto blocked = [&item](const PrefixMove::Failure &why) {
         item.state = PrefixBatch::State::Blocked;
-        item.why = why;
+        item.why = why.text;
+        item.reason = why.reason;
         return item;
     };
-    const auto reason = [recheck](const QString &text) { return recheck ? text + u'.' : text; };
+    const auto sentence = [recheck](PrefixMove::Failure why) {
+        if (recheck)
+            why.text += u'.';
+        return why;
+    };
     if (ownVariable)
-        return blocked(reason(tr("Its launch options set the prefix")));
+        return blocked(sentence({tr("Its launch options set the prefix"), tr("Set in launch options")}));
     // Steam's compatdata may not be made yet, so there only the drive itself is asked about.
     const bool there = !item.fromSteam ? !item.from.isEmpty() && GamePrefix::available(item.from)
         : !s.steam.libraries.isEmpty() && GamePrefix::unmountedPoint(item.from).isEmpty()
             && QFileInfo(s.steam.libraries.first()).isDir();
     if (!there)
-        return blocked(reason(tr("Its drive isn't connected")));
-    if (const QString why = useReason(id, recheck); !why.isEmpty())
+        return blocked(sentence({tr("Its drive isn't connected"), tr("Drive missing")}));
+    if (const PrefixMove::Failure why = useReason(id, recheck); !why.isEmpty())
         return blocked(why);
     // A game Steam has no shortcut for yet has no folder of Steam's.
     if (!item.from.isEmpty()) {
-        if (const QString why = sharedReason(id, item.from, recheck); !why.isEmpty())
+        if (const PrefixMove::Failure why = sharedReason(id, item.from, recheck); !why.isEmpty())
             return blocked(why);
     }
 
@@ -749,7 +763,7 @@ std::optional<PrefixBatch::Item> Library::prefixCandidate(const QString &id, con
     const QVariantMap question = item.from.isEmpty() ? QVariantMap() : prefixQuestion(id, to, false);
     const QString ask = question.value(QStringLiteral("ask")).toString();
     if (ask == QLatin1String("blocked"))
-        return blocked(reason(holdReason(prefixHold(id, item.from, game.launchOptions))));
+        return blocked(sentence(holdReason(prefixHold(id, item.from, game.launchOptions))));
     item.to = to;
     item.state = ask.isEmpty() ? PrefixBatch::State::Assign : PrefixBatch::State::Move;
     item.otherDrive = !ask.isEmpty() && !question.value(QStringLiteral("sameDrive")).toBool();
@@ -837,11 +851,13 @@ QString Library::movePrefixes(const QStringList &ids)
         gone.id = id;
         if (folder.isEmpty() || !GamePrefix::unmountedPoint(folder).isEmpty() || !QFileInfo(folder).isDir()) {
             gone.why = tr("The default folder isn't available.");
+            gone.reason = tr("Folder unavailable");
             return gone;
         }
         if (const auto item = prefixCandidate(id, folder, {}, true))
             return *item;
         gone.why = tr("There's nothing to move any more.");
+        gone.reason = tr("Nothing to move");
         return gone;
     };
     hooks.move = [this](const PrefixBatch::Item &item) {

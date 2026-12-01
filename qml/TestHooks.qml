@@ -168,7 +168,8 @@ Item {
     }
 
     // ";"-joined steps on the Steam page's "Move them here" dialog, 600 ms apart: "open", "tick=<game id>"
-    // (ticks or unticks), "search=<text>", "move", "cancel" (the footer's Cancel), "wait".
+    // (ticks or unticks), "search=<text>", "move", "cancel" (the footer's Cancel), "expand=<game id>" (opens or closes a skipped game's
+    // details), "wait".
     function prefixMoveInSettings(spec) {
         prefixMoveSteps.queue = spec.split(";")
         prefixMoveSteps.start()

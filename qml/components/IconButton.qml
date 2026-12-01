@@ -20,6 +20,11 @@ Surface {
 
     signal clicked()
 
+    // Reached by Tab only where a caller sets activeFocusOnTab.
+    Keys.onSpacePressed: clicked()
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
+
     implicitWidth: Theme.iconButton.size
     implicitHeight: Theme.iconButton.size
     radius: Theme.iconButton.radius
@@ -69,6 +74,11 @@ Surface {
         border.color: Theme.iconButton.badgeBorder
         border.width: Theme.iconButton.badgeBorderWidth
         anchors { top: parent.top; right: parent.right; margins: Theme.iconButton.badgeMargin }
+    }
+
+    PopoverFocusRing {
+        radius: root.radius + 3
+        visible: root.activeFocusOnTab && root.activeFocus
     }
 
     MouseArea {

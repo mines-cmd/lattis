@@ -13,6 +13,24 @@
 // See docs/code/library.md.
 namespace PrefixMove {
 
+// Why a folder wasn't moved: the whole sentence, a few words for a list, and, where one file stopped it,
+// what couldn't be done with which.
+struct Failure
+{
+    Failure() = default;
+    // Implicit, so a refusal that is only a sentence can be returned as it is.
+    Failure(const QString &text, const QString &reason = {}, const QString &action = {}, const QString &file = {})
+        : text(text), reason(reason), action(action), file(file)
+    {
+    }
+    bool isEmpty() const { return text.isEmpty(); }
+
+    QString text;
+    QString reason;
+    QString action;
+    QString file;
+};
+
 // The drive operations a move depends on, so a test can make them fail. Measuring and comparing read the
 // file system directly.
 class Files
@@ -65,7 +83,9 @@ public:
     Move(Files &files, const QString &from, const QString &to, bool keepSource = false);
 
     // Why it can't start: no folder to move, or a target that isn't free. Empty when it can.
-    QString refusal() const;
+    QString refusal() const { return check().text; }
+    // The last rename(), copy() or place() that failed.
+    const Failure &failure() const { return m_failure; }
 
     enum class Renamed { Yes, OtherDrive, Failed };
     Renamed rename(QString *error);
@@ -91,11 +111,13 @@ public:
     QString removeSource(const Uninstall::Trash &trash);
 
 private:
+    Failure check() const;
     bool targetFree() const;
-    QString makeParents();
+    Failure makeParents();
     void removeParents();
 
     Files &m_files;
+    Failure m_failure;
     std::filesystem::path m_source;
     std::filesystem::path m_target;
     // The path asked for, when it is a link to the folder that moves.

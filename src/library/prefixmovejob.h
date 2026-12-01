@@ -36,9 +36,9 @@ public:
     struct Hooks
     {
         // Why the folder mustn't be put at its new place now; empty = it can.
-        std::function<QString()> guard;
+        std::function<PrefixMove::Failure()> guard;
         // Writes what points at the new place. On an error the folder goes back.
-        std::function<QString()> commit;
+        std::function<PrefixMove::Failure()> commit;
         Uninstall::Trash trash;
     };
 
@@ -77,14 +77,15 @@ public:
 signals:
     void changed();
     void measured();
-    // {ok, cancelled, error, left (the old folder the trash refused, absolute)}
+    // {ok, cancelled, error, reason, action, file (the error as PrefixMove::Failure has it),
+    // left (the old folder the trash refused, absolute)}
     void finished(const QVariantMap &result);
 
 private:
     void copied();
     void putInPlace();
     void trashSource();
-    void end(const QString &error, bool cancelled = false, const QString &left = {});
+    void end(const PrefixMove::Failure &failure, bool cancelled = false, const QString &left = {});
 
     std::shared_ptr<PrefixMove::Files> m_files;
     std::shared_ptr<PrefixMove::Move> m_move;

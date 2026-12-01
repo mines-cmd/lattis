@@ -111,12 +111,6 @@ AppDialog {
         return bytes === undefined ? where + " · …" : bytes < 0 ? where : where + " · " + bytesText(bytes)
     }
 
-    function names(rows) {
-        const titles = rows.map(r => r.title)
-        return titles.length < 2 ? titles.join("")
-            : qsTr("%1 and %2").arg(titles.slice(0, -1).join(", ")).arg(titles[titles.length - 1])
-    }
-
     function ask() {
         choices = {}
         measured = {}
@@ -271,6 +265,8 @@ AppDialog {
             move()
         else if (what === "cancel" && screen === "moving")
             Library.prefixBatch.cancel()
+        else if (what === "expand")
+            result.toggle(value)
     }
 
     carded: false
@@ -284,7 +280,9 @@ AppDialog {
          : outcome.moved.length === 0 ? qsTr("No prefixes moved")
          : qsTr("%1 of %2 prefixes moved").arg(outcome.moved.length)
                .arg(outcome.moved.length + outcome.skipped.length)
-    closable: screen === "list"
+    subheader: screen === "result" && !outcome.cancelled ? destination : null
+    sectionSpacing: screen === "result" ? Theme.gameEditor.prefixResultSpacing : Theme.gameEditor.rowSpacing
+    closable: screen !== "moving"
     closePolicy: screen === "moving" ? Popup.NoAutoClose : Popup.CloseOnEscape
     onOpened: focusFooter()
     onClosed: {
@@ -363,31 +361,28 @@ AppDialog {
         color: Theme.gameEditor.warningColor
     }
 
-    // A game the result lists: its title, what happened, and the folder that is still there.
-    component ResultRow: ColumnLayout {
-        id: row
-        required property var modelData
+    Component {
+        id: destination
 
-        Layout.fillWidth: true
-        spacing: 0
+        RowLayout {
+            spacing: 0
 
-        PlainLabel {
-            Layout.fillWidth: true
-            text: row.modelData.title
-            elide: Text.ElideRight
-            color: Theme.gameEditor.headingColor
-            font.weight: Theme.font.strongWeight
-        }
-        Warning {
-            visible: text !== ""
-            text: row.modelData.why ?? ""
-        }
-        DialogPathHint {
-            indented: false
-            visible: text !== ""
-            Layout.preferredWidth: 0
-            textFormat: Text.PlainText
-            text: row.modelData.path ?? row.modelData.from
+            Label {
+                // The space is part of the label: a layout gap would not match the font's.
+                text: qsTr("to") + " "
+                Layout.alignment: Qt.AlignBaseline
+                color: Theme.gameEditor.hintColor
+            }
+            DialogPathHint {
+                indented: false
+                Layout.preferredWidth: 0
+                Layout.alignment: Qt.AlignBaseline
+                wrapMode: Text.NoWrap
+                elide: Text.ElideMiddle
+                textFormat: Text.PlainText
+                color: Theme.gameEditor.headingColor
+                text: root.folder
+            }
         }
     }
 
@@ -536,67 +531,33 @@ AppDialog {
             anchors.fill: undefined
             width: parent.width
             shown: root.screen === "result"
-            spacing: Theme.gameEditor.rowSpacing
 
-            Line {
-                readonly property var moved: root.outcome.moved
-                visible: root.outcome.cancelled
-                text: moved.length === 0 ? qsTr("No prefixes were moved before you cancelled.")
-                    : moved.length === 1
-                      ? qsTr("1 prefix was moved before you cancelled: %1. The others are still where they were.")
-                            .arg(root.names(moved))
-                      : qsTr("%1 prefixes were moved before you cancelled: %2. The others are still where they were.")
-                            .arg(moved.length).arg(root.names(moved))
-            }
-
-            Flickable {
-                id: results
-                visible: root.outcome.skipped.length > 0 || root.outcome.left.length > 0
+            PrefixMoveResult {
+                id: result
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, Theme.gameEditor.prefixMoveListHeight)
-                contentHeight: resultColumn.implicitHeight
-                clip: interactive
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: SettingsScrollBar { id: resultsBar; trackless: true }
-
-                ColumnLayout {
-                    id: resultColumn
-                    width: results.width - (resultsBar.shown ? resultsBar.reserve : 0)
-                    spacing: Theme.gameEditor.rowSpacing
-
-                    Line {
-                        visible: root.outcome.skipped.length > 0
-                        text: root.outcome.skipped.length === 1
-                            ? qsTr("This one wasn't moved. Its prefix is still where it was, and its setting didn't change:")
-                            : qsTr("These weren't moved. Their prefixes are still where they were, and their settings didn't change:")
-                    }
-                    ColumnLayout {
-                        visible: root.outcome.skipped.length > 0
-                        Layout.fillWidth: true
-                        spacing: Theme.layout.spacing
-                        Repeater {
-                            model: root.outcome.skipped
-                            ResultRow {}
-                        }
-                    }
-                    Line {
-                        visible: root.outcome.left.length > 0
-                        text: qsTr("The games use their new folders. These old ones couldn't go to the trash, so they're still here:")
-                    }
-                    ColumnLayout {
-                        visible: root.outcome.left.length > 0
-                        Layout.fillWidth: true
-                        spacing: Theme.layout.spacing
-                        Repeater {
-                            model: root.outcome.left
-                            ResultRow {}
-                        }
-                    }
-                }
+                outcome: root.outcome
+                onMessage: text => root.message(text)
             }
         }
     }
+
+    footerStart: [
+        SettingsButton {
+            visible: root.screen === "result"
+                     && (root.outcome.skipped.length > 0 || root.outcome.left.length > 0)
+            iconPath: Icons.copy
+            iconSize: Theme.gameEditor.prefixResultIconSize
+            text: qsTr("Copy details")
+            onClicked: {
+                clipboard.text = result.details(root.title + (root.outcome.cancelled ? ""
+                                                    : " " + qsTr("to") + " " + root.folder))
+                clipboard.selectAll()
+                clipboard.copy()
+            }
+
+            TextEdit { id: clipboard; visible: false }
+        }
+    ]
 
     footer: [
         SettingsButton {

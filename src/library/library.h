@@ -643,12 +643,13 @@ private:
     std::optional<PrefixBatch::Item> prefixCandidate(const QString &id, const QString &defaultFolder,
                                                      const QStringList &reserved, bool recheck) const;
     QList<PrefixBatch::Item> prefixCandidates() const;
-    QString sharedReason(const QString &id, const QString &folder, bool recheck) const;
-    QString useReason(const QString &id, bool recheck) const;
+    PrefixMove::Failure sharedReason(const QString &id, const QString &folder, bool recheck) const;
+    PrefixMove::Failure useReason(const QString &id, bool recheck) const;
     QString assignPrefix(const PrefixBatch::Item &item);
-    static QString holdReason(const PrefixHold &hold);
+    static PrefixMove::Failure holdReason(const PrefixHold &hold);
     // movePrefix() once nothing else runs; `batch` words the guard's refusals for the batch's results.
-    QString startPrefixMove(const QString &id, const QString &folder, const QString &launchOptions, bool batch);
+    PrefixMove::Failure startPrefixMove(const QString &id, const QString &folder, const QString &launchOptions,
+                                        bool batch);
     MovedFolder noteMove(const QString &from, const QString &to);
     QString commitPrefixMove(const QString &id, const QList<std::pair<QString, QVariant>> &values,
                              const MovedFolder &folder);

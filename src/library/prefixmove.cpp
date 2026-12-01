@@ -92,32 +92,78 @@ struct Entry
     timespec changed{};
 };
 
-QString problem(const std::error_code &ec, const fs::path &relative, bool reading)
+QString shortReason(const std::error_code &ec)
 {
     switch (ec.value()) {
+    case EACCES:
+    case EPERM:
+        return tr("Permission denied");
     case ENOSPC:
     case EDQUOT:
-        return tr("No space left on that drive.");
+        return tr("Not enough room");
+    case EBUSY:
+    case ETXTBSY:
+        return tr("In use");
+    case EROFS:
+        return tr("Read-only drive");
+    case ENOENT:
+        return tr("File gone");
     case ENODEV:
     case ENXIO:
     case EIO:
     case ESTALE:
     case ENOTCONN:
     case ENOMEDIUM:
-        return tr("The drive went away.");
+        return tr("Drive went away");
+    default:
+        return QString::fromStdString(ec.message());
+    }
+}
+
+Failure noRoom()
+{
+    return {tr("No space left on that drive."), tr("Not enough room")};
+}
+
+Failure driveGone()
+{
+    return {tr("The drive went away."), tr("Drive went away")};
+}
+
+Failure targetTaken(const fs::path &target)
+{
+    return {tr("%1 isn't empty.").arg(toString(target)), tr("Target not empty")};
+}
+
+Failure problem(const std::error_code &ec, const fs::path &relative, bool reading)
+{
+    switch (ec.value()) {
+    case ENOSPC:
+    case EDQUOT:
+        return noRoom();
+    case ENODEV:
+    case ENXIO:
+    case EIO:
+    case ESTALE:
+    case ENOTCONN:
+    case ENOMEDIUM:
+        return driveGone();
     default:
         break;
     }
     const QString what = relative.empty() ? tr("the folder") : toString(relative);
-    if (reading && (ec.value() == EACCES || ec.value() == EPERM))
-        return tr("Couldn't read %1: permission denied.").arg(what);
-    return (reading ? tr("Couldn't read %1: %2.") : tr("Couldn't copy %1: %2."))
-        .arg(what, QString::fromStdString(ec.message()));
+    const QString text = reading && (ec.value() == EACCES || ec.value() == EPERM)
+        ? tr("Couldn't read %1: permission denied.").arg(what)
+        : (reading ? tr("Couldn't read %1: %2.") : tr("Couldn't copy %1: %2."))
+              .arg(what, QString::fromStdString(ec.message()));
+    if (relative.empty())
+        return {text, shortReason(ec)};
+    return {text, shortReason(ec), reading ? tr("Couldn't read") : tr("Couldn't copy"), what};
 }
 
 // Every folder, file and link below `root`, a folder before what it holds. Links aren't followed, and
 // sockets and the like aren't listed.
-QString walk(const fs::path &root, const std::atomic_bool *cancel, std::vector<Entry> *out)
+Failure walk(const fs::path &root, const std::atomic_bool *cancel, std::vector<Entry> *out)
 {
     std::vector<fs::path> folders{fs::path()};
     while (!folders.empty()) {
@@ -265,7 +311,7 @@ Size measure(const QString &folder, const std::atomic_bool *cancel)
 {
     Size size;
     std::vector<Entry> entries;
-    size.error = walk(toPath(folder), cancel, &entries);
+    size.error = walk(toPath(folder), cancel, &entries).text;
     for (const Entry &entry : entries) {
         if (!S_ISDIR(entry.mode)) {
             size.bytes += entry.size;
@@ -291,14 +337,14 @@ Move::Move(Files &files, const QString &from, const QString &to, bool keepSource
     m_targetWasThere = present(m_target);
 }
 
-QString Move::refusal() const
+Failure Move::check() const
 {
     if (!isFolder(m_source))
-        return tr("%1 isn't there.").arg(toString(m_source));
+        return {tr("%1 isn't there.").arg(toString(m_source)), tr("Folder gone")};
     if (within(m_target, m_source) || within(m_source, m_target))
-        return tr("A prefix can't be moved into itself.");
+        return {tr("A prefix can't be moved into itself."), tr("Can't move into itself")};
     if (!targetFree())
-        return tr("%1 isn't empty.").arg(toString(m_target));
+        return targetTaken(m_target);
     return {};
 }
 
@@ -308,7 +354,7 @@ bool Move::targetFree() const
     return !present(m_target) || (!fs::is_symlink(m_target, ec) && isFolder(m_target) && emptyFolder(m_target));
 }
 
-QString Move::makeParents()
+Failure Move::makeParents()
 {
     QList<fs::path> missing;
     for (fs::path path = m_target.parent_path(); !present(path) && path.has_relative_path(); path = path.parent_path())
@@ -316,7 +362,8 @@ QString Move::makeParents()
     for (const fs::path &path : std::as_const(missing)) {
         if (const std::error_code ec = m_files.makeFolder(path)) {
             removeParents();
-            return tr("Couldn't create %1: %2.").arg(toString(path), QString::fromStdString(ec.message()));
+            return {tr("Couldn't create %1: %2.").arg(toString(path), QString::fromStdString(ec.message())),
+                    shortReason(ec), tr("Couldn't create"), toString(path)};
         }
         m_madeParents.append(path);
     }
@@ -335,22 +382,26 @@ Move::Renamed Move::rename(QString *error)
 {
     if (m_keepSource)
         return Renamed::OtherDrive;
-    *error = refusal();
-    if (!error->isEmpty())
+    const auto failed = [this, error](const Failure &why) {
+        m_failure = why;
+        *error = why.text;
         return Renamed::Failed;
+    };
+    error->clear();
+    if (const Failure why = check(); !why.isEmpty())
+        return failed(why);
     if (!m_files.sameDrive(m_source, existing(m_target.parent_path())))
         return Renamed::OtherDrive;
-    *error = makeParents();
-    if (!error->isEmpty())
-        return Renamed::Failed;
+    if (const Failure why = makeParents(); !why.isEmpty())
+        return failed(why);
     const std::error_code ec = m_files.rename(m_source, m_target);
     if (ec) {
         removeParents();
         // Another subvolume or a bind mount, which look like the same drive.
         if (ec.value() == EXDEV)
             return Renamed::OtherDrive;
-        *error = tr("Couldn't move the folder: %1.").arg(QString::fromStdString(ec.message()));
-        return Renamed::Failed;
+        return failed({tr("Couldn't move the folder: %1.").arg(QString::fromStdString(ec.message())),
+                       shortReason(ec)});
     }
     m_renamed = true;
     return Renamed::Yes;
@@ -358,11 +409,13 @@ Move::Renamed Move::rename(QString *error)
 
 Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
 {
-    if (const QString why = refusal(); !why.isEmpty())
-        return {false, why};
+    if (const Failure why = check(); !why.isEmpty()) {
+        m_failure = why;
+        return {false, why.text};
+    }
 
     Progress progress;
-    const auto failed = [&](const QString &why) {
+    const auto failed = [&](const Failure &why) {
         if (!m_copy.empty()) {
             progress.stage = Stage::Removing;
             progress.file.clear();
@@ -370,12 +423,15 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
         }
         discard();
         // A cancel stops a copy with an error of its own.
-        return cancel.load() ? Outcome{true, {}} : Outcome{false, why};
+        if (cancel.load())
+            return Outcome{true, {}};
+        m_failure = why;
+        return Outcome{false, why.text};
     };
     // A drive pulled out answers with whatever its file system makes of it.
     const auto why = [&](const std::error_code &ec, const fs::path &relative) {
         if (!present(m_source) || !present(m_copy))
-            return tr("The drive went away.");
+            return driveGone();
         const fs::path from = m_source / relative;
         const bool reading = present(from) && !fs::is_symlink(fs::symlink_status(from))
             && ::access(from.c_str(), R_OK) != 0;
@@ -383,7 +439,7 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
     };
 
     std::vector<Entry> entries;
-    if (const QString error = walk(m_source, &cancel, &entries); !error.isEmpty())
+    if (const Failure error = walk(m_source, &cancel, &entries); !error.isEmpty())
         return failed(error);
     if (cancel.load())
         return failed({});
@@ -392,8 +448,8 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
 
     const qint64 room = m_files.freeSpace(existing(m_target.parent_path()));
     if (room >= 0 && room < progress.total)
-        return failed(tr("No space left on that drive."));
-    if (const QString error = makeParents(); !error.isEmpty())
+        return failed(noRoom());
+    if (const Failure error = makeParents(); !error.isEmpty())
         return failed(error);
 
     struct stat root;
@@ -438,7 +494,7 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
     setModeAndTimes(m_copy, root.st_mode, root.st_atim, root.st_mtim);
 
     std::vector<Entry> originals;
-    if (const QString error = walk(m_source, &cancel, &originals); !error.isEmpty())
+    if (const Failure error = walk(m_source, &cancel, &originals); !error.isEmpty())
         return failed(error);
     progress = {Stage::Checking, 0, 0, {}};
     for (const Entry &entry : originals)
@@ -463,14 +519,15 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
             report(progress);
         }
     }
+    const auto mismatch = [&](const QString &text) { return failed({text, tr("Copy doesn't match")}); };
     if (missing > 0) {
-        return failed(missing == 1 ? tr("The copy doesn't match the original: 1 file is missing.")
-                                   : tr("The copy doesn't match the original: %1 files are missing.").arg(missing));
+        return mismatch(missing == 1 ? tr("The copy doesn't match the original: 1 file is missing.")
+                                     : tr("The copy doesn't match the original: %1 files are missing.").arg(missing));
     }
     if (different > 0) {
-        return failed(different == 1
-                          ? tr("The copy doesn't match the original: 1 file differs in size.")
-                          : tr("The copy doesn't match the original: %1 files differ in size.").arg(different));
+        return mismatch(different == 1
+                            ? tr("The copy doesn't match the original: 1 file differs in size.")
+                            : tr("The copy doesn't match the original: %1 files differ in size.").arg(different));
     }
     if (cancel.load())
         return failed({});
@@ -480,14 +537,17 @@ Move::Outcome Move::copy(const std::atomic_bool &cancel, const Report &report)
 QString Move::place()
 {
     // rename() would replace an empty folder only, but say why rather than "directory not empty".
-    QString why = targetFree() ? QString() : tr("%1 isn't empty.").arg(toString(m_target));
+    Failure why = targetFree() ? Failure() : targetTaken(m_target);
     if (why.isEmpty()) {
-        if (const std::error_code ec = m_files.rename(m_copy, m_target))
-            why = tr("Couldn't put the copy in place: %1.").arg(QString::fromStdString(ec.message()));
+        if (const std::error_code ec = m_files.rename(m_copy, m_target)) {
+            why = {tr("Couldn't put the copy in place: %1.").arg(QString::fromStdString(ec.message())),
+                   shortReason(ec)};
+        }
     }
     if (!why.isEmpty()) {
         discard();
-        return why;
+        m_failure = why;
+        return why.text;
     }
     m_copy.clear();
     m_placed = true;
