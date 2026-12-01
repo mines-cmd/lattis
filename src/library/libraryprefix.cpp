@@ -743,12 +743,16 @@ std::optional<PrefixBatch::Item> Library::prefixCandidate(const QString &id, con
             why.text += u'.';
         return why;
     };
-    if (ownVariable)
-        return blocked(sentence({tr("Its launch options set the prefix"), tr("Set in launch options")}));
     // Steam's compatdata may not be made yet, so there only the drive itself is asked about.
     const bool there = !item.fromSteam ? !item.from.isEmpty() && GamePrefix::available(item.from)
         : !s.steam.libraries.isEmpty() && GamePrefix::unmountedPoint(item.from).isEmpty()
             && QFileInfo(s.steam.libraries.first()).isDir();
+    // Only where the drive can be asked: a prefix out of reach may still hold saves.
+    const bool none = item.from.isEmpty() ? item.fromSteam : there && !PrefixCheck::isPrefix(item.from);
+    if (!shown->installed && none)
+        return std::nullopt;
+    if (ownVariable)
+        return blocked(sentence({tr("Its launch options set the prefix"), tr("Set in launch options")}));
     if (!there)
         return blocked(sentence({tr("Its drive isn't connected"), tr("Drive missing")}));
     if (const PrefixMove::Failure why = useReason(id, recheck); !why.isEmpty())

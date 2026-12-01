@@ -336,7 +336,7 @@ Moving a prefix, or copying a Wine prefix, is two classes: one does the file wor
 
 #### Moving every prefix
 
-`prefixMoveCandidates()` lists, by title, the Proton games with a Proton version (hidden ones too) whose prefix isn't directly in `[steam] prefix_folder`; it is empty while that folder is unset or isn't there. Each is `{id, title, from, to, state, why, madeHere (Lattis made the folder), fromSteam (from is Steam's own folder), otherDrive}`, paths with `~`. `to` comes from `LibraryStore::newPrefixFolder()`, which also skips the names the games listed before it took. `state` is:
+`prefixMoveCandidates()` lists, by title, the Proton games with a Proton version (hidden ones too) whose prefix isn't directly in `[steam] prefix_folder`; it is empty while that folder is unset or isn't there. A game that isn't installed and has no prefix on disk is left out; with the prefix's drive missing it stays. Each is `{id, title, from, to, state, why, madeHere (Lattis made the folder), fromSteam (from is Steam's own folder), otherDrive}`, paths with `~`. `to` comes from `LibraryStore::newPrefixFolder()`, which also skips the names the games listed before it took. `state` is:
 
 - `"move"`: there is a prefix to move (`prefixQuestion()` answers `"move"`).
 - `"assign"`: no prefix yet, so only `prefix_dir` is written.

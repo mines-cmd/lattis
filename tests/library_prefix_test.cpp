@@ -1088,6 +1088,10 @@ void LibraryPrefixTest::listsWhatABulkMoveCanDo()
     QCOMPARE(save(*library, held, QStringLiteral("exe"), QStringLiteral("~/old/held/pfx/drive_c/g/game.exe")),
              QString());
     const QString noProton = add(*library, QStringLiteral("NoProton"), {}).value("id").toString();
+    const QString removed = add(*library, QStringLiteral("Removed"), kGe).value("id").toString();
+    const QString kept = addPrefixed(*library, QStringLiteral("Kept"), QStringLiteral("kept"));
+    for (const QString &id : {removed, kept})
+        QVERIFY(QFile::remove(home(fileOf(*library, id).exe.mid(2))));
 
     QCOMPARE(library->setSteamValue(QStringLiteral("prefix_folder"), QStringLiteral("~/p")), QString());
     const QString there = add(*library, QStringLiteral("There"), kGe).value("id").toString();
@@ -1097,6 +1101,9 @@ void LibraryPrefixTest::listsWhatABulkMoveCanDo()
     const QHash<QString, QVariantMap> list = candidates(*library);
     QVERIFY(!list.contains(there));
     QVERIFY(!list.contains(noProton));
+    // Uninstalled: listed only for the prefix it left.
+    QVERIFY(!list.contains(removed));
+    QCOMPARE(list.value(kept).value("state").toString(), QStringLiteral("move"));
     QCOMPARE(list.value(moves).value("state").toString(), QStringLiteral("move"));
     QCOMPARE(list.value(moves).value("from").toString(), QStringLiteral("~/old/a"));
     QVERIFY(!list.value(moves).value("otherDrive").toBool());
