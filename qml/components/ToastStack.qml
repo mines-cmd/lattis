@@ -21,6 +21,8 @@ Item {
     property var toasts: []
     // Each toast's own height by key, which its delegate measures.
     property var heights: ({})
+    // Each toast's own width by key, from its words, icon and action.
+    property var widths: ({})
     property int lastKey: 0
 
     readonly property var live: toasts.filter(t => !t.leaving)
@@ -35,7 +37,7 @@ Item {
     readonly property bool atLeft: Theme.toast.position === "bottom_left"
     readonly property bool atRight: Theme.toast.position === "bottom_right"
     readonly property real available: parent ? parent.width - (atLeft ? leftInset : 0) - 2 * edge : Infinity
-    // The stack's width and every toast's, whatever they say.
+    // The widest a toast gets: the theme's width, or less where the window is narrower.
     readonly property real toastWidth: Math.max(0, Math.min(Theme.toast.width, available))
     // What a toast's icon, words and action share.
     readonly property real room: toastWidth - 40
@@ -47,6 +49,12 @@ Item {
         const count = Theme.toast.visibleCount
         const at = {}
         let height = 0, row = 0, top = 0
+        // The front one's width folded; the widest of all, hidden ones too, fanned.
+        let width = 0
+        for (const t of front)
+            width = Math.max(width, widths[t.key] ?? toastWidth)
+        if (!fanned && front.length > 0)
+            width = widths[front[0].key] ?? toastWidth
         for (let depth = 0; depth < front.length; ++depth) {
             const hidden = depth >= count
             const step = Math.min(depth, count - 1)
@@ -55,13 +63,19 @@ Item {
                 row = top
             const lift = fanned ? row : step * Theme.toast.peekOffset
             const scale = fanned ? 1 : Math.pow(Theme.toast.peekScale, step)
-            at[front[depth].key] = { depth, hidden, fanned, lift, scale, height: own }
+            at[front[depth].key] = { depth, hidden, fanned, lift, scale, height: own, width }
             if (!hidden) {
                 height = Math.max(height, Math.ceil(lift + own * scale))
                 top = row + own + Theme.toast.gap
             }
         }
-        return { at, height }
+        return { at, height, width }
+    }
+    // Follows the toasts' width, so the stack's edge, and the pointer's reach, stay with them.
+    property real stackWidth: places.width
+    Behavior on stackWidth {
+        enabled: Motion.on && root.stackWidth > 0 && root.places.width > 0
+        MotionNumber { speed: "fast" }
     }
 
     function push(options: var): string {
@@ -168,9 +182,17 @@ Item {
         const rest = Object.assign({}, heights)
         delete rest[key]
         heights = rest
+        const narrow = Object.assign({}, widths)
+        delete narrow[key]
+        widths = narrow
     }
 
-    function measure(key: int, height: real) {
+    function measure(key: int, height: real, width: real) {
+        if (widths[key] !== width) {
+            const wide = Object.assign({}, widths)
+            wide[key] = width
+            widths = wide
+        }
         if (heights[key] === height)
             return
         const next = Object.assign({}, heights)
@@ -284,7 +306,7 @@ Item {
             parent = Overlay.overlay
     }
 
-    implicitWidth: toastWidth
+    implicitWidth: stackWidth
     implicitHeight: places.height
     visible: toasts.length > 0
     x: !parent ? 0 : atLeft ? leftInset + edge
@@ -351,6 +373,11 @@ Item {
                 // What the icon and the link take beside the words.
                 readonly property real beside: kindIcon.size + row.spacing
                                              + (linkText !== "" ? row.spacing + link.implicitWidth : 0)
+                // The words on one line, or the most the card leaves them, where they wrap.
+                readonly property real labelWidth: Math.max(0, Math.min(root.room - beside,
+                    metrics.height > 0 ? Math.ceil(metrics.advanceWidth(shownText)) + 1 : root.room - beside))
+                // Its own width: the padding, the icon, the words and the link.
+                readonly property real naturalWidth: 40 + beside + labelWidth
                 readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
                     label.implicitHeight, linkText !== "" ? link.implicitHeight : 0, kindIcon.size)) + 24)
 
@@ -411,6 +438,7 @@ Item {
                     depth = p.depth
                     hidden = p.hidden
                     height = p.height
+                    width = p.width
                     scale = p.scale
                     lift = p.lift
                     shade = p.hidden ? 0 : 1
@@ -444,8 +472,10 @@ Item {
                     }
                 }
 
-                width: root.toastWidth
-                x: Math.round(side + pullX - width / 2)
+                // Its left edge from the stack's middle: it grows the way the stack is anchored.
+                readonly property real edgeX: root.atLeft ? -root.width / 2
+                    : root.atRight ? root.width / 2 - width : -width / 2
+                x: Math.round(side + pullX + edgeX)
                 y: Math.round(rise + pullY - lift - height)
                 // A dragged one passes over the others, until it's back in its place.
                 z: pullX !== 0 || pullY !== 0 || thrown !== "" ? 1 : -depth
@@ -459,7 +489,8 @@ Item {
                 border.width: Theme.toast.borderWidth
 
                 onPlaceChanged: settle()
-                onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight)
+                onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)
+                onNaturalWidthChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)
                 onEntryChanged: if (ready) clock()
                 onTickingChanged: if (ready) clock()
                 onLeavingChanged: if (leaving) {
@@ -478,7 +509,7 @@ Item {
                 }
 
                 Component.onCompleted: {
-                    root.measure(key, naturalHeight)
+                    root.measure(key, naturalHeight, naturalWidth)
                     settle()
                     // It starts below the window's bottom edge; with motion off it only fades in.
                     if (Motion.on) {
@@ -492,6 +523,10 @@ Item {
                 }
 
                 Behavior on height {
+                    enabled: Motion.on && card.ready
+                    Shift { wait: card.wait; speed: card.speed }
+                }
+                Behavior on width {
                     enabled: Motion.on && card.ready
                     Shift { wait: card.wait; speed: card.speed }
                 }
@@ -634,7 +669,8 @@ Item {
 
                             Row {
                                 id: row
-                                anchors.centerIn: parent
+                                x: 20
+                                anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.layout.spacing
                                 opacity: card.contentShade
                                 enabled: card.reachable
@@ -651,18 +687,26 @@ Item {
                                 PlainLabel {
                                     id: label
                                     anchors.verticalCenter: parent.verticalCenter
-                                    // All that is left, so the link sits at the right end.
-                                    width: root.room - card.beside
+                                    width: card.labelWidth
                                     text: card.shownText
                                     // A path has no spaces to break at.
                                     wrapMode: Text.Wrap
                                     color: Theme.toast.text
                                 }
+                            }
+
+                            // At the right edge of a card wider than its own width.
+                            Item {
+                                x: parent.width - 20 - width
+                                width: link.implicitWidth
+                                height: parent.height
+                                opacity: card.contentShade
+                                enabled: card.reachable
+                                visible: card.linkText !== ""
 
                                 TextLink {
                                     id: link
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: card.linkText !== ""
                                     text: card.linkText
                                     padding: 0
                                     leftPadding: 0

@@ -1156,7 +1156,7 @@ constexpr Setting kSettings[] = {
     real("toast", "tint_opacity", "0.12", 0, 1, "How strongly such a message is tinted"),
     integer("toast", "duration", "2500", 200, 20000, "Milliseconds a message stays visible; one with a link to act on stays at least 15000"),
     choice("toast", "position", "bottom_center", "bottom_center bottom_left bottom_right", "Where along the window's bottom edge messages show"),
-    integer("toast", "width", "320", 200, 1000, "Width of every message; narrower only when the window is"),
+    integer("toast", "width", "320", 200, 1000, "Widest a message gets; narrower when its words are shorter or the window is"),
     boolean("toast", "close_button", "true", "Show a button that dismisses a message on the corner of the one under the mouse"),
     integer("toast", "close_size", "20", 12, 64, "Size of that button"),
     integer("toast", "close_icon_size", "12", 6, 48, "Size of the cross in that button"),
