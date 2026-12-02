@@ -46,7 +46,9 @@ Item {
         color: Qt.darker(Theme.settingsWindow.openRowBackground, Theme.settingsWindow.openRowDarkness)
     }
     Rectangle {
-        visible: root.lit
+        visible: opacity > 0
+        opacity: root.lit ? 1 : 0
+        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
         x: openCard.x
         y: openCard.y
         width: openCard.width
@@ -55,7 +57,7 @@ Item {
         topRightRadius: topLeftRadius
         bottomLeftRadius: root.progress === 0 ? openCard.bottomLeftRadius : 0
         bottomRightRadius: bottomLeftRadius
-        color: Theme.controls.hover
+        color: Theme.settingsWindow.openRowHover
     }
     Repeater {
         // Top edge, the line under the header, bottom edge; the panel's outline is the edge for

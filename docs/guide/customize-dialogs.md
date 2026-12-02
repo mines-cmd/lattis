@@ -40,6 +40,7 @@ The category list on the left. Follows the rail until set. The Properties dialog
 - `editor_width`: the width of the controls column on the right.
 - `label_min_width`: the narrowest the names get before the controls shrink.
 - `open_row_header_background`, `open_row_background`, `open_row_darkness`, `open_row_border`, `open_row_border_width`: an expanded emulator or platform row: its header, the darker card below it, and the outline.
+- `open_row_hover`: a row of the emulator, platform or updates list under the mouse; it fades in and out.
 - `reset_button_color`, `reset_button_hover_color`, `reset_button_spacing`: the ⋯ button at the end of each setting on Customize.
 - `source_tag_custom`, `source_tag_inherited`: the tag naming where a value comes from (your file, or inherited from …).
 - `source_tag_padding`, `source_tag_radius`, `source_tag_fill_opacity`, `source_tag_border_width`, `source_tag_font_size`: those tags' shape and text.

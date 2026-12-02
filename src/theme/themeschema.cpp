@@ -2171,6 +2171,8 @@ constexpr Setting kSettings[] = {
           "Behind an expanded emulator row's settings, under its header, drawn darker by open_row_darkness"),
     real("settings_window", "open_row_darkness", "@game_editor.bulk_tray_darkness", 1, 4,
          "How much darker than open_row_background the expanded row's card is drawn"),
+    color("settings_window", "open_row_hover", "#ffffff08",
+          "A row of the emulator, platform or updates list under the mouse"),
     color("settings_window", "open_row_border", "@settings_window.card_border",
           "Outline of an expanded row's card, and the line under its header"),
     integer("settings_window", "open_row_border_width", "@settings_window.card_border_width", 0, 20,
