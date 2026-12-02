@@ -426,7 +426,7 @@ ApplicationWindow {
     Connections {
         target: playHistory.item
         function onFailed(title, error) { toast.fail(title, error) }
-        function onUndoHandedOver(text, link, duration) { toast.show(text, link, duration) }
+        function onUndoOffered(text, link, duration) { toast.show(text, link, duration) }
         function onClosed() { browser.focusList() }
     }
 

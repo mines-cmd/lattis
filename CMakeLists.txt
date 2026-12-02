@@ -71,6 +71,7 @@ qt_add_executable(lattis src/main.cpp)
 set_source_files_properties(qml/components/Icons.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/components/Motion.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/components/FailedSaves.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/components/OpenDialogs.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # licensed/ holds icons that may ship inside the app but not in the public repo; without it,
 # the stand-ins in qml/components/LicensedIcons.qml build.
@@ -116,6 +117,7 @@ qt_add_qml_module(lattis
         qml/components/Icons.qml
         qml/components/Motion.qml
         qml/components/FailedSaves.qml
+        qml/components/OpenDialogs.qml
         qml/components/MotionColor.qml
         qml/components/MotionNumber.qml
         qml/components/DropdownEnter.qml

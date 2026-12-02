@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 
 // See docs/code/qml.md.
 Item {
@@ -268,6 +269,19 @@ Item {
     onLiveChanged: if (live.length < 2) {
         closeTimer.stop()
         open = false
+    }
+
+    // Over a modal dialog's scrim while one is showing in this window, so a message about what
+    // the dialog did isn't dimmed. It moves to the overlay and back; `home` is where it started.
+    property bool liftable: true
+    property Item home: null
+    readonly property bool lifted: liftable && OpenDialogs.showingIn(Overlay.overlay)
+    onLiftedChanged: if (home) parent = lifted ? Overlay.overlay : home
+    z: lifted ? 1000 : 0
+    Component.onCompleted: {
+        home = parent
+        if (lifted)
+            parent = Overlay.overlay
     }
 
     implicitWidth: toastWidth

@@ -266,6 +266,12 @@ MotionPopup {
     modal: true
     focus: true
     padding: 0
+
+    Connections {
+        target: root
+        function onAboutToShow() { if (true) OpenDialogs.enter(root.parent) }
+        function onClosed() { OpenDialogs.leave(root.parent) }
+    }
     closePolicy: Popup.NoAutoClose
     Overlay.modal: Rectangle {
         color: Theme.media.viewerScrim

@@ -19,13 +19,12 @@ AppDialog {
     readonly property bool linked: sessions.some(s => (s.gameId ?? "") !== "")
     readonly property int undoDuration: 15000
 
-    property var pendingUndo: null
     property var addable: []
     // Rows made while the model syncs are new sessions; rows the list makes while scrolling are not.
     property bool syncing: false
 
     signal failed(string title, string error)
-    signal undoHandedOver(string text, var link, int duration)
+    signal undoOffered(string text, var link, int duration)
 
     function openFor(game) {
         gameId = game.id
@@ -64,7 +63,6 @@ AppDialog {
         const link = {
             text: qsTr("Undo"),
             run: () => {
-                pendingUndo = null
                 const result = Library.deleteSession(owner, session.end)
                 if (result.error !== "")
                     tell(qsTr("Couldn't undo"), result.error)
@@ -74,8 +72,7 @@ AppDialog {
         }
         refresh()
         const text = qsTr("Session added")
-        pendingUndo = {text: text, link: link, until: Date.now() + undoDuration}
-        toast.show(text, link, undoDuration)
+        undoOffered(text, link, undoDuration)
     }
 
     function refresh() {
@@ -191,7 +188,6 @@ AppDialog {
         const link = {
             text: qsTr("Undo"),
             run: () => {
-                pendingUndo = null
                 let e = ""
                 for (const d of deleted) {
                     e = Library.restoreSession(d.owner, d.session)
@@ -205,16 +201,10 @@ AppDialog {
             }
         }
         const text = deleted.length === 1 ? qsTr("Session deleted") : qsTr("%1 sessions deleted").arg(deleted.length)
-        pendingUndo = {text: text, link: link, until: Date.now() + undoDuration}
-        toast.show(text, link, undoDuration)
+        undoOffered(text, link, undoDuration)
     }
 
-    function tell(title, error) {
-        if (opened)
-            toast.fail(title, error)
-        else
-            failed(title, error)
-    }
+    function tell(title, error) { failed(title, error) }
 
     height: Math.min(implicitHeight, parent.height * Theme.playHistory.maxHeight)
     // The selection goes first on Esc, as in the game list; the popup is one more away.
@@ -224,29 +214,9 @@ AppDialog {
         enabled: root.opened && root.selectionCount > 0
         onActivated: root.clearSelection()
     }
-    // Over the footer's free space. The main window's toast sits under this popup's scrim,
-    // and one parented to the overlay leaves the window deaf to clicks once the popup closes.
-    Item {
-        parent: root.background
-        // What the footer's buttons leave free, from the left edge (past Delete selected, when it shows).
-        x: Theme.gameEditor.padding + (deleteSelected.visible ? deleteSelected.width + Theme.layout.spacing : 0)
-        width: Math.max(0, root.width - 2 * Theme.gameEditor.padding - root.footerWidth - Theme.layout.spacing)
-        height: parent.height
-
-        ToastStack {
-            id: toast
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.gameEditor.padding
-        }
-    }
-
     onOpened: closeButton.forceActiveFocus()
     onClosed: {
-        if (pendingUndo !== null && pendingUndo.until > Date.now())
-            undoHandedOver(pendingUndo.text, pendingUndo.link, pendingUndo.until - Date.now())
-        pendingUndo = null
         clearSelection()
-        toast.dismiss()
     }
 
     Connections {

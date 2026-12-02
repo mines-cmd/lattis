@@ -6,6 +6,8 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
+    liftsToasts: false
+
     // Every toast still up when the dialog closed, as `ToastStack.push` takes them, with what is
     // left of each one's time.
     signal toastsHandedOver(var toasts)
@@ -49,6 +51,7 @@ AppDialog {
     // The main window's toast sits under this dialog's scrim, where a click only closes the dialog.
     ToastStack {
         id: toast
+        liftable: false
         parent: root.background
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.gameEditor.padding
