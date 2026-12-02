@@ -49,6 +49,8 @@ Item {
         const count = Theme.toast.visibleCount
         const at = {}
         let height = 0, row = 0, top = 0
+        // The backmost card that shows folded, which the count pill sits on.
+        const backKey = front.length > count ? front[count - 1].key : 0
         // The front one's width folded; the widest of all, hidden ones too, fanned.
         let width = 0
         for (const t of front)
@@ -69,7 +71,19 @@ Item {
                 top = row + own + Theme.toast.gap
             }
         }
-        return { at, height, width }
+        return { at, height, width, backKey, hiddenCount: Math.max(0, front.length - count) }
+    }
+    // The card the count pill sits on; none while nothing is hidden.
+    readonly property Item backCard: {
+        const key = places.backKey
+        if (key === 0 || cards.count === 0)
+            return null
+        for (let i = 0; i < cards.count; ++i) {
+            const card = cards.itemAt(i)
+            if (card && card.key === key)
+                return card
+        }
+        return null
     }
     // Follows the toasts' width, so the stack's edge, and the pointer's reach, stay with them.
     property real stackWidth: places.width
@@ -315,7 +329,8 @@ Item {
     // On the whole stack, the gaps between rows too, so the pointer crossing them keeps it open.
     HoverHandler {
         id: hover
-        margin: root.overhang
+        // The count pill sticks out above the stack by half its height.
+        margin: Math.max(root.overhang, Math.ceil(more.height / 2))
     }
 
     // The fanned stack takes the clicks between its rows too.
@@ -425,7 +440,8 @@ Item {
                 // Milliseconds still to show; -1: until dismissed.
                 property real remaining: -1
                 property real since: 0
-                readonly property bool ticking: ready && !leaving && !root.paused
+                // A hidden one hasn't shown yet: its time starts when it reaches the visible ones.
+                readonly property bool ticking: ready && !leaving && !hidden && !root.paused
 
                 function settle() {
                     const p = place
@@ -750,6 +766,42 @@ Item {
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                     }
                 }
+            }
+        }
+
+        // How many messages wait out of sight, half over the back peek's top edge.
+        Rectangle {
+            id: more
+
+            readonly property int hiddenCount: root.places.hiddenCount
+            // What it says while it fades out, after the last hidden one has gone.
+            property int shown: 0
+            readonly property Item back: root.backCard
+
+            onHiddenCountChanged: if (hiddenCount > 0) shown = hiddenCount
+            Component.onCompleted: shown = hiddenCount
+            width: Math.max(height, moreLabel.implicitWidth + 2 * Theme.layout.spacing + 2)
+            height: Math.ceil(moreLabel.implicitHeight) + Theme.layout.spacingSmall + 2
+            x: Math.round((back ? back.x + back.width / 2 : 0) - width / 2)
+            y: Math.round(-(back ? back.lift + back.height * back.scale : 0) - height / 2)
+            z: 2
+            radius: Theme.toast.moreRadius
+            color: Theme.toast.moreBackground
+            border.color: Theme.toast.border
+            border.width: Theme.toast.borderWidth
+            opacity: hiddenCount > 0 && !root.fanned ? 1 : 0
+            visible: opacity > 0
+
+            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+
+            PlainLabel {
+                id: moreLabel
+                anchors.centerIn: parent
+                text: "+" + more.shown
+                color: Theme.toast.moreText
+                font.pixelSize: Theme.font.smallSize
+                font.weight: Theme.font.strongWeight
+                font.letterSpacing: 0.2
             }
         }
     }
