@@ -121,8 +121,8 @@ AppDialog {
                             topRightRadius: topLeftRadius
                             bottomLeftRadius: details.progress > 0 ? 0 : row.lastInCard ? row.cardCornerRadius : radius
                             bottomRightRadius: bottomLeftRadius
-                            readonly property bool lit: headerHover.hovered || header.activeFocus
-                            color: lit && details.progress === 0 ? Theme.controls.hover : "transparent"
+                            readonly property bool lit: headerHover.hovered
+                            color: "transparent"
                             activeFocusOnTab: true
 
                             function toggle() { root.openId = row.expanded ? "" : row.modelData.id }
@@ -139,9 +139,9 @@ AppDialog {
                             OpenRowCard {
                                 row: row
                                 progress: details.progress
+                                lit: header.lit
                                 firstInCard: row.firstInCard
                                 lastInCard: row.lastInCard
-                                lit: header.lit
                             }
 
                             RowLayout {

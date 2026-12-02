@@ -3,7 +3,8 @@ import QtQuick
 
 // Behind the header (z below its parent) and the details, which are the row's later items. It
 // fills the panel up to its outline, which then serves as the card's sides: the outline is
-// translucent, and a second one drawn over it shows brighter.
+// translucent, and a second one drawn over it shows brighter. A closed row's hover fills the
+// same shape.
 Item {
     id: root
 
@@ -16,12 +17,12 @@ Item {
     readonly property Item header: parent
 
     z: -1
-    visible: progress > 0
 
     Rectangle {
         id: openCard
         readonly property real reach: Theme.settingsWindow.cardPadding - Theme.settingsWindow.cardBorderWidth
         readonly property real cornerRadius: Math.max(0, Theme.settingsWindow.cardRadius - Theme.settingsWindow.cardBorderWidth)
+        visible: root.progress > 0
         opacity: root.progress
         x: -reach
         y: root.firstInCard ? -reach : 0
@@ -34,6 +35,7 @@ Item {
         color: Theme.settingsWindow.openRowHeaderBackground
     }
     Rectangle {
+        visible: root.progress > 0
         opacity: root.progress
         x: openCard.x
         y: root.header.height
@@ -48,9 +50,11 @@ Item {
         x: openCard.x
         y: openCard.y
         width: openCard.width
-        height: root.header.height - y
+        height: root.header.height - y + (root.lastInCard && root.progress === 0 ? openCard.reach : 0)
         topLeftRadius: openCard.topLeftRadius
         topRightRadius: topLeftRadius
+        bottomLeftRadius: root.progress === 0 ? openCard.bottomLeftRadius : 0
+        bottomRightRadius: bottomLeftRadius
         color: Theme.controls.hover
     }
     Repeater {
@@ -62,7 +66,7 @@ Item {
 
         Rectangle {
             required property real modelData
-            visible: modelData >= 0
+            visible: modelData >= 0 && root.progress > 0
             opacity: root.progress
             x: openCard.x
             y: modelData

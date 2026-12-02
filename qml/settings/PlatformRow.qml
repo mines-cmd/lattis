@@ -93,8 +93,8 @@ ColumnLayout {
         topRightRadius: topLeftRadius
         bottomLeftRadius: details.progress > 0 ? 0 : root.lastInCard && !problemList.visible ? root.cardCornerRadius : radius
         bottomRightRadius: bottomLeftRadius
-        readonly property bool lit: headerHover.hovered || header.activeFocus
-        color: lit && details.progress === 0 ? Theme.controls.hover : "transparent"
+        readonly property bool lit: headerHover.hovered
+        color: "transparent"
         activeFocusOnTab: root.editable
 
         Keys.onReturnPressed: root.toggleRequested()
@@ -110,9 +110,9 @@ ColumnLayout {
         OpenRowCard {
             row: root
             progress: details.progress
+            lit: header.lit
             firstInCard: root.firstInCard
             lastInCard: root.lastInCard
-            lit: header.lit
         }
 
         RowLayout {
