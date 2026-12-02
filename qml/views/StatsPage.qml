@@ -187,6 +187,10 @@ FocusScope {
 
     function openPicker() {
         pickerLoader.active = true
+        if (pickerLoader.item.opened) {
+            pickerLoader.item.close()
+            return
+        }
         const p = pickerLoader.item
         p.mode = mode
         p.allowYearView = true

@@ -744,7 +744,7 @@ FocusScope {
                     icon: Icons.layoutMasonryLine
                     label: root.grouping === "month" ? qsTr("Group: Month") : root.grouping === "game" ? qsTr("Group: Game")
                                                                                                        : qsTr("Group: None")
-                    onClicked: groupMenu.popup(parent, x, y + height + Theme.layout.spacing / 2)
+                    onClicked: groupMenu.toggle(parent, x, y + height + Theme.layout.spacing / 2)
 
                     SettingsMenu {
                         id: groupMenu
@@ -772,7 +772,7 @@ FocusScope {
                     icon: Icons.arrowDown
                     label: root.newestFirst ? qsTr("Newest first") : qsTr("Oldest first")
                     iconRotation: root.newestFirst ? 0 : 180
-                    onClicked: sortMenu.popup(parent, x, y + height + Theme.layout.spacing / 2)
+                    onClicked: sortMenu.toggle(parent, x, y + height + Theme.layout.spacing / 2)
 
                     SettingsMenu {
                         id: sortMenu

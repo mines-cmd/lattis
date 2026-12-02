@@ -33,7 +33,7 @@ SettingsButton {
         width: root.arrowWidth
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
-        onClicked: menu.popup(root, root.width - menu.width, root.height)
+        onClicked: menu.toggle(root, root.width - menu.width, root.height)
 
         ToolTip.visible: hovered && !menu.visible
         ToolTip.delay: Theme.tooltip.delay

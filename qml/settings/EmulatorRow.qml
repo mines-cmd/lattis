@@ -255,7 +255,7 @@ ColumnLayout {
                         actions: ListAction {
                             id: addPlatform
                             text: qsTr("Add platform")
-                            onClicked: platformsMenu.popup(addPlatform, addPlatform.width - platformsMenu.width, addPlatform.height)
+                            onClicked: platformsMenu.toggle(addPlatform, addPlatform.width - platformsMenu.width, addPlatform.height)
 
                             SettingsMenu {
                                 id: platformsMenu

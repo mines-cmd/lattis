@@ -304,7 +304,7 @@ ColumnLayout {
                 text: qsTr("Link")
                 iconPath: Icons.link
                 tip: qsTr("Link a mod manager you already added")
-                onClicked: page.editor.managerMenuItem.popup(linkAction, 0, linkAction.height)
+                onClicked: page.editor.managerMenuItem.toggle(linkAction, 0, linkAction.height)
             }
             EditorTextAction {
                 text: qsTr("Add")

@@ -637,7 +637,7 @@ Item {
             if (buttonRepeater.itemAt(i).modelData === "mod_manager")
                 anchor = buttonRepeater.itemAt(i)
         }
-        menu.popup(anchor, anchor.width - menu.width, anchor.height + Theme.menu.buttonGap)
+        menu.toggle(anchor, anchor.width - menu.width, anchor.height + Theme.menu.buttonGap)
     }
 
     function activate(button, other) {

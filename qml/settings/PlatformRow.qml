@@ -358,13 +358,14 @@ ColumnLayout {
                             iconPath: Icons.forPlatform(root.platform.icon)
                             text: "▾"
                             tip: qsTr("Icon: %1").arg(Icons.platformIconLabel(root.platform.icon))
-                            onClicked: iconPopup.open()
+                            onClicked: iconPopup.opened ? iconPopup.close() : iconPopup.open()
 
                             MotionPopup {
                                 id: iconPopup
                                 y: iconButton.height + 4
                                 x: iconButton.width - width
                                 padding: Theme.layout.spacingSmall
+                                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                                 background: PopoverBackground {}
 
                                 Grid {
@@ -408,7 +409,7 @@ ColumnLayout {
                             text: qsTr("Add emulator")
                             onClicked: openMenu()
                             function openMenu() {
-                                emulatorMenu.popup(addEmulator, addEmulator.width - emulatorMenu.width, addEmulator.height)
+                                emulatorMenu.toggle(addEmulator, addEmulator.width - emulatorMenu.width, addEmulator.height)
                             }
 
                             SettingsMenu {

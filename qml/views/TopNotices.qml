@@ -151,7 +151,7 @@ Item {
                         if (steamNotice.waiting === 1)
                             root.gameRequested(root.waitingGames[0].id)
                         else
-                            waitingMenu.popup(showButton.parent, showButton.x, showButton.y + showButton.height)
+                            waitingMenu.toggle(showButton.parent, showButton.x, showButton.y + showButton.height)
                     }
                 }
                 SettingsButton {

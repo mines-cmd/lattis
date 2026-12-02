@@ -73,7 +73,23 @@ Menu {
         showing = false
         flatten(pops)
     }
-    onClosed: flatten(false)
+    onClosed: {
+        flatten(false)
+        closedAt = Date.now()
+    }
+
+    // A press outside closes the menu before the click on its button lands, so the button would reopen
+    // it at once; closedAt lets toggle() tell that click from a real one.
+    property double closedAt: 0
+    function toggle(anchor, x, y) {
+        if (visible) {
+            close()
+            return
+        }
+        if (Date.now() - closedAt < 200)
+            return
+        popup(anchor, x, y)
+    }
     // Faded as separate items, the entries showed over whatever was behind the see-through panel, so
     // a popping menu closes as one flattened image. Only then: the layer softens text.
     function flatten(on) {

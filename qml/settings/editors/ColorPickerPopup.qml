@@ -33,6 +33,10 @@ MotionPopup {
     }
 
     function openFor(anchorItem, initial, raw) {
+        if (opened) {
+            close()
+            return
+        }
         setFromColor(initial)
         reference = (typeof raw === "string" && raw.startsWith("@")) ? raw : ""
         themeColors = Theme.paletteColors().filter(t => t.name !== excludedName).slice(0, Theme.colorPicker.themeColumns
