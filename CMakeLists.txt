@@ -365,6 +365,8 @@ qt_add_qml_module(lattis
         qml/settings/MetadataPage.qml
         qml/settings/HeroicPage.qml
         qml/settings/SteamPage.qml
+        qml/settings/ProtonPage.qml
+        qml/settings/SettingsField.qml
         qml/settings/PrefixMoveBox.qml
         qml/settings/PrefixMoveDialog.qml
         qml/settings/PrefixMoveProgress.qml

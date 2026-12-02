@@ -675,7 +675,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `hiddenGames` | `{id, title, platformName}`, by title |
 | `emulators` | Every emulator, for Settings → Emulators (below) |
 | `platformSettings` | Every platform, for Settings → Platforms (below) |
-| `steam` | Settings → Steam (below) |
+| `steam` | Settings → Steam and Settings → Proton (below) |
 | `steamWaiting` | Games with edits waiting for Steam (below) |
 | `prefixMove` | The `PrefixMoveJob` that moves or copies a prefix ([Moving a prefix](#moving-a-prefix)) |
 | `prefixBatch` | The `PrefixBatch` that moves every prefix to the default folder ([Moving every prefix](#moving-every-prefix)) |

@@ -14,7 +14,7 @@ Click **+** and pick the game's `.exe`. The dialog fills in:
 - **Run with:** Steam, or umu-launcher if you've set that as the [default for new games](#the-default-for-new-games). Without Steam installed, only umu-launcher is offered, and it's chosen for you.
 - **The install folder:** the program's folder, skipping generic ones like `Binaries/Win64`, so `Hollow Knight Silksong/Binaries/Win64/Silksong.exe` gets `Hollow Knight Silksong`.
 - **The title**, from that folder's name.
-- **The Proton version:** the one set as **Proton version for new games** on Settings → Steam, else the one Steam uses for other games. With umu-launcher it's "umu's Proton (latest)", which umu downloads itself, unless the one you set is in its list too.
+- **The Proton version:** the one set as **Proton version** on Settings → Proton, else the one Steam uses for other games. With umu-launcher it's "umu's Proton (latest)", which umu downloads itself, unless the one you set is in its list too.
 - **The prefix folder:** Steam's, or a new one in your [default prefixes folder](#a-folder-for-new-games). A umu-launcher game with neither gets [a folder of its own](#prefix-folder) when it first launches.
 - **The presets** you've set as defaults, and the launch options.
 
@@ -60,7 +60,7 @@ Change **Run with** on the Launch tab and save. Either way the game keeps its pr
 
 ### The default for new games
 
-**Run new Proton games with**, under **Proton games** on Settings → Steam, is the choice Add a game starts from: Steam unless you change it. It applies to games you add from now on; each game can still be changed on its Launch tab. Without Steam installed, new games use umu-launcher whatever it says.
+**Run with**, on Settings → Proton, is the choice Add a game starts from: Steam unless you change it. It applies to games you add from now on; each game can still be changed on its Launch tab. Without Steam installed, new games use umu-launcher whatever it says.
 
 ## Playing
 
@@ -94,13 +94,13 @@ For a Steam game, Steam learns of the folder through its shortcut, so a change w
 
 ### A folder for new games
 
-Choose a **Default prefixes folder** on Settings → Steam, and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
+Choose a **Default prefixes folder** on Settings → Proton, and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
 
 The default folder may hold other things, but it can't be a prefix itself. Changing it, or renaming a game, moves nothing: games already in the library, and shortcuts you bring in from Steam, keep their prefix until you [move it](#moving-existing-prefixes-there). If the default folder isn't there when you add a game (its drive isn't connected, say), the game is added with that path but can't launch until the folder is back.
 
 ### Moving existing prefixes there
 
-While games keep their prefix outside the default folder, Settings → Steam says how many under **Existing games**. **Move them here** lists every Windows game with a Proton version whose prefix is elsewhere, with where it is and its size. An uninstalled game is listed only if it left a prefix behind. Over the list a bar has a piece for each ticked game, with their number and size, how much goes to another drive and the room free there. Prefixes in Steam's folder, folders Lattis made and games with no prefix yet are ticked; a folder Lattis didn't make isn't, as another launcher such as Lutris may still use it. A game that can't be moved is dimmed and says why.
+While games keep their prefix outside the default folder, Settings → Proton says how many under **Existing games**. **Move them here** lists every Windows game with a Proton version whose prefix is elsewhere, with where it is and its size. An uninstalled game is listed only if it left a prefix behind. Over the list a bar has a piece for each ticked game, with their number and size, how much goes to another drive and the room free there. Prefixes in Steam's folder, folders Lattis made and games with no prefix yet are ticked; a folder Lattis didn't make isn't, as another launcher such as Lutris may still use it. A game that can't be moved is dimmed and says why.
 
 Each ticked prefix goes into its own folder, named after the game, one after another, [as a single move does](#changing-a-games-prefix); a game with no prefix yet only gets the folder as its setting. While the other drive lacks room, the bar says how much is needed and the button stays off. With Steam running it reads **Close Steam and move**, and Lattis starts Steam again afterwards; while a game runs in Steam, the dialog names it and the button stays off. No game or mod manager can be launched from Lattis until the move ends.
 

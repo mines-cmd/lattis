@@ -18,76 +18,11 @@ SettingsPage {
         root.errorText = Library.setSteamValue(key, value)
     }
 
-    readonly property bool busy: (prefixMove.item as PrefixMoveDialog)?.busy ?? false
-    // The games whose prefix could move to the default folder.
-    property int movablePrefixes
-
-    // Asks the disk about each Proton game, so only while the page is on screen.
-    function countMovablePrefixes() {
-        if (visible)
-            movablePrefixes = Library.prefixMoveCandidates().filter(c => c.state !== "blocked").length
-    }
-
-    function openPrefixMove() {
-        prefixMove.active = true
-        const dialog = prefixMove.item as PrefixMoveDialog
-        dialog.ask()
-    }
-
-    function prefixMoveStep(step) {
-        if (step === "open")
-            openPrefixMove()
-        else
-            (prefixMove.item as PrefixMoveDialog)?.screenshotStep(step)
-    }
-
-    Component.onCompleted: Qt.callLater(countMovablePrefixes)
-    onVisibleChanged: Qt.callLater(countMovablePrefixes)
-
-    Connections {
-        target: Library
-        function onSteamChanged() { Qt.callLater(root.countMovablePrefixes) }
-        function onGamesChanged() { Qt.callLater(root.countMovablePrefixes) }
-    }
-    Connections {
-        target: Library.prefixBatch
-        function onFinished() { Qt.callLater(root.countMovablePrefixes) }
-    }
-    Connections {
-        target: Library.prefixMove
-        function onFinished() { Qt.callLater(root.countMovablePrefixes) }
-    }
-    Connections {
-        target: GameRunner
-        function onRunningChanged() { Qt.callLater(root.countMovablePrefixes) }
-    }
-
-    // Why the folder picked was refused, shown under it.
-    property string prefixRefusal
-
-    function setPrefixFolder(path) {
-        prefixRefusal = Library.setSteamValue("prefix_folder", path)
-    }
-
-    function choosePrefixFolder() {
-        const path = Library.prefixFolderState(steam.prefixFolder).path
-        prefixDialog.startFolder = path === "" ? "" : path.slice(0, path.lastIndexOf("/"))
-        prefixDialog.active = true
-    }
-
     function reveal(item) {
         if (item === "shortcuts")
             openPicker()
         else if (item === "signin")
             Qt.callLater(openSignIn)
-        else if (item === "prefix")
-            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(
-                                   prefixField.mapToItem(root.flickable.contentItem, 0, 0).y - root.flickable.height / 2,
-                                   root.flickable.contentHeight - root.flickable.height)))
-        else if (item === "runwith")
-            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(
-                                   runWithHeader.y - root.flickable.height / 2,
-                                   root.flickable.contentHeight - root.flickable.height)))
         else if (item === "whole")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(wholeHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -114,40 +49,6 @@ SettingsPage {
         set("default_presets", steam.presets.map(p => p.id).filter(p => ids.includes(p)))
     }
 
-    component Field: ColumnLayout {
-        id: field
-        property alias label: name.text
-        property bool marked: false
-        property string markerText: qsTr("found automatically")
-
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.layout.spacing
-        spacing: Theme.layout.spacing / 2
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.layout.spacing
-
-            Label {
-                id: name
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-            }
-            Label {
-                visible: field.marked
-                Layout.fillWidth: true
-                text: field.markerText
-                color: Theme.settingsWindow.markerColor
-                font.pixelSize: Theme.settingsWindow.markerFontSize
-                elide: Text.ElideRight
-            }
-            Item {
-                visible: !field.marked
-                Layout.fillWidth: true
-            }
-        }
-    }
-
     extras: [
         Loader {
             id: picker
@@ -159,23 +60,9 @@ SettingsPage {
             active: false
             sourceComponent: SteamSignInPopup {}
         },
-        Loader {
-            id: prefixMove
-            active: false
-            sourceComponent: PrefixMoveDialog {
-                onMessage: text => root.message(text, null)
-                onFailed: (title, error) => root.failed(title, error)
-                onClosed: root.countMovablePrefixes()
-            }
-        },
         LazyFolderDialog {
             id: folderDialog
             onPicked: path => root.set("path", path)
-        },
-        LazyFolderDialog {
-            id: prefixDialog
-            title: qsTr("Choose the default prefixes folder")
-            onPicked: path => root.setPrefixFolder(path)
         }
     ]
 
@@ -207,7 +94,7 @@ SettingsPage {
             color: root.steam.problem ? Theme.controls.problemsText : Theme.controls.descriptionColor
         }
 
-        Field {
+        SettingsField {
             label: qsTr("Folder")
             marked: root.steam.found && root.steam.path === ""
             enabled: root.steam.enabled
@@ -234,7 +121,7 @@ SettingsPage {
             }
         }
 
-        Field {
+        SettingsField {
             label: qsTr("Account")
             enabled: root.steam.found && root.steam.users.length > 0
 
@@ -323,106 +210,6 @@ SettingsPage {
                 enabled: root.steam.shortcuts > root.steam.shortcutsInLibrary
                 tip: qsTr("Choose which of Steam's non-Steam games to bring into the library")
                 onClicked: root.openPicker()
-            }
-        }
-
-        Field {
-            label: qsTr("Proton version for new games")
-
-            SettingsComboBox {
-                Layout.fillWidth: true
-                readonly property var names: {
-                    const n = [""].concat(root.steam.tools.map(t => t.name))
-                    if (root.steam.defaultProton !== "" && !n.includes(root.steam.defaultProton))
-                        n.push(root.steam.defaultProton)
-                    return n
-                }
-                model: names.map((name, i) => i === 0
-                                 ? qsTr("Steam's default (%1)").arg(root.steam.steamDefaultProton)
-                                 : root.steam.tools.find(t => t.name === name)?.displayName
-                                   ?? qsTr("%1 (not installed)").arg(name))
-                currentIndex: Math.max(0, names.indexOf(root.steam.defaultProton))
-                onActivated: index => root.set("default_proton", names[index])
-            }
-        }
-
-        Field {
-            id: prefixField
-            label: qsTr("Default prefixes folder")
-            readonly property var shown: { void root.steam; return Library.prefixFolderState(root.steam.prefixFolder) }
-
-            PathField {
-                Layout.fillWidth: true
-                path: prefixField.shown.path
-                missingText: qsTr("Steam's folder")
-                onCopied: root.message(qsTr("Copied"), null)
-
-                SettingsButton {
-                    visible: root.steam.prefixFolder !== ""
-                    text: qsTr("Use Steam's folder")
-                    onClicked: root.setPrefixFolder("")
-                }
-                SettingsButton {
-                    text: qsTr("Change")
-                    tip: qsTr("Choose the folder new games' prefixes go in")
-                    onClicked: root.choosePrefixFolder()
-                }
-            }
-            SettingsNote {
-                Layout.fillWidth: true
-                visible: text !== ""
-                textFormat: Text.PlainText
-                color: Theme.controls.problemsText
-                text: root.prefixRefusal !== "" ? root.prefixRefusal
-                    : root.steam.prefixFolder === "" ? ""
-                    : !prefixField.shown.there
-                      ? qsTr("The folder isn't available. Games added now can't launch until its drive is connected.")
-                    : prefixField.shown.warning
-            }
-            SettingsNote {
-                Layout.fillWidth: true
-                visible: access.visible
-                textFormat: Text.PlainText
-                color: Theme.controls.problemsText
-                text: prefixField.shown.accessText ?? ""
-            }
-            CommandField {
-                id: access
-                visible: command !== ""
-                command: root.steam.prefixFolder === "" ? "" : (prefixField.shown.accessCommand ?? "")
-            }
-            SettingsLabeledRow {
-                Layout.topMargin: Theme.layout.spacing
-                Layout.bottomMargin: Theme.layout.spacing / 2
-                visible: root.steam.prefixFolder !== "" && prefixField.shown.there && root.movablePrefixes > 0
-                label: qsTr("Existing games")
-                note: root.movablePrefixes === 1 ? qsTr("1 game keeps its prefix outside this folder.")
-                      : qsTr("%1 games keep their prefix outside this folder.").arg(root.movablePrefixes)
-
-                SettingsButton {
-                    text: qsTr("Move them here")
-                    onClicked: root.openPrefixMove()
-                }
-            }
-            SettingsNote {
-                Layout.fillWidth: true
-                text: qsTr("New games get their own folder in it. Games already in the library keep their prefix until you move them.")
-            }
-        }
-    }
-
-    SettingsSectionHeader { id: runWithHeader; text: qsTr("Proton games") }
-    SettingsCard {
-        SettingsLabeledRow {
-            label: qsTr("Run new Proton games with")
-            note: qsTr("Applies to games you add from now on; each game can still be changed on its Launch tab.")
-
-            SegmentedToggle {
-                accessibleName: qsTr("Run new Proton games with")
-                choices: [{ id: "steam", text: qsTr("Steam") },
-                          { id: "umu", text: qsTr("umu-launcher") }]
-                current: root.steam.defaultRunWith
-                onPicked: id => root.set("default_run_with", id)
             }
         }
     }

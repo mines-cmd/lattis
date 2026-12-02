@@ -45,7 +45,7 @@ ApplicationWindow {
             return
         }
         for (const category of categories) {
-            if (!category.page.current && !(category.page === steam && (steam.item as SteamPage)?.busy))
+            if (!category.page.current && !(category.page === proton && (proton.item as ProtonPage)?.busy))
                 category.page.visited = false
         }
         releaseTimer.restart()
@@ -81,6 +81,7 @@ ApplicationWindow {
         { key: "game_page", name: qsTr("Game page"), icon: Icons.layoutMasonryLine, enabled: true, page: gamePage },
         { key: "library", name: qsTr("Library"), icon: Icons.folder, enabled: true, page: library },
         { key: "steam", name: qsTr("Steam"), icon: Icons.steam, enabled: true, page: steam },
+        { key: "proton", name: qsTr("Proton"), icon: Icons.goblet, enabled: true, page: proton },
         { key: "heroic", name: qsTr("Heroic"), icon: Icons.heroic, enabled: true, page: heroic },
         { key: "mod_managers", name: qsTr("Mod managers"), icon: Icons.puzzle, enabled: true,
           page: modManagers },
@@ -813,6 +814,16 @@ ApplicationWindow {
                 }
 
                 PageLoader {
+                    id: proton
+                    source: "ProtonPage.qml"
+                    Connections {
+                        target: proton.item
+                        function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error) { root.showFailure(title, error) }
+                    }
+                }
+
+                PageLoader {
                     id: heroic
                     source: "HeroicPage.qml"
                     Connections {
@@ -846,11 +857,11 @@ ApplicationWindow {
     }
 
     function pickPrefixFolderForScreenshot(path) {
-        (steam.item as SteamPage)?.setPrefixFolder(path)
+        (proton.item as ProtonPage)?.setPrefixFolder(path)
     }
 
     function prefixMoveStepForScreenshot(step) {
-        (steam.item as SteamPage)?.prefixMoveStep(step)
+        (proton.item as ProtonPage)?.prefixMoveStep(step)
     }
 
     function openProblemsForScreenshot() {
