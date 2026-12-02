@@ -378,6 +378,7 @@ ColumnLayout {
                                         SettingsButton {
                                             required property string modelData
 
+                                            cornerRadius: Math.max(0, Theme.popover.radius - iconPopup.padding - Theme.popover.borderWidth)
                                             leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
                                             rightPadding: leftPadding
                                             iconPath: Icons.forPlatform(modelData)

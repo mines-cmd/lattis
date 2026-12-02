@@ -32,7 +32,7 @@ MotionPopup {
 
                 width: Theme.colorPicker.swatchSize
                 height: Theme.colorPicker.swatchSize
-                radius: Theme.controls.inputRadius
+                radius: Math.max(0, Theme.popover.radius - root.padding - Theme.popover.borderWidth)
                 color: modelData
                 border.color: swatch.index === root.current || mouse.containsMouse ? Theme.controls.inputText
                                                                                    : Theme.controls.inputBorder
