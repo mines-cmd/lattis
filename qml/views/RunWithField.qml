@@ -10,8 +10,6 @@ EditorField {
     property string current: "steam"
     // Steam is there to run it with; without it umu-launcher is the only choice.
     property bool steamAvailable: true
-    // Why umu-launcher can't be used; empty when it can.
-    property string missing
 
     signal picked(string id)
 
@@ -28,14 +26,5 @@ EditorField {
                   { id: "umu", text: qsTr("umu-launcher") }]
         current: root.current
         onPicked: id => root.picked(id)
-    }
-    EditorHint {
-        open: !root.steamAvailable
-        text: qsTr("Steam isn't installed, so umu-launcher is the only choice.")
-    }
-    EditorHint {
-        open: root.current === "umu" && root.missing !== ""
-        color: Theme.gameEditor.warningColor
-        text: root.missing
     }
 }

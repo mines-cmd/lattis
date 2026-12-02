@@ -330,45 +330,64 @@ ColumnLayout {
             }
         }
 
-        RunWithField {
-            id: runWithField
-            visible: root.editor.protonGame
-            current: root.editor.runWith
-            steamAvailable: root.editor.umuInfo.steamFound
-            missing: root.editor.umuInfo.missing
-            onPicked: id => root.editor.setRunWith(id)
-        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.editor.protonGame || root.editor.onSteam || root.editor.umuGame
+            spacing: Theme.gameEditor.columnSpacing
 
-        EditorField {
-            visible: root.editor.onSteam || root.editor.umuGame
-            label: qsTr("Proton version")
-            help: root.editor.umuGame
-                  ? qsTr("The Proton umu-launcher runs the program with. “umu's Proton (latest)” is downloaded by "
-                         + "umu itself and kept up to date.")
-                  : root.editor.protonGame
-                  ? qsTr("The compatibility tool Steam runs the program with, as in its Properties. "
-                         + "None for a Linux program.")
-                  : qsTr("The compatibility tool that runs the game, as in Steam's Properties.")
-
-            SettingsComboBox {
-                id: protonBox
-                Layout.fillWidth: true
-                model: root.editor.protonChoices.map(c => c.displayName)
+            RunWithField {
+                id: runWithField
+                visible: root.editor.protonGame
+                Layout.fillWidth: false
+                Layout.alignment: Qt.AlignTop
+                current: root.editor.runWith
+                steamAvailable: root.editor.umuInfo.steamFound
+                onPicked: id => root.editor.setRunWith(id)
             }
-            EditorHint {
-                open: root.editor.umuGame
-                text: {
-                    const others = root.editor.protonChoices.filter((c, i) => i !== protonBox.currentIndex
-                                                                       && c.name !== "UMU-Latest").map(c => c.displayName)
-                    const latest = root.editor.protonChoices[protonBox.currentIndex]?.name === "UMU-Latest" ? "" : qsTr("“umu's Proton (latest)”, which umu downloads")
-                    if (!root.editor.umuInfo.steamFound)
-                        return qsTr("Only GE and UMU Protons found in compatibilitytools.d, plus umu's own download, are listed.")
-                    const all = others.concat(latest !== "" ? [latest] : [])
-                    return all.length === 0 ? "" : qsTr("Also listed: %1.").arg(all.slice(0, -1).length > 0
-                                                                               ? all.slice(0, -1).join(", ") + qsTr(", and ") + all[all.length - 1]
-                                                                               : all[0])
+
+            EditorField {
+                id: protonVersionField
+                visible: root.editor.onSteam || root.editor.umuGame
+                Layout.alignment: Qt.AlignTop
+                label: qsTr("Proton version")
+                help: root.editor.umuGame
+                      ? qsTr("The Proton umu-launcher runs the program with. “umu's Proton (latest)” is downloaded by "
+                             + "umu itself and kept up to date.")
+                      : root.editor.protonGame
+                      ? qsTr("The compatibility tool Steam runs the program with, as in its Properties. "
+                             + "None for a Linux program.")
+                      : qsTr("The compatibility tool that runs the game, as in Steam's Properties.")
+
+                SettingsComboBox {
+                    id: protonBox
+                    Layout.fillWidth: true
+                    model: root.editor.protonChoices.map(c => c.displayName)
+                }
+                EditorHint {
+                    open: root.editor.umuGame
+                    text: {
+                        const others = root.editor.protonChoices.filter((c, i) => i !== protonBox.currentIndex
+                                                                           && c.name !== "UMU-Latest").map(c => c.displayName)
+                        const latest = root.editor.protonChoices[protonBox.currentIndex]?.name === "UMU-Latest" ? "" : qsTr("“umu's Proton (latest)”, which umu downloads")
+                        if (!root.editor.umuInfo.steamFound)
+                            return qsTr("Only GE and UMU Protons found in compatibilitytools.d, plus umu's own download, are listed.")
+                        const all = others.concat(latest !== "" ? [latest] : [])
+                        return all.length === 0 ? "" : qsTr("Also listed: %1.").arg(all.slice(0, -1).length > 0
+                                                                                   ? all.slice(0, -1).join(", ") + qsTr(", and ") + all[all.length - 1]
+                                                                                   : all[0])
+                    }
                 }
             }
+        }
+
+        EditorHint {
+            open: !root.editor.umuInfo.steamFound && root.editor.protonGame
+            text: qsTr("Steam isn't installed, so umu-launcher is the only choice.")
+        }
+        EditorHint {
+            open: root.editor.umuGame && root.editor.umuInfo.missing !== ""
+            color: Theme.gameEditor.warningColor
+            text: root.editor.umuInfo.missing
         }
 
         Unfold {
