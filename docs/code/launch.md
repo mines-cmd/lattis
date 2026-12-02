@@ -67,7 +67,7 @@ Whether Heroic runs also decides when an Epic game's edited Wine version and lau
 Heroic is one instance, so the process we start means one of two things. If Heroic was closed, it runs the game and exits after it. If Heroic was running, it passes the URL on and exits at once, and that exit says nothing. Neither case can be told apart at launch, so a session ends on either signal that the game closed:
 
 - `lastPlayed` in `timestamp.json` differs from what it was at the launch. Heroic rewrites it when a game closes, even for a session too short to add a minute. `m_heroicPoll` reads it each second while a session lasts, and once more when the process exits, since a Heroic that was closed has written the file by then.
-- The process failed within `kQuickExitSeconds`: "Heroic closed right away; see the log", and the session ends.
+- The process failed within `kQuickExitSeconds`: "Heroic closed right away" with an **Open log** action on the session's log, and the session ends. An emulator that exits that fast gets the same ("<emulator> closed right away").
 
 A launch that stops early (a missing install folder opens Heroic's own dialog) writes nothing, so nothing ends the session and the game stays Running. There's no timeout, since a running game gives no sign either. The way out is Close: `forceClose()` kills our process and its session if it's still alive, as that's the Heroic running the game, and otherwise just stops waiting. In that second case a game that did start keeps running. Its time still comes in, as Heroic's total is what counts.
 
@@ -159,7 +159,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 
 | Signal | Description |
 |---|---|
-| `message(text, title)` | Text for a toast: a problem or result from a queued Epic job, a refused update, Steam not closing in time. `title` is the short title of an error and empty for a result |
+| `message(text, title, action)` | Text for a toast: a problem or result from a queued Epic job, a refused update, Steam not closing in time. `title` is the short title of an error and empty for a result. `action` is an optional `QVariantMap` for what the toast offers next: `kind` (`openPath` and `openLog`: `path`; `play`: `gameId`; `editGame`: `gameId`, `tab`; `openHeroic`; `settings`: `category`, `item`) plus its arguments. `Main.qml`'s `toastAction()` turns it into the `{ text, run }` link, so C++ names no QML function. `SavesBackup::Service::message` takes the same map, and `GameSaves::backedUpAll(title, written)` tells the overview whether to offer **Open folder** |
 | `sessionStarted(gameId)` / `sessionEnded(gameId)` | A game's session began or ended (any kind) |
 | `emulatorExited(gameId)` | An emulator opened by `openEmulator` (without the game) exited; no session is kept for it |
 | `copyRequested(text)` | The text to put on the clipboard (an uninstalled Epic game's title, as Heroic can't open its page) |

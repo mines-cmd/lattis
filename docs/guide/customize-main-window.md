@@ -382,7 +382,7 @@ They stack: the newest is in front, and older ones peek out behind it. Point at 
 
 To be rid of one before its time, point at it and press the ✕ on its corner, or drag it down or to either side and let go. Dragged only a little, it springs back.
 
-Every message is the same width. A failure whose explanation doesn't fit on one line says in a few words what failed ("Couldn't launch Hades"), with **Show**: it opens the whole explanation, with a button for what fixes it where there is one ("Emulators", "Properties"). Messages don't time out while it is open.
+A message is as wide as its words, icon and link need, up to `width`, so a short one is a small chip; with several showing they all take the front one's width, or the widest when the stack is fanned out. Some messages end with a link to what comes next (**Open folder** after a backup, **Play** after an Epic install, **Open log** after a game closes right away, **Properties**, **Settings**, **Show**). A failure whose explanation doesn't fit on one line says in a few words what failed ("Couldn't launch Hades"), with **Show**: it opens the whole explanation, with a button for what fixes it where there is one ("Emulators", "Properties"). Messages don't time out while it is open.
 
 A message about a failure has an alert icon, one about a job still running (looking up new games, checking for updates) has a spinner and stays until the job ends, and its result then takes its place with a check mark. Only the newest change offers **Undo**: when another arrives, or Undo runs out about a minute after the change, the older message keeps its text and loses the link.
 
@@ -395,7 +395,7 @@ A message about a failure has an alert icon, one about a job still running (look
 For the stack:
 
 - `position`: where along the bottom edge messages show: the middle (to start with), the left (beside the rail, while it shows) or the right.
-- `width`: how wide each message is; narrower only in a window too narrow for it.
+- `width`: the widest a message gets; narrower when its words are shorter or the window is.
 - `close_button`: the ✕ on the corner of the message under the pointer (on to start with); `close_size`: its size; `close_icon_size`: the size of its ✕; `close_hover_background`: its fill under the pointer. Its other colors are the message's `background`, `border` and `text`.
 - `swipe_threshold`: how many pixels a message has to be dragged to be dismissed.
 - `visible_count`: how many messages show, 1 to 5; older ones wait out of sight.
