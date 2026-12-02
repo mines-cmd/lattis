@@ -1040,11 +1040,9 @@ Item {
     function setRunWith(id) {
         const before = protonChoices[protonBox.currentIndex]?.name ?? ""
         runWith = id
-        Qt.callLater(() => {
-            const i = protonChoices.findIndex(c => c.name === before)
-            protonBox.currentIndex = i >= 0 ? i : id === "umu" ? 0
-                                                             : Math.max(0, protonChoices.findIndex(c => c.name === (game.proton ?? "")))
-        })
+        const i = protonChoices.findIndex(c => c.name === before)
+        protonBox.currentIndex = i >= 0 ? i : id === "umu" ? 0
+                                                         : Math.max(0, protonChoices.findIndex(c => c.name === (game.proton ?? "")))
     }
 
     // The question's answer: Steam has to be closed to take the shortcut out.
