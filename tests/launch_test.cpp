@@ -840,7 +840,10 @@ void LaunchTest::linuxGameQuickFailure()
     QCOMPARE(m_runner->launch(kLinuxGame), QString());
     QVERIFY(ended.wait(10000));
     QCOMPARE(messages.size(), 1);
-    QCOMPARE(messages.first().first().toString(), QStringLiteral("SuperTuxKart closed right away; see the log"));
+    QCOMPARE(messages.first().first().toString(), QStringLiteral("SuperTuxKart closed right away"));
+    const QVariantMap action = messages.first().at(2).toMap();
+    QCOMPARE(action.value("kind").toString(), QStringLiteral("openLog"));
+    QVERIFY(QFileInfo::exists(action.value("path").toString()));
     QCOMPARE(readFile(m_data + "/library/games/linux-supertuxkart.toml"), before);
 }
 
@@ -1209,6 +1212,7 @@ void LaunchTest::heroicInstallAndOpen()
     QCOMPARE(m_runner->running(), QStringList());
     QCOMPARE(messages.size(), 1);
     QCOMPARE(messages.first().first().toString(), QStringLiteral("Fez copied; paste it in Heroic's search"));
+    QCOMPARE(messages.first().at(2).toMap().value("kind").toString(), QStringLiteral("openHeroic"));
     QCOMPARE(copied.size(), 1);
     QCOMPARE(copied.first().first().toString(), QStringLiteral("Fez"));
 
@@ -1257,7 +1261,9 @@ void LaunchTest::heroicQuickFailure()
     QSignalSpy message(m_runner.get(), &GameRunner::message);
     QCOMPARE(m_runner->launch(QStringLiteral("epic-a-short-hike")), QString());
     QTRY_COMPARE_WITH_TIMEOUT(message.count(), 1, 5000);
-    QCOMPARE(message.first().first().toString(), QStringLiteral("Heroic closed right away; see the log"));
+    QCOMPARE(message.first().first().toString(), QStringLiteral("Heroic closed right away"));
+    QCOMPARE(message.first().at(2).toMap().value("kind").toString(), QStringLiteral("openLog"));
+    QVERIFY(QFileInfo::exists(message.first().at(2).toMap().value("path").toString()));
     QCOMPARE(m_runner->running(), QStringList());
 }
 
@@ -1343,7 +1349,8 @@ void LaunchTest::quickFailureIsReported()
     QCOMPARE(m_runner->launch(QStringLiteral("switch-tetris")), QString());
     QVERIFY(ended.wait(10000));
     QCOMPARE(messages.size(), 1);
-    QCOMPARE(messages.first().first().toString(), QStringLiteral("Ryubing closed right away; see the log"));
+    QCOMPARE(messages.first().first().toString(), QStringLiteral("Ryubing closed right away"));
+    QCOMPARE(messages.first().at(2).toMap().value("kind").toString(), QStringLiteral("openLog"));
     QVERIFY(!QFile::exists(m_data + "/library/games/switch-tetris.toml"));
 }
 

@@ -95,7 +95,10 @@ ApplicationWindow {
     }
     Connections {
         target: modManagerDialog.item
-        function onSaved(name) { toast.show(qsTr("%1 added").arg(name)) }
+        function onSaved(name, gameId) {
+            toast.show(qsTr("%1 added").arg(name), gameId === "" ? null
+                       : { text: qsTr("Show"), run: () => browser.revealGame(gameId) })
+        }
     }
 
     function askForceClose(game) {
@@ -598,11 +601,12 @@ ApplicationWindow {
 
     Connections {
         target: GameRunner
-        function onMessage(text, title) {
+        function onMessage(text, title, action) {
+            const link = window.toastAction(action)
             if (title !== "")
-                toast.fail(title, text)
+                toast.fail(title, text, link)
             else
-                toast.show(text)
+                toast.show(text, link)
         }
         function onSessionStarted(id) {
             if (id.startsWith("mod-manager:"))
@@ -659,6 +663,30 @@ ApplicationWindow {
         }
     }
 
+    // A toast's action from the description a C++ `message` gives: `kind` and what it needs.
+    function toastAction(action): var {
+        const open = (title, error) => { if (error !== "") toast.fail(title, error) }
+        switch (action?.kind) {
+        case "openPath":
+            return { text: qsTr("Open folder"), run: () => open(qsTr("Couldn't open the folder"), GameRunner.openPath(action.path)) }
+        case "openLog":
+            return { text: qsTr("Open log"), run: () => open(qsTr("Couldn't open the log"), GameRunner.openPath(action.path)) }
+        case "play":
+            return { text: qsTr("Play"), run: () => {
+                const game = Library.gameWithId(action.gameId)
+                if (game.id !== undefined)
+                    window.launch(game)
+            } }
+        case "editGame":
+            return { text: qsTr("Properties"), run: () => window.editGame(action.gameId, action.tab) }
+        case "openHeroic":
+            return { text: qsTr("Open Heroic"), run: () => open(qsTr("Couldn't open Heroic"), GameRunner.openHeroic()) }
+        case "settings":
+            return { text: qsTr("Settings"), run: () => window.openSettingsAt(action.category, action.item) }
+        }
+        return null
+    }
+
     function editGame(id, tab) {
         editorLoader.active = true
         editorLoader.item.openFor(id, tab)
@@ -684,6 +712,7 @@ ApplicationWindow {
         function onSelectRequested(id) { browser.selectGame(id) }
         function onRemoved(next) { browser.selectGame(next) }
         function onMessage(text) { toast.show(text) }
+        function onActionMessage(text, action) { toast.show(text, window.toastAction(action)) }
         function onFailed(title, error) { toast.fail(title, error) }
         function onAddModManagerRequested(gameId) { addModManager(gameId) }
         function onShortcutFound(text) {
@@ -1524,13 +1553,13 @@ ApplicationWindow {
 
         Connections {
             target: GameSaves
-            function onBackedUpAll(failure) {
+            function onBackedUpAll(failure, written) {
                 if (!window.overviewOpen || GameSaves.message === "")
                     return
                 if (failure !== "")
                     toast.fail(failure, GameSaves.message)
                 else
-                    toast.show(GameSaves.message)
+                    toast.show(GameSaves.message, written ? window.toastAction({ kind: "openPath", path: SavesSettings.folder }) : null)
             }
         }
 

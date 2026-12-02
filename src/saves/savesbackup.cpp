@@ -383,11 +383,16 @@ void Service::start(const QString &gameId)
             emit message(tr("Skipped %1's saves backup: they come to %2 MB, over the limit")
                              .arg(result.title)
                              .arg(result.bytes >> 20),
-                         tr("Couldn't back up %1's saves").arg(result.title));
+                         tr("Couldn't back up %1's saves").arg(result.title),
+                         {{QStringLiteral("kind"), QStringLiteral("settings")},
+                          {QStringLiteral("category"), QStringLiteral("library")},
+                          {QStringLiteral("item"), QStringLiteral("saves")}});
             break;
         case Status::Written:
             qCInfo(lcBackup).noquote() << QStringLiteral("Backed up %1's saves (%2 files) to %3").arg(result.gameId).arg(result.files).arg(result.archive);
-            emit message(tr("Backed up %1's saves").arg(result.title), {});
+            emit message(tr("Backed up %1's saves").arg(result.title), {},
+                         {{QStringLiteral("kind"), QStringLiteral("openPath")},
+                          {QStringLiteral("path"), QFileInfo(result.archive).absolutePath()}});
             break;
         case Status::Unchanged:
             qCInfo(lcBackup).noquote() << QStringLiteral("%1's saves haven't changed since the last backup").arg(result.gameId);
@@ -396,7 +401,10 @@ void Service::start(const QString &gameId)
             qCInfo(lcBackup).noquote() << QStringLiteral("No saves found for %1; nothing backed up").arg(result.gameId);
             if (!result.notCovered.isEmpty())
                 emit message(tr("No saves found for %1. %2").arg(result.title, result.notCovered),
-                             tr("No saves found for %1").arg(result.title));
+                             tr("No saves found for %1").arg(result.title),
+                             {{QStringLiteral("kind"), QStringLiteral("editGame")},
+                              {QStringLiteral("gameId"), result.gameId},
+                              {QStringLiteral("tab"), 3}});
             break;
         }
         emit finished(result);

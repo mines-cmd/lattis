@@ -10,6 +10,7 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <QVariantMap>
 #include <QStringList>
 
 #include <functional>
@@ -115,8 +116,9 @@ public:
     bool running() const { return m_running > 0; }
 
 signals:
-    // `title` names what wasn't backed up where `text` says why; empty for a backup made.
-    void message(const QString &text, const QString &title);
+    // `title` names what wasn't backed up where `text` says why; empty for a backup made. `action` is
+    // as GameRunner::message's.
+    void message(const QString &text, const QString &title, const QVariantMap &action = {});
     void finished(const SavesBackup::Result &result);
 
 private:

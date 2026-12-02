@@ -215,6 +215,8 @@ Item {
     signal saved(string id)
     signal closed()
     signal message(string text)
+    // A message with what to offer next, as Main.qml's toastAction takes it.
+    signal actionMessage(string text, var action)
     signal failed(string title, string error)
     signal selectRequested(string id)
     signal shortcutFound(string text)
@@ -1021,8 +1023,10 @@ Item {
         save()
         prefixSettled = false
         // With more to save, its own message and Undo stay.
-        if (done.moved && !others)
-            message(qsTr("%1's prefix moved").arg(title))
+        if (done.moved && !others) {
+            const folder = game.prefixDir ?? ""
+            actionMessage(qsTr("%1's prefix moved").arg(title), folder === "" ? null : { kind: "openPath", path: folder })
+        }
         if (!dialog.opened)
             applySteam()
     }

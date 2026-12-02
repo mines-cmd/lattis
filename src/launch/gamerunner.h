@@ -195,8 +195,10 @@ signals:
     void settingsChanged();
     void sessionStarted(const QString &gameId);
     void sessionEnded(const QString &gameId);
-    // `title` names what failed where `text` is an error; empty otherwise.
-    void message(const QString &text, const QString &title);
+    // `title` names what failed where `text` is an error; empty otherwise. `action` is what the toast
+    // offers next: `kind` ("openPath", "openLog": `path`; "play": `gameId`; "editGame": `gameId`, `tab`; "openHeroic";
+    // "settings": `category`, `item`), which QML turns into a call; none: empty.
+    void message(const QString &text, const QString &title, const QVariantMap &action = {});
     void copyRequested(const QString &text);
     void emulatorExited(const QString &gameId);
 
@@ -313,6 +315,7 @@ private:
     void onLegendaryFinished(const LegendaryJobs::Result &result);
     void finishEpicUninstall(const QString &gameId, const EpicUninstall &uninstall);
     QString epicTitle(const QString &appName) const;
+    QString epicGameId(const QString &appName) const;
     QString updateEpic(const Game &game);
     QVariantMap installPlan(const QString &appName, const EpicInstallInfo *info, const QString &sizeState) const;
     QString installFolder() const;

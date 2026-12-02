@@ -829,15 +829,19 @@ bool GameRunner::legendaryFound() const
     return !legendaryProgram().isEmpty();
 }
 
-QString GameRunner::epicTitle(const QString &appName) const
+QString GameRunner::epicGameId(const QString &appName) const
 {
     for (const HeroicEntry &entry : m_library->store().snapshot().content.heroic) {
-        if (entry.appName != appName)
-            continue;
-        if (const Game *game = m_library->game(entry.id))
-            return game->title;
+        if (entry.appName == appName && m_library->game(entry.id))
+            return entry.id;
     }
-    return appName;
+    return {};
+}
+
+QString GameRunner::epicTitle(const QString &appName) const
+{
+    const Game *game = m_library->game(epicGameId(appName));
+    return game ? game->title : appName;
 }
 
 QString GameRunner::uninstallEpic(const QString &gameId, bool files, bool prefix, bool permanent)
@@ -902,8 +906,13 @@ void GameRunner::onLegendaryFinished(const LegendaryJobs::Result &result)
     }
     if (result.ok && (result.kind == Kind::Update || result.kind == Kind::Install || result.kind == Kind::Repair)) {
         m_library->store().refresh();
-        if (result.kind == Kind::Install)
-            emit message(tr("%1 installed").arg(epicTitle(result.appName)), {});
+        if (result.kind == Kind::Install) {
+            const QString id = epicGameId(result.appName);
+            emit message(tr("%1 installed").arg(epicTitle(result.appName)), {},
+                         id.isEmpty() ? QVariantMap()
+                                      : QVariantMap{{QStringLiteral("kind"), QStringLiteral("play")},
+                                                    {QStringLiteral("gameId"), id}});
+        }
     }
     if (result.ok && result.kind == Kind::Repair) {
         const QString title = epicTitle(result.appName);
@@ -945,7 +954,8 @@ QString GameRunner::launchHeroicGame(const Game &game)
         const QString error = openHeroic();
         if (error.isEmpty()) {
             emit copyRequested(game.title);
-            emit message(tr("%1 copied; paste it in Heroic's search").arg(game.title), {});
+            emit message(tr("%1 copied; paste it in Heroic's search").arg(game.title), {},
+                         {{QStringLiteral("kind"), QStringLiteral("openHeroic")}});
         }
         return error;
     }
@@ -990,7 +1000,8 @@ void GameRunner::onHeroicProcessExited(const QString &gameId, DetachedProcess *p
         for (const QString &line : lastLines(log, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("Heroic: %1").arg(line);
         qCWarning(lcLaunch).noquote() << "full output in" << log;
-        emit message(tr("Heroic closed right away; see the log"), tr("Couldn't launch %1").arg(runningTitle(gameId)));
+        emit message(tr("Heroic closed right away"), tr("Couldn't launch %1").arg(runningTitle(gameId)),
+                     {{QStringLiteral("kind"), QStringLiteral("openLog")}, {QStringLiteral("path"), log}});
         endHeroicSession(gameId);
         return;
     }
@@ -1697,8 +1708,9 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
         for (const QString &line : lastLines(session.logPath, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, line);
         qCWarning(lcLaunch).noquote() << "full output in" << session.logPath;
-        emit message(tr("%1 closed right away; see the log").arg(session.emulatorName),
-                     tr("Couldn't launch %1").arg(runningTitle(gameId)));
+        emit message(tr("%1 closed right away").arg(session.emulatorName),
+                     tr("Couldn't launch %1").arg(runningTitle(gameId)),
+                     {{QStringLiteral("kind"), QStringLiteral("openLog")}, {QStringLiteral("path"), session.logPath}});
     } else if (session.starting) {
         qCInfo(lcLaunch).noquote() << QStringLiteral("ended while umu was still downloading; not counted");
     } else if (gameId.startsWith(ModManagers::kKeyPrefix)) {

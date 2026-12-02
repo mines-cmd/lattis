@@ -422,6 +422,9 @@ void SavesBackupTest::aSessionEndMakesTheBackup()
     QCOMPARE(backups(m_folder, "linux-celeste").size(), 1);
     QCOMPARE(message.size(), 1);
     QVERIFY(message.first().first().toString().contains("Celeste"));
+    const QVariantMap written = message.first().at(2).toMap();
+    QCOMPARE(written.value("kind").toString(), QStringLiteral("openPath"));
+    QCOMPARE(written.value("path").toString(), QFileInfo(result.archive).absolutePath());
 
     service.ended("linux-celeste"); // a second end without a start makes nothing
     QTest::qWait(50);
@@ -550,6 +553,7 @@ void SavesBackupTest::failuresAndTheCapShowAMessage()
     QVERIFY(finished.wait(10000));
     QCOMPARE(message.size(), 1);
     QVERIFY(message.first().first().toString().contains("Celeste"));
+    QCOMPARE(message.first().at(2).toMap().value("kind").toString(), QStringLiteral("settings"));
 
     in.options.maxBytes = qint64(1) << 30;
     write(m_folder + "/linux-celeste", "in the way");

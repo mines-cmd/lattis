@@ -121,11 +121,13 @@ Item {
 
     // "<n>[/fan][/close][/details]": the first n of these messages (up to 5), the last one in front;
     // "<kind>,<kind>…" instead of n pushes a sample of each ("tiny", "long", "info" or "plain", "success", "error", "fix", "short",
-    // "loading", "undo", "undo2"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
+    // "loading", "undo", "undo2", and the actions': "backup", "backupall", "nosaves", "limit", "added",
+    // "installed", "copied", "closed", "prefix"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
     // pointer on it would; "details" opens the front one's details, as "Show" would.
     function toastsForScreenshot(spec) {
         const [which, ...views] = spec.split("/")
         const link = text => ({ text, run: () => {} })
+        const act = description => window.toastAction(description)
         const messages = [
             ["Hidden Hades", { text: "Undo", isUndo: true, run: () => {} }],
             ["Install Azahar to play Pokémon Ultra Sun", link("Emulators")],
@@ -158,6 +160,27 @@ Item {
             // Two Undo toasts, as two changes in a row make: only the newer keeps its Undo.
             undo: { text: "Hidden Hades", action: { text: "Undo", isUndo: true, run: () => {} } },
             undo2: { text: "Hidden Pikmin 4", action: { text: "Undo", isUndo: true, run: () => {} } },
+            // The toasts with an action from a description, through Main.qml's own turning of it into one.
+            backup: { text: "Backed up Hades's saves", action: act({ kind: "openPath", path: "/tmp" }) },
+            backupall: { text: "Backed up the saves of 3 games.", action: act({ kind: "openPath", path: "/tmp" }) },
+            nosaves: {
+                text: "No saves found for Hades", kind: "error",
+                details: "No saves found for Hades. Its Wine prefix isn't covered.",
+                action: act({ kind: "editGame", gameId: "hades", tab: 3 })
+            },
+            limit: {
+                text: "Couldn't back up Hades's saves", kind: "error",
+                details: "Skipped Hades's saves backup: they come to 2048 MB, over the limit",
+                action: act({ kind: "settings", category: "library", item: "saves" })
+            },
+            added: { text: "Vortex added", action: { text: "Show", run: () => {} } },
+            installed: { text: "Fez installed", action: act({ kind: "play", gameId: "epic-fez" }) },
+            copied: { text: "Fez copied; paste it in Heroic's search", action: act({ kind: "openHeroic" }) },
+            closed: {
+                text: "Couldn't launch Hades", kind: "error", details: "Ryubing closed right away",
+                action: act({ kind: "openLog", path: "/tmp" })
+            },
+            prefix: { text: "Hades's prefix moved", action: act({ kind: "openPath", path: "/tmp" }) },
         }
         const count = parseInt(which)
         if (isNaN(count)) {

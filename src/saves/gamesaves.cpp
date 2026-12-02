@@ -307,7 +307,7 @@ void GameSaves::backUpAll()
         }
         setMessage(text);
         emit workingChanged();
-        emit backedUpAll(failed > 0 ? tr("Couldn't back up all saves") : QString());
+        emit backedUpAll(failed > 0 ? tr("Couldn't back up all saves") : QString(), written > 0);
         refreshLast();
     });
     // One after another: games of one emulator share a backup folder.

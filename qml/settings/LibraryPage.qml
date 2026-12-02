@@ -91,7 +91,7 @@ SettingsPage {
             importBackup()
             item = "backup"
         }
-        const header = { tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, problems: problemsHeader }[item]
+        const header = { tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined)
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(header.y,
                                    root.flickable.contentHeight - root.flickable.height)))

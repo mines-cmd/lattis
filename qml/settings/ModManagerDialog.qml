@@ -28,7 +28,8 @@ AppDialog {
     readonly property bool sharesPrefix: canChoosePrefix && prefixChoice.currentIndex === 0
     readonly property bool canSave: nameField.text.trim() !== "" && exe !== ""
 
-    signal saved(string name)
+    // `gameId`: the first game it is linked to; empty with none.
+    signal saved(string name, string gameId)
 
     function setLinked(id, on) {
         const c = Object.assign({}, checked)
@@ -81,7 +82,7 @@ AppDialog {
             error.text = Library.addSteamShortcutAsModManager(shortcut.appId, ids)
             if (error.text === "") {
                 close()
-                saved(shortcut.name)
+                saved(shortcut.name, ids[0] ?? "")
             }
             return
         }
@@ -106,7 +107,7 @@ AppDialog {
         }
         if (error.text === "") {
             close()
-            saved(values.name)
+            saved(values.name, (values.games ?? [])[0] ?? "")
         }
     }
 
