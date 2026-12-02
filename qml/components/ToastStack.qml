@@ -27,7 +27,7 @@ Item {
     property int lastKey: 0
 
     readonly property var live: toasts.filter(t => !t.leaving)
-    readonly property bool keepOpen: (hover.hovered || heldOpen || swiping !== 0) && live.length > 1
+    readonly property bool keepOpen: (hover.hovered || headerHover.hovered || heldOpen || swiping !== 0) && live.length > 1
     property bool open: false
     readonly property bool fanned: open && live.length > 1
     readonly property bool detailsShown: details.item?.visible ?? false
@@ -44,6 +44,10 @@ Item {
     readonly property real room: toastWidth - 40
     // How far the close button reaches out past its toast's corner.
     readonly property int overhang: Math.round(Theme.toast.closeSize / 3)
+
+    // The header above a fanned column and the gap under it.
+    readonly property real headerHeight: 3 * Theme.layout.spacing
+    readonly property real headerRoom: fanned ? headerHeight + Theme.toast.gap : 0
 
     readonly property var places: {
         const front = live.filter(t => heights[t.key] !== undefined).reverse()
@@ -73,7 +77,7 @@ Item {
             }
         }
         // Fanned past the window: the column stops `3 × spacing` below the window's top.
-        const cap = Math.max(parent ? parent.height - edge - anchors.bottomMargin : Infinity,
+        const cap = Math.max(parent ? parent.height - edge - anchors.bottomMargin - headerRoom : Infinity,
                              front.length > 0 ? heights[front[0].key] : 0)
         return { at, height: fanned ? Math.min(height, cap) : height, full: height, width, backKey,
                  hiddenCount: Math.max(0, front.length - count) }
@@ -176,6 +180,12 @@ Item {
     // No id: all of them.
     function dismiss(id) {
         toasts = toasts.map(t => !t.leaving && (id === undefined || t.id === id)
+                                 ? Object.assign({}, t, { leaving: true }) : t)
+    }
+
+    // Running jobs stay: dismissing one would drop the result its job pushes later.
+    function clearAll() {
+        toasts = toasts.map(t => !t.leaving && t.kind !== "loading"
                                  ? Object.assign({}, t, { leaving: true }) : t)
     }
 
@@ -888,6 +898,70 @@ Item {
             }
         }
     }
+    }
+
+    // Above the fanned column, outside what scrolls. It reaches down over the gap, so the pointer
+    // crossing from a toast to it keeps the stack open.
+    Item {
+        id: header
+
+        // What it says while it fades out, after the stack has folded.
+        property int shown: 0
+        readonly property bool wanted: root.fanned
+
+        onWantedChanged: if (wanted) shown = root.live.length
+        Connections {
+            target: root
+            function onLiveChanged() { if (root.fanned) header.shown = root.live.length }
+        }
+        Component.onCompleted: shown = root.live.length
+
+        x: 0
+        y: -(root.headerHeight + Theme.toast.gap)
+        width: root.width
+        height: root.headerHeight + Theme.toast.gap
+        opacity: wanted ? 1 : 0
+        visible: opacity > 0
+        z: 3
+
+        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true; speed: "fast" } }
+
+        HoverHandler { id: headerHover }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: header.wanted
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            cursorShape: Qt.ArrowCursor
+        }
+
+        PlainLabel {
+            x: Theme.layout.spacing / 2
+            y: Math.round((root.headerHeight - height) / 2)
+            text: qsTr("%n message(s)", "", header.shown)
+            color: Theme.toast.headerText
+            font.pixelSize: Theme.font.smallSize
+        }
+
+        TextLink {
+            x: parent.width - width - Theme.layout.spacing / 2
+            y: Math.round((root.headerHeight - height) / 2)
+            enabled: header.wanted
+            text: qsTr("Clear all")
+            padding: 0
+            leftPadding: 0
+            rightPadding: 0
+            opacity: 1
+            focusPolicy: Qt.NoFocus
+            font.pixelSize: Theme.font.smallSize
+            textColor: Theme.toast.text
+            hoverColor: Theme.toast.linkHover
+            underlined: true
+            underlineColor: Qt.alpha(Theme.toast.linkHover, 0)
+            underlineHoverColor: Theme.toast.linkHover
+            onClicked: root.clearAll()
+        }
     }
 
     // How many messages are cut off above the fanned column; a click scrolls to them.

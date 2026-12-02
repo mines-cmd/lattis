@@ -119,7 +119,7 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan][/close][/details][/height=<px>]": the first n of these messages (up to 8), the last one in front;
+    // "<n>[/fan][/close][/clear][/details][/height=<px>]": the first n of these messages (up to 8), the last one in front;
     // "<kind>,<kind>…" instead of n pushes a sample of each ("tiny", "long", "info" or "plain", "success", "error", "fix", "short",
     // "loading", "undo", "undo2", and the actions': "backup", "backupall", "nosaves", "limit", "added",
     // "installed", "copied", "closed", "prefix"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
@@ -204,6 +204,9 @@ Item {
         }
         toast.heldOpen = views.includes("fan")
         toast.heldHover = views.includes("close")
+        // "clear" presses Clear all once the others have arrived.
+        if (views.includes("clear"))
+            Qt.callLater(() => toast.clearAll())
         if (views.includes("details"))
             toast.showDetails(toast.live[toast.live.length - 1])
     }

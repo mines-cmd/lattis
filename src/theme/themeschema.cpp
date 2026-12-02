@@ -1166,6 +1166,7 @@ constexpr Setting kSettings[] = {
     color("toast", "more_background", "@surface_raised", "Background of the pill that counts the messages out of sight (\"+2\")"),
     color("toast", "more_text", "@text_muted", "Text of that pill"),
     integer("toast", "more_radius", "@radius.pill", 0, 999, "Corner radius of that pill (half the height = round ends)"),
+    color("toast", "header_text", "@text_muted", "\"5 messages\" above a stack that is fanned out; its Clear all uses the message text and link hover colors"),
     integer("toast", "gap", "@layout.spacing", 0, 100, "Space between messages when the stack is fanned out"),
     integer("toast", "peek_offset", "14", 0, 40, "How far each message behind the front one sits higher"),
     real("toast", "peek_scale", "0.95", 0.5, 1, "How much smaller each message behind the front one is, per step"),
