@@ -40,6 +40,7 @@ SettingsPage {
     }
 
     signal message(string text)
+    signal failed(string title, string error)
 
     function showSaved(error) {
         root.errorText = error
@@ -93,7 +94,7 @@ SettingsPage {
             onClicked: {
                 const err = GameRunner.openFile(Actions.settingsFile())
                 if (err !== "")
-                    root.message(qsTr("Could not open — path: %1").arg(err))
+                    root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err))
             }
         },
         ProblemsButton {

@@ -13,6 +13,7 @@ SettingsPage {
     readonly property var managers: Library.modManagers
 
     signal message(string text)
+    signal failed(string title, string error)
 
     // The screenshot hook's `mod_managers/add` or `mod_managers/edit` (the first mod manager).
     function reveal(item) {
@@ -25,12 +26,13 @@ SettingsPage {
     function open(manager) {
         const missing = GameRunner.missingPrefixGame(manager.id)
         if (missing !== "") {
-            message(qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)))
+            failed(qsTr("Couldn't open the mod manager"),
+                   qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)))
             return
         }
         const err = GameRunner.launchModManager(manager.id)
         if (err !== "")
-            message(err)
+            failed(qsTr("Couldn't open the mod manager"), err)
         else
             Window.window.visible = false
     }
@@ -172,7 +174,7 @@ SettingsPage {
                     onClicked: {
                         const err = Library.setModManagerValue(row.modelData.id, "in_steam", "")
                         if (err !== "")
-                            root.message(err)
+                            root.failed(qsTr("Couldn't add the shortcut to Steam"), err)
                     }
                 }
                 SettingsButton {
@@ -181,7 +183,7 @@ SettingsPage {
                     onClicked: {
                         const err = GameRunner.forceCloseModManager(row.modelData.id)
                         if (err !== "")
-                            root.message(err)
+                            root.failed(qsTr("Couldn't force close the mod manager"), err)
                     }
                 }
                 SettingsButton {

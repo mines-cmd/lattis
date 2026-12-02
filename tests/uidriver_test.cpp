@@ -31,6 +31,7 @@ private slots:
     void pressHoldsTheButtonUntilRelease();
     void releaseAndPressTakeTurns();
     void textThatFits();
+    void countsAndOrder();
 
 private:
     // Runs `script` to its end and returns the app's exit code.
@@ -194,6 +195,33 @@ void UiDriverTest::textThatFits()
                                                                           "didn't happen\\.").arg(QLatin1String(clipped))));
         QCOMPARE(run(QByteArray("expect-fits ") + clipped + "\n"), 1);
     }
+}
+
+void UiDriverTest::countsAndOrder()
+{
+    QQmlComponent component(&m_engine);
+    component.setData("import QtQuick\n"
+                      "Item {\n"
+                      "    width: 300; height: 80; y: 100\n"
+                      "    Text { text: 'Twice'; y: 0 }\n"
+                      "    Text { text: 'Twice'; y: 20 }\n"
+                      "    Text { text: 'Hidden'; y: 40; opacity: 0 }\n"
+                      "    Text { text: 'Lower'; y: 60 }\n"
+                      "}\n",
+                      QUrl());
+    auto *item = qobject_cast<QQuickItem *>(component.create());
+    QVERIFY2(item, qPrintable(component.errorString()));
+    item->setParent(m_window.get());
+    item->setParentItem(m_window->contentItem());
+
+    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QCOMPARE(run("expect-count 2 Twice\nexpect-count 1 Lower\nexpect-count 0 Hidden\nexpect-above Twice | Lower\n"), 0);
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-count 1 Twice ")));
+    QCOMPARE(run("expect-count 1 Twice\n"), 1);
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-above Lower \\| Twice ")));
+    QCOMPARE(run("expect-above Lower | Twice\n"), 1);
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-count wants")));
+    QCOMPARE(run("expect-count Twice\n"), 1);
 }
 
 QTEST_MAIN(UiDriverTest)

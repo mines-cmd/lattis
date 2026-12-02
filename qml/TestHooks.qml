@@ -121,7 +121,7 @@ Item {
 
     // "<n>[/fan][/close][/details]": the first n of these messages (up to 5), the last one in front;
     // "<kind>,<kind>…" instead of n pushes a sample of each ("info" or "plain", "success", "error", "fix", "short",
-    // "loading"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
+    // "loading", "undo", "undo2"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
     // pointer on it would; "details" opens the front one's details, as "Show" would.
     function toastsForScreenshot(spec) {
         const [which, ...views] = spec.split("/")
@@ -152,6 +152,9 @@ Item {
             // Fits one line, so it shows as it is.
             short: { text: "Couldn't open the folder", details: "Steam's folder isn't found", kind: "error" },
             loading: { text: "Looking up new games: 3 of 12", kind: "loading" },
+            // Two Undo toasts, as two changes in a row make: only the newer keeps its Undo.
+            undo: { text: "Hidden Hades", action: { text: "Undo", isUndo: true, run: () => {} } },
+            undo2: { text: "Hidden Pikmin 4", action: { text: "Undo", isUndo: true, run: () => {} } },
         }
         const count = parseInt(which)
         if (isNaN(count)) {

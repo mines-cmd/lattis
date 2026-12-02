@@ -38,6 +38,8 @@ private:
     QQuickWindow *keyTarget() const;
     QQuickItem *checkableBeside(const QString &text) const;
     QQuickItem *find(const QString &text, bool contains = false, bool first = false) const;
+    // How many visible items have exactly this text.
+    qsizetype count(const QString &text) const;
     QStringList visibleTexts() const;
     void click(QQuickItem *item, Qt::MouseButton button = Qt::LeftButton, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     void drag(QQuickItem *item, const QPointF &offset);

@@ -10,6 +10,7 @@ SettingsPage {
     readonly property string description: qsTr("Import the games installed in Steam, and choose what new ones start with in their launch options.")
 
     signal message(string text, var link)
+    signal failed(string title, string error)
 
     readonly property var steam: Library.steam
 
@@ -163,6 +164,7 @@ SettingsPage {
             active: false
             sourceComponent: PrefixMoveDialog {
                 onMessage: text => root.message(text, null)
+                onFailed: (title, error) => root.failed(title, error)
                 onClosed: root.countMovablePrefixes()
             }
         },
@@ -643,7 +645,7 @@ SettingsPage {
             onClicked: {
                 const err = GameRunner.openFile(Actions.settingsFile())
                 if (err !== "")
-                    root.message(qsTr("Could not open — path: %1").arg(err), null)
+                    root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err))
             }
         }
     }

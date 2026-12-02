@@ -15,6 +15,7 @@ Rectangle {
         p => p.sources.some(s => sources.includes(s)) && p.message.includes(about))
 
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     function open() { problemsPopup.open() }
 
@@ -51,7 +52,7 @@ Rectangle {
         contentItem: ProblemsList {
             problems: root.problems
             onMessage: (text, link) => root.message(text, link)
-            onFailed: (title, error, link) => root.message(error, link)
+            onFailed: (title, error, link) => root.failed(title, error, link)
         }
     }
 }

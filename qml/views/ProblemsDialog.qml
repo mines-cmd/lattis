@@ -6,17 +6,16 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
-    // A message still showing when the dialog closed, with what is left of its time. `failure` is
-    // its title where `text` is an error, else empty.
-    signal messageHandedOver(string failure, string text, var link, int duration)
+    // Every toast still up when the dialog closed, as `ToastStack.push` takes them, with what is
+    // left of each one's time.
+    signal toastsHandedOver(var toasts)
 
-    property real messageUntil: 0
-    property string messageFailure
-
+    // `failure` is the title where `text` is an error, else empty.
     function report(failure, text, link) {
-        messageFailure = failure
-        messageUntil = Date.now() + (link ? toast.actionDuration : Theme.toast.duration)
-        toast.show(text, link)
+        if (failure !== "")
+            toast.fail(failure, text, link)
+        else
+            toast.show(text, link)
     }
 
     carded: true
@@ -27,9 +26,10 @@ AppDialog {
     onProblemsChanged: if (problems.length === 0) close()
 
     onClosed: {
-        if (toast.open && messageUntil > Date.now())
-            messageHandedOver(messageFailure, toast.text, toast.link, messageUntil - Date.now())
-        toast.open = false
+        const left = toast.handOver()
+        if (left.length > 0)
+            toastsHandedOver(left)
+        toast.dismiss()
     }
 
     ProblemsList {
@@ -47,10 +47,9 @@ AppDialog {
     }
 
     // The main window's toast sits under this dialog's scrim, where a click only closes the dialog.
-    Toast {
+    ToastStack {
         id: toast
         parent: root.background
-        anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.gameEditor.padding
     }

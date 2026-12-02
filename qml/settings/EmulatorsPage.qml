@@ -69,11 +69,12 @@ SettingsPage {
     }
 
     signal message(string text)
+    signal failed(string title, string error)
 
     function openFile() {
         const err = GameRunner.openFile(Library.emulatorsFile())
         if (err !== "")
-            message(qsTr("Could not open — path: %1").arg(err))
+            failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err))
     }
 
     component Card: RowCard {

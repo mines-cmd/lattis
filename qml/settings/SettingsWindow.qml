@@ -246,7 +246,7 @@ ApplicationWindow {
         case "open_data_folder": {
             const error = GameRunner.openDataFolder()
             if (error !== "")
-                showMessage(error)
+                showFailure(qsTr("Couldn't open the data folder"), error)
             break
         }
         case "undo": settingsToast.undo(); break
@@ -727,6 +727,7 @@ ApplicationWindow {
                     Connections {
                         target: appearance.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error, link) { root.showFailure(title, error, link) }
                     }
                 }
 
@@ -736,6 +737,7 @@ ApplicationWindow {
                     Connections {
                         target: customizePage.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error, link) { root.showFailure(title, error, link) }
                     }
                 }
 
@@ -745,6 +747,7 @@ ApplicationWindow {
                     Connections {
                         target: keyboard.item
                         function onMessage(text) { root.showMessage(text) }
+                        function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
 
@@ -756,6 +759,7 @@ ApplicationWindow {
                         function onSuggestTagsFromIgdb() { root.suggestTagsFromIgdb() }
                         function onShowColors(section) { root.showCategory("colors", section) }
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error, link) { root.showFailure(title, error, link) }
                     }
                 }
 
@@ -765,6 +769,7 @@ ApplicationWindow {
                     Connections {
                         target: modManagers.item
                         function onMessage(text) { root.showMessage(text) }
+                        function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
 
@@ -774,6 +779,7 @@ ApplicationWindow {
                     Connections {
                         target: platforms.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error, link) { root.showFailure(title, error, link) }
                     }
                 }
 
@@ -783,6 +789,7 @@ ApplicationWindow {
                     Connections {
                         target: emulators.item
                         function onMessage(text) { root.showMessage(text) }
+                        function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
 
@@ -801,6 +808,7 @@ ApplicationWindow {
                     Connections {
                         target: steam.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
 
@@ -859,16 +867,17 @@ ApplicationWindow {
     }
 
     function showMessage(text, link) { settingsToast.show(text, link) }
+    function showFailure(title, error, link = null) { settingsToast.fail(title, error, link) }
 
     Connections {
         target: Library
-        function onUndoOffered(token, text) {
+        function onUndoOffered(token, text, failure) {
             if (root.changing)
-                settingsToast.showUndo(text, token)
+                settingsToast.showUndo(text, token, failure)
         }
     }
 
-    Toast {
+    ToastStack {
         id: settingsToast
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 3 * Theme.layout.spacing

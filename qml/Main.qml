@@ -1061,11 +1061,9 @@ ApplicationWindow {
     Connections {
         target: problemsDialog.item
         function onClosed() { browser.focusList() }
-        function onMessageHandedOver(failure, text, link, duration) {
-            if (failure !== "")
-                toast.fail(failure, text, link, duration)
-            else
-                toast.show(text, link, duration)
+        function onToastsHandedOver(toasts) {
+            for (const t of toasts)
+                toast.push(t)
         }
     }
 

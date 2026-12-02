@@ -301,6 +301,8 @@ Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it sta
 | `type <text>` | A key press and release per character, as typing; goes to whatever has focus (the list starts a search). |
 | `expect <text>` / `expect-not <text>` | An item with exactly this text is / isn't visible. |
 | `expect-has <text>` / `expect-not-has <text>` | The same for text that contains `<text>`. |
+| `expect-count <n> <text>` | Exactly `<n>` visible items have exactly this text (`0` is the same as `expect-not`). |
+| `expect-above <upper> \| <lower>` | Both items are visible and the first's center is higher in the window than the second's. |
 | `expect-fits <text>` | The item with exactly this text draws all of it: no wider than the item inside its paddings, nor than the item holding it. An elided text fits; a field that clips its text or a label spilling out of its box doesn't. |
 | `toggle <label>` | Clicks the switch or check box (it has no text) in the row of the visible item with that text. |
 | `expect-on <label>` / `expect-off <label>` | That switch or check box is / isn't checked. |

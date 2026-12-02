@@ -211,7 +211,7 @@ AppDialog {
 
     function tell(title, error) {
         if (opened)
-            toast.show(error)
+            toast.fail(title, error)
         else
             failed(title, error)
     }
@@ -226,13 +226,18 @@ AppDialog {
     }
     // Over the footer's free space. The main window's toast sits under this popup's scrim,
     // and one parented to the overlay leaves the window deaf to clicks once the popup closes.
-    Toast {
-        id: toast
+    Item {
         parent: root.background
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.gameEditor.padding
-        anchors.bottomMargin: Theme.gameEditor.padding
+        // What the footer's buttons leave free, from the left edge (past Delete selected, when it shows).
+        x: Theme.gameEditor.padding + (deleteSelected.visible ? deleteSelected.width + Theme.layout.spacing : 0)
+        width: Math.max(0, root.width - 2 * Theme.gameEditor.padding - root.footerWidth - Theme.layout.spacing)
+        height: parent.height
+
+        ToastStack {
+            id: toast
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.gameEditor.padding
+        }
     }
 
     onOpened: closeButton.forceActiveFocus()
@@ -241,7 +246,7 @@ AppDialog {
             undoHandedOver(pendingUndo.text, pendingUndo.link, pendingUndo.until - Date.now())
         pendingUndo = null
         clearSelection()
-        toast.opacity = 0
+        toast.dismiss()
     }
 
     Connections {

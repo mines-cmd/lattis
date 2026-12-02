@@ -232,6 +232,26 @@ bool UiDriver::tryCommand(const Command &command)
         return find(command.argument, true) != nullptr;
     if (command.name == u"expect-not-has")
         return find(command.argument, true) == nullptr;
+    if (command.name == u"expect-count") {
+        const qsizetype space = command.argument.indexOf(u' ');
+        bool ok = false;
+        const qsizetype wanted = space < 0 ? -1 : command.argument.first(space).toInt(&ok);
+        if (!ok) {
+            fail(QStringLiteral("line %1: expect-count wants '<n> <text>'").arg(command.line));
+            return false;
+        }
+        return count(command.argument.sliced(space + 1)) == wanted;
+    }
+    if (command.name == u"expect-above") {
+        const QStringList parts = command.argument.split(QStringLiteral(" | "));
+        if (parts.size() != 2) {
+            fail(QStringLiteral("line %1: expect-above wants '<text> | <text>'").arg(command.line));
+            return false;
+        }
+        const QQuickItem *upper = find(parts[0]);
+        const QQuickItem *lower = find(parts[1]);
+        return upper && lower && center(upper).y() < center(lower).y();
+    }
     if (command.name == u"expect-fits") {
         const QQuickItem *item = find(command.argument);
         if (!item || !item->property("contentWidth").isValid())
@@ -285,6 +305,19 @@ QQuickItem *UiDriver::find(const QString &text, bool contains, bool first) const
             };
             if (!(first && found) && (matches("text") || (matches("tip") && item->isEnabled())))
                 found = item;
+        });
+    }
+    return found;
+}
+
+qsizetype UiDriver::count(const QString &text) const
+{
+    qsizetype found = 0;
+    for (QQuickWindow *window : windows()) {
+        collect(window->contentItem(), [&](QQuickItem *item) {
+            const QVariant value = item->property("text");
+            if (value.typeId() == QMetaType::QString && value.toString() == text && shownOnScreen(item))
+                ++found;
         });
     }
     return found;

@@ -31,6 +31,7 @@ SettingsPage {
     }
 
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     function reveal(id) {
         expandedId = id
@@ -230,13 +231,14 @@ SettingsPage {
             onClicked: {
                 const err = GameRunner.openFile(Library.platformsFile())
                 if (err !== "")
-                    root.message(qsTr("Could not open — path: %1").arg(err), null)
+                    root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err), null)
             }
         },
         ProblemsButton {
             sources: ["library"]
             about: "platforms.toml"
             onMessage: (text, link) => root.message(text, link)
+            onFailed: (title, error, link) => root.failed(title, error, link)
         }
     ]
 

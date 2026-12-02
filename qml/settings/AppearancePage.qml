@@ -9,6 +9,7 @@ SettingsPage {
     readonly property string description: qsTr("Pick a theme, or mix colors and a style. Every setting is on the Colors and Style pages.")
 
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     function saveTheme() { saveDialog.openFresh() }
 
@@ -29,6 +30,7 @@ SettingsPage {
             id: problemsButton
             sources: ["theme"]
             onMessage: (text, link) => root.message(text, link)
+            onFailed: (title, error, link) => root.failed(title, error, link)
         }
     ]
 

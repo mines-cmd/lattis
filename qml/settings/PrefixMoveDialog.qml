@@ -8,6 +8,7 @@ AppDialog {
     id: root
 
     signal message(string text)
+    signal failed(string title, string error)
 
     // Closing Steam or moving: whatever holds the dialog must live until it ends.
     readonly property bool busy: waiting || screen === "moving"
@@ -266,7 +267,12 @@ AppDialog {
             root.closedSteam = true
             root.startMove()
         }
-        function onMessage(text) { root.message(text) }
+        function onMessage(text, title) {
+            if (title !== "")
+                root.failed(title, text)
+            else
+                root.message(text)
+        }
         // Steam didn't close in time (the message says so): the buttons come back. When it did close,
         // steamClosedForMove() follows at once.
         function onClosingSteamChanged() {
@@ -466,6 +472,7 @@ AppDialog {
                     Layout.fillWidth: true
                     outcome: root.outcome
                     onMessage: text => root.message(text)
+                    onFailed: (title, error) => root.failed(title, error)
                 }
             }
         }

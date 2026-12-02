@@ -139,6 +139,24 @@ Item {
         order.move(i, order.count - 1, 1)
     }
 
+    // What a window that is about to close hands to another stack: every toast still up, oldest
+    // first, each with the time it has left (`duration`, as `push` takes it).
+    function handOver(): var {
+        const list = []
+        for (let i = 0; i < order.count; ++i) {
+            const card = cards.itemAt(i)
+            const entry = card?.entry
+            if (!entry || entry.leaving)
+                continue
+            const left = Math.round(card.timeLeft())
+            if (left === 0)
+                continue
+            list.push({ text: entry.text, details: entry.details, kind: entry.kind, action: entry.action,
+                        duration: left, id: entry.named ? entry.id : "" })
+        }
+        return list
+    }
+
     // A dismissed toast has faded out.
     function drop(key: int) {
         const i = toasts.findIndex(t => t.key === key)
@@ -296,6 +314,7 @@ Item {
         y: root.height
 
         Repeater {
+            id: cards
             model: order
 
             delegate: Surface {
@@ -382,6 +401,13 @@ Item {
                     lift = p.lift
                     shade = p.hidden ? 0 : 1
                     contentShade = p.depth === 0 || p.fanned ? 1 : 0
+                }
+
+                // Milliseconds left to show; -1: until dismissed.
+                function timeLeft(): real {
+                    if (remaining < 0)
+                        return -1
+                    return life.running ? Math.max(0, remaining - (Date.now() - since)) : remaining
                 }
 
                 function clock() {

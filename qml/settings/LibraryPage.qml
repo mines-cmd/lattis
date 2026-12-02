@@ -22,6 +22,7 @@ SettingsPage {
     signal showColors(string section)
     signal suggestTagsFromIgdb()
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     property bool paletteCustomized: Theme.isCustomized("tags", "palette")
 
@@ -220,6 +221,7 @@ SettingsPage {
         ProblemsButton {
             sources: ["library"]
             onMessage: (text, link) => root.message(text, link)
+            onFailed: (title, error, link) => root.failed(title, error, link)
         }
     ]
 

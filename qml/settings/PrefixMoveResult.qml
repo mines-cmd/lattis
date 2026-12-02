@@ -12,6 +12,7 @@ ColumnLayout {
     property var openRows: ({}) // the skipped games showing their details, by id
 
     signal message(string text)
+    signal failed(string title, string error)
 
     readonly property var moved: outcome.moved
     readonly property var skipped: outcome.skipped
@@ -42,7 +43,7 @@ ColumnLayout {
     function openFolder(path) {
         const error = GameRunner.openPath(path)
         if (error !== "")
-            message(error)
+            failed(qsTr("Couldn't open the folder"), error)
     }
 
     // Everything the rows leave out, for a bug report.

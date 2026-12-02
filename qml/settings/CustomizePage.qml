@@ -36,6 +36,7 @@ SettingsPage {
     }
 
     signal message(string text, var link)
+    signal failed(string title, string error, var link)
 
     // Screenshot hook: the list has built the row by the time this fires.
     Timer {
@@ -174,7 +175,7 @@ SettingsPage {
     function openFile(half) {
         const err = GameRunner.openFile(half === "colors" ? Theme.colorsFilePath() : Theme.styleFilePath())
         if (err !== "")
-            message(qsTr("Could not open — path: %1").arg(err), null)
+            failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err), null)
     }
 
     function askReset(half) { resetDialog.openFor(half, activeName(half)) }
@@ -516,6 +517,7 @@ SettingsPage {
             id: problemsButton
             sources: ["theme"]
             onMessage: (text, link) => root.message(text, link)
+            onFailed: (title, error, link) => root.failed(title, error, link)
         }
     ]
 

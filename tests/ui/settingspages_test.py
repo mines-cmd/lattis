@@ -312,7 +312,7 @@ SCENARIOS = [
     Scenario("Steam: copying the folder's path says so",
              [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
     Scenario("Steam: settings.toml that can't be opened says so",
-             [(STEAM + "click Open settings.toml\nexpect-has Could not open\n", None)], no_xdg_open),
+             [(STEAM + "click Open settings.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
 ]
 
 if __name__ == "__main__":
