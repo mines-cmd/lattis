@@ -396,6 +396,8 @@ void shoot(const Target &target, const QString &screenshot, int delay)
             }
         }
         if (!openSettings || settingsScreenshot.isEmpty()) {
+            if (qEnvironmentVariableIntValue("LATTIS_KEEP_OPEN") == 1)
+                return;
             QCoreApplication::quit();
             return;
         }

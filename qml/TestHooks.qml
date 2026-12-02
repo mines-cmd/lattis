@@ -119,7 +119,7 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan][/close][/clear][/details][/height=<px>]": the first n of these messages (up to 8), the last one in front;
+    // "<n>[/fan][/close][/clear][/details][/height=<px>]": the first n of these messages (repeated, numbered, past the eighth), the last one in front;
     // "<kind>,<kind>…" instead of n pushes a sample of each ("tiny", "long", "info" or "plain", "success", "error", "fix", "short",
     // "loading", "undo", "undo2", and the actions': "backup", "backupall", "nosaves", "limit", "added",
     // "installed", "copied", "closed", "prefix"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
@@ -193,8 +193,10 @@ Item {
                     toast.push(kinds[kind])
             }
         } else {
-            for (const [text, action] of messages.slice(0, count))
-                toast.show(text, action)
+            for (let i = 0; i < count; ++i) {
+                const [text, action] = messages[i % messages.length]
+                toast.show(i < messages.length ? text : text + " " + (i + 1), action)
+            }
         }
         // "height=<px>" sizes the window, below its usual minimum too.
         const height = views.find(v => v.startsWith("height="))
