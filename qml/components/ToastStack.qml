@@ -597,6 +597,16 @@ Item {
                 border.color: Theme.toast.border
                 border.width: Theme.toast.borderWidth
 
+                RectangularShadow {
+                    z: -1
+                    visible: Theme.toast.shadowSize > 0
+                    anchors.fill: parent
+                    offset.y: Theme.toast.shadowSize / 4
+                    radius: card.radius
+                    blur: Theme.toast.shadowSize
+                    color: Theme.toast.shadowColor
+                }
+
                 onPlaceChanged: settle()
                 onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)
                 onNaturalWidthChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)

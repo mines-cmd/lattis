@@ -401,7 +401,7 @@ For the stack:
 - `visible_count`: how many messages of a folded stack show, 1 to 5; older ones wait out of sight, a small "+2" pill on the back message says how many, and their time doesn't run until they show. When the stack fans out, every message shows; if they don't fit the window, scroll the column with the wheel or click the "+N more" pill at its top.
 - `more_background`, `more_text`, `more_radius`: that pill's fill, text and corner radius; its outline is the message's `border`.
 - `header_text`: the color of "5 messages" in the header above a fanned-out stack; its **Clear all** takes the message's `text` and `link_hover` colors.
-- `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is.
+- `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is. `shadow_color`, `shadow_size`: the soft shadow under every message (0 = none).
 - `gap`: the space between messages when fanned out.
 - `fan_close_delay`, `fan_stagger`: how long the stack waits after the pointer leaves before folding, and how long each message waits for the one in front as they fan out.
 - `leave_offset`: how far a message drops as it fades out.
