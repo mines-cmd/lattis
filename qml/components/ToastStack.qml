@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 
 // See docs/code/qml.md.
 Item {
@@ -58,10 +59,10 @@ Item {
         if (!fanned && front.length > 0)
             width = widths[front[0].key] ?? toastWidth
         for (let depth = 0; depth < front.length; ++depth) {
-            const hidden = depth >= count
+            const hidden = !fanned && depth >= count
             const step = Math.min(depth, count - 1)
             const own = heights[front[fanned ? depth : 0].key]
-            if (fanned && !hidden)
+            if (fanned)
                 row = top
             const lift = fanned ? row : step * Theme.toast.peekOffset
             const scale = fanned ? 1 : Math.pow(Theme.toast.peekScale, step)
@@ -71,7 +72,34 @@ Item {
                 top = row + own + Theme.toast.gap
             }
         }
-        return { at, height, width, backKey, hiddenCount: Math.max(0, front.length - count) }
+        // Fanned past the window: the column stops `3 × spacing` below the window's top.
+        const cap = Math.max(parent ? parent.height - edge - anchors.bottomMargin : Infinity,
+                             front.length > 0 ? heights[front[0].key] : 0)
+        return { at, height: fanned ? Math.min(height, cap) : height, full: height, width, backKey,
+                 hiddenCount: Math.max(0, front.length - count) }
+    }
+    // How far the fanned column can scroll up from the newest toast.
+    readonly property real maxScroll: Math.max(0, places.full - places.height)
+    readonly property bool overflowing: fanned && maxScroll > 0.5
+    // How far the column is scrolled up from the newest toast at the bottom.
+    property real scroll: 0
+    onMaxScrollChanged: if (scroll > maxScroll) scroll = maxScroll
+    onFannedChanged: if (!fanned) scroll = 0
+    // The toasts that are cut off by the column's top edge or out of it.
+    readonly property int above: {
+        if (!overflowing)
+            return 0
+        let n = 0
+        for (const key in places.at) {
+            const p = places.at[key]
+            if (p.lift + p.height > scroll + places.height + 0.5)
+                ++n
+        }
+        return n
+    }
+    Behavior on scroll {
+        enabled: Motion.on
+        MotionNumber { speed: "fast" }
     }
     // The card the count pill sits on; none while nothing is hidden.
     readonly property Item backCard: {
@@ -330,7 +358,7 @@ Item {
     HoverHandler {
         id: hover
         // The count pill sticks out above the stack by half its height.
-        margin: Math.max(root.overhang, Math.ceil(more.height / 2))
+        margin: Math.max(root.overhang, Math.ceil(more.height / 2), Math.ceil(older.height / 2))
     }
 
     // The fanned stack takes the clicks between its rows too.
@@ -359,10 +387,65 @@ Item {
         MotionNumber { speed: shift.speed; fade: shift.fade }
     }
 
+    // The fanned column's window: clipped where the toasts reach past the window's top, with the
+    // close buttons' overhang inside it; the top fades out while older ones wait above.
+    Item {
+        id: column
+
+        // 0 where the column is at its oldest toast, 1 where older ones wait above.
+        property real fade: root.scroll < root.maxScroll - 0.5 ? 1 : 0
+        readonly property real fadeHeight: 3 * Theme.layout.spacing
+        readonly property real dpr: Screen.devicePixelRatio
+
+        x: -root.overhang
+        y: -root.overhang
+        width: root.width + 2 * root.overhang
+        height: root.height + root.overhang
+        clip: root.overflowing
+        layer.enabled: root.overflowing
+        layer.textureSize: Qt.size(Math.ceil(width * dpr), Math.ceil(height * dpr))
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: columnMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
+        }
+
+        Behavior on fade {
+            enabled: Motion.fades
+            MotionNumber { fade: true; speed: "fast" }
+        }
+
+        Item {
+            id: columnMask
+            visible: false
+            layer.enabled: true
+            width: column.width
+            height: column.height
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 1 - column.fade) }
+                    GradientStop {
+                        position: Math.min(1, (root.overhang + column.fadeHeight) / Math.max(1, column.height))
+                        color: "white"
+                    }
+                    GradientStop { position: 1; color: "white" }
+                }
+            }
+        }
+
+        WheelHandler {
+            enabled: root.overflowing
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => root.scroll = Math.max(0, Math.min(root.maxScroll, root.scroll + event.angleDelta.y / 2))
+        }
+
     // The stack's bottom center, which stays put while the stack's size changes.
     Item {
-        x: Math.round(root.width / 2)
-        y: root.height
+        x: Math.round(root.width / 2) + root.overhang
+        y: root.height + root.overhang
 
         Repeater {
             id: cards
@@ -492,7 +575,7 @@ Item {
                 readonly property real edgeX: root.atLeft ? -root.width / 2
                     : root.atRight ? root.width / 2 - width : -width / 2
                 x: Math.round(side + pullX + edgeX)
-                y: Math.round(rise + pullY - lift - height)
+                y: Math.round(rise + pullY - lift - height + root.scroll)
                 // A dragged one passes over the others, until it's back in its place.
                 z: pullX !== 0 || pullY !== 0 || thrown !== "" ? 1 : -depth
                 transformOrigin: Item.Bottom
@@ -803,6 +886,52 @@ Item {
                 font.weight: Theme.font.strongWeight
                 font.letterSpacing: 0.2
             }
+        }
+    }
+    }
+
+    // How many messages are cut off above the fanned column; a click scrolls to them.
+    Rectangle {
+        id: older
+
+        // What it says while it fades out, after the last one is back in view.
+        property int shown: 0
+        readonly property bool wanted: root.above > 0
+
+        Connections {
+            target: root
+            function onAboveChanged() { if (root.above > 0) older.shown = root.above }
+        }
+        Component.onCompleted: shown = root.above
+        width: Math.max(height, olderLabel.implicitWidth + 2 * Theme.layout.spacing + 2)
+        height: Math.ceil(olderLabel.implicitHeight) + Theme.layout.spacingSmall + 2
+        x: Math.round((root.width - width) / 2)
+        y: Math.round(-height / 2)
+        z: 3
+        radius: Theme.toast.moreRadius
+        color: Theme.toast.moreBackground
+        border.color: Theme.toast.border
+        border.width: Theme.toast.borderWidth
+        opacity: wanted ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+
+        PlainLabel {
+            id: olderLabel
+            anchors.centerIn: parent
+            text: qsTr("+%1 more").arg(older.shown)
+            color: Theme.toast.text
+            font.pixelSize: Theme.font.smallSize
+            font.weight: Theme.font.strongWeight
+            font.letterSpacing: 0.2
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: older.wanted
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.scroll = root.maxScroll
         }
     }
 }

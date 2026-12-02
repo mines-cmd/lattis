@@ -398,7 +398,7 @@ For the stack:
 - `width`: the widest a message gets; narrower when its words are shorter or the window is.
 - `close_button`: the ✕ on the corner of the message under the pointer (on to start with); `close_size`: its size; `close_icon_size`: the size of its ✕; `close_hover_background`: its fill under the pointer. Its other colors are the message's `background`, `border` and `text`.
 - `swipe_threshold`: how many pixels a message has to be dragged to be dismissed.
-- `visible_count`: how many messages of a folded stack show, 1 to 5; older ones wait out of sight, a small "+2" pill on the back message says how many, and their time doesn't run until they show.
+- `visible_count`: how many messages of a folded stack show, 1 to 5; older ones wait out of sight, a small "+2" pill on the back message says how many, and their time doesn't run until they show. When the stack fans out, every message shows; if they don't fit the window, scroll the column with the wheel or click the "+N more" pill at its top.
 - `more_background`, `more_text`, `more_radius`: that pill's fill, text and corner radius; its outline is the message's `border`.
 - `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is.
 - `gap`: the space between messages when fanned out.

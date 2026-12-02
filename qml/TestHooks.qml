@@ -119,7 +119,7 @@ Item {
             window.openEmulatorNotes()
     }
 
-    // "<n>[/fan][/close][/details]": the first n of these messages (up to 5), the last one in front;
+    // "<n>[/fan][/close][/details][/height=<px>]": the first n of these messages (up to 8), the last one in front;
     // "<kind>,<kind>…" instead of n pushes a sample of each ("tiny", "long", "info" or "plain", "success", "error", "fix", "short",
     // "loading", "undo", "undo2", and the actions': "backup", "backupall", "nosaves", "limit", "added",
     // "installed", "copied", "closed", "prefix"); "fan" holds the stack fanned out; "close" shows the front one's close button, as the
@@ -134,6 +134,9 @@ Item {
             ["Mario Tennis Aces added", null],
             ["Update available for Eden: v0.2.1", link("Review")],
             ["Everything is up to date", null],
+            ["Backed up Celeste saves", null],
+            ["Proton 9.0-4 installed", null],
+            ["Steam library refreshed", null],
         ]
         const kinds = {
             // A word, and a sentence that wraps at the widest a toast gets.
@@ -192,6 +195,12 @@ Item {
         } else {
             for (const [text, action] of messages.slice(0, count))
                 toast.show(text, action)
+        }
+        // "height=<px>" sizes the window, below its usual minimum too.
+        const height = views.find(v => v.startsWith("height="))
+        if (height) {
+            window.minimumHeight = 0
+            window.height = parseInt(height.slice(7))
         }
         toast.heldOpen = views.includes("fan")
         toast.heldHover = views.includes("close")
