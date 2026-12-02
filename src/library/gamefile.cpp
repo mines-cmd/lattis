@@ -52,6 +52,7 @@ constexpr Field kFields[] = {
     {"prefix_made", String, 0, 0, "", "Proton games: the prefix_dir folder Lattis created itself. Written by Lattis; a prefix_dir that differs from it was there already"},
     {"run_with", Choice, 0, 0, "", "Proton games: what runs the game, steam (the shortcut in Steam; the default when not set) or umu (umu-launcher, without Steam; the shortcut is then not kept in Steam)",
      "steam umu"},
+    {"steam_minutes", Integer, 0, 2147483647, "", "Proton games back on Steam after umu: Steam's play time when the game went back. Written by Lattis; the play time shown is Steam's plus what play_minutes has over it"},
     {"skip_steam_art", StringList, 0, 0, "[]", "Steam and Proton games: kinds of art (hero, logo, icon, cover) not to copy from Steam; set when you remove one"},
     {"exe", String, 0, 0, "", "Proton and Linux games: the program to run (`~` for the home folder); a Proton game's is kept in step with the shortcut's target"},
     {"start_dir", String, 0, 0, "", "Proton and Linux games: the folder it starts in (Steam's Start in); the exe's folder when not set"},
@@ -387,6 +388,8 @@ void apply(GameFile &game, const QString &key, const QVariant &value)
         game.prefixDir = value.toString();
     else if (key == QLatin1String("prefix_made"))
         game.prefixMade = value.toString();
+    else if (key == QLatin1String("steam_minutes"))
+        game.steamMinutes = value.toInt();
     else if (key == QLatin1String("run_with"))
         game.runWith = value.toString();
     else if (key == QLatin1String("skip_steam_art"))

@@ -56,7 +56,7 @@ A umu-launcher game doesn't run through Steam, so it has none of what Steam adds
 Change **Run with** on the Launch tab and save. Either way the game keeps its prefix (and so its saves), art and play time, and nothing is deleted. A game in Steam is never switched by itself.
 
 - **To umu-launcher:** the game's shortcut has to leave Steam, which only takes that while it's closed. Save asks "Run <game> with umu-launcher?": **Close Steam and switch**, or **Switch** when Steam is already closed. The time Steam counted is copied into Lattis's, which adds to it from then on.
-- **Back to Steam:** the shortcut is added again, with the same ID, so the prefix, art and Steam's own play time are found again, and Steam counts from then on. The time Lattis counted in between stays in the game's play history but isn't added to Steam's number.
+- **Back to Steam:** the shortcut is added again, with the same ID, so the prefix, art and Steam's own play time are found again, and Steam counts from then on. The time Lattis counted in between is added to Steam's, and the last played is whichever is later.
 
 ### The default for new games
 

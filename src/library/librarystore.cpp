@@ -3090,6 +3090,13 @@ QSet<quint32> LibraryStore::takenShortcutIds() const
 QString LibraryStore::switchRunWith(const GameFile &game, bool toUmu, QList<std::pair<QString, QVariant>> *values)
 {
     const bool record = m_steamRecord && !m_steamSyncRecord.isEmpty();
+    if (toUmu)
+        values->append({QStringLiteral("steam_minutes"), QVariant()});
+    else
+        values->append({QStringLiteral("steam_minutes"),
+                        game.shortcut > 0
+                            ? qMax(0, m_snapshot.steam.shortcutConfig(quint32(game.shortcut)).playMinutes)
+                            : 0});
     if (toUmu) {
         if (game.shortcut <= 0 || !record)
             return {};

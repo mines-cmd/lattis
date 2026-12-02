@@ -1161,8 +1161,17 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             }
             // With umu the game file has the play time, as for a Linux game; Steam's stays where it was.
             if (!g.umu) {
-                g.playMinutes = qMax(g.steamPlayMinutes, 0);
+                const int steamMinutes = qMax(g.steamPlayMinutes, 0);
+                g.playMinutes = steamMinutes;
                 g.lastPlayed = g.steamLastPlayed;
+                // Back from umu: Steam never saw that play, so it is added on top. A switch made before
+                // steam_minutes existed falls back to Steam's total now, right until Steam counts more.
+                if (!f.runWith.isEmpty()) {
+                    const int atSwitch = f.steamMinutes >= 0 ? f.steamMinutes : steamMinutes;
+                    g.playMinutes += qMax(0, f.playMinutes - atSwitch);
+                    if (f.lastPlayed.isValid() && (!g.lastPlayed.isValid() || f.lastPlayed > g.lastPlayed))
+                        g.lastPlayed = f.lastPlayed;
+                }
                 // A game that has run with umu keeps its own time in the file, unused while Steam counts.
                 if ((f.playMinutes > 0 || f.lastPlayed.isValid()) && f.runWith.isEmpty())
                     warnings->append(QStringLiteral("%1: play_minutes and last_played are Steam's for a Proton game; "

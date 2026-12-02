@@ -67,6 +67,7 @@ struct GameFile
     QString prefixDir;
     QString prefixMade;
     QString runWith; // Proton games: empty or "steam" = Steam, "umu" = umu-launcher
+    int steamMinutes = -1; // -1 = not set
     QStringList skipSteamArt;
     QString exe;
     QString startDir;
