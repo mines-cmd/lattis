@@ -363,20 +363,6 @@ ColumnLayout {
                     Layout.fillWidth: true
                     model: root.editor.protonChoices.map(c => c.displayName)
                 }
-                EditorHint {
-                    open: root.editor.umuGame
-                    text: {
-                        const others = root.editor.protonChoices.filter((c, i) => i !== protonBox.currentIndex
-                                                                           && c.name !== "UMU-Latest").map(c => c.displayName)
-                        const latest = root.editor.protonChoices[protonBox.currentIndex]?.name === "UMU-Latest" ? "" : qsTr("“umu's Proton (latest)”, which umu downloads")
-                        if (!root.editor.umuInfo.steamFound)
-                            return qsTr("Only GE and UMU Protons found in compatibilitytools.d, plus umu's own download, are listed.")
-                        const all = others.concat(latest !== "" ? [latest] : [])
-                        return all.length === 0 ? "" : qsTr("Also listed: %1.").arg(all.slice(0, -1).length > 0
-                                                                                   ? all.slice(0, -1).join(", ") + qsTr(", and ") + all[all.length - 1]
-                                                                                   : all[0])
-                    }
-                }
             }
         }
 
