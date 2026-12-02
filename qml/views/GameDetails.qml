@@ -794,7 +794,10 @@ Item {
             + (root.downloading ? (root.collapsed ? Theme.downloadBar.pillHeight : Theme.downloadBar.height)
                                   + Theme.details.spacing : 0)
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
+        onContentYChanged: {
+            detailsBar.recent = true
+            recentScroll.restart()
+        }
 
         MouseArea {
             width: flick.width
@@ -1240,6 +1243,37 @@ Item {
                 }
             }
         }
+    }
+
+    // Not the Flickable's attached bar: Qt pins that one to the Flickable's edge.
+    Timer {
+        id: recentScroll
+        interval: 800
+        onTriggered: detailsBar.recent = false
+    }
+
+    ScrollBar {
+        id: detailsBar
+
+        visible: root.hasGame && size < 1
+        orientation: Qt.Vertical
+        x: content.x + content.width + Theme.layout.spacing
+        y: content.y
+        height: root.height - content.y - Theme.details.marginBottom
+        contentItem: Rectangle {
+            implicitWidth: 6
+            radius: width / 2
+            color: detailsBar.palette.mid
+            opacity: detailsBar.active ? 0.75 : 0
+            Behavior on opacity { enabled: Motion.fades; NumberAnimation { duration: 200 } }
+        }
+        size: flick.visibleArea.heightRatio
+        position: flick.visibleArea.yPosition
+        // Not recentScroll.running: restart() toggles it on every scroll frame, which restarts the fade.
+        property bool recent: false
+
+        active: pressed || hovered || recent
+        onPositionChanged: if (pressed) flick.contentY = position * flick.contentHeight
     }
 
     Item {
