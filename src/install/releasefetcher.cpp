@@ -12,7 +12,6 @@
 
 namespace ReleaseFetcher {
 namespace {
-constexpr qint64 CacheSeconds = 3600;
 constexpr qint64 MaxBytes = qint64(4) * 1024 * 1024;
 }
 
@@ -33,7 +32,7 @@ QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(
     if (request.useCache && !request.cacheFile.isEmpty()) {
         const QFileInfo info(request.cacheFile);
         QFile file(request.cacheFile);
-        if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < CacheSeconds
+        if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < request.cacheMaxAgeSeconds
             && file.open(QIODevice::ReadOnly)) {
             const QByteArray body = file.readAll();
             QTimer::singleShot(0, owner, [body, done = std::move(done)] { done({.json = body, .fromCache = true}); });

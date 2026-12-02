@@ -27,6 +27,8 @@ AppUpdate::Setup AppUpdate::s_setup;
 
 namespace {
 constexpr qint64 DaySeconds = 24 * 3600;
+// A manual check asks again, but not more than once a minute.
+constexpr qint64 ManualCacheSeconds = 60;
 const QString ReleaseProject = QStringLiteral("github:mines-cmd/lattis");
 const QString AssetPattern = QStringLiteral("Lattis-*-x86_64.AppImage");
 
@@ -232,6 +234,7 @@ void AppUpdate::check(bool quiet)
                                           .url = m_releaseUrl,
                                           .cacheFile = m_releaseUrl.isEmpty() ? cachedReleasePath() : QString(),
                                           .useCache = true,
+                                          .cacheMaxAgeSeconds = quiet ? 3600 : ManualCacheSeconds,
                                           .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
     m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial, quiet](const ReleaseFetcher::Answer &answer) {

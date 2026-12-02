@@ -23,8 +23,9 @@ struct Request
     QUrl url = QUrl();
     // Where an answer from the network is kept; empty: it isn't.
     QString cacheFile = QString();
-    // Answer from cacheFile while it is under an hour old.
+    // Answer from cacheFile while it is younger than cacheMaxAgeSeconds.
     bool useCache = false;
+    qint64 cacheMaxAgeSeconds = 3600;
     // Answer from this file after fixtureDelayMs, leaving the network and the cache alone.
     QString fixtureFile = QString();
     QString fixtureMissing = QString(); // the error when that file isn't there
