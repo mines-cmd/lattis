@@ -378,13 +378,13 @@ With more than one, they stack, the most urgent in front.
 
 The messages that pop up briefly at the bottom of the window ("Copied", "Install Azahar to play…").
 
-In the main window they stack: the newest is in front, and older ones peek out behind it. Point at the stack to fan it out and read each one or use its link; it folds again shortly after the pointer leaves. A message doesn't time out while you point at the stack or while the window isn't the active one, so one that arrives while you play is still there when you come back. The same message twice shows once. The Settings window and the dialogs show one message at a time.
+They stack: the newest is in front, and older ones peek out behind it. Point at the stack to fan it out and read each one or use its link; it folds again shortly after the pointer leaves. A message doesn't time out while you point at the stack or while the window isn't the active one, so one that arrives while you play is still there when you come back. The same message twice shows once. The Settings window and the dialogs that show messages (Problems, Play history) stack them the same way.
 
 To be rid of one before its time, point at it and press the ✕ on its corner, or drag it down or to either side and let go. Dragged only a little, it springs back.
 
-In the main window every message is the same width. A failure whose explanation doesn't fit on one line says in a few words what failed ("Couldn't launch Hades"), with **Show**: it opens the whole explanation, with a button for what fixes it where there is one ("Emulators", "Properties"). Messages don't time out while it is open.
+Every message is the same width. A failure whose explanation doesn't fit on one line says in a few words what failed ("Couldn't launch Hades"), with **Show**: it opens the whole explanation, with a button for what fixes it where there is one ("Emulators", "Properties"). Messages don't time out while it is open.
 
-In the main window a message about a failure has an alert icon, one about a job still running (looking up new games, checking for updates) has a spinner and stays until the job ends, and its result then takes its place with a check mark. Only the newest change offers **Undo**: when another arrives, or Undo runs out about a minute after the change, the older message keeps its text and loses the link.
+A message about a failure has an alert icon, one about a job still running (looking up new games, checking for updates) has a spinner and stays until the job ends, and its result then takes its place with a check mark. Only the newest change offers **Undo**: when another arrives, or Undo runs out about a minute after the change, the older message keeps its text and loses the link.
 
 - `background`, `background_end`, `gradient_direction`: the toast's fill.
 - `border`, `border_width`, `radius`: its outline and roundness.
@@ -392,7 +392,7 @@ In the main window a message about a failure has an alert icon, one about a job 
 - `link`, `link_hover`: a link after the message ("Emulators"), and under the mouse.
 - `duration`: how many milliseconds it stays. A message with a link to act on (**Undo**, "Emulators") stays at least 15 seconds, however short you set this.
 
-For the main window's stack:
+For the stack:
 
 - `position`: where along the bottom edge messages show: the middle (to start with), the left (beside the rail, while it shows) or the right.
 - `width`: how wide each message is; narrower only in a window too narrow for it.
