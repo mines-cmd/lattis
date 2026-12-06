@@ -1,6 +1,6 @@
 # `src/app`
 
-What starts the app and puts it together. `main()` (`src/main.cpp`) sets up the process (the platform theme, the Qt application, the bundled font), takes the data dir's lock, makes `Services`, loads the QML and connects the window's first frame. `app/` is above every other folder: it includes from all of them, and nothing includes from it but `main()`.
+What starts the app and puts it together. `main()` (`src/main.cpp`) sets up the process (the platform theme, the [log file](core.md#the-log-file), the Qt application, the bundled font), takes the data dir's lock, makes `Services`, loads the QML and connects the window's first frame. `app/` is above every other folder: it includes from all of them, and nothing includes from it but `main()`.
 
 | Files | What they hold |
 |---|---|

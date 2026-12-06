@@ -1,5 +1,6 @@
 #include "app/services.h"
 #include "app/testhooks.h"
+#include "core/applog.h"
 #include "core/apppaths.h"
 #include "core/oldname.h"
 #include "core/pluralfallback.h"
@@ -24,30 +25,11 @@
 #include <malloc.h>
 #endif
 
-int main(int argc, char *argv[])
+static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStringList &arguments,
+               const QStringList &moved)
 {
-    QElapsedTimer startup;
-    startup.start();
-
-    // As given, for a restart: QGuiApplication takes Qt's own options out of argv.
-    QStringList arguments;
-    for (int i = 0; i < argc; ++i)
-        arguments.append(QString::fromLocal8Bit(argv[i]));
-
-    // Qt picks the portal theme only inside Flatpak or Snap, so file dialogs would be Qt's own
-    // unthemed ones (an AppImage can't carry the desktop's Qt theme either). The portal opens the
-    // file picker the user configured for their desktop. A global gtk3 theme, set for GTK-flavoured
-    // Qt apps, would force the GNOME picker, so it is overridden too.
-    const QByteArray platformTheme = qgetenv("QT_QPA_PLATFORMTHEME");
-    if (platformTheme.isEmpty() || platformTheme == "gtk3") {
-        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
-        restorePlatformTheme(QString::fromLocal8Bit(platformTheme));
-    }
-
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("lattis"));
     app.setApplicationDisplayName(QStringLiteral("Lattis"));
-    app.setApplicationVersion(QStringLiteral(LATTIS_VERSION));
     app.setDesktopFileName(QStringLiteral("lattis"));
     app.installTranslator(new PluralFallback(&app));
     // The desktop finds the icon through lattis.desktop; this is for X11 and for Wayland
@@ -70,11 +52,8 @@ int main(int argc, char *argv[])
     trimTimer.start(std::chrono::minutes(1));
 #endif
 
-    if (qEnvironmentVariableIsEmpty("LATTIS_DATA")) {
-        const auto moved = OldName::move(OldName::folders(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)));
-        for (const QString &line : moved)
-            qInfo().noquote() << "old name:" << line;
-    }
+    for (const QString &line : moved)
+        qInfo().noquote() << "old name:" << line;
 
     const QString dataDir = AppPaths::dataDir();
     QDir().mkpath(dataDir);
@@ -110,7 +89,9 @@ int main(int argc, char *argv[])
             [&startup, &services, &instance, window] {
                 qInfo() << "first frame after" << startup.elapsed() << "ms";
                 window->setProperty("startedUp", true);
+                AppLog::setScale(window->effectiveDevicePixelRatio());
                 services.startAfterFirstFrame();
+                QTimer::singleShot(0, window, &AppLog::prune);
                 if (!instance.listen())
                     qWarning() << "can't listen for other copies of the app starting";
             },
@@ -129,4 +110,40 @@ int main(int argc, char *argv[])
     }
 
     return app.exec();
+}
+
+int main(int argc, char *argv[])
+{
+    QElapsedTimer startup;
+    startup.start();
+
+    // As given, for a restart: QGuiApplication takes Qt's own options out of argv.
+    QStringList arguments;
+    for (int i = 0; i < argc; ++i)
+        arguments.append(QString::fromLocal8Bit(argv[i]));
+
+    // Qt picks the portal theme only inside Flatpak or Snap, so file dialogs would be Qt's own
+    // unthemed ones (an AppImage can't carry the desktop's Qt theme either). The portal opens the
+    // file picker the user configured for their desktop. A global gtk3 theme, set for GTK-flavoured
+    // Qt apps, would force the GNOME picker, so it is overridden too.
+    const QByteArray platformTheme = qgetenv("QT_QPA_PLATFORMTHEME");
+    if (platformTheme.isEmpty() || platformTheme == "gtk3") {
+        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+        restorePlatformTheme(QString::fromLocal8Bit(platformTheme));
+    }
+
+    // Set before the app object exists, so the state dir already resolves for the log.
+    QCoreApplication::setApplicationName(QStringLiteral("lattis"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(LATTIS_VERSION));
+    // Before the log: opening it makes the new state folder, and the old one is only moved where
+    // there is none. The move's lines are logged once the log is open.
+    QStringList moved;
+    if (qEnvironmentVariableIsEmpty("LATTIS_DATA"))
+        moved = OldName::move(OldName::folders(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)));
+    AppLog::install();
+
+    // run() returns once everything it made is destroyed, so their messages come before the last line.
+    const int code = run(argc, argv, startup, arguments, moved);
+    AppLog::finish(code);
+    return code;
 }

@@ -1,6 +1,6 @@
 # src/core
 
-`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, network requests, reading and editing TOML, the list of what went wrong with a file) and what keeps the process running cleanly: finding the app's directories, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
+`src/core` is the layer below the rest: the small pieces other folders share (a parsed file's result, game ids, title search, a game's update state, removing a game's folders, network requests, reading and editing TOML, the list of what went wrong with a file) and what keeps the process running cleanly: finding the app's directories, writing the log file, enforcing a single running copy, migrating from the old app name, remembering window sizes, managing the autostart entry, and restarting the app after a library import.
 
 Nothing here includes from `src/library`, and the build fails if something does (`tools/check-layers.cmake`, which holds `theme`, `steam` and `heroic` to the same, and keeps the last two apart). The one thing it takes from a folder above is `launch/launchcommand.h`, which `restart.cpp` and `windowstate.cpp` use for the environment programs get.
 
@@ -12,7 +12,7 @@ All persistent data lives in three XDG directories resolved by `AppPaths`:
 
 - **Data dir** — `~/.local/share/lattis` (or `$LATTIS_DATA`). The game library, settings, credentials, and art all live here. Copying it is a complete backup.
 - **Cache dir** — `~/.cache/lattis`. The binary library snapshot. Not backed up; rebuilt on demand.
-- **State dir** — `~/.local/state/lattis`. Window sizes and the Steam sync record. Not backed up; losing it only means windows open at their default size.
+- **State dir** — `~/.local/state/lattis`. Window sizes, the Steam sync record and the log files. Not backed up; losing it only means windows open at their default size.
 
 `AppPaths::dataDirKey()` hashes the data dir's absolute path to a 12-hex-character key. The key names the library cache file and the single-instance lock, so two data dirs — a production one and a development scratch dir — never interfere with each other.
 
@@ -30,7 +30,7 @@ The lock and socket live in the runtime dir — not the data dir — for two rea
 
 ## Startup housekeeping
 
-**Name migration.** The app was previously named "game-launcher". `OldName::move()` runs once on the first start under the new name: it moves the data dir from `~/.local/share/game-launcher` to `~/.local/share/lattis` and the state dir from `~/.local/state/game-launcher` to `~/.local/state/lattis`, renaming the key-tagged files inside the state dir (window sizes, Steam sync records) for the new path. The cache is not moved — it is cheaper to rebuild. If the old data dir is still locked by a running copy of the old app, the move is skipped.
+**Name migration.** The app was previously named "game-launcher". `OldName::move()` runs once on the first start under the new name: it moves the data dir from `~/.local/share/game-launcher` to `~/.local/share/lattis` and the state dir from `~/.local/state/game-launcher` to `~/.local/state/lattis`, renaming the key-tagged files inside the state dir (window sizes, Steam sync records) for the new path. The cache is not moved — it is cheaper to rebuild. If the old data dir is still locked by a running copy of the old app, the move is skipped. `main()` runs it before the log file is opened, since opening that makes the new state folder and the old one is only moved where there is none; the lines it returns are logged afterwards.
 
 **General settings.** `General` is a QML singleton that reads `[general]` from `settings.toml` once at startup. It exposes `startFullscreen` (applied at the next start), `downloadBarCollapsed` (whether the user hid the download bar; applied at once), `railHidden` (whether the rail is hidden; applied at once, set by `setRailHidden()` from the `toggle_rail` action), the autostart entry state, and the data directory. `setStartFullscreen()`, `setDownloadBarCollapsed()` and `setStartAtLogin()` write back through `TomlPatch` and `Autostart`. The settings page calls `reload()` when it becomes visible to refresh the displayed state.
 
@@ -66,6 +66,24 @@ The style used to set `details.stats`, `action_buttons`, `info_rows`, `show_desc
 **Window sizes.** `WindowState` is a QML singleton that persists each window's size and maximized state across starts in `~/.local/state/lattis/windows-<key>.toml`. QML reads the saved sizes in its property initializers — before the first frame — so the window opens at the right size immediately rather than snapping after paint. `track()` wires up the change signals and saves on quit. The Settings window ignores its saved size when `settings_window.remember_size` is off and opens at `settings_window.width` and `height` instead (applied on slider release, to the open window too, via `applyFixedSize()`); the schema flag `onRelease` marks settings whose slider applies on release.
 
 `canMinimize` is false on tiling compositors (Hyprland, sway, niri, river) that do nothing useful when a window is minimized, so the window-controls component omits the minimize button on those desktops. `fillsScreen()` guards the maximized check: tiling compositors mark floating windows maximized to suppress client-side decorations, so a window only counts as maximized if it also fills its screen.
+
+---
+
+## The log file
+
+Started from a menu or as an AppImage, what the app prints to stderr is usually lost, so `AppLog` also writes it to a file: everything Qt's logging filter lets through, from every thread, whether it comes from Lattis, Qt or QML. Debug lines follow the filter too, so `QT_LOGGING_RULES` makes a verbose file and there is no log level setting. The message handler writes the line and then calls the handler that was there before, so stderr prints exactly what it would without it.
+
+Each start has its own file, `<stateDir>/logs/lattis-<yyyyMMdd-HHmmss>.log`, with `-<pid>` added when that name is taken (a copy on another data dir started in the same second). Two copies never share a file, nothing rotates while the app runs, and the newest file is the last start. `prune()` runs after the first frame and keeps the 10 newest, never deleting the running copy's own.
+
+A file starts with a header: the version (and whether it is an AppImage), Qt, the system and kernel, the session, desktop, platform theme and scale, the data dir and the start time. The scale is only known once a window shows, so the header keeps room for it and `setScale()` fills it in at the first frame; `unknown` there means the run never got that far. Then one line per message, the further lines of a long one indented:
+
+```
+20:46:21.338 W lattis.launch  could not start /usr/bin/foo: No such file or directory
+```
+
+The levels are `D`, `I`, `W`, `C` and `F`. Lines are written unbuffered, so a hang or a crash leaves everything said before it. A normal quit ends the file with `exited with <code>`; a file without that line is a run that was killed or died. A file stops at 10 MB with one line saying it was cut, so a warning in a loop can't fill the disk. If no file can be made, one warning says so and only stderr is used.
+
+`main()` installs it before `QGuiApplication`, so the platform plugin's warnings are in the file. The application name and version are set statically before that, as the state dir and the header need them.
 
 ---
 
@@ -234,6 +252,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 
 | File | Responsibility |
 |---|---|
+| `applog.*` | `AppLog`: the log file of each start |
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
 | `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
 | `paths.h` | `Paths::expandHome(path, home)` (`~` and `~/…`; `~name` stays as written) and `Paths::tilde(path, home)`, the reverse, for a path as shown (unchanged without a home) |
@@ -310,6 +329,18 @@ Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it sta
 | `quit` | Ends the script. |
 
 Items are found in the main window and in any other visible window (Settings); the last window opened gets the keys, and `shot` saves it. The commands that look for an item retry every 50 ms for 2 s; those that act (clicks, `hover`, `press`, `release`, `key`, `type`) then pause 250 ms so the page can settle. A command that can't succeed logs `uitest: FAIL …` with the texts on screen and exits with 1; a finished script logs `uitest: done` and exits with 0. The whole script may take 60 s. `uidriver_test` runs the driver on a small offscreen window of its own and checks those lines and exit codes: a script that can't be read, an unknown command or key, a `drag` without its offset, an item that never shows; and what `hover`, `press`, `release` and `expect-fits` do.
+
+### AppLog
+
+| Function | Does |
+|---|---|
+| `install(options)` | Opens a new log file, writes its header and installs the message handler. `Options` (all optional, for tests): `dir`, `maxBytes`, `started` |
+| `setScale(scale)` | Fills in the header's scale |
+| `finish(exitCode)` | Writes `exited with <code>` and closes the file |
+| `close()` | Closes the file and puts the previous message handler back |
+| `prune()` | Deletes the log files older than the 10 newest, never the current one; other files and folders are left |
+| `dir()` | The logs folder, `<stateDir>/logs` |
+| `currentFile()` | This run's file; empty when none could be made |
 
 ### AppPaths
 

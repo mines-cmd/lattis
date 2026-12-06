@@ -278,6 +278,8 @@ lattis_test(uidriver_test OFFSCREEN
 lattis_test(singleinstance_test
     SOURCES ../src/core/singleinstance.h ../src/core/singleinstance.cpp
     LIBS Qt6::Network)
+lattis_test(applog_test
+    SOURCES ../src/core/applog.h ../src/core/applog.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 lattis_test(oldname_test
     SOURCES ../src/core/oldname.h ../src/core/oldname.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 

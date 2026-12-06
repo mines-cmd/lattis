@@ -1,0 +1,228 @@
+#include "applog.h"
+#include "testfiles.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QLoggingCategory>
+#include <QMutex>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <thread>
+#include <vector>
+
+Q_LOGGING_CATEGORY(lcTest, "lattis.test")
+
+namespace {
+// What was installed before AppLog, in place of the default handler that prints to stderr.
+QStringList passedOn;
+QMutex passedOnMutex;
+
+void record(QtMsgType, const QMessageLogContext &, const QString &message)
+{
+    const QMutexLocker lock(&passedOnMutex);
+    passedOn.append(message);
+}
+
+QStringList linesOf(const QString &path)
+{
+    QStringList lines = QString::fromUtf8(readFile(path)).split(QLatin1Char('\n'));
+    if (!lines.isEmpty() && lines.last().isEmpty())
+        lines.removeLast();
+    return lines;
+}
+
+const QString kTime = QStringLiteral("^\\d{2}:\\d{2}:\\d{2}\\.\\d{3} ");
+constexpr int kHeaderLines = 4;
+}
+
+class AppLogTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        QCoreApplication::setApplicationVersion(QStringLiteral("9.8.7"));
+        QLoggingCategory::setFilterRules(QStringLiteral("lattis.test.debug=true"));
+    }
+
+    void init()
+    {
+        passedOn.clear();
+        m_testHandler = qInstallMessageHandler(record);
+    }
+
+    void cleanup()
+    {
+        AppLog::close();
+        qInstallMessageHandler(m_testHandler);
+    }
+
+    void headerAndLineFormat()
+    {
+        QTemporaryDir dir;
+        const QDateTime started(QDate(2026, 12, 6), QTime(20, 46, 20));
+        AppLog::install({dir.path(), AppLog::kMaxBytes, started});
+        QCOMPARE(AppLog::dir(), dir.path());
+        QCOMPARE(AppLog::currentFile(), dir.filePath(QStringLiteral("lattis-20261206-204620.log")));
+
+        qCDebug(lcTest) << "one";
+        qCInfo(lcTest) << "two";
+        qCWarning(lcTest).noquote() << "three: ação";
+        qCCritical(lcTest) << "four";
+        qWarning("five");
+        AppLog::setScale(1.25);
+        qCInfo(lcTest) << "six";
+        AppLog::finish(3);
+        qCInfo(lcTest) << "after the end";
+
+        const QStringList lines = linesOf(dir.filePath(QStringLiteral("lattis-20261206-204620.log")));
+        QCOMPARE(lines.size(), kHeaderLines + 7);
+        QVERIFY(lines.at(0).startsWith(QStringLiteral("Lattis 9.8.7")));
+        QVERIFY(lines.at(0).contains(QStringLiteral(" · Qt %1 · ").arg(QString::fromLatin1(qVersion()))));
+        QVERIFY(lines.at(0).contains(QStringLiteral(" · kernel ")));
+        QVERIFY(lines.at(1).startsWith(QStringLiteral("session: ")));
+        QVERIFY(lines.at(1).contains(QStringLiteral(" · desktop: ")));
+        QVERIFY(lines.at(1).contains(QStringLiteral(" · platform theme: ")));
+        QCOMPARE(lines.at(1).section(QStringLiteral(" · "), -1).trimmed(), QStringLiteral("scale 1.25"));
+        QVERIFY(lines.at(2).startsWith(QStringLiteral("data dir: ")));
+        QVERIFY(lines.at(2).contains(QStringLiteral("(LATTIS_DATA: ")));
+        QVERIFY(QRegularExpression(QStringLiteral("^started: 2026-12-06 20:46:20 [+-]\\d{2}:\\d{2}$"))
+                    .match(lines.at(3))
+                    .hasMatch());
+
+        const QStringList expected = {
+            QStringLiteral("D lattis\\.test  one"),       QStringLiteral("I lattis\\.test  two"),
+            QStringLiteral("W lattis\\.test  three: ação"), QStringLiteral("C lattis\\.test  four"),
+            QStringLiteral("W default  five"),            QStringLiteral("I lattis\\.test  six"),
+        };
+        for (int i = 0; i < expected.size(); ++i) {
+            const QString line = lines.at(kHeaderLines + i);
+            QVERIFY2(QRegularExpression(kTime + expected.at(i) + QLatin1Char('$')).match(line).hasMatch(), qPrintable(line));
+        }
+        QCOMPARE(lines.last(), QStringLiteral("exited with 3"));
+        // The handler before AppLog still gets every message, unchanged.
+        QCOMPARE(passedOn, QStringList({"one", "two", "three: ação", "four", "five", "six", "after the end"}));
+    }
+
+    void multiLineMessage()
+    {
+        QTemporaryDir dir;
+        AppLog::install({dir.path()});
+        const QString path = AppLog::currentFile();
+        qCWarning(lcTest).noquote() << "first\nsecond\nthird\n";
+
+        const QStringList lines = linesOf(path);
+        QCOMPARE(lines.size(), kHeaderLines + 3);
+        QVERIFY(lines.at(kHeaderLines).endsWith(QStringLiteral("W lattis.test  first")));
+        QCOMPARE(lines.at(kHeaderLines + 1), QStringLiteral("    second"));
+        QCOMPARE(lines.at(kHeaderLines + 2), QStringLiteral("    third"));
+    }
+
+    void severalThreads()
+    {
+        QTemporaryDir dir;
+        AppLog::install({dir.path()});
+        const QString path = AppLog::currentFile();
+        constexpr int kThreads = 8;
+        constexpr int kMessages = 200;
+        std::vector<std::thread> threads;
+        for (int t = 0; t < kThreads; ++t) {
+            threads.emplace_back([t] {
+                for (int i = 0; i < kMessages; ++i)
+                    qCInfo(lcTest).noquote() << QStringLiteral("thread %1 message %2 end").arg(t).arg(i);
+            });
+        }
+        for (std::thread &thread : threads)
+            thread.join();
+
+        const QStringList lines = linesOf(path).mid(kHeaderLines);
+        QCOMPARE(lines.size(), kThreads * kMessages);
+        const QRegularExpression whole(kTime + QStringLiteral("I lattis\\.test  thread \\d message \\d+ end$"));
+        for (const QString &line : lines)
+            QVERIFY2(whole.match(line).hasMatch(), qPrintable(line));
+    }
+
+    void sizeCap()
+    {
+        QTemporaryDir dir;
+        constexpr qint64 kCap = 2000;
+        AppLog::install({dir.path(), kCap});
+        const QString path = AppLog::currentFile();
+        for (int i = 0; i < 100; ++i)
+            qCWarning(lcTest) << "a line that fills the file up" << i;
+        const QByteArray full = readFile(path);
+        qCCritical(lcTest) << "more";
+        AppLog::finish(0);
+
+        QCOMPARE(readFile(path), full);
+        const QStringList lines = linesOf(path);
+        QVERIFY(lines.last().contains(QStringLiteral("W lattis.log  log cut:")));
+        QCOMPARE(lines.filter(QStringLiteral("log cut")).size(), 1);
+        QVERIFY(full.size() - lines.last().toUtf8().size() - 1 <= kCap);
+        QCOMPARE(passedOn.size(), 101);
+    }
+
+    void pruning()
+    {
+        QTemporaryDir dir;
+        // Older than every file below, as after the clock was set back: still not deleted.
+        AppLog::install({dir.path(), AppLog::kMaxBytes, QDateTime(QDate(2020, 1, 1), QTime(0, 0))});
+        const QString current = AppLog::currentFile();
+        for (int i = 1; i <= 12; ++i)
+            writeFile(dir.filePath(QStringLiteral("lattis-20261201-1200%1.log").arg(i, 2, 10, QLatin1Char('0'))), "x");
+        writeFile(dir.filePath(QStringLiteral("lattis-20261201-120003-42.log")), "x");
+        writeFile(dir.filePath(QStringLiteral("notes.txt")), "x");
+        writeFile(dir.filePath(QStringLiteral("launch/lattis-20200101-000000.log")), "x");
+
+        AppLog::prune();
+
+        QStringList kept = {QStringLiteral("lattis-20200101-000000.log"), QStringLiteral("lattis-20261201-120003-42.log")};
+        for (int i = 4; i <= 12; ++i)
+            kept.append(QStringLiteral("lattis-20261201-1200%1.log").arg(i, 2, 10, QLatin1Char('0')));
+        kept.append(QStringLiteral("notes.txt"));
+        kept.sort();
+        QStringList left = QDir(dir.path()).entryList(QDir::Files);
+        left.sort();
+        QCOMPARE(left, kept);
+        QVERIFY(QFile::exists(current));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("launch/lattis-20200101-000000.log"))));
+    }
+
+    void secondFileInTheSameSecond()
+    {
+        QTemporaryDir dir;
+        const QDateTime started(QDate(2026, 12, 6), QTime(20, 46, 20));
+        AppLog::install({dir.path(), AppLog::kMaxBytes, started});
+        qCInfo(lcTest) << "the first copy";
+        const QString first = AppLog::currentFile();
+        const QByteArray before = readFile(first);
+
+        AppLog::install({dir.path(), AppLog::kMaxBytes, started});
+        QCOMPARE(AppLog::currentFile(),
+                 dir.filePath(QStringLiteral("lattis-20261206-204620-%1.log").arg(QCoreApplication::applicationPid())));
+        QCOMPARE(readFile(first), before);
+    }
+
+    void noWritableDirectory()
+    {
+        QTemporaryDir dir;
+        writeFile(dir.filePath(QStringLiteral("file")), "x");
+        AppLog::install({dir.filePath(QStringLiteral("file/logs"))});
+        QCOMPARE(AppLog::currentFile(), QString());
+        QCOMPARE(passedOn.size(), 1);
+        QVERIFY(passedOn.first().startsWith(QStringLiteral("can't write a log file in ")));
+        qCWarning(lcTest) << "still printed";
+        AppLog::setScale(2);
+        AppLog::finish(0);
+        QCOMPARE(passedOn.size(), 2);
+    }
+
+private:
+    QtMessageHandler m_testHandler = nullptr;
+};
+
+QTEST_GUILESS_MAIN(AppLogTest)
+#include "applog_test.moc"
