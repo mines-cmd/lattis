@@ -6367,7 +6367,7 @@ QString Library::setArt(const QString &id, const QString &kind, const QString &f
 
 QString Library::removeGame(const QString &id, bool wipe)
 {
-    if (!GameId::isValid(id) || !m_store.snapshot().content.games.contains(id))
+    if (!GameId::isValid(id) || (!m_store.snapshot().content.games.contains(id) && !m_store.inIndex(id)))
         return tr("Unknown game");
     // A Proton game's files, prefix and shortcut are Uninstall's, which checks it isn't running.
     if (wipe && m_store.snapshot().content.games.value(id).platform == kProtonPlatform)

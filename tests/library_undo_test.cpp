@@ -35,6 +35,7 @@ private slots:
     void updateKeysSave();
     void unchangedSaveOffersNothing();
     void hideOffersUndo();
+    void hideGameWithoutFile();
     void romChangeHasNoUndo();
     void deleteGameFileOnly();
     void deleteIndexedGame();
@@ -188,6 +189,20 @@ void LibraryUndoTest::hideOffersUndo()
 
     QCOMPARE(library->undo(lastToken(offered)), QString());
     QVERIFY(!readFile(file).contains("hidden = true"));
+}
+
+void LibraryUndoTest::hideGameWithoutFile()
+{
+    const QString id = QStringLiteral("switch-pikmin-4");
+    const QString file = m_data + QStringLiteral("/library/games/") + id + QStringLiteral(".toml");
+    QVERIFY(QFile::remove(file));
+    auto library = openLibrary();
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+    QCOMPARE(library->removeGame(id, false), QString());
+    QVERIFY(readFile(file).contains("hidden = true"));
+
+    QCOMPARE(library->undo(lastToken(offered)), QString());
+    QVERIFY(!QFile::exists(file));
 }
 
 void LibraryUndoTest::romChangeHasNoUndo()
