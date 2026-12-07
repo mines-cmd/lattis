@@ -224,7 +224,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `epicInstallPlan(gameId)` | `map` | The Install dialog's start: `appName`, `folder`, `sizeState` (`known`, `checking`, `unknown`), `downloadSize`, `diskSize`, `platform` |
 | `freeSpace(folder)` | `double` | Bytes free where `folder` is or would be made; -1 when unknown |
 | `sizeText(bytes)` | `string` | A size as text for the dialog |
-| `installEpic(gameId, folder, wine, ownPrefix)` | `string` | Queue `legendary install` into `folder`; `wine` is one of `epicInstallWine`'s `wines[].wine`, `ownPrefix` gives the game its own Wine prefix (both only for a Windows build); the error, or `""` |
+| `installEpic(gameId, folder, wine, ownPrefix, prefix)` | `string` | Queue `legendary install` into `folder`; `wine` is one of `epicInstallWine`'s `wines[].wine`, `ownPrefix` gives the game its own Wine prefix, in `prefix` or else `epicInstallWine`'s (only for a Windows build); the error, or `""` |
 | `epicInstallWine(gameId)` | `map` | The Install dialog's Wine settings: `wines` (`label`, `wine`), `wine` (the default), `prefix` (the game's own would-be prefix folder); empty when Heroic isn't found |
 | `verifyEpic(gameId)` | `string` | Queue `legendary repair`; the error, or `""`; the result comes as `message` |
 | `epicJob(gameId)` | `map` | The game's Legendary job (`appName`, `kind`, `percent`, `state`, `error`), empty when it has none |

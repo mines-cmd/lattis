@@ -13,7 +13,7 @@ class PathInput : public QObject
     QML_SINGLETON
 
 public:
-    enum class Kind { Folder, File };
+    enum class Kind { Folder, File, Any };
 
     struct Result
     {

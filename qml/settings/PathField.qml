@@ -9,6 +9,8 @@ ColumnLayout {
     id: root
 
     property string path
+    // What editing starts from, where that is less than what the box shows.
+    property string editPath: path
     property string missingText
     property color missingColor: Theme.controls.descriptionColor
     property int fontSize: Theme.controls.pathFontSize
@@ -24,6 +26,7 @@ ColumnLayout {
     signal committed(string path)
 
     property bool editing: false
+    readonly property alias text: field.text
     property string error
     // Set while focus goes back to the box after Enter or Esc, so that it doesn't start editing again.
     property bool holding: false
@@ -32,7 +35,7 @@ ColumnLayout {
         if (!editable || !enabled)
             return
         if (!editing) {
-            field.text = path
+            field.text = editPath
             editing = true
         }
         field.forceActiveFocus()
@@ -42,7 +45,15 @@ ColumnLayout {
     function revert() {
         editing = false
         error = ""
-        field.text = path
+        field.text = editPath
+    }
+
+    // For a Save that must not drop what was typed: commits it, and returns false if it was rejected.
+    function keep() {
+        if (!editing || field.text === editPath)
+            return true
+        commit(false)
+        return error === ""
     }
 
     function leaveField() {
@@ -59,7 +70,7 @@ ColumnLayout {
             return
         // Untouched text is not checked: tabbing past a path that has gone missing must not complain,
         // nor pin a path that was found automatically.
-        const result = field.text === path ? { path: "", error: "" }
+        const result = field.text === editPath ? { path: "", error: "" }
                                            : PathInput.check(field.text, kind, mayBeMissing)
         if (result.error !== "") {
             error = result.error
@@ -68,11 +79,11 @@ ColumnLayout {
         revert()
         if (refocus)
             leaveField()
-        if (result.path !== "" && result.path !== path)
+        if (result.path !== "" && result.path !== editPath)
             committed(result.path)
     }
 
-    onPathChanged: revert()
+    onEditPathChanged: revert()
 
     // Assigned by name: unnamed children would go to the caller's actions.
     children: [
@@ -102,7 +113,11 @@ ColumnLayout {
                         else if (focusReason !== Qt.PopupFocusReason && focusReason !== Qt.ActiveWindowFocusReason)
                             root.commit(false)
                     }
-                    onTextEdited: root.error = ""
+                    onTextEdited: {
+                        // An empty box can keep the focus past a commit, which ended the edit.
+                        root.editing = true
+                        root.error = ""
+                    }
                     Keys.onReturnPressed: root.commit(true)
                     Keys.onEnterPressed: root.commit(true)
                     // Both: without the override, a dialog around the box closes on Esc.

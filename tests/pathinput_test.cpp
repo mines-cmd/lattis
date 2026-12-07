@@ -98,6 +98,8 @@ void PathInputTest::checkAsQmlCallsIt()
     const QString rom = m_home.path() + QStringLiteral("/My Games/game.iso");
     QCOMPARE(input.check(rom, QStringLiteral("file")).value(QStringLiteral("path")).toString(), rom);
     QVERIFY(!input.check(rom, QStringLiteral("folder")).value(QStringLiteral("error")).toString().isEmpty());
+    QCOMPARE(input.check(rom, QStringLiteral("any")).value(QStringLiteral("path")).toString(), rom);
+    QCOMPARE(input.check(m_home.path(), QStringLiteral("any")).value(QStringLiteral("path")).toString(), m_home.path());
 }
 
 QTEST_GUILESS_MAIN(PathInputTest)

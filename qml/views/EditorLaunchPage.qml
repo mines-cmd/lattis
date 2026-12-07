@@ -25,6 +25,17 @@ ColumnLayout {
             Installer.forgetGameSource(editor.game.id)
     }
 
+    // Commits what is typed in the path boxes; false when one of them can't be used.
+    function keepPaths() {
+        const used = [[romField, editor.romGame], [installField, !editor.romGame], [exeField, editor.programGame],
+                      [startField, editor.programGame && editor.startDirShown !== ""], [prefixField, editor.prefixShown]]
+        return used.every(([field, shown]) => !shown || field.keep())
+    }
+    function revertPaths() {
+        for (const field of [romField, installField, exeField, startField])
+            field.revert()
+    }
+
     Layout.fillWidth: true
     Layout.fillHeight: false // as tall as its cards; layouts fill by default
     Layout.alignment: Qt.AlignTop
@@ -82,21 +93,22 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 label: qsTr("ROM")
 
-                RowLayout {
+                PathField {
+                    id: romField
+                    onCopied: root.editor.message(qsTr("Copied"))
                     Layout.fillWidth: true
                     Layout.minimumHeight: Theme.controls.inputHeight
-                    spacing: Theme.layout.spacing
+                    path: root.editor.romShown
+                    missingText: qsTr("ROM not found")
+                    missingColor: Theme.gameEditor.warningColor
+                    fontSize: Theme.gameEditor.pathFontSize
+                    editable: !root.editor.adding && ((root.editor.game.romKey ?? false) || root.editor.locating)
+                    kind: "file"
+                    // A URL, as the file dialog gives it.
+                    onCommitted: path => root.editor.newRom = "file://" + path.split("/").map(encodeURIComponent).join("/")
 
-                    PathField {
-                        onCopied: root.editor.message(qsTr("Copied"))
-                        Layout.fillWidth: true
-                        path: root.editor.romShown
-                        missingText: qsTr("ROM not found")
-                        missingColor: Theme.gameEditor.warningColor
-                        fontSize: Theme.gameEditor.pathFontSize
-                    }
                     SettingsButton {
-                        visible: !root.editor.adding && ((root.editor.game.romKey ?? false) || root.editor.locating)
+                        visible: romField.editable
                         text: root.editor.locating ? qsTr("Locate") : qsTr("Change")
                         onClicked: root.editor.romPickerLoader.active = true
                     }
@@ -122,6 +134,8 @@ ColumnLayout {
                     missingText: root.editor.programGame ? qsTr("Not set") : qsTr("Not installed")
                     missingColor: Theme.gameEditor.hintColor
                     fontSize: Theme.gameEditor.pathFontSize
+                    editable: root.editor.programGame
+                    onCommitted: path => root.editor.newInstallDir = path
 
                     SettingsButton {
                         visible: !root.editor.adding && installField.path !== "" && root.editor.newInstallDir === ""
@@ -168,6 +182,10 @@ ColumnLayout {
                          + "here changes the shortcut, and the other way around.")
 
             PathField {
+                id: exeField
+                editable: !root.editor.adding
+                kind: "file"
+                onCommitted: path => root.editor.newExe = path
                 onCopied: root.editor.message(qsTr("Copied"))
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
@@ -232,6 +250,12 @@ ColumnLayout {
             label: qsTr("Start in")
 
             PathField {
+                id: startField
+                editable: true
+                onCommitted: path => {
+                    root.editor.newStartDir = path
+                    root.editor.startDirCleared = false
+                }
                 onCopied: root.editor.message(qsTr("Copied"))
                 Layout.fillWidth: true
                 Layout.minimumHeight: Theme.controls.inputHeight
@@ -496,6 +520,7 @@ ColumnLayout {
                     wrapMode: Text.WordWrap
                 }
                 SettingsButton {
+                    focusPolicy: Qt.TabFocus
                     visible: !root.editor.heroicGame
                     text: GameRunner.closingSteam ? qsTr("Closing Steam") : qsTr("Close Steam and apply")
                     enabled: !GameRunner.closingSteam
@@ -503,6 +528,7 @@ ColumnLayout {
                     onClicked: root.editor.closeSteamAndApply()
                 }
                 SettingsButton {
+                    focusPolicy: Qt.TabFocus
                     visible: root.editor.heroicGame
                     text: GameRunner.closingHeroic ? qsTr("Closing Heroic") : qsTr("Close Heroic and apply")
                     enabled: !GameRunner.closingHeroic

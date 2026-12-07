@@ -126,9 +126,9 @@ public:
     Q_INVOKABLE QString sizeText(double bytes) const;
     // Queues `legendary install` into the folder and remembers it for the next install; the error, or empty.
     // `wine` is one of epicInstallWine's `wines[].wine`; `ownPrefix` gives the game a Wine prefix of its own
-    // (epicInstallWine's `prefix`) instead of Heroic's shared one. Both only matter for a Windows build.
+    // (`prefix`, else epicInstallWine's `prefix`) instead of Heroic's shared one. Both only matter for a Windows build.
     Q_INVOKABLE QString installEpic(const QString &gameId, const QString &folder, const QVariantMap &wine = {},
-                                    bool ownPrefix = false);
+                                    bool ownPrefix = false, const QString &prefix = {});
     // The Install dialog's Wine settings: {wines (label, wine), wine (the default one), prefix (the game's own
     // would-be prefix folder)}; empty when Heroic isn't found.
     Q_INVOKABLE QVariantMap epicInstallWine(const QString &gameId) const;

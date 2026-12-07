@@ -47,7 +47,19 @@ def saves_without_backups(dirs):
     os.chmod(opener, 0o755)
 
 
+def typed_program(result, dirs):
+    with open(os.path.join(dirs.data, "library/games/linux-tux-saver.toml")) as f:
+        if "slot1.sav\"\n" not in f.read():
+            return ["the typed program wasn't saved"]
+
+
 SCENARIOS = [
+    Scenario("a typed path is checked, Escape puts it back, and Save keeps what is still being typed",
+             [("type Tux Saver\nwait 400\nclick Tux Saver\nwait 300\nkey Alt+Return\nexpect Properties\nclick Launch\n"
+               "wait 600\nclick ~/tux-saver.sh\nkey Ctrl+A\ntype nowhere\nclick Save\nwait 400\nexpect Properties\n"
+               "expect Type the full path, starting with / or ~\nclick nowhere\nkey Escape\nwait 300\nexpect Properties\n"
+               "expect-not Type the full path, starting with / or ~\nclick ~/tux-saver.sh\nkey Ctrl+A\ntype ~/tux-saves/slot1.sav\nclick Save\n"
+               "wait 600\nexpect-not Properties\n", typed_program)], saves_without_backups),
     Scenario("the backups folder button says why it can't open a folder that isn't there yet",
              [("type Tux Saver\nwait 400\nclick Tux Saver\nwait 300\nkey Alt+Return\nexpect Properties\nclick Saves & mods\n"
                "wait 600\nexpect Backups\nexpect-not-has doesn't exist yet\nclick Open the backups folder\nwait 300\n"

@@ -84,7 +84,16 @@ EditorField {
         return ""
     }
 
+    // As PathField.keep(), and false too when pick() refuses the folder or asks about it.
+    function keep() {
+        const typed = box.editing && box.text !== box.editPath
+        if (!box.keep())
+            return false
+        return !typed || (refusal === "" && !wineDialog.active && !shareDialog.active)
+    }
+
     function clear() {
+        box.revert()
         pending = null
         refusal = ""
     }
@@ -179,6 +188,10 @@ EditorField {
     }
 
     PathField {
+        id: box
+        editable: true
+        mayBeMissing: true
+        onCommitted: path => root.pick(path)
         Layout.fillWidth: true
         Layout.minimumHeight: Theme.controls.inputHeight
         path: root.folder === "" ? "" : (root.info.path ?? "")

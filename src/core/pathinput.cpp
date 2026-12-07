@@ -33,7 +33,7 @@ PathInput::Result PathInput::resolve(const QString &typed, Kind kind, bool mayBe
     const QString clean = QDir::cleanPath(path);
     const QFileInfo info(clean);
     if (!info.exists()) {
-        if (kind == Kind::Folder && mayBeMissing)
+        if (kind != Kind::File && mayBeMissing)
             return {clean, {}};
         return {{}, tr("Nothing is at this path")};
     }
@@ -46,7 +46,9 @@ PathInput::Result PathInput::resolve(const QString &typed, Kind kind, bool mayBe
 
 QVariantMap PathInput::check(const QString &typed, const QString &kind, bool mayBeMissing) const
 {
-    const Result result = resolve(typed, kind == QLatin1String("file") ? Kind::File : Kind::Folder,
-                                  mayBeMissing, QDir::homePath());
+    const Kind wanted = kind == QLatin1String("file") ? Kind::File
+                      : kind == QLatin1String("any")  ? Kind::Any
+                                                      : Kind::Folder;
+    const Result result = resolve(typed, wanted, mayBeMissing, QDir::homePath());
     return {{QStringLiteral("path"), result.path}, {QStringLiteral("error"), result.error}};
 }

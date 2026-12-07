@@ -426,7 +426,7 @@ QVariantMap GameRunner::epicInstallWine(const QString &gameId) const
 }
 
 QString GameRunner::installEpic(const QString &gameId, const QString &folder, const QVariantMap &wine,
-                                bool ownPrefix)
+                                bool ownPrefix, const QString &prefix)
 {
     const Game *game = m_library->game(gameId);
     const QString appName = m_library->epicAppName(gameId);
@@ -449,8 +449,10 @@ QString GameRunner::installEpic(const QString &gameId, const QString &folder, co
     const QString platform = info ? EpicInstall::platformFor(*info) : QStringLiteral("Windows");
 
     if (platform == QLatin1String("Windows") && (!wine.isEmpty() || ownPrefix)) {
-        const QString prefix = ownPrefix ? epicInstallWine(gameId).value(QStringLiteral("prefix")).toString() : QString();
-        if (const QString error = m_library->setEpicInstallSettings(gameId, wine, prefix); !error.isEmpty())
+        const QString own = !ownPrefix        ? QString()
+                          : !prefix.isEmpty() ? prefix
+                                              : epicInstallWine(gameId).value(QStringLiteral("prefix")).toString();
+        if (const QString error = m_library->setEpicInstallSettings(gameId, wine, own); !error.isEmpty())
             return error;
     }
 

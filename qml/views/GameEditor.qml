@@ -235,6 +235,23 @@ Item {
         return path.startsWith("~/") ? homePath + path.slice(1) : path
     }
 
+    function changeSavePath(from, to) {
+        const own = homeTilde(to)
+        newSavePaths = savePathsShown.includes(own) ? savePathsShown.filter(p => p !== from)
+                                                    : savePathsShown.map(p => p === from ? own : p)
+    }
+
+    // A path typed and not committed yet is committed before a Save. One that can't be used stops the
+    // Save, on its tab, where its box says why.
+    function keepPaths() {
+        const page = !launchPage.keepPaths() ? 2 : !savesPage.keepPaths() ? 3 : -1
+        if (page < 0)
+            return true
+        if (!adding)
+            tab = page
+        return false
+    }
+
     function chooseSavesGame() {
         savesPicker.active = true
         const picker = savesPicker.item
@@ -535,6 +552,8 @@ Item {
         newSavePaths = null
         newMediaFolders = null
         managerLinks = ({})
+        launchPage.revertPaths()
+        savesPage.revertPaths()
         resetCopies()
         copyInfo = adding ? ({}) : Library.copyRows(g.id)
         mediaMenu.close()
@@ -1064,6 +1083,8 @@ Item {
     }
 
     function save() {
+        if (!keepPaths())
+            return
         if (!adding && protonGame && runWith === "umu" && !game.umu && umuInfo.steamFound && !umuConfirmed) {
             umuPrompt.active = true
             umuPrompt.item.ask(game, GameRunner.steamRunning())
@@ -1515,6 +1536,8 @@ Item {
             SettingsButton {
                 text: root.adding ? qsTr("Add") : qsTr("Save")
                 primary: true
+                // A click leaves a typed path its focus, so save() is the one to commit it and can stop.
+                focusPolicy: Qt.TabFocus
                 enabled: !root.adding || root.platformId !== ""
                 onClicked: root.save()
             }

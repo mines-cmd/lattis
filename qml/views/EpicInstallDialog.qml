@@ -14,6 +14,7 @@ AppDialog {
     property var wineInfo: ({})
     property bool sharedPrefix: false
     property bool prefixShownShared: false
+    property string ownPrefix: ""
 
     readonly property string sizeState: plan.sizeState ?? "unknown"
     readonly property double downloadSize: plan.downloadSize ?? -1
@@ -36,6 +37,9 @@ AppDialog {
         sharedPrefix = view === "shared"
         prefixShownShared = sharedPrefix
         prefixField.opacity = 1
+        ownPrefix = wineInfo.prefix ?? ""
+        installField.revert()
+        prefixField.revert()
         const wines = wineInfo.wines ?? []
         const remembered = wines.findIndex(w => w.wine.bin === (wineInfo.lastWine ?? ""))
         wineBox.currentIndex = remembered >= 0 ? remembered
@@ -49,7 +53,13 @@ AppDialog {
     }
 
     function install() {
-        const e = hasWine ? GameRunner.installEpic(game.id, folder, wineInfo.wines[wineBox.currentIndex].wine, !sharedPrefix)
+        if (!installField.keep() || (hasWine && !sharedPrefix && !prefixField.keep()))
+            return
+        // A folder typed just now can be on a drive without the room.
+        if (missing > 0)
+            return
+        const e = hasWine ? GameRunner.installEpic(game.id, folder, wineInfo.wines[wineBox.currentIndex].wine,
+                                                   !sharedPrefix, ownPrefix)
                           : GameRunner.installEpic(game.id, folder)
         if (e !== "")
             error = e
@@ -91,7 +101,14 @@ AppDialog {
         MotionNumber { target: prefixField; property: "opacity"; to: 1; fade: true; speed: "fast" }
     }
 
+    // A click on no field takes the focus from the one that has it, which commits a typed path.
+    TapHandler { onTapped: root.contentItem.forceActiveFocus() }
+
     component FieldLabel: DialogFieldLabel {
+        // Level with the box, not centred on it and its error line.
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredHeight: Theme.controls.inputHeight
+        verticalAlignment: Text.AlignVCenter
         Layout.preferredWidth: root.labelWidth
         color: Theme.controls.labelColor
         font.pixelSize: Theme.controls.labelFontSize
@@ -135,13 +152,23 @@ AppDialog {
             text: qsTr("Install into")
         }
         PathField {
+            id: installField
             Layout.fillWidth: true
             copyable: false
+            editable: true
+            mayBeMissing: true
             path: root.folder === "" ? "" : root.folder.replace(/\/+$/, "") + "/" + root.gameFolder
-        }
-        SettingsButton {
-            text: qsTr("Change")
-            onClicked: folderDialog.active = true
+            editPath: root.folder
+            missingText: qsTr("Not set")
+            onCommitted: path => {
+                root.folder = path
+                root.refreshFree()
+            }
+
+            SettingsButton {
+                text: qsTr("Change")
+                onClicked: folderDialog.active = true
+            }
         }
     }
 
@@ -159,18 +186,27 @@ AppDialog {
                 text: qsTr("Wine prefix")
             }
             SegmentedToggle {
+                Layout.alignment: Qt.AlignTop
                 Layout.preferredHeight: Theme.controls.inputHeight
                 accessibleName: qsTr("Wine prefix")
                 choices: [{ id: "own", text: qsTr("Own"), tip: qsTr("A prefix for this game alone") },
                           { id: "shared", text: qsTr("Shared"), tip: qsTr("The prefix Heroic's games share") }]
                 current: root.sharedPrefix ? "shared" : "own"
-                onPicked: id => root.sharedPrefix = id === "shared"
+                onPicked: id => {
+                    prefixField.keep()
+                    root.sharedPrefix = id === "shared"
+                }
             }
             PathField {
                 id: prefixField
                 Layout.fillWidth: true
                 copyable: false
-                path: root.prefixShownShared ? root.wineInfo.sharedPrefix ?? "" : root.wineInfo.prefix ?? ""
+                // The shared one is Heroic's, for all its games.
+                editable: !root.prefixShownShared
+                mayBeMissing: true
+                path: root.prefixShownShared ? root.wineInfo.sharedPrefix ?? "" : root.ownPrefix
+                missingText: qsTr("Not set")
+                onCommitted: path => root.ownPrefix = path
             }
         }
         RowLayout {
@@ -250,6 +286,8 @@ AppDialog {
             id: installButton
             text: qsTr("Install")
             primary: true
+            // A click leaves a typed path its focus, so install() is the one to commit it and can stop.
+            focusPolicy: Qt.TabFocus
             enabled: root.folder !== "" && root.missing === 0 && !root.checking
             onClicked: root.install()
         }

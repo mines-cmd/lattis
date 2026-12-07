@@ -88,6 +88,19 @@ ColumnLayout {
         }
     }
 
+    // By index: committing one rewrites the list, which rebuilds the boxes.
+    function keepPaths() {
+        for (let i = 0; i < ownPaths.count; ++i) {
+            if (!(ownPaths.itemAt(i)?.keep() ?? true))
+                return false
+        }
+        return true
+    }
+    function revertPaths() {
+        for (let i = 0; i < ownPaths.count; ++i)
+            ownPaths.itemAt(i)?.revert()
+    }
+
     Layout.fillWidth: true
     Layout.fillHeight: false // as tall as its cards; layouts fill by default
     Layout.alignment: Qt.AlignTop
@@ -127,6 +140,7 @@ ColumnLayout {
             }
         }
         Repeater {
+            id: ownPaths
             model: page.editor.savePathsShown
 
             PathField {
@@ -137,6 +151,9 @@ ColumnLayout {
                 path: page.editor.homeAbsolute(modelData)
                 fontSize: Theme.gameEditor.pathFontSize
                 onCopied: page.editor.message(qsTr("Copied"))
+                editable: true
+                kind: "any"
+                onCommitted: path => page.editor.changeSavePath(modelData, path)
 
                 SettingsButton {
                     iconPath: Icons.close

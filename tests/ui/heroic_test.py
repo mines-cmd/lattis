@@ -140,6 +140,12 @@ SCENARIOS = [
              [(select_hidden("Fez") + "expect Install\nexpect-not Launch\nclick Install\nwait 800\nexpect Install Fez\nexpect-not Close\n"
                "expect 1.0 GB\nexpect 2.0 GB\nclick Cancel\nwait 300\n",
                lambda r, d: (called_with()(r, d) or []) + (asked_for_the_size(r, d) or []))], demo_with_heroic),
+    Scenario("a typed Epic install folder gets the game's folder added, and Install takes one still being typed",
+             [(select_hidden("Fez") + "click Install\nwait 800\nclick ~/Games/Heroic/Fez\nkey Ctrl+A\ntype ~/a\n"
+               "click Wine version\nwait 300\nexpect ~/a/Fez\nclick ~/a/Fez\nkey Ctrl+A\ntype ~/b\nclick-first Install\n"
+               "wait 800\nexpect-not Install Fez\n",
+               lambda r, d: None if f'epic_install_folder = "{d.home}/b"' in open(os.path.join(d.data, "settings.toml")).read()
+               else ["the typed install folder wasn't used"])], demo_with_heroic),
     Scenario("Properties shows where it's installed and Open Heroic, with Heroic's launch settings",
              [(select("A Short Hike") + "key Alt+Return\nexpect Properties\nclick Launch\nwait 300\n"
                "expect-has /games/AShortHike\nexpect Open Heroic\nexpect-not Proton version\nexpect Wine version\nexpect Launch options\n"

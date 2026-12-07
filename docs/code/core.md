@@ -331,7 +331,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 
 | Method | Description |
 |---|---|
-| `check(typed, kind, mayBeMissing)` | `{path, error}` for what the user typed. `kind` is `"folder"` or `"file"`; `mayBeMissing` (default false) allows a folder that doesn't exist yet, for one Lattis creates itself. Spaces around it, one pair of surrounding quotes and `file://` (with its `%` escapes) are taken off, `~` is expanded and the path is cleaned. A relative or missing path, or a file for a folder (and the reverse), gives an `error` to show and no `path`. Nothing typed gives both empty: the box does nothing |
+| `check(typed, kind, mayBeMissing)` | `{path, error}` for what the user typed. `kind` is `"folder"`, `"file"` or `"any"` (either one, as a save location can be); `mayBeMissing` (default false) allows a folder that doesn't exist yet, for one Lattis creates itself. Spaces around it, one pair of surrounding quotes and `file://` (with its `%` escapes) are taken off, `~` is expanded and the path is cleaned. A relative or missing path, or a file for a folder (and the reverse), gives an `error` to show and no `path`. Nothing typed gives both empty: the box does nothing |
 | `resolve(typed, kind, mayBeMissing, home)` | C++: the same with the home folder passed in |
 
 ### UiDriver
