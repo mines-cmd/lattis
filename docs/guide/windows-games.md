@@ -7,6 +7,8 @@ Windows games run through Proton, the compatibility layer Steam uses. Lattis can
 
 These games show on the **Proton** platform either way.
 
+Changed a folder or a text setting by mistake? Click **Undo** on the message at the bottom of Settings, or press Ctrl+Z while it shows.
+
 ## Adding a game
 
 Click **+** and pick the game's `.exe`. The dialog fills in:

@@ -14,7 +14,8 @@ ColumnLayout {
     spacing: Theme.layout.spacingSmall
 
     function save(value) {
-        root.saved(Library.setEmulatorValue(root.emulator.id, "path", value))
+        root.saved(SettingUndo.save(qsTr("%1 program").arg(root.emulator.name), "emulator", root.emulator.id,
+                                    "path", root.emulator.path, value))
     }
 
     SectionTitle { text: root.title }

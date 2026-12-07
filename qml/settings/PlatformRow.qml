@@ -351,7 +351,11 @@ ColumnLayout {
                             implicitHeight: Theme.controls.inputHeight
                             text: root.platform.name
                             savedText: root.platform.name
-                            onEditingFinished: if (text.trim() !== root.platform.name) root.save("name", text)
+                            onEditingFinished: {
+                                if (text.trim() !== root.platform.name)
+                                    root.error = SettingUndo.save(qsTr("Platform name"), "platform", root.platform.id,
+                                                                  "name", root.platform.name, text)
+                            }
                         }
                         SettingsButton {
                             id: iconButton

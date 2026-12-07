@@ -78,6 +78,13 @@ ColumnLayout {
         root.error = Library.setEmulatorValue(root.emulator.id, key, value)
     }
 
+    // `previous` is undefined where the file had no value of its own, so Undo removes the one written.
+    function saveTyped(label, key, current, value) {
+        const previous = root.own || root.emulator.custom.includes(key) ? current : undefined
+        root.error = SettingUndo.save(qsTr("%1 %2").arg(root.emulator.name).arg(label), "emulator",
+                                      root.emulator.id, key, previous, value)
+    }
+
     Rectangle {
         id: header
         Layout.fillWidth: true
@@ -228,10 +235,11 @@ ColumnLayout {
                         Layout.fillWidth: true
                         implicitHeight: Theme.controls.inputHeight
                         text: root.emulator.name
+                        savedText: root.emulator.name
                         onEditingFinished: {
                             if (text.trim() === root.emulator.name)
                                 return
-                            root.save("name", text)
+                            root.saveTyped(qsTr("name"), "name", root.emulator.name, text)
                             if (root.error !== "")
                                 text = root.emulator.name
                         }
@@ -329,7 +337,7 @@ ColumnLayout {
                             onEditingFinished: {
                                 const extensions = text.split(/[\s,]+/).filter(e => e !== "")
                                 if (extensions.join(" ").toLowerCase().replace(/\./g, "") !== root.emulator.extensions.join(" "))
-                                    root.save("extensions", extensions)
+                                    root.saveTyped(qsTr("ROM extensions"), "extensions", root.emulator.extensions, extensions)
                             }
                             Connections {
                                 target: root
@@ -368,7 +376,7 @@ ColumnLayout {
                         text: root.emulator.flatpak
                         savedText: root.emulator.flatpak
                         placeholderText: qsTr("e.g. org.citra_emu.citra")
-                        onEditingFinished: if (text.trim() !== root.emulator.flatpak) root.save("flatpak", text)
+                        onEditingFinished: if (text.trim() !== root.emulator.flatpak) root.saveTyped(qsTr("Flatpak app id"), "flatpak", root.emulator.flatpak, text)
                         Connections {
                             target: root
                             function onEmulatorChanged() { if (!flatpakField.activeFocus) flatpakField.text = root.emulator.flatpak }
@@ -396,12 +404,13 @@ ColumnLayout {
                             Layout.fillWidth: true
                             implicitHeight: Theme.controls.inputHeight
                             text: Args.join(root.emulator.commandArgs)
+                            savedText: Args.join(root.emulator.commandArgs)
                             placeholderText: "{exe} {args} {rom}"
                             onEditingFinished: {
                                 const command = Args.split(text)
                                 if (Args.join(command) === Args.join(root.emulator.commandArgs))
                                     return
-                                root.save("command", command)
+                                root.saveTyped(qsTr("command"), "command", root.emulator.commandArgs, command)
                                 if (root.error !== "")
                                     text = Args.join(root.emulator.commandArgs)
                             }
@@ -453,7 +462,7 @@ ColumnLayout {
                             onEditingFinished: {
                                 const args = Args.split(text)
                                 if (Args.join(args) !== Args.join(root.emulator.args))
-                                    root.save("args", args)
+                                    root.saveTyped(qsTr("arguments"), "args", root.emulator.args, args)
                             }
                             Connections {
                                 target: root

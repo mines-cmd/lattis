@@ -190,7 +190,9 @@ SettingsPage {
                 savedText: GameRunner.minSessionSeconds.toString()
                 horizontalAlignment: TextInput.AlignRight
                 inputMethodHints: Qt.ImhDigitsOnly
-                onTextChanged: saveTimer.restart()
+                property string before
+                onActiveFocusChanged: if (activeFocus) before = GameRunner.minSessionSeconds.toString()
+                onTextChanged: if (activeFocus) saveTimer.restart()
                 onEditingFinished: { saveTimer.stop(); root.saveSession() }
 
                 Label {
@@ -396,7 +398,9 @@ SettingsPage {
         if (val === GameRunner.minSessionSeconds)
             return
         sessionField.watchSave()
-        const err = GameRunner.setLaunchValue("min_session_seconds", val.toString())
+        // The value from before the field was entered: typing saves along the way.
+        const err = SettingUndo.save(qsTr("Minimum session length"), "launch", "", "min_session_seconds",
+                                     sessionField.before, val.toString())
         error.text = err
     }
 }

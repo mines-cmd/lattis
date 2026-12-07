@@ -2,6 +2,8 @@
 
 Emulated games come from **ROM folders**: folders you point Lattis at, one or more per platform. Lattis finds the games in them by itself and launches each with the platform's emulator.
 
+Changed a folder or a text setting by mistake? Click **Undo** on the message at the bottom of Settings, or press Ctrl+Z while it shows.
+
 ## Platforms
 
 A platform (Switch, 3DS, GameCube…) is a button in the rail and a group in the game list. Settings → Platforms lists them in rail order.

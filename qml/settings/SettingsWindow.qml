@@ -892,6 +892,12 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: SettingUndo
+        function onOffered(text, link) { if (root.visible) root.showMessage(text, link) }
+        function onFailed(title, error) { if (root.visible) root.showFailure(title, error) }
+    }
+
     ToastStack {
         id: settingsToast
         anchors.bottom: parent.bottom

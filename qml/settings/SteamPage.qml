@@ -14,6 +14,10 @@ SettingsPage {
 
     readonly property var steam: Library.steam
 
+    function setFolder(path) {
+        root.errorText = SettingUndo.save(qsTr("Steam folder"), "steam", "", "path", root.steam.path, path)
+    }
+
     function set(key, value) {
         root.errorText = Library.setSteamValue(key, value)
     }
@@ -62,7 +66,7 @@ SettingsPage {
         },
         LazyFolderDialog {
             id: folderDialog
-            onPicked: path => root.set("path", path)
+            onPicked: path => root.setFolder(path)
         }
     ]
 
@@ -103,7 +107,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 path: root.steam.found ? root.steam.root : root.steam.path
                 editable: true
-                onCommitted: path => root.set("path", path)
+                onCommitted: path => root.setFolder(path)
                 onCopied: root.message(qsTr("Copied"), null)
                 missingText: root.steam.enabled ? qsTr("Not found") : qsTr("Not looked for")
                 missingColor: root.steam.problem ? Theme.controls.problemsText
@@ -113,7 +117,7 @@ SettingsPage {
                     visible: root.steam.path !== ""
                     text: qsTr("Find automatically")
                     tip: qsTr("Look in ~/.steam/steam, then the Flatpak's folder")
-                    onClicked: root.set("path", "")
+                    onClicked: root.setFolder("")
                 }
                 SettingsButton {
                     text: qsTr("Change")

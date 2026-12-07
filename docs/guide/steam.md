@@ -2,6 +2,8 @@
 
 When Steam is installed, its installed games show up in Lattis by themselves, launch through Steam, and show the play time Steam records. You can edit their launch options and Proton version in Lattis, and turn on presets like MangoHud with a check box.
 
+Changed a folder or a text setting by mistake? Click **Undo** on the message at the bottom of Settings, or press Ctrl+Z while it shows.
+
 ## Finding Steam
 
 Lattis looks for Steam in `~/.steam/steam` (a native install), then in the Flatpak's folder. The account is the one that logged in last. Settings → Steam shows what was found, with **Change** to pick another folder (or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and a choice of account if there are several.

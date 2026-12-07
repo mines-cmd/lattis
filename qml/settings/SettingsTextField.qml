@@ -19,6 +19,14 @@ TextField {
     }
     onEditingFinished: watchSave()
 
+    property var lastSaved
+    onSavedTextChanged: {
+        // Not over what is being typed.
+        if (lastSaved !== undefined && savedText !== lastSaved && (!activeFocus || text === lastSaved.toString()))
+            text = savedText
+        lastSaved = savedText
+    }
+
     implicitHeight: Theme.controls.inputHeight
     selectByMouse: true
     color: root.textColor

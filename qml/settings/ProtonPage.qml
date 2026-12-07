@@ -66,7 +66,8 @@ SettingsPage {
     property string prefixRefusal
 
     function setPrefixFolder(path) {
-        prefixRefusal = Library.setSteamValue("prefix_folder", path)
+        prefixRefusal = SettingUndo.save(qsTr("Prefixes folder"), "steam", "", "prefix_folder",
+                                         steam.prefixFolder, path)
     }
 
     function choosePrefixFolder() {

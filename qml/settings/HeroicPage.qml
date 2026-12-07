@@ -15,6 +15,10 @@ SettingsPage {
 
     readonly property var heroic: Library.heroic
 
+    function setFolder(path) {
+        root.errorText = SettingUndo.save(qsTr("Heroic folder"), "heroic", "", "path", root.heroic.path, path)
+    }
+
     function set(key, value) {
         root.errorText = Library.setHeroicValue(key, value)
         return root.errorText === ""
@@ -52,7 +56,7 @@ SettingsPage {
 
     extras: LazyFolderDialog {
         id: folderDialog
-        onPicked: path => root.set("path", path)
+        onPicked: path => root.setFolder(path)
     }
 
     SettingsNote {
@@ -100,7 +104,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 path: root.heroic.found ? root.heroic.root : root.heroic.path
                 editable: true
-                onCommitted: path => root.set("path", path)
+                onCommitted: path => root.setFolder(path)
                 onCopied: root.message(qsTr("Copied"), undefined)
                 missingText: root.heroic.enabled ? qsTr("Not found") : qsTr("Not looked for")
                 missingColor: root.heroic.problem ? Theme.controls.problemsText
@@ -110,7 +114,7 @@ SettingsPage {
                     visible: root.heroic.path !== ""
                     text: qsTr("Find automatically")
                     tip: qsTr("Look in ~/.config/heroic, then the Flatpak's folder")
-                    onClicked: root.set("path", "")
+                    onClicked: root.setFolder("")
                 }
                 SettingsButton {
                     text: qsTr("Change")
