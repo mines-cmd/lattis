@@ -125,6 +125,16 @@ def quiet_tooltips(dirs):
     dirs.write("themes/styles/Soft.toml", "[tooltip]\ndelay = 5000\n")
 
 
+def no_steam(dirs):
+    dirs.use_demo()
+    # No path of its own, and the scenario's home holds no Steam.
+    dirs.write("settings.toml", "[steam]\n")
+
+
+def steam_path_is_home(result, dirs):
+    return has("settings.toml", f'path = "{dirs.home}"')(result, dirs)
+
+
 def no_xdg_open(dirs):
     dirs.use_demo()
     # Tall enough for the page's last button: a click below the window's edge reaches nothing.
@@ -314,6 +324,11 @@ SCENARIOS = [
                + "expect-has Could not open\n", None)], no_xdg_open),
     Scenario("Steam: copying the folder's path says so",
              [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
+    Scenario("Steam: a folder typed into its box is checked, then kept",
+             [(STEAM + "click Not found\ntype nowhere\nkey Return\nexpect Type the full path, starting with / or ~\n"
+               + "key Escape\nwait 300\nexpect-not Type the full path, starting with / or ~\nexpect Import Steam games\n"
+               + "click Not found\ntype ~\nkey Return\nwait 800\nexpect-not Not found\n", steam_path_is_home)],
+             no_steam),
     Scenario("Steam: settings.toml that can't be opened says so",
              [(STEAM + "click Open settings.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
 ]

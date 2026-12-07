@@ -571,7 +571,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/ListRow.qml` | One row of a Section's list |
 | `settings/LibraryPage.qml` | Library settings: backups, hidden games, tags, problems |
 | `settings/MetadataPage.qml` | API keys for IGDB and SteamGridDB (`KeyFields`), and Missing info |
-| `settings/PathField.qml` | A path shown read-only with `~` for the home folder, elided in the middle, with a copy button (`copyable: false` drops it where copying isn't what you'd want, as in the Epic Install dialog) |
+| `settings/PathField.qml` | A path shown with `~` for the home folder, elided in the middle, with a copy button (`copyable: false` drops it where copying isn't what you'd want, as in the Epic Install dialog). Read-only unless `editable`: then a click, or Tab, swaps the box for a text field holding the full path, and an empty one is always a field with `missingText` as its placeholder. Enter or leaving the field checks the text with `PathInput.check()` (`kind`: `folder` or `file`; `mayBeMissing` for a folder Lattis creates itself) and emits `committed(path)` when the path changed; the caller handles it as a picked one. A refused path stays in the field with an error line under it. Esc reverts and stops there, so the dialog or window around it stays open. Buttons declared inside it sit beside the box |
 | `settings/PlatformRow.qml` | One platform row in the Platforms page |
 | `settings/CommandField.qml` | A command to run in a terminal, selectable, with a Copy button (`command`); used by `PlatformRow`, `PrefixField` and the Steam page |
 | `settings/PlatformsPage.qml` | Platforms: order, name, icon |

@@ -102,6 +102,8 @@ SettingsPage {
             PathField {
                 Layout.fillWidth: true
                 path: root.steam.found ? root.steam.root : root.steam.path
+                editable: true
+                onCommitted: path => root.set("path", path)
                 onCopied: root.message(qsTr("Copied"), null)
                 missingText: root.steam.enabled ? qsTr("Not found") : qsTr("Not looked for")
                 missingColor: root.steam.problem ? Theme.controls.problemsText
