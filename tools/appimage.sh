@@ -19,10 +19,11 @@
 # inside: it configures, builds and bundles with linuxdeploy, and puts the licence texts of
 # what it bundles in usr/share/licenses (the LGPL asks that Qt's source can be found).
 # Output: build/appimage/Lattis-<version>-x86_64.AppImage, and Lattis-<version>-x86_64.debug,
-# which turns the offsets of a crash in that build's log into source lines: keep it for as long
-# as the AppImage is in use. --install then copies the AppImage over
-# ~/AppImages/lattis.appimage, where Gear Lever keeps the copy it integrated; its menu entry
-# points there, so the next start runs the new build.
+# which turns the offsets of a crash in that build's log into source lines. A copy of the .debug
+# file goes to $XDG_DATA_HOME/lattis-symbols (~/.local/share), so cleaning build/ doesn't lose
+# it; an older one of the same version is kept there as <name>.~1~. --install then copies the
+# AppImage over ~/AppImages/lattis.appimage, where Gear Lever keeps the copy it integrated; its
+# menu entry points there, so the next start runs the new build.
 set -e
 
 usage() { echo "usage: $0 [--install] [--version <x.y.z>] [--update-info]" >&2; exit 2; }
@@ -94,6 +95,13 @@ fi
 # the repo is not relabelled for SELinux.
 podman run --rm --userns=keep-id --security-opt label=disable -v "$repo:/src" "$@" \
     "$image" /src/tools/appimage/build.sh
+
+# Numbered backups: rebuilding a version (--version) must not drop the symbols of the build
+# that may already be in use.
+symbols="${XDG_DATA_HOME:-$HOME/.local/share}/lattis-symbols"
+mkdir -p "$symbols"
+cp --backup=numbered "$out/Lattis-$version-x86_64.debug" "$symbols/"
+echo "Debug symbols kept in $symbols"
 
 # Replaced through a temporary file and a rename, so a running Lattis keeps its old file.
 if [ -n "$install" ]; then
