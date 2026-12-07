@@ -507,7 +507,7 @@ Item {
             badge: false
         },
         settings: {
-            icon: Icons.gear,
+            icon: Icons.settings4Line,
             color: Theme.iconButton.icon,
             tip: Actions.tip((game.pendingEdits ?? "") === "heroic" ? qsTr("Properties — changes are queued until Heroic closes")
                                                       : (game.pendingEdits ?? "") === "steam" ? qsTr("Properties — changes are queued until Steam closes")
