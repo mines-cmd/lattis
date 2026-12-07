@@ -101,27 +101,18 @@ ColumnLayout {
         || excludedStatuses.length > 0 || excludedTags.length > 0 || excludedSteam.length > 0
         || excludedPlayTimes.length > 0 || excludedAchievements.length > 0
 
-    // The dropdown holds one platform; rules naming more, or excluding some, get an entry of their own (id null).
-    readonly property var platformChoice: excludedPlatforms.length === 0 && platforms.length <= 1 ? platforms[0] ?? "" : null
-    readonly property var platformChoices: {
-        const choices = [{ id: "", name: qsTr("Any platform") }]
-        for (const p of Library.platforms)
-            choices.push({ id: p.id, name: p.name })
-        const nameOf = id => choices.find(c => c.id === id)?.name ?? id
-        if (platformChoice === null)
-            choices.push({ id: null, name: platforms.map(nameOf)
-                .concat(excludedPlatforms.map(id => qsTr("Not %1").arg(nameOf(id)))).join(", ") })
-        else if (!choices.some(c => c.id === platformChoice))
-            choices.push({ id: platformChoice, name: platformChoice })
-        return choices
+    // A platform the loaded rules name keeps its chip while off, even with no game on it.
+    property var savedPlatforms: []
+    // A string only notifies when it differs, so a library change doesn't rebuild the chips under the keyboard.
+    readonly property string platformsKey: {
+        const choices = Library.gameCounts.map(p => ({ id: p.id, name: p.name }))
+        for (const id of savedPlatforms) {
+            if (!choices.some(c => c.id === id))
+                choices.push({ id: id, name: id })
+        }
+        return JSON.stringify(choices)
     }
-
-    function pickPlatform(id) {
-        if (id === null)
-            return
-        platforms = id === "" ? [] : [id]
-        excludedPlatforms = []
-    }
+    readonly property var platformChoices: JSON.parse(platformsKey)
 
     readonly property var onlyChoices: [
         { id: "installed", name: qsTr("Installed") },
@@ -253,6 +244,7 @@ ColumnLayout {
         groupBy = d.groupBy ?? ""
         platforms = d.platforms ?? []
         excludedPlatforms = d.excludedPlatforms ?? []
+        savedPlatforms = platforms.concat(excludedPlatforms)
         installedOnly = d.installedOnly ?? false
         favoritesOnly = d.favoritesOnly ?? false
         statuses = d.statuses ?? []
@@ -737,11 +729,16 @@ ColumnLayout {
 
                         Rule {
                             label: qsTr("Platform")
-                            SettingsComboBox {
+                            visible: root.platformChoices.length > 0
+                            ChoiceChips {
                                 Layout.fillWidth: true
-                                model: root.platformChoices.map(c => c.name)
-                                currentIndex: Math.max(0, root.platformChoices.findIndex(c => c.id === root.platformChoice))
-                                onActivated: index => root.pickPlatform(root.platformChoices[index].id)
+                                multiple: true
+                                triState: true
+                                model: root.platformChoices
+                                current: root.platforms
+                                excluded: root.excludedPlatforms
+                                onPicked: id => root.toggle("platforms", "excludedPlatforms", id)
+                                onRightPicked: id => root.exclude("platforms", "excludedPlatforms", id)
                             }
                         }
                         Rule {

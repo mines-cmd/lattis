@@ -69,6 +69,13 @@ MotionPopup {
           ? Library.gameCounts.slice().sort((a, b) => a.name.localeCompare(b.name))
           : Library.gameCounts)
     readonly property var platformList: JSON.parse(platformsKey)
+    // With the rail hidden the picked platforms are filters like the rest.
+    readonly property bool anyFilter: Library.filtersActive || (General.railHidden && Library.platformFilter.length > 0)
+
+    function togglePlatform(id) {
+        Library.platformFilter = Library.platformFilter.includes(id)
+            ? Library.platformFilter.filter(p => p !== id) : Library.platformFilter.concat([id])
+    }
 
     function filterState(included, excluded, value) {
         return excluded.includes(value) ? Library.FilterExcluded
@@ -366,7 +373,7 @@ MotionPopup {
                             text: modelData.name
                             detail: modelData.count
                             selected: Library.platformFilter.includes(modelData.id)
-                            onClicked: Library.platformFilter = [modelData.id]
+                            onClicked: root.togglePlatform(modelData.id)
                         }
                     }
                 }
@@ -659,7 +666,7 @@ MotionPopup {
             }
 
             SettingsButton {
-                visible: Library.filtersActive && Library.collectionId === ""
+                visible: root.anyFilter && Library.collectionId === ""
                 Layout.fillWidth: true
                 text: qsTr("Save as collection")
                 focusPolicy: Qt.StrongFocus
@@ -670,7 +677,7 @@ MotionPopup {
             SettingsButton {
                 Layout.fillWidth: true
                 text: qsTr("Clear filters")
-                enabled: Library.filtersActive || (General.railHidden && Library.platformFilter.length > 0)
+                enabled: root.anyFilter
                 focusPolicy: Qt.StrongFocus
                 onClicked: {
                     Library.clearFilters()
