@@ -24,6 +24,11 @@ struct FilterConditions
     QStringList playTimes;
     QString lastPlayed; // "" = any
     QStringList achievements;
+    QStringList excludedStatuses;
+    QStringList excludedTags;
+    QStringList excludedSteamOwnership;
+    QStringList excludedPlayTimes;
+    QStringList excludedAchievements;
 
     bool operator==(const FilterConditions &) const = default;
 };

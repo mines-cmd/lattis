@@ -151,6 +151,13 @@ The chips under the search box, one per filter that's on.
 - `chip_background`, `chip_background_end`, `gradient_direction`: their fill. Tag chips use the tag's color.
 - `chip_hover_brightness`: how much brighter a chip gets under the mouse. 1 = no change.
 
+### Excluded values
+
+A choice that leaves games out, in the panel and under the search box.
+
+- `excluded_background`, `excluded_border`, `excluded_border_width`, `excluded_text`: its fill, outline and text. An excluded tag takes these instead of its own color, and keeps the tags' outline thickness.
+- `excluded_mark`, `excluded_mark_width`, `excluded_mark_height`: the minus before its name (the count takes the same color) and the minus's size.
+
 ### More filters
 
 The wider panel with the year and rating charts.

@@ -29,6 +29,10 @@ struct ListSettings
     QStringList playTimes;
     QString lastPlayed; // "" = any
     QStringList achievements;
+    QStringList excludedStatuses;
+    QStringList excludedTags;
+    QStringList excludedPlayTimes;
+    QStringList excludedAchievements;
     bool moreOpen = false;
 
     bool operator==(const ListSettings &) const = default;

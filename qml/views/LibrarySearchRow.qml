@@ -66,11 +66,40 @@ ColumnLayout {
             out.push({ key: "favorites", text: qsTr("Favorites"), off: () => Library.favoritesOnly = false })
         if (Library.showHidden)
             out.push({ key: "hidden", text: qsTr("Hidden shown"), off: () => Library.showHidden = false })
-        for (const status of Library.statuses) {
-            if (Library.statusFilter.includes(status.id))
-                out.push({ key: "status:" + status.id, text: status.name,
-                           off: () => Library.statusFilter = Library.statusFilter.filter(s => s !== status.id) })
+        const without = (kind, value, name) => out.push({
+            key: "not-" + kind + ":" + value, text: qsTr("Not %1").arg(name), excluded: true,
+            off: () => Library.setFilterState(kind, value, Library.FilterOff)
+        })
+        for (const kind of [{ id: "owned", name: qsTr("Owned") }, { id: "family", name: qsTr("Family") }]) {
+            if (Library.excludedSteam.includes(kind.id))
+                without("steam", kind.id, kind.name)
         }
+        for (const status of Library.statuses) {
+            if (Library.excludedStatuses.includes(status.id))
+                without("status", status.id, status.name)
+            else if (Library.statusFilter.includes(status.id))
+                out.push({ key: "status:" + status.id, text: status.name,
+                           off: () => Library.setFilterState("status", status.id, Library.FilterOff) })
+        }
+        const palette = Theme.tags.palette
+        let tags = 0
+        // In the panel's order, so included and excluded tags read as they sit there.
+        for (const tag of Library.tags) {
+            const name = tag.name
+            if (Library.excludedTags.includes(name)) {
+                without("tag", name, name)
+            } else if (Library.tagFilter.includes(name)) {
+                ++tags
+                out.push({
+                    key: "tag:" + name,
+                    text: name,
+                    tagColor: palette.length > 0 ? palette[tag.color % palette.length] : Theme.filters.chipBackground,
+                    off: () => Library.setFilterState("tag", name, Library.FilterOff)
+                })
+            }
+        }
+        if (Library.tagMatchAll && tags >= 2)
+            out.push({ key: "all-tags", text: qsTr("All tags"), off: () => Library.tagMatchAll = false })
         if (Library.yearFrom > 0 || Library.yearTo > 0) {
             const range = Library.yearFrom > 0 && Library.yearTo > 0
                 ? (Library.yearFrom === Library.yearTo ? String(Library.yearFrom) : Library.yearFrom + " – " + Library.yearTo)
@@ -81,9 +110,11 @@ ColumnLayout {
             out.push({ key: "rating", text: qsTr("Rated %1 or more").arg(Library.minRating),
                        off: () => Library.minRating = -1 })
         for (const time of Library.playTimeChoices) {
-            if (Library.playTimeFilter.includes(time.id))
+            if (Library.excludedPlayTimes.includes(time.id))
+                without("playTime", time.id, time.name)
+            else if (Library.playTimeFilter.includes(time.id))
                 out.push({ key: "playtime:" + time.id, text: qsTr("Played: %1").arg(time.name),
-                           off: () => Library.playTimeFilter = Library.playTimeFilter.filter(t => t !== time.id) })
+                           off: () => Library.setFilterState("playTime", time.id, Library.FilterOff) })
         }
         if (Library.lastPlayedFilter !== "") {
             const names = { week: qsTr("Played this week"), month: qsTr("Played this month"),
@@ -91,26 +122,12 @@ ColumnLayout {
             out.push({ key: "lastplayed", text: names[Library.lastPlayedFilter], off: () => Library.lastPlayedFilter = "" })
         }
         for (const state of Library.achievementChoices) {
-            if (Library.achievementFilter.includes(state.id))
+            if (Library.excludedAchievements.includes(state.id))
+                without("achievement", state.id, state.name)
+            else if (Library.achievementFilter.includes(state.id))
                 out.push({ key: "achievement:" + state.id, text: qsTr("Achievements: %1").arg(state.name),
-                           off: () => Library.achievementFilter = Library.achievementFilter.filter(a => a !== state.id) })
+                           off: () => Library.setFilterState("achievement", state.id, Library.FilterOff) })
         }
-        const palette = Theme.tags.palette
-        let tags = 0
-        for (const name of Library.tagFilter) {
-            const tag = Library.tags.find(t => t.name === name)
-            if (tag === undefined)
-                continue
-            ++tags
-            out.push({
-                key: "tag:" + name,
-                text: name,
-                tagColor: palette.length > 0 ? palette[tag.color % palette.length] : Theme.filters.chipBackground,
-                off: () => Library.tagFilter = Library.tagFilter.filter(t => t !== name)
-            })
-        }
-        if (Library.tagMatchAll && tags >= 2)
-            out.push({ key: "all-tags", text: qsTr("All tags"), off: () => Library.tagMatchAll = false })
         return out
     }
 
@@ -118,7 +135,8 @@ ColumnLayout {
     KeyedListModel {
         id: chipModel
         leaveSpeed: "fast"
-        source: root.activeFilters.map(f => ({ key: f.key, text: f.text, tagColor: String(f.tagColor ?? "transparent") }))
+        source: root.activeFilters.map(f => ({ key: f.key, text: f.text, tagColor: String(f.tagColor ?? "transparent"),
+                                               excluded: f.excluded === true }))
     }
 
     function askCollection(mode, id, name, ids) {
@@ -406,6 +424,7 @@ ColumnLayout {
                 readonly property bool leaving: model.leaving
                 text: model.text
                 tagColor: model.tagColor
+                excluded: model.excluded
                 enabled: !leaving
                 onClicked: root.openFilters()
                 onRemoved: root.activeFilters.find(f => f.key === model.key)?.off()

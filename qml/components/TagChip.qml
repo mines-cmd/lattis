@@ -20,6 +20,9 @@ Rectangle {
     property bool outlined: false
     property int outlineWidth: Theme.tags.outlineWidth
     property real fillOpacity: 1
+    property color fillColor: outlined ? Qt.rgba(tagColor.r, tagColor.g, tagColor.b, fillOpacity) : tagColor
+    property color borderColor: outlined ? tagColor : Theme.tags.border
+    property bool excludeMark: false
     property bool dot: false
     property color dotColor: fillText
     property real dotSize: 0
@@ -47,8 +50,8 @@ Rectangle {
                    + (removable ? (Theme.tags.height - remove.width) / 2 : Theme.tags.padding)
     implicitHeight: Theme.tags.height
     radius: Theme.tags.radius
-    color: outlined ? Qt.rgba(tagColor.r, tagColor.g, tagColor.b, fillOpacity) : tagColor
-    border.color: outlined ? tagColor : Theme.tags.border
+    color: fillColor
+    border.color: borderColor
     border.width: outlined ? outlineWidth : Theme.tags.borderWidth
 
     Behavior on lift { enabled: Motion.on; MotionNumber {} }
@@ -81,6 +84,16 @@ Rectangle {
         x: root.removable || root.spread ? Theme.tags.padding : (root.width - width) / 2
         spacing: Theme.tags.fontSize / 4
 
+        Item {
+            id: markSlot
+            visible: root.excludeMark
+            anchors.verticalCenter: parent.verticalCenter
+            // The row's own spacing is tighter than the gap the mark has on the other filter chips.
+            width: mark.implicitWidth + Math.max(0, Theme.layout.spacing - content.spacing)
+            height: mark.implicitHeight
+
+            ExcludeMark { id: mark }
+        }
         Icon {
             visible: root.outlined && root.plus
             anchors.verticalCenter: parent.verticalCenter
@@ -99,7 +112,8 @@ Rectangle {
         Label {
             id: nameLabel
             anchors.verticalCenter: parent.verticalCenter
-            width: root.spread ? Math.max(0, root.width - 2 * Theme.tags.padding - (detailLabel.visible ? detailLabel.implicitWidth + content.spacing : 0))
+            width: root.spread ? Math.max(0, root.width - 2 * Theme.tags.padding - (detailLabel.visible ? detailLabel.implicitWidth + content.spacing : 0)
+                                                   - (markSlot.visible ? markSlot.width + content.spacing : 0))
                                : implicitWidth
             elide: Text.ElideRight
             text: root.name

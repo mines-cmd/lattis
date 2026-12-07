@@ -126,7 +126,9 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
                                QStringLiteral("year_from"),      QStringLiteral("year_to"),
                                QStringLiteral("min_rating"),     QStringLiteral("play_times"),
                                QStringLiteral("last_played"),    QStringLiteral("achievements"),
-                               QStringLiteral("more_open")};
+                               QStringLiteral("more_open"),      QStringLiteral("excluded_statuses"),
+                               QStringLiteral("excluded_tags"),  QStringLiteral("excluded_play_times"),
+                               QStringLiteral("excluded_achievements")};
     const QHash<QString, bool *> bools = {
         {QStringLiteral("descending"), &out.value.descending},
         {QStringLiteral("installed_only"), &out.value.installedOnly},
@@ -153,26 +155,31 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
                                         .arg(section.where(node), quotedList(listGroupings()),
                                              s ? suggestion(groupBy, listGroupings()) : QString()));
             }
-        } else if (key == QLatin1String("statuses")) {
+        } else if (key == QLatin1String("statuses") || key == QLatin1String("excluded_statuses")) {
+            QStringList &statuses = key == QLatin1String("statuses") ? out.value.statuses : out.value.excludedStatuses;
             const auto *array = node.as_array();
             if (!array || (!array->empty() && !array->is_homogeneous(toml::node_type::string))) {
-                out.warnings.append(QStringLiteral("%1: statuses must be a list of statuses, like [\"playing\", \"none\"]")
-                                        .arg(section.where(node)));
+                out.warnings.append(QStringLiteral("%1: %2 must be a list of statuses, like [\"playing\", \"none\"]")
+                                        .arg(section.where(node), key));
                 continue;
             }
             for (const toml::node &item : *array) {
                 const QString status = toQString(item.as_string()->get());
                 if (!listStatuses().contains(status))
-                    out.warnings.append(QStringLiteral("%1: unknown status \"%2\" in statuses: they're %3%4")
-                                            .arg(section.where(item), status, quotedList(listStatuses()),
+                    out.warnings.append(QStringLiteral("%1: unknown status \"%2\" in %3: they're %4%5")
+                                            .arg(section.where(item), status, key, quotedList(listStatuses()),
                                                  suggestion(status, listStatuses())));
-                else if (!out.value.statuses.contains(status))
-                    out.value.statuses.append(status);
+                else if (!statuses.contains(status))
+                    statuses.append(status);
             }
         } else if (key == QLatin1String("play_times")) {
             parseChoices(node, section, key, listPlayTimes(), &out.value.playTimes, &out.warnings);
         } else if (key == QLatin1String("achievements")) {
             parseChoices(node, section, key, listAchievementStates(), &out.value.achievements, &out.warnings);
+        } else if (key == QLatin1String("excluded_play_times")) {
+            parseChoices(node, section, key, listPlayTimes(), &out.value.excludedPlayTimes, &out.warnings);
+        } else if (key == QLatin1String("excluded_achievements")) {
+            parseChoices(node, section, key, listAchievementStates(), &out.value.excludedAchievements, &out.warnings);
         } else if (key == QLatin1String("last_played")) {
             const auto *s = node.as_string();
             const QString period = s ? toQString(s->get()) : QString();
@@ -202,18 +209,19 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
                 *flag = b->get();
             else
                 out.warnings.append(QStringLiteral("%1: %2 must be true or false").arg(section.where(node), key));
-        } else if (key == QLatin1String("tags")) {
+        } else if (key == QLatin1String("tags") || key == QLatin1String("excluded_tags")) {
+            QStringList &tags = key == QLatin1String("tags") ? out.value.tags : out.value.excludedTags;
             const auto *array = node.as_array();
             const bool strings = array && array->is_homogeneous(toml::node_type::string);
             if (!array || (!array->empty() && !strings)) {
-                out.warnings.append(QStringLiteral("%1: tags must be a list of tag names, like [\"co-op\", \"rpg\"]")
-                                        .arg(section.where(node)));
+                out.warnings.append(QStringLiteral("%1: %2 must be a list of tag names, like [\"co-op\", \"rpg\"]")
+                                        .arg(section.where(node), key));
                 continue;
             }
             for (const toml::node &tag : *array) {
                 const QString name = toQString(tag.as_string()->get());
-                if (!out.value.tags.contains(name))
-                    out.value.tags.append(name);
+                if (!tags.contains(name))
+                    tags.append(name);
             }
         } else {
             out.warnings.append(QStringLiteral("%1: unknown key %2%3").arg(section.where(node), key, suggestion(key, known)));
@@ -256,6 +264,13 @@ QList<std::pair<QString, QString>> listSettingsChanges(const ListSettings &from,
     add("last_played", from.lastPlayed != to.lastPlayed, to.lastPlayed.isEmpty(), tomlQuote(to.lastPlayed));
     add("achievements", from.achievements != to.achievements, to.achievements.isEmpty(),
         u'[' + quotedList(to.achievements) + u']');
+    const auto addList = [&](const char *key, const QStringList &was, const QStringList &now) {
+        add(key, was != now, now.isEmpty(), u'[' + quotedList(now) + u']');
+    };
+    addList("excluded_statuses", from.excludedStatuses, to.excludedStatuses);
+    addList("excluded_tags", from.excludedTags, to.excludedTags);
+    addList("excluded_play_times", from.excludedPlayTimes, to.excludedPlayTimes);
+    addList("excluded_achievements", from.excludedAchievements, to.excludedAchievements);
     add("more_open", from.moreOpen != to.moreOpen, to.moreOpen == defaults.moreOpen, boolText(to.moreOpen));
     add("group_by", from.groupBy != to.groupBy, to.groupBy == defaults.groupBy, tomlQuote(to.groupBy));
     // The old key goes with any change of the grouping, so it can't contradict group_by.

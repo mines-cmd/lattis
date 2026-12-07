@@ -9,6 +9,9 @@ Surface {
     property string text
     property color tagColor: "transparent"
     readonly property bool isTag: tagColor.a > 0
+    property bool excluded: false
+    readonly property color base: excluded ? Theme.filters.excludedBackground : Theme.filters.chipBackground
+    readonly property color baseEnd: excluded ? Theme.filters.excludedBackground : Theme.filters.chipBackgroundEnd
 
     signal clicked()
     signal removed()
@@ -17,12 +20,12 @@ Surface {
     implicitHeight: Theme.filters.chipHeight
     radius: Theme.filters.chipRadius
     fill: isTag ? tagColor
-                : body.containsMouse ? Qt.lighter(Theme.filters.chipBackground, Theme.filters.chipHoverBrightness)
-                                     : Theme.filters.chipBackground
+                : body.containsMouse ? Qt.lighter(base, Theme.filters.chipHoverBrightness) : base
     fillEnd: isTag ? tagColor
-                   : body.containsMouse ? Qt.lighter(Theme.filters.chipBackgroundEnd, Theme.filters.chipHoverBrightness)
-                                        : Theme.filters.chipBackgroundEnd
+                   : body.containsMouse ? Qt.lighter(baseEnd, Theme.filters.chipHoverBrightness) : baseEnd
     direction: Theme.filters.gradientDirection
+    border.color: Theme.filters.excludedBorder
+    border.width: excluded ? Theme.filters.excludedBorderWidth : 0
 
     Behavior on fill { enabled: Motion.fades; MotionColor {} }
     Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }
@@ -40,7 +43,8 @@ Surface {
         anchors.verticalCenter: parent.verticalCenter
         x: Theme.filters.chipPadding
         text: root.text
-        color: !root.isTag ? Theme.filters.chipText
+        color: root.excluded ? Theme.filters.excludedText
+             : !root.isTag ? Theme.filters.chipText
              : Theme.tags.textStyle === "custom" ? Theme.tags.text
              : Qt.hsla(root.tagColor.hslHue, root.tagColor.hslSaturation,
                        Theme.tags.textStyle === "light" ? Theme.tags.lightTextLightness : Theme.tags.darkTextLightness, 1)

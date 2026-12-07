@@ -95,6 +95,12 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QStringList playTimeFilter READ playTimeFilter WRITE setPlayTimeFilter NOTIFY filtersChanged)
     Q_PROPERTY(QString lastPlayedFilter READ lastPlayedFilter WRITE setLastPlayedFilter NOTIFY filtersChanged)
     Q_PROPERTY(QStringList achievementFilter READ achievementFilter WRITE setAchievementFilter NOTIFY filtersChanged)
+    // Changed through setFilterState, which keeps a value out of both lists.
+    Q_PROPERTY(QStringList excludedStatuses READ excludedStatuses NOTIFY filtersChanged)
+    Q_PROPERTY(QStringList excludedSteam READ excludedSteam NOTIFY filtersChanged)
+    Q_PROPERTY(QStringList excludedTags READ excludedTags NOTIFY filtersChanged)
+    Q_PROPERTY(QStringList excludedPlayTimes READ excludedPlayTimes NOTIFY filtersChanged)
+    Q_PROPERTY(QStringList excludedAchievements READ excludedAchievements NOTIFY filtersChanged)
     Q_PROPERTY(bool moreOpen READ moreOpen WRITE setMoreOpen NOTIFY moreOpenChanged)
     Q_PROPERTY(QVariantList playTimeChoices READ playTimeChoices NOTIFY gamesChanged)
     Q_PROPERTY(QVariantList achievementChoices READ achievementChoices NOTIFY achievementStatesChanged)
@@ -214,6 +220,15 @@ public:
     void setLastPlayedFilter(const QString &period);
     QStringList achievementFilter() const { return m_achievementFilter; }
     void setAchievementFilter(const QStringList &states);
+    QStringList excludedStatuses() const { return m_excludedStatuses; }
+    QStringList excludedSteam() const { return m_excludedSteam; }
+    QStringList excludedTags() const { return m_excludedTags; }
+    QStringList excludedPlayTimes() const { return m_excludedPlayTimes; }
+    QStringList excludedAchievements() const { return m_excludedAchievements; }
+    enum FilterState { FilterOff, FilterIncluded, FilterExcluded };
+    Q_ENUM(FilterState)
+    // kind: "status", "steam", "tag", "playTime" or "achievement".
+    Q_INVOKABLE void setFilterState(const QString &kind, const QString &value, int state);
     bool moreOpen() const { return m_moreOpen; }
     void setMoreOpen(bool open);
     QVariantList playTimeChoices() const;
@@ -710,6 +725,8 @@ private:
     bool applyEpicJobs();
     void updateDownloadBar();
     QStringList effectiveTags() const;
+    QStringList effectiveExcludedTags() const;
+    bool exclusionsActive() const;
     FilterConditions activeFilters() const;
     bool passesFilters(const Game &game, const FilterConditions &filters, const QDateTime &now) const;
     QString achievementStateOf(const Game &game) const;
@@ -718,7 +735,7 @@ private:
     void updateAchievementStates();
     bool achievementsWanted() const
     {
-        return !m_achievementFilter.isEmpty() || m_sort == QLatin1String("achievements") || collectionsWantAchievements();
+        return !m_achievementFilter.isEmpty() || !m_excludedAchievements.isEmpty() || m_sort == QLatin1String("achievements") || collectionsWantAchievements();
     }
     bool collectionsWantAchievements() const;
     QString collapseKey(const QString &group) const { return m_groupBy + u'/' + group; }
@@ -818,6 +835,11 @@ private:
     QStringList m_playTimeFilter;
     QString m_lastPlayedFilter;
     QStringList m_achievementFilter;
+    QStringList m_excludedStatuses;
+    QStringList m_excludedSteam;
+    QStringList m_excludedTags;
+    QStringList m_excludedPlayTimes;
+    QStringList m_excludedAchievements;
     bool m_moreOpen = false;
     bool m_showHidden = false;
     // The filters and platform of the normal view while a collection is open; saveListSettings writes these.
@@ -825,6 +847,7 @@ private:
     {
         ListSettings list;
         QStringList steam;
+        QStringList excludedSteam;
         QString platform;
     };
     std::optional<HeldFilters> m_held;

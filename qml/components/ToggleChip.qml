@@ -12,6 +12,11 @@ AbstractButton {
     property bool leftAligned: detail !== ""
     property string tip
     property bool showCheck: false
+    // The owner cycles off, included, excluded on clicked() and sets selected/excluded to match.
+    property bool triState: false
+    property bool excluded: false
+
+    signal rightClicked()
 
     Item {
         id: dip
@@ -27,18 +32,27 @@ AbstractButton {
     hoverEnabled: true
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    TapHandler {
+        enabled: chip.triState
+        acceptedButtons: Qt.RightButton
+        onTapped: chip.rightClicked()
+    }
     ToolTip.visible: hovered && (chip.tip !== "" || nameLabel.truncated)
     ToolTip.delay: Theme.tooltip.delay
     ToolTip.text: chip.tip !== "" ? chip.tip : chip.text
 
     background: Rectangle {
         radius: Theme.filters.sortRadius
-        color: chip.selected ? Theme.filters.sortSelected
+        color: chip.excluded ? Theme.filters.excludedBackground
+             : chip.selected ? Theme.filters.sortSelected
              : chip.hovered ? Theme.filters.sortHover : Theme.filters.sortBackground
+        border.color: Theme.filters.excludedBorder
+        border.width: chip.excluded ? Theme.filters.excludedBorderWidth : 0
     }
     contentItem: RowLayout {
         spacing: Theme.layout.spacing
 
+        ExcludeMark { visible: chip.excluded }
         Label {
             id: nameLabel
             Layout.fillWidth: true
@@ -46,13 +60,14 @@ AbstractButton {
             horizontalAlignment: chip.leftAligned ? Text.AlignLeft : Text.AlignHCenter
             elide: Text.ElideRight
             font.weight: chip.selected ? Theme.font.onAccentWeight : Font.Normal
-            color: chip.selected ? Theme.filters.sortSelectedText : Theme.filters.hintColor
+            color: chip.excluded ? Theme.filters.excludedText
+                 : chip.selected ? Theme.filters.sortSelectedText : Theme.filters.hintColor
         }
         Label {
             visible: chip.detail !== ""
             text: chip.detail
             font.weight: Theme.font.emphasisWeight
-            color: Theme.filters.hintColor
+            color: chip.excluded ? Theme.filters.excludedMark : Theme.filters.hintColor
             opacity: chip.selected ? 0.75 : 1
             // On the selected color the muted text would vanish, so it follows the selected text instead.
             Binding on color { when: chip.selected; value: Theme.filters.sortSelectedText }

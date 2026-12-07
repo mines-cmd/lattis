@@ -25,6 +25,13 @@ def demo(dirs):
 
 
 SCENARIOS = [
+    Scenario("right-click excludes a status and a tag, a click clears one, and Clear filters clears the rest",
+             [(FIRST + OPEN_FILTERS + "rightclick Dropped\nwait 500\nexpect Not Dropped\n"
+               + "rightclick Dropped\nwait 500\nexpect-not Not Dropped\n"
+               + "click Dropped\nwait 400\nrightclick Dropped\nwait 500\nexpect Not Dropped\n"
+               + "click Dropped\nwait 500\nexpect-not Not Dropped\n"
+               + "rightclick Racing\nwait 500\nexpect Not Racing\nexpect-not Forza Horizon 5\n"
+               + "click Clear filters\nwait 500\nexpect-not Not Racing\n", None)], demo),
     Scenario("More filters opens the second column, a choice filters, and the row closes it again",
              [(FIRST + OPEN_FILTERS + "expect-not Fewer\n" + OPEN_MORE
                + "expect PLAY TIME\nexpect LAST PLAYED\nexpect ACHIEVEMENTS\nexpect RATING\n"

@@ -39,9 +39,11 @@ The filter button beside the search box (Ctrl+Shift+F) opens the filter panel:
 
 Hover a bar of a chart to see its count.
 
+**Leaving games out.** In Status, Steam, Tags, Play time and Achievements, click a choice a second time to exclude it: it gets a minus before its name and a color of its own, and games that have it are left out. A third click turns it off. Right-click excludes a choice at once, or clears an excluded one. With the keyboard, Space steps through the same three states.
+
 Filters add up: a game is listed only when it passes every one.
 
-Each filter you've turned on shows as a chip under the search box. Click × on a chip to turn it off, or **Clear filters** (Ctrl+Shift+Backspace) to turn them all off. The search and the sort stay as they are, and so does the platform, unless the rail is hidden: then the platform shows as the first chip, × and Clear filters return to All, and the dot lights. A dot on the filter button means a filter is on, so a short list always tells you why.
+Each filter you've turned on shows as a chip under the search box; an excluded one reads "Not …". Click × on a chip to turn it off, or **Clear filters** (Ctrl+Shift+Backspace) to turn them all off. The search and the sort stay as they are, and so does the platform, unless the rail is hidden: then the platform shows as the first chip, × and Clear filters return to All, and the dot lights. A dot on the filter button means a filter is on, so a short list always tells you why.
 
 ## Collections
 

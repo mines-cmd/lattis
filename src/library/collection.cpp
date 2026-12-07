@@ -20,7 +20,10 @@ const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("
                                 QStringLiteral("year_to"),      QStringLiteral("min_rating"),
                                 QStringLiteral("play_times"),   QStringLiteral("last_played"),
                                 QStringLiteral("achievements"), QStringLiteral("sort"),
-                                QStringLiteral("sort_descending"), QStringLiteral("group_by")};
+                                QStringLiteral("sort_descending"), QStringLiteral("group_by"),
+                                QStringLiteral("excluded_statuses"), QStringLiteral("excluded_tags"),
+                                QStringLiteral("excluded_steam"), QStringLiteral("excluded_play_times"),
+                                QStringLiteral("excluded_achievements")};
 
 bool readString(const toml::node &node, const QString &key, const QString &displayPath, QString *out,
                 QStringList *warnings)
@@ -200,6 +203,18 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     ruleKeySeen |= readList(value, name, displayPath, &rules.tags, &out.warnings);
                 else if (name == QLatin1String("steam"))
                     ruleKeySeen |= readList(value, name, displayPath, &rules.steamOwnership, &out.warnings);
+                else if (name == QLatin1String("excluded_statuses"))
+                    ruleKeySeen |= readList(value, name, displayPath, &rules.excludedStatuses, &out.warnings);
+                else if (name == QLatin1String("excluded_tags"))
+                    ruleKeySeen |= readList(value, name, displayPath, &rules.excludedTags, &out.warnings);
+                else if (name == QLatin1String("excluded_steam"))
+                    ruleKeySeen |= readList(value, name, displayPath, &rules.excludedSteamOwnership, &out.warnings);
+                else if (name == QLatin1String("excluded_play_times"))
+                    ruleKeySeen |= readChoices(value, name, displayPath, listPlayTimes(), &rules.excludedPlayTimes,
+                                               &out.warnings);
+                else if (name == QLatin1String("excluded_achievements"))
+                    ruleKeySeen |= readChoices(value, name, displayPath, listAchievementStates(),
+                                               &rules.excludedAchievements, &out.warnings);
                 else if (name == QLatin1String("year_from"))
                     ruleKeySeen |= readYear(value, name, displayPath, &rules.yearFrom, &out.warnings);
                 else if (name == QLatin1String("year_to"))
@@ -287,6 +302,14 @@ CollectionValues collectionValues(const Collection &collection)
     setOrRemove(QStringLiteral("play_times"), has && !rules.playTimes.isEmpty(), tomlList(rules.playTimes));
     setOrRemove(QStringLiteral("last_played"), has && !rules.lastPlayed.isEmpty(), tomlString(rules.lastPlayed));
     setOrRemove(QStringLiteral("achievements"), has && !rules.achievements.isEmpty(), tomlList(rules.achievements));
+    const auto excluded = [&](const QString &key, const QStringList &values) {
+        setOrRemove(key, has && !values.isEmpty(), tomlList(values));
+    };
+    excluded(QStringLiteral("excluded_statuses"), rules.excludedStatuses);
+    excluded(QStringLiteral("excluded_tags"), rules.excludedTags);
+    excluded(QStringLiteral("excluded_steam"), rules.excludedSteamOwnership);
+    excluded(QStringLiteral("excluded_play_times"), rules.excludedPlayTimes);
+    excluded(QStringLiteral("excluded_achievements"), rules.excludedAchievements);
     setOrRemove(QStringLiteral("added"), !collection.added.isEmpty(), tomlList(collection.added));
     setOrRemove(QStringLiteral("removed"), !collection.removed.isEmpty(), tomlList(collection.removed));
     return out;
@@ -305,6 +328,7 @@ CollectionMatcher::CollectionMatcher(const Collection &collection, const QSet<QS
         const bool hadTags = !m_rules.tags.isEmpty();
         m_rules.tags.removeIf([&](const QString &tag) { return !knownTags->contains(tag); });
         m_tagsGone = hadTags && m_rules.tags.isEmpty();
+        m_rules.excludedTags.removeIf([&](const QString &tag) { return !knownTags->contains(tag); });
     }
 }
 

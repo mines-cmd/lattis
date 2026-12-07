@@ -449,6 +449,10 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     m_playTimeFilter = list.value.playTimes;
     m_lastPlayedFilter = list.value.lastPlayed;
     m_achievementFilter = list.value.achievements;
+    m_excludedStatuses = list.value.excludedStatuses;
+    m_excludedTags = list.value.excludedTags;
+    m_excludedPlayTimes = list.value.excludedPlayTimes;
+    m_excludedAchievements = list.value.excludedAchievements;
     m_moreOpen = list.value.moreOpen;
     m_showHidden = list.value.showHidden;
     m_showSortValue = list.value.showSortValue;
@@ -488,6 +492,10 @@ ListSettings Library::listSettings() const
         s.playTimes = m_held->list.playTimes;
         s.lastPlayed = m_held->list.lastPlayed;
         s.achievements = m_held->list.achievements;
+        s.excludedStatuses = m_held->list.excludedStatuses;
+        s.excludedTags = m_held->list.excludedTags;
+        s.excludedPlayTimes = m_held->list.excludedPlayTimes;
+        s.excludedAchievements = m_held->list.excludedAchievements;
         s.showHidden = m_held->list.showHidden;
     }
     return s;
@@ -509,6 +517,10 @@ ListSettings Library::workingSettings() const
     s.playTimes = m_playTimeFilter;
     s.lastPlayed = m_lastPlayedFilter;
     s.achievements = m_achievementFilter;
+    s.excludedStatuses = m_excludedStatuses;
+    s.excludedTags = m_excludedTags;
+    s.excludedPlayTimes = m_excludedPlayTimes;
+    s.excludedAchievements = m_excludedAchievements;
     s.moreOpen = m_moreOpen;
     s.showHidden = m_showHidden;
     s.showSortValue = m_showSortValue;
@@ -579,6 +591,10 @@ void Library::applyListSettings(const ListSettings &incoming)
         m_held->list.playTimes = s.playTimes;
         m_held->list.lastPlayed = s.lastPlayed;
         m_held->list.achievements = s.achievements;
+        m_held->list.excludedStatuses = s.excludedStatuses;
+        m_held->list.excludedTags = s.excludedTags;
+        m_held->list.excludedPlayTimes = s.excludedPlayTimes;
+        m_held->list.excludedAchievements = s.excludedAchievements;
         m_held->list.showHidden = s.showHidden;
         s.installedOnly = now.installedOnly;
         s.favoritesOnly = now.favoritesOnly;
@@ -591,6 +607,10 @@ void Library::applyListSettings(const ListSettings &incoming)
         s.playTimes = now.playTimes;
         s.lastPlayed = now.lastPlayed;
         s.achievements = now.achievements;
+        s.excludedStatuses = now.excludedStatuses;
+        s.excludedTags = now.excludedTags;
+        s.excludedPlayTimes = now.excludedPlayTimes;
+        s.excludedAchievements = now.excludedAchievements;
         s.showHidden = now.showHidden;
     }
     if (s == now)
@@ -612,6 +632,10 @@ void Library::applyListSettings(const ListSettings &incoming)
     m_playTimeFilter = s.playTimes;
     m_lastPlayedFilter = s.lastPlayed;
     m_achievementFilter = s.achievements;
+    m_excludedStatuses = s.excludedStatuses;
+    m_excludedTags = s.excludedTags;
+    m_excludedPlayTimes = s.excludedPlayTimes;
+    m_excludedAchievements = s.excludedAchievements;
     m_showHidden = s.showHidden;
     if (s.moreOpen != m_moreOpen) {
         m_moreOpen = s.moreOpen;
@@ -2051,6 +2075,45 @@ void Library::setAchievementFilter(const QStringList &states)
     filtersEdited();
 }
 
+void Library::setFilterState(const QString &kind, const QString &value, int state)
+{
+    QStringList *included = nullptr;
+    QStringList *excluded = nullptr;
+    if (kind == u"status" && listStatuses().contains(value)) {
+        included = &m_statusFilter;
+        excluded = &m_excludedStatuses;
+    } else if (kind == u"steam" && (value == u"owned" || value == u"family")) {
+        included = &m_steamFilter;
+        excluded = &m_excludedSteam;
+    } else if (kind == u"tag") {
+        included = &m_tagFilter;
+        excluded = &m_excludedTags;
+    } else if (kind == u"playTime" && listPlayTimes().contains(value)) {
+        included = &m_playTimeFilter;
+        excluded = &m_excludedPlayTimes;
+    } else if (kind == u"achievement" && listAchievementStates().contains(value)) {
+        included = &m_achievementFilter;
+        excluded = &m_excludedAchievements;
+    } else {
+        return;
+    }
+    const auto set = [&](QStringList &list, bool on) {
+        if (on == list.contains(value))
+            return false;
+        if (on)
+            list.append(value);
+        else
+            list.removeAll(value);
+        return true;
+    };
+    const bool includedChanged = set(*included, state == FilterIncluded);
+    if (!set(*excluded, state == FilterExcluded) && !includedChanged)
+        return;
+    if (achievementsWanted())
+        readAchievements();
+    filtersEdited();
+}
+
 void Library::setMoreOpen(bool open)
 {
     if (m_moreOpen == open)
@@ -2192,7 +2255,14 @@ bool Library::filtersActive() const
     // Installed off is how a collection starts, so there it's Installed on that counts as a filter.
     return m_installedOnly == bool(m_held) || m_favoritesOnly || m_showHidden || !effectiveTags().isEmpty()
         || !m_statusFilter.isEmpty() || !m_steamFilter.isEmpty() || m_yearFrom > 0 || m_yearTo > 0 || m_minRating >= 0
-        || !m_playTimeFilter.isEmpty() || !m_lastPlayedFilter.isEmpty() || !m_achievementFilter.isEmpty();
+        || !m_playTimeFilter.isEmpty() || !m_lastPlayedFilter.isEmpty() || !m_achievementFilter.isEmpty()
+        || exclusionsActive();
+}
+
+bool Library::exclusionsActive() const
+{
+    return !m_excludedStatuses.isEmpty() || !m_excludedSteam.isEmpty() || !effectiveExcludedTags().isEmpty()
+        || !m_excludedPlayTimes.isEmpty() || !m_excludedAchievements.isEmpty();
 }
 
 void Library::clearFilters()
@@ -2200,7 +2270,9 @@ void Library::clearFilters()
     const bool baseInstalled = !m_held;
     if (m_installedOnly == baseInstalled && !m_favoritesOnly && m_tagFilter.isEmpty() && !m_tagMatchAll
         && m_statusFilter.isEmpty() && m_steamFilter.isEmpty() && !m_showHidden && m_yearFrom == 0 && m_yearTo == 0
-        && m_minRating < 0 && m_playTimeFilter.isEmpty() && m_lastPlayedFilter.isEmpty() && m_achievementFilter.isEmpty())
+        && m_minRating < 0 && m_playTimeFilter.isEmpty() && m_lastPlayedFilter.isEmpty() && m_achievementFilter.isEmpty()
+        && m_excludedStatuses.isEmpty() && m_excludedSteam.isEmpty() && m_excludedTags.isEmpty()
+        && m_excludedPlayTimes.isEmpty() && m_excludedAchievements.isEmpty())
         return;
     const bool platformsDiffer = m_showHidden;
     m_installedOnly = baseInstalled;
@@ -2215,6 +2287,11 @@ void Library::clearFilters()
     m_playTimeFilter.clear();
     m_lastPlayedFilter.clear();
     m_achievementFilter.clear();
+    m_excludedStatuses.clear();
+    m_excludedTags.clear();
+    m_excludedPlayTimes.clear();
+    m_excludedAchievements.clear();
+    m_excludedSteam.clear();
     m_showHidden = false;
     if (platformsDiffer && updatePlatforms())
         emit platformsChanged();
@@ -2303,7 +2380,7 @@ bool Library::enterCollection(const QString &id, bool rebuildNow)
         return false;
 
     if (!m_held)
-        m_held = HeldFilters{workingSettings(), m_steamFilter, m_platformFilter};
+        m_held = HeldFilters{workingSettings(), m_steamFilter, m_excludedSteam, m_platformFilter};
     const bool platformsDiffer = m_showHidden;
     m_installedOnly = false;
     m_favoritesOnly = false;
@@ -2317,6 +2394,11 @@ bool Library::enterCollection(const QString &id, bool rebuildNow)
     m_playTimeFilter.clear();
     m_lastPlayedFilter.clear();
     m_achievementFilter.clear();
+    m_excludedStatuses.clear();
+    m_excludedTags.clear();
+    m_excludedPlayTimes.clear();
+    m_excludedAchievements.clear();
+    m_excludedSteam.clear();
     m_showHidden = false;
     const bool platformChanged = !m_platformFilter.isEmpty();
     m_platformFilter.clear();
@@ -2395,6 +2477,11 @@ void Library::leaveCollection(bool rebuildNow)
     m_playTimeFilter = held.list.playTimes;
     m_lastPlayedFilter = held.list.lastPlayed;
     m_achievementFilter = held.list.achievements;
+    m_excludedStatuses = held.list.excludedStatuses;
+    m_excludedTags = held.list.excludedTags;
+    m_excludedPlayTimes = held.list.excludedPlayTimes;
+    m_excludedAchievements = held.list.excludedAchievements;
+    m_excludedSteam = held.excludedSteam;
     m_showHidden = held.list.showHidden;
     if (platformsDiffer && updatePlatforms())
         emit platformsChanged();
@@ -2706,13 +2793,17 @@ QString Library::renameTagInCollections(const QString &from, const QString &to)
     QString firstError;
     const QList<Collection> all = m_store.collections();
     for (Collection c : all) {
-        if (!c.rules || !c.rules->tags.contains(from))
+        if (!c.rules || (!c.rules->tags.contains(from) && !c.rules->excludedTags.contains(from)))
             continue;
-        const qsizetype at = c.rules->tags.indexOf(from);
-        if (c.rules->tags.contains(to))
-            c.rules->tags.removeAt(at);
-        else
-            c.rules->tags.replace(at, to);
+        for (QStringList *tags : {&c.rules->tags, &c.rules->excludedTags}) {
+            const qsizetype at = tags->indexOf(from);
+            if (at < 0)
+                continue;
+            if (tags->contains(to))
+                tags->removeAt(at);
+            else
+                tags->replace(at, to);
+        }
         const QString error = m_store.setCollection(c);
         if (firstError.isEmpty())
             firstError = error;
@@ -3018,9 +3109,13 @@ QString Library::renameTag(const QString &from, const QString &to)
                 tags[at] = newName;
             return true;
         };
-        if (m_held && rename(m_held->list.tags))
-            saveListSettings();
-        if (rename(m_tagFilter)) {
+        if (m_held) {
+            const bool included = rename(m_held->list.tags);
+            if (rename(m_held->list.excludedTags) || included)
+                saveListSettings();
+        }
+        const bool included = rename(m_tagFilter);
+        if (rename(m_excludedTags) || included) {
             m_tagNames.insert(newName);
             filtersEdited();
         }
@@ -3041,28 +3136,38 @@ QString Library::removeTag(const QString &name)
             games.append(it.key());
     }
     const bool filtered = m_tagFilter.contains(name);
+    const bool excluded = m_excludedTags.contains(name);
     m_undo.start(name);
     m_undo.keepCopy(QStringLiteral("library/tags.toml"));
     for (const QString &id : std::as_const(games))
         m_undo.keepCopy(gameFileOf(id));
 
     const QString error = m_store.removeTag(name);
-    if (error.isEmpty() && m_held && m_held->list.tags.removeAll(name) > 0)
+    if (error.isEmpty() && m_held
+        && m_held->list.tags.removeAll(name) + m_held->list.excludedTags.removeAll(name) > 0)
         saveListSettings();
-    if (error.isEmpty() && m_tagFilter.removeAll(name) > 0)
+    if (error.isEmpty() && m_tagFilter.removeAll(name) + m_excludedTags.removeAll(name) > 0)
         filtersEdited();
     const QString text = games.isEmpty() ? tr("Tag %1 deleted").arg(name)
         : games.size() == 1               ? tr("Tag %1 deleted from 1 game").arg(name)
                                           : tr("Tag %1 deleted from %2 games").arg(name).arg(games.size());
-    if (commitUndo(text) != 0 && filtered) {
-        m_afterUndo = [this, name] {
-            if (!m_tagFilter.contains(name)) {
-                m_tagFilter.append(name);
+    if (commitUndo(text) != 0 && (filtered || excluded)) {
+        m_afterUndo = [this, name, excluded] {
+            QStringList &tags = excluded ? m_excludedTags : m_tagFilter;
+            if (!tags.contains(name)) {
+                tags.append(name);
                 filtersEdited();
             }
         };
     }
     return error;
+}
+
+QStringList Library::effectiveExcludedTags() const
+{
+    QStringList out = m_excludedTags;
+    out.removeIf([this](const QString &tag) { return !m_tagNames.contains(tag); });
+    return out;
 }
 
 QStringList Library::effectiveTags() const
@@ -3088,7 +3193,12 @@ FilterConditions Library::activeFilters() const
             .minRating = m_minRating,
             .playTimes = m_playTimeFilter,
             .lastPlayed = m_lastPlayedFilter,
-            .achievements = m_achievementFilter};
+            .achievements = m_achievementFilter,
+            .excludedStatuses = m_excludedStatuses,
+            .excludedTags = effectiveExcludedTags(),
+            .excludedSteamOwnership = m_excludedSteam,
+            .excludedPlayTimes = m_excludedPlayTimes,
+            .excludedAchievements = m_excludedAchievements};
 }
 
 bool Library::passesFilters(const Game &g, const FilterConditions &filters, const QDateTime &now) const
@@ -3104,7 +3214,7 @@ bool Library::collectionsWantAchievements() const
 {
     const QList<Collection> &all = m_store.collections();
     return std::any_of(all.cbegin(), all.cend(),
-                       [](const Collection &c) { return c.rules && !c.rules->achievements.isEmpty(); });
+                       [](const Collection &c) { return c.rules && (!c.rules->achievements.isEmpty() || !c.rules->excludedAchievements.isEmpty()); });
 }
 
 // A game whose count isn't read (yet) has none to earn.

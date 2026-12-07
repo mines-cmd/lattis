@@ -36,6 +36,7 @@ private slots:
     void listSettingsFollowTagChanges();
     void emptyDataDir();
     void newFilterSettings();
+    void excludedFilters();
     void newFiltersRestoredAtStartAndByHandEdit();
     void yearAndRatingFilters();
     void playTimeAndLastPlayedFilters();
@@ -1111,6 +1112,48 @@ QStringList sorted(QStringList ids)
     ids.sort();
     return ids;
 }
+}
+
+void LibraryListTest::excludedFilters()
+{
+    const Parsed<ListSettings> parsed = parseListSettings(
+        "[list]\nexcluded_statuses = [\"dropped\"]\nexcluded_tags = [\"Party\"]\n"
+        "excluded_play_times = [\"never\"]\nexcluded_achievements = [\"completed\"]\n",
+        QStringLiteral("settings.toml"));
+    QVERIFY(parsed.warnings.isEmpty());
+    QCOMPARE(parsed.value.excludedStatuses, QStringList{"dropped"});
+    QCOMPARE(parsed.value.excludedTags, QStringList{"Party"});
+    QCOMPARE(parsed.value.excludedPlayTimes, QStringList{"never"});
+    QCOMPARE(parsed.value.excludedAchievements, QStringList{"completed"});
+    for (const auto &[key, value] : listSettingsChanges(parsed.value, ListSettings()))
+        QVERIFY2(value.isEmpty(), qPrintable(key));
+
+    auto library = openLibrary();
+    const QString file = m_data + QStringLiteral("/settings.toml");
+    const qsizetype all = gameIds(*library).size();
+
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("Party"), Library::FilterIncluded);
+    const qsizetype party = gameIds(*library).size();
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("Party"), Library::FilterExcluded);
+    QVERIFY(library->tagFilter().isEmpty());
+    QCOMPARE(library->excludedTags(), QStringList{"Party"});
+    QCOMPARE(gameIds(*library).size(), all - party);
+    QVERIFY(library->filtersActive());
+    QVERIFY(readFile(file).contains("excluded_tags = [\"Party\"]"));
+    QVERIFY(!readFile(file).contains("\ntags ="));
+
+    QCOMPARE(library->renameTag(QStringLiteral("Party"), QStringLiteral("Fiesta")), QString());
+    QCOMPARE(library->excludedTags(), QStringList{"Fiesta"});
+    QVERIFY(readFile(file).contains("excluded_tags = [\"Fiesta\"]"));
+    QCOMPARE(library->removeTag(QStringLiteral("Fiesta")), QString());
+    QVERIFY(library->excludedTags().isEmpty());
+    QVERIFY(!readFile(file).contains("excluded_tags"));
+
+    library->setFilterState(QStringLiteral("status"), QStringLiteral("none"), Library::FilterExcluded);
+    QVERIFY(library->filtersActive());
+    library->clearFilters();
+    QVERIFY(library->excludedStatuses().isEmpty());
+    QVERIFY(!library->filtersActive());
 }
 
 void LibraryListTest::newFilterSettings()

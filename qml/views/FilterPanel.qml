@@ -51,10 +51,12 @@ MotionPopup {
         { id: "none", name: qsTr("None") },
     ]
     readonly property var selectedTags: Library.tagFilter.filter(t => Library.tags.some(tag => tag.name === t))
-    readonly property var usableTags: Library.tags.filter(t => t.games > 0 || Library.tagFilter.includes(t.name))
+    readonly property var excludedTags: Library.excludedTags.filter(t => Library.tags.some(tag => tag.name === t))
+    readonly property var setTags: Library.tagFilter.concat(Library.excludedTags)
+    readonly property var usableTags: Library.tags.filter(t => t.games > 0 || setTags.includes(t.name))
     property string tagQuery: ""
-    // A selected tag stays shown, so a filter that is on never hides.
-    readonly property var shownTags: TagSearch.matching(usableTags, tagQuery, Library.matchesSearch, Library.tagFilter)
+    // A selected or excluded tag stays shown, so a filter that is on never hides.
+    readonly property var shownTags: TagSearch.matching(usableTags, tagQuery, Library.matchesSearch, setTags)
 
     readonly property var platformCounts: ({
         total: platformList.reduce((sum, c) => sum + c.count, 0)
@@ -68,34 +70,17 @@ MotionPopup {
           : Library.gameCounts)
     readonly property var platformList: JSON.parse(platformsKey)
 
-    function toggleTag(name) {
-        const tags = Library.tagFilter.slice()
-        const i = tags.indexOf(name)
-        if (i >= 0)
-            tags.splice(i, 1)
-        else
-            tags.push(name)
-        Library.tagFilter = tags
+    function filterState(included, excluded, value) {
+        return excluded.includes(value) ? Library.FilterExcluded
+             : included.includes(value) ? Library.FilterIncluded : Library.FilterOff
     }
 
-    function toggleStatus(id) {
-        const statuses = Library.statusFilter.slice()
-        const i = statuses.indexOf(id)
-        if (i >= 0)
-            statuses.splice(i, 1)
-        else
-            statuses.push(id)
-        Library.statusFilter = statuses
+    function cycle(kind, value, state) {
+        Library.setFilterState(kind, value, (state + 1) % 3)
     }
 
-    function toggleSteam(kind) {
-        const kinds = Library.steamFilter.slice()
-        const i = kinds.indexOf(kind)
-        if (i >= 0)
-            kinds.splice(i, 1)
-        else
-            kinds.push(kind)
-        Library.steamFilter = kinds
+    function exclude(kind, value, state) {
+        Library.setFilterState(kind, value, state === Library.FilterExcluded ? Library.FilterOff : Library.FilterExcluded)
     }
 
     readonly property int baseWidth: General.railHidden ? Theme.filters.panelWidthRailHidden : Theme.filters.panelWidth
@@ -118,32 +103,13 @@ MotionPopup {
     readonly property int moreActive: (Library.yearFrom > 0 || Library.yearTo > 0 ? 1 : 0)
         + (Library.minRating >= 0 ? 1 : 0) + Library.playTimeFilter.length
         + (Library.lastPlayedFilter !== "" ? 1 : 0) + Library.achievementFilter.length
+        + Library.excludedPlayTimes.length + Library.excludedAchievements.length
     readonly property var yearCounts: Library.yearHistogram.map(b => b.games)
     readonly property int yearMin: Library.yearHistogram.length > 0 ? Library.yearHistogram[0].year : 0
     readonly property int yearMax: yearMin + Math.max(0, yearCounts.length - 1)
     readonly property int yearLow: Library.yearFrom > 0 ? Math.max(yearMin, Math.min(yearMax, Library.yearFrom)) : yearMin
     readonly property int yearHigh: Library.yearTo > 0 ? Math.max(yearMin, Math.min(yearMax, Library.yearTo)) : yearMax
     readonly property bool yearOn: Library.yearFrom > 0 || Library.yearTo > 0
-
-    function togglePlayTime(id) {
-        const times = Library.playTimeFilter.slice()
-        const i = times.indexOf(id)
-        if (i >= 0)
-            times.splice(i, 1)
-        else
-            times.push(id)
-        Library.playTimeFilter = times
-    }
-
-    function toggleAchievement(id) {
-        const states = Library.achievementFilter.slice()
-        const i = states.indexOf(id)
-        if (i >= 0)
-            states.splice(i, 1)
-        else
-            states.push(id)
-        Library.achievementFilter = states
-    }
 
     readonly property int swellRoom: Math.min(4, Theme.filters.padding)
     padding: Theme.filters.padding - swellRoom
@@ -166,6 +132,20 @@ MotionPopup {
     component Segment: ToggleChip {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
+    }
+
+    component TriSegment: Segment {
+        property string kind
+        property string value
+        property var included: []
+        property var excludedList: []
+        readonly property int current: root.filterState(included, excludedList, value)
+
+        triState: true
+        selected: current === Library.FilterIncluded
+        excluded: current === Library.FilterExcluded
+        onClicked: root.cycle(kind, value, current)
+        onRightClicked: root.exclude(kind, value, current)
     }
 
     component ToggleRow: Segment {
@@ -394,7 +374,7 @@ MotionPopup {
             }
 
             ColumnLayout {
-                visible: Library.steam.familyGames > 0 || Library.steamFilter.length > 0
+                visible: Library.steam.familyGames > 0 || Library.steamFilter.length > 0 || Library.excludedSteam.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
@@ -405,17 +385,21 @@ MotionPopup {
                     rowSpacing: Theme.layout.spacingSmall
                     columnSpacing: Theme.layout.spacingSmall
 
-                    Segment {
+                    TriSegment {
                         text: qsTr("Owned")
                         detail: Library.steam.ownedGames
-                        selected: Library.steamFilter.includes("owned")
-                        onClicked: root.toggleSteam("owned")
+                        kind: "steam"
+                        value: "owned"
+                        included: Library.steamFilter
+                        excludedList: Library.excludedSteam
                     }
-                    Segment {
+                    TriSegment {
                         text: qsTr("Family")
                         detail: Library.steam.familyGames
-                        selected: Library.steamFilter.includes("family")
-                        onClicked: root.toggleSteam("family")
+                        kind: "steam"
+                        value: "family"
+                        included: Library.steamFilter
+                        excludedList: Library.excludedSteam
                     }
                 }
             }
@@ -434,12 +418,14 @@ MotionPopup {
                     Repeater {
                         model: Library.statuses
 
-                        Segment {
+                        TriSegment {
                             required property var modelData
                             text: modelData.name
                             detail: modelData.games
-                            selected: Library.statusFilter.includes(modelData.id)
-                            onClicked: root.toggleStatus(modelData.id)
+                            kind: "status"
+                            value: modelData.id
+                            included: Library.statusFilter
+                            excludedList: Library.excludedStatuses
                         }
                     }
                 }
@@ -475,8 +461,8 @@ MotionPopup {
                         }
                         PopoverHeading {
                             id: tagsHeading
-                            title: root.selectedTags.length > 0
-                                ? qsTr("Tags (%1)").arg(root.selectedTags.length) : qsTr("Tags")
+                            readonly property int on: root.selectedTags.length + root.excludedTags.length
+                            title: on > 0 ? qsTr("Tags (%1)").arg(on) : qsTr("Tags")
                         }
                         Item { Layout.fillWidth: true }
                     }
@@ -523,7 +509,9 @@ MotionPopup {
                         AbstractButton {
                             id: tagButton
                             required property var modelData
-                            readonly property bool selected: Library.tagFilter.includes(modelData.name)
+                            readonly property int current: root.filterState(Library.tagFilter, Library.excludedTags, modelData.name)
+                            readonly property bool selected: current === Library.FilterIncluded
+                            readonly property bool excluded: current === Library.FilterExcluded
 
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
@@ -532,11 +520,15 @@ MotionPopup {
                             ToolTip.delay: Theme.tooltip.delay
                             ToolTip.text: modelData.name
                             focusPolicy: Qt.StrongFocus
-                            onClicked: root.toggleTag(tagButton.modelData.name)
+                            onClicked: root.cycle("tag", modelData.name, current)
                             hoverEnabled: true
                             PopoverPressDip { pressed: tagButton.pressed }
 
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: root.exclude("tag", tagButton.modelData.name, tagButton.current)
+                            }
 
                             background: null
                             contentItem: TagChip {
@@ -545,9 +537,16 @@ MotionPopup {
                                 spread: true
                                 plus: false
                                 detail: tagButton.modelData.games
-                                textColor: tagButton.selected ? chip.fillText
+                                textColor: tagButton.excluded ? Theme.filters.excludedText
+                                          : tagButton.selected ? chip.fillText
                                           : Qt.hsla(chip.tagColor.hslHue, chip.tagColor.hslSaturation, Theme.filters.tagTextLightness, 1)
-                                detailColor: Qt.alpha(textColor, Theme.filters.tagCountOpacity)
+                                detailColor: tagButton.excluded ? Theme.filters.excludedMark
+                                                                : Qt.alpha(textColor, Theme.filters.tagCountOpacity)
+                                excludeMark: tagButton.excluded
+                                borderColor: tagButton.excluded ? Theme.filters.excludedBorder
+                                           : outlined ? tagColor : Theme.tags.border
+                                fillColor: tagButton.excluded && !tagButton.hovered ? Theme.filters.excludedBackground
+                                         : outlined ? Qt.rgba(tagColor.r, tagColor.g, tagColor.b, fillOpacity) : tagColor
                                 colorIndex: tagButton.modelData.color
                                 outlined: !tagButton.selected
                                 outlineWidth: Theme.filters.tagBorderWidth
@@ -783,12 +782,14 @@ MotionPopup {
                     Repeater {
                         model: Library.playTimeChoices
 
-                        Segment {
+                        TriSegment {
                             required property var modelData
                             text: modelData.name
                             detail: modelData.games
-                            selected: Library.playTimeFilter.includes(modelData.id)
-                            onClicked: root.togglePlayTime(modelData.id)
+                            kind: "playTime"
+                            value: modelData.id
+                            included: Library.playTimeFilter
+                            excludedList: Library.excludedPlayTimes
                         }
                     }
                 }
@@ -832,12 +833,14 @@ MotionPopup {
                     Repeater {
                         model: Library.achievementChoices
 
-                        Segment {
+                        TriSegment {
                             required property var modelData
                             text: modelData.name
                             detail: modelData.games
-                            selected: Library.achievementFilter.includes(modelData.id)
-                            onClicked: root.toggleAchievement(modelData.id)
+                            kind: "achievement"
+                            value: modelData.id
+                            included: Library.achievementFilter
+                            excludedList: Library.excludedAchievements
                         }
                     }
                 }

@@ -30,14 +30,21 @@ bool matchesFilters(const Game &game, const FilterConditions &c, const QDateTime
         return false;
     if (!c.lastPlayed.isEmpty() && !playedWithin(c.lastPlayed, game.groupLastPlayed, now))
         return false;
-    if (!c.achievements.isEmpty()
-        && !c.achievements.contains(achievementState ? achievementState(game) : QStringLiteral("none")))
+    if (c.excludedStatuses.contains(statusOf(game)) || c.excludedSteamOwnership.contains(game.steamOwnership)
+        || c.excludedPlayTimes.contains(playTimeBucket(game.groupPlayMinutes)))
         return false;
-    if (c.tags.isEmpty())
-        return true;
+    if (!c.achievements.isEmpty() || !c.excludedAchievements.isEmpty()) {
+        const QString state = achievementState ? achievementState(game) : QStringLiteral("none");
+        if (c.excludedAchievements.contains(state) || (!c.achievements.isEmpty() && !c.achievements.contains(state)))
+            return false;
+    }
     const auto has = [&](const QString &tag) {
         return std::any_of(game.tags.cbegin(), game.tags.cend(), [&](const GameTag &t) { return t.name == tag; });
     };
+    if (std::any_of(c.excludedTags.cbegin(), c.excludedTags.cend(), has))
+        return false;
+    if (c.tags.isEmpty())
+        return true;
     return c.matchAllTags ? std::all_of(c.tags.cbegin(), c.tags.cend(), has)
                           : std::any_of(c.tags.cbegin(), c.tags.cend(), has);
 }

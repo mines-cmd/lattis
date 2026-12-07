@@ -11,7 +11,7 @@
 // The cache streams each struct's fields by hand. A struct that gains a field changes its size, and
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
 static_assert(sizeof(GameFile) == 824, "GameFile changed: stream the new field and set it in fullGame()");
-static_assert(sizeof(Collection) == 384, "Collection changed: stream the new field and set it in the test");
+static_assert(sizeof(Collection) == 504, "Collection changed: stream the new field and set it in the test");
 static_assert(sizeof(ModManager) == 200, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
 static_assert(sizeof(RomFile) == 32, "RomFile changed: stream the new field and set it in the test");
@@ -129,6 +129,11 @@ LibrarySnapshot LibraryCacheTest::sample() const
     filtered.rules->playTimes = {"never", "10_50h"};
     filtered.rules->lastPlayed = QStringLiteral("older");
     filtered.rules->achievements = {"completed"};
+    filtered.rules->excludedStatuses = {"dropped"};
+    filtered.rules->excludedTags = {"Co-op"};
+    filtered.rules->excludedSteamOwnership = {"family"};
+    filtered.rules->excludedPlayTimes = {"under_2h"};
+    filtered.rules->excludedAchievements = {"none"};
     Collection handPicked;
     handPicked.id = QStringLiteral("picked");
     handPicked.name = QStringLiteral("Picked");

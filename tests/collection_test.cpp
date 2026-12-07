@@ -42,6 +42,7 @@ private slots:
     void rulesAndExceptions();
     void filterRulesRoundTrip();
     void filterRulesMatch();
+    void excludedRoundTripAndMatch();
     void deletedTagsIgnored();
     void linkedCopies();
     void missingIds();
@@ -328,6 +329,62 @@ void CollectionTest::filterRulesMatch()
     c.rules = rulesOf([](CollectionRules &r) { r.yearFrom = 2050; });
     c.added = {"g"};
     QVERIFY(isMember(g, c));
+}
+
+void CollectionTest::excludedRoundTripAndMatch()
+{
+    Collection c;
+    c.id = QStringLiteral("x");
+    c.name = QStringLiteral("Without");
+    c.rules = rulesOf([](CollectionRules &r) {
+        r.excludedStatuses = {"dropped"};
+        r.excludedTags = {"Co-op"};
+        r.excludedSteamOwnership = {"family"};
+        r.excludedPlayTimes = {"never"};
+        r.excludedAchievements = {"completed"};
+    });
+    QByteArray text = "[[collection]]\n";
+    for (const auto &[key, value] : collectionValues(c).set)
+        text += key.toUtf8() + " = " + value.toUtf8() + "\n";
+    const auto back = parseCollections(text, QStringLiteral("collections.toml"));
+    QVERIFY2(back.warnings.isEmpty(), qPrintable(back.warnings.join(u'\n')));
+    QCOMPARE(back.value, QList<Collection>{c});
+
+    Collection plain = c;
+    plain.rules = CollectionRules{};
+    for (const QString &key : {"excluded_statuses", "excluded_tags", "excluded_steam", "excluded_play_times",
+                               "excluded_achievements"})
+        QVERIFY2(collectionValues(plain).remove.contains(key), qPrintable(key));
+
+    const auto member = [](const Game &g, const std::function<void(CollectionRules &)> &fill,
+                           const CollectionMatcher::AchievementState &state = {}) {
+        Collection rules;
+        rules.rules = rulesOf(fill);
+        return CollectionMatcher(rules, nullptr, state).isMember(g);
+    };
+    Game g = game("g");
+    g.status = QStringLiteral("dropped");
+    g.steamOwnership = QStringLiteral("family");
+    g.groupPlayMinutes = 30;
+    g.tags = {{"RPG", 0}, {"Co-op", 1}};
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedStatuses = {"dropped"}; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedStatuses = {"playing"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedSteamOwnership = {"family"}; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedSteamOwnership = {"owned"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedPlayTimes = {"under_2h"}; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedPlayTimes = {"never"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedTags = {"Co-op"}; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedTags = {"Racing"}; }));
+    // An exclusion beats an included tag on the same game.
+    QVERIFY(!member(g, [](CollectionRules &r) { r.tags = {"RPG"}; r.excludedTags = {"Co-op"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedAchievements = {"none"}; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedAchievements = {"completed"}; }));
+
+    // A deleted tag is ignored.
+    const QSet<QString> known{"RPG"};
+    Collection gone;
+    gone.rules = rulesOf([](CollectionRules &r) { r.excludedTags = {"Co-op"}; });
+    QVERIFY(CollectionMatcher(gone, &known).isMember(g));
 }
 
 void CollectionTest::deletedTagsIgnored()
