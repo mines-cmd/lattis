@@ -199,20 +199,14 @@ ColumnLayout {
         root[excluded] = place(root[excluded], state === Library.FilterExcluded)
     }
 
-    function cycle(included, excluded, value) {
-        setState(included, excluded, value, (stateOf(included, excluded, value) + 1) % 3)
+    function toggle(included, excluded, value) {
+        setState(included, excluded, value, stateOf(included, excluded, value) === Library.FilterOff
+                 ? Library.FilterIncluded : Library.FilterOff)
     }
 
     function exclude(included, excluded, value) {
         setState(included, excluded, value, stateOf(included, excluded, value) === Library.FilterExcluded
                  ? Library.FilterOff : Library.FilterExcluded)
-    }
-
-    function cycleTag(name) {
-        if (stateOf("tags", "excludedTags", name) === Library.FilterExcluded)
-            removeTag(name)
-        else
-            cycle("tags", "excludedTags", name)
     }
 
     function excludeTag(name) {
@@ -656,7 +650,7 @@ ColumnLayout {
                                 model: root.steamChoices
                                 current: root.steam
                                 excluded: root.excludedSteam
-                                onPicked: id => root.cycle("steam", "excludedSteam", id)
+                                onPicked: id => root.toggle("steam", "excludedSteam", id)
                                 onRightPicked: id => root.exclude("steam", "excludedSteam", id)
                             }
                         }
@@ -673,7 +667,7 @@ ColumnLayout {
                                 triState: true
                                 current: root.statuses
                                 excluded: root.excludedStatuses
-                                onPicked: id => root.cycle("statuses", "excludedStatuses", id)
+                                onPicked: id => root.toggle("statuses", "excludedStatuses", id)
                                 onRightPicked: id => root.exclude("statuses", "excludedStatuses", id)
                             }
                         }
@@ -686,7 +680,7 @@ ColumnLayout {
                                 triState: true
                                 current: root.playTimes
                                 excluded: root.excludedPlayTimes
-                                onPicked: id => root.cycle("playTimes", "excludedPlayTimes", id)
+                                onPicked: id => root.toggle("playTimes", "excludedPlayTimes", id)
                                 onRightPicked: id => root.exclude("playTimes", "excludedPlayTimes", id)
                             }
                         }
@@ -709,7 +703,7 @@ ColumnLayout {
                                 triState: true
                                 current: root.achievements
                                 excluded: root.excludedAchievements
-                                onPicked: id => root.cycle("achievements", "excludedAchievements", id)
+                                onPicked: id => root.toggle("achievements", "excludedAchievements", id)
                                 onRightPicked: id => root.exclude("achievements", "excludedAchievements", id)
                             }
                         }
@@ -775,7 +769,7 @@ ColumnLayout {
                                         excludeMark: excluded
                                         tagColor: excluded ? "transparent" : root.tagColor(modelData)
                                         tabStop: true
-                                        onClicked: root.cycleTag(modelData)
+                                        onClicked: root.removeTag(modelData)
                                         onRightClicked: root.excludeTag(modelData)
                                         onRemoved: root.removeTag(modelData)
                                     }
@@ -829,9 +823,10 @@ ColumnLayout {
                                         ToolTip.delay: Theme.tooltip.delay
                                         ToolTip.text: modelData.name
                                         HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                        TapHandler {
+                                        MouseArea {
+                                            anchors.fill: parent
                                             acceptedButtons: Qt.RightButton
-                                            onTapped: root.addTag(pick.modelData.name, Library.FilterExcluded)
+                                            onClicked: root.addTag(pick.modelData.name, Library.FilterExcluded)
                                         }
 
                                         background: null
@@ -850,6 +845,8 @@ ColumnLayout {
                                             lit: pick.hovered || pick.index === root.tagHighlight
                                             raised: pick.hovered
                                             raiseBy: Theme.filters.tagHoverLift
+                                            offersExclude: pick.hovered
+                                            onExcludeClicked: root.addTag(pick.modelData.name, Library.FilterExcluded)
                                         }
                                     }
                                 }

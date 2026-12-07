@@ -210,12 +210,12 @@ SCENARIOS += [
                + "expect Racing\nexpect Platformer\nexpect All\nexpect-has <b>1</b></font> game matches\n", None)], with_tagged),
     Scenario("Edit collection's tag picker removes a tag with its x, hides Match under two and Return adds the first match",
              [(FIRST + OPEN_COLL + EDIT + "click Search tags to add\ntype Plat\nkey Return\nwait 400\nexpect All\n"
-               + "click Racing\nwait 400\nclick Racing\nwait 400\nexpect-not All\nclick Save\nwait 600\n", None),
+               + "click Racing\nwait 400\nexpect-not All\nclick Save\nwait 600\n", None),
               ("expect Leave the collection\n" + OPEN_COLL + "key Escape\nwait 400\n" + EDIT
                + "expect-not All\nexpect Search tags to add\n", None)], with_tagged),
 ]
 
-TRI = ("click Dropped\nwait 300\nclick Dropped\nwait 300\nrightclick Backlog\nwait 300\nclick Any filter\nwait 300\n"
+TRI = ("rightclick Dropped\nwait 300\nrightclick Backlog\nwait 300\nclick Any filter\nwait 300\n"
        "click Save\nwait 600\n")
 
 
@@ -227,7 +227,7 @@ def tri_saved(result, dirs):
 
 
 SCENARIOS += [
-    Scenario("Edit collection excludes with a second click or a right click, and saves Match any",
+    Scenario("Edit collection excludes with a right click, and saves Match any",
              [(FIRST + OPEN_COLL + EDIT + TRI, tri_saved)], with_ruled),
 ]
 

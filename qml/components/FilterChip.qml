@@ -10,7 +10,7 @@ Surface {
     property color tagColor: "transparent"
     readonly property bool isTag: tagColor.a > 0
     property bool excluded: false
-    // The minus before the name, for a chip that cycles its state instead of reading "Not …".
+    // The minus before the name, for a chip that doesn't read "Not …".
     property bool excludeMark: false
     property bool tabStop: false
     readonly property color base: excluded ? Theme.filters.excludedBackground : Theme.filters.chipBackground
@@ -31,6 +31,12 @@ Surface {
         event.accepted = tabStop
         if (tabStop)
             clicked()
+    }
+    Keys.onPressed: event => {
+        event.accepted = tabStop && event.key === Qt.Key_Minus
+            && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        if (event.accepted)
+            rightClicked()
     }
     Accessible.role: Accessible.Button
     Accessible.name: text
@@ -59,6 +65,13 @@ Surface {
     PopoverFocusRing {
         radius: root.radius + 3
         visible: root.activeFocus
+    }
+
+    ExcludeButton {
+        id: excludeButton
+        shown: root.tabStop && !root.excluded && (body.containsMouse || hovered)
+        atLeft: true
+        onClicked: root.rightClicked()
     }
 
     ExcludeMark {

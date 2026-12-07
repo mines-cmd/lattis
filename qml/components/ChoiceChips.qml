@@ -13,7 +13,7 @@ Flow {
     // from picked(id) (the clicked chip's id, also when it was already on).
     property var current: multiple ? [] : ""
     // For `multiple` rows: chips can also be excluded (an entry's own `triState` overrides). The owner
-    // cycles the state on picked(id) and excludes or clears on rightPicked(id).
+    // turns the choice on or off on picked(id) and excludes or clears on rightPicked(id).
     property bool triState: false
     property var excluded: []
 

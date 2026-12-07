@@ -157,6 +157,7 @@ The chips under the search box, one per filter that's on.
 A choice that leaves games out, in the panel, in Edit collection and under the search box.
 
 - `excluded_background`, `excluded_border`, `excluded_border_width`, `excluded_text`: its fill, outline and text. An excluded tag takes these instead of its own color, and keeps the tags' outline thickness.
+- `exclude_button_size`, `exclude_button_color`, `exclude_button_background`, `exclude_button_hover_opacity`: the minus button a hovered choice offers.
 - `excluded_mark`, `excluded_mark_width`, `excluded_mark_height`: the minus before its name (the count takes the same color) and the minus's size.
 
 ### More filters

@@ -33,6 +33,7 @@ SCENARIOS = [
                + "rightclick Dropped\nwait 500\nexpect-not Not Dropped\n"
                + "click Dropped\nwait 400\nrightclick Dropped\nwait 500\nexpect Not Dropped\n"
                + "click Dropped\nwait 500\nexpect-not Not Dropped\n"
+               + "click Dropped\nwait 400\nclick Dropped\nwait 500\nexpect-not Not Dropped\n"
                + "rightclick Racing\nwait 500\nexpect Not Racing\nexpect-not Forza Horizon 5\n"
                + "click Clear filters\nwait 500\nexpect-not Not Racing\n", None)], demo),
     Scenario("More filters opens the second column, a choice filters, and the row closes it again",

@@ -12,15 +12,24 @@ AbstractButton {
     property bool leftAligned: detail !== ""
     property string tip
     property bool showCheck: false
-    // The owner cycles off, included, excluded on clicked() and sets selected/excluded to match.
+    // clicked() turns the choice on or off, rightClicked() excludes it; the owner sets selected/excluded.
     property bool triState: false
     property bool excluded: false
 
     signal rightClicked()
 
+    readonly property bool offersExclude: triState && !excluded && (hovered || excludeButton.hovered)
+    z: offersExclude ? 1 : 0
+    Keys.onPressed: event => {
+        event.accepted = chip.triState && event.key === Qt.Key_Minus
+            && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        if (event.accepted)
+            chip.rightClicked()
+    }
+
     Item {
         id: dip
-        property real press: chip.pressed ? Theme.motion.pressScale : 1
+        property real press: chip.pressed || rightArea.pressed ? Theme.motion.pressScale : 1
         Behavior on press { enabled: Motion.on; MotionNumber {} }
         Binding { target: chip; property: "scale"; value: dip.press }
     }
@@ -32,10 +41,12 @@ AbstractButton {
     hoverEnabled: true
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    TapHandler {
+    MouseArea {
+        id: rightArea
+        anchors.fill: parent
         enabled: chip.triState
         acceptedButtons: Qt.RightButton
-        onTapped: chip.rightClicked()
+        onClicked: chip.rightClicked()
     }
     ToolTip.visible: hovered && (chip.tip !== "" || nameLabel.truncated)
     ToolTip.delay: Theme.tooltip.delay
@@ -44,10 +55,19 @@ AbstractButton {
     background: Rectangle {
         radius: Theme.filters.sortRadius
         color: chip.excluded ? Theme.filters.excludedBackground
-             : chip.selected ? Theme.filters.sortSelected
-             : chip.hovered ? Theme.filters.sortHover : Theme.filters.sortBackground
+             : chip.selected ? Theme.filters.sortSelected : Theme.filters.sortBackground
         border.color: Theme.filters.excludedBorder
         border.width: chip.excluded ? Theme.filters.excludedBorderWidth : 0
+
+        // A layer of its own, so only the hover fades and a pick still changes color at once.
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.filters.sortHover
+            visible: !chip.selected && !chip.excluded
+            opacity: chip.hovered ? 1 : 0
+            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true; speed: "normal"; linear: true } }
+        }
     }
     contentItem: RowLayout {
         spacing: Theme.layout.spacing
@@ -64,11 +84,13 @@ AbstractButton {
                  : chip.selected ? Theme.filters.sortSelectedText : Theme.filters.hintColor
         }
         Label {
+            id: detailLabel
             visible: chip.detail !== ""
             text: chip.detail
             font.weight: Theme.font.emphasisWeight
             color: chip.excluded ? Theme.filters.excludedMark : Theme.filters.hintColor
-            opacity: chip.selected ? 0.75 : 1
+            opacity: excludeButton.morphed ? 0 : chip.selected ? 0.75 : 1
+            transform: Scale { origin.y: detailLabel.height / 2; yScale: excludeButton.squash }
             // On the selected color the muted text would vanish, so it follows the selected text instead.
             Binding on color { when: chip.selected; value: Theme.filters.sortSelectedText }
         }
@@ -93,5 +115,16 @@ AbstractButton {
         border.color: Theme.filters.focusRing
         border.width: Theme.filters.focusRingWidth
         visible: chip.visualFocus
+    }
+
+    ExcludeButton {
+        id: excludeButton
+        shown: chip.offersExclude
+        inCount: chip.detail !== ""
+        countCenter: chip.leftPadding + detailLabel.x + detailLabel.width / 2
+        countWidth: detailLabel.width
+        countHeight: inCount ? detailLabel.height : 0
+        ink: chip.selected ? Theme.filters.sortSelectedText : Theme.filters.excludeButtonColor
+        onClicked: chip.rightClicked()
     }
 }

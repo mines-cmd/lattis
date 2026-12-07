@@ -75,8 +75,8 @@ MotionPopup {
              : included.includes(value) ? Library.FilterIncluded : Library.FilterOff
     }
 
-    function cycle(kind, value, state) {
-        Library.setFilterState(kind, value, (state + 1) % 3)
+    function toggle(kind, value, state) {
+        Library.setFilterState(kind, value, state === Library.FilterOff ? Library.FilterIncluded : Library.FilterOff)
     }
 
     function exclude(kind, value, state) {
@@ -144,7 +144,7 @@ MotionPopup {
         triState: true
         selected: current === Library.FilterIncluded
         excluded: current === Library.FilterExcluded
-        onClicked: root.cycle(kind, value, current)
+        onClicked: root.toggle(kind, value, current)
         onRightClicked: root.exclude(kind, value, current)
     }
 
@@ -538,14 +538,22 @@ MotionPopup {
                             ToolTip.delay: Theme.tooltip.delay
                             ToolTip.text: modelData.name
                             focusPolicy: Qt.StrongFocus
-                            onClicked: root.cycle("tag", modelData.name, current)
+                            onClicked: root.toggle("tag", modelData.name, current)
+                            Keys.onPressed: event => {
+                                event.accepted = event.key === Qt.Key_Minus
+                                    && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                                if (event.accepted)
+                                    root.exclude("tag", modelData.name, current)
+                            }
                             hoverEnabled: true
-                            PopoverPressDip { pressed: tagButton.pressed }
+                            PopoverPressDip { pressed: tagButton.pressed || tagRight.pressed }
 
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
+                            MouseArea {
+                                id: tagRight
+                                anchors.fill: parent
                                 acceptedButtons: Qt.RightButton
-                                onTapped: root.exclude("tag", tagButton.modelData.name, tagButton.current)
+                                onClicked: root.exclude("tag", tagButton.modelData.name, tagButton.current)
                             }
 
                             background: null
@@ -561,6 +569,8 @@ MotionPopup {
                                 detailColor: tagButton.excluded ? Theme.filters.excludedMark
                                                                 : Qt.alpha(textColor, Theme.filters.tagCountOpacity)
                                 excludeMark: tagButton.excluded
+                                offersExclude: tagButton.hovered && !tagButton.excluded
+                                onExcludeClicked: root.exclude("tag", tagButton.modelData.name, tagButton.current)
                                 borderColor: tagButton.excluded ? Theme.filters.excludedBorder
                                            : outlined ? tagColor : Theme.tags.border
                                 fillColor: tagButton.excluded && !tagButton.hovered ? Theme.filters.excludedBackground

@@ -175,6 +175,7 @@ qt_add_qml_module(lattis
         qml/components/JustifiedFlow.qml
         qml/components/TagChip.qml
         qml/components/ExcludeMark.qml
+        qml/components/ExcludeButton.qml
         qml/components/FilterChip.qml
         qml/components/ToggleChip.qml
         qml/components/HelpTip.qml

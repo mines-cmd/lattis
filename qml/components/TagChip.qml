@@ -23,6 +23,7 @@ Rectangle {
     property color fillColor: outlined ? Qt.rgba(tagColor.r, tagColor.g, tagColor.b, fillOpacity) : tagColor
     property color borderColor: outlined ? tagColor : Theme.tags.border
     property bool excludeMark: false
+    property bool offersExclude: false
     property bool dot: false
     property color dotColor: fillText
     property real dotSize: 0
@@ -37,6 +38,7 @@ Rectangle {
     readonly property bool removeHovered: removeMouse.containsMouse
 
     signal removed()
+    signal excludeClicked()
 
     readonly property var tagColors: Theme.tags.palette
     readonly property color tagColor: tagColors.length > 0 ? tagColors[colorIndex % tagColors.length]
@@ -127,6 +129,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: root.detail
             color: root.detailColor
+            opacity: excludeButton.morphed ? 0 : 1
+            transform: Scale { origin.y: detailLabel.height / 2; yScale: excludeButton.squash }
             font.pixelSize: Theme.tags.fontSize
             font.weight: Theme.font.emphasisWeight
         }
@@ -150,6 +154,17 @@ Rectangle {
                 color: root.fillText
             }
         }
+    }
+
+    ExcludeButton {
+        id: excludeButton
+        shown: root.offersExclude
+        inCount: true
+        countCenter: content.x + detailLabel.x + detailLabel.width / 2
+        countWidth: detailLabel.width
+        countHeight: detailLabel.height
+        ink: root.detailColor
+        onClicked: root.excludeClicked()
     }
 
     // Raised above whatever MouseArea the chip's user fills it with.
