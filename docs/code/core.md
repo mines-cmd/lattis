@@ -406,6 +406,7 @@ Items are found in the main window and in any other visible window (Settings); t
 | `gamePageProblems` | Those from `[game_page]` alone, for the Game page; notifies with `gamePageChanged` |
 | `dataDir` | The app's data directory |
 | `dataDirFromEnv` | The data dir comes from `$LATTIS_DATA` |
+| `logDir`, `logFile` | `AppLog::dir()` and `AppLog::currentFile()`, for the Troubleshooting card; `logFile` is empty when this start has no log file |
 
 | Invokable | Returns |
 |---|---|

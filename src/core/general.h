@@ -80,6 +80,8 @@ class General : public QObject
     Q_PROPERTY(QStringList problems READ problems NOTIFY settingsChanged)
     Q_PROPERTY(QString dataDir READ dataDir CONSTANT)
     Q_PROPERTY(bool dataDirFromEnv READ dataDirFromEnv CONSTANT)
+    Q_PROPERTY(QString logDir READ logDir CONSTANT)
+    Q_PROPERTY(QString logFile READ logFile CONSTANT)
 
 public:
     General(const QString &dataDir, QObject *parent = nullptr);
@@ -146,6 +148,8 @@ public:
     QStringList problems() const { return m_problems; }
     QString dataDir() const { return m_dataDir; }
     bool dataDirFromEnv() const { return !qEnvironmentVariableIsEmpty("LATTIS_DATA"); }
+    QString logDir() const;
+    QString logFile() const;
 
     Q_INVOKABLE QString setStartFullscreen(bool value);
     Q_INVOKABLE QString setDownloadBarCollapsed(bool value);

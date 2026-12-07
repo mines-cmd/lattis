@@ -67,6 +67,7 @@ public:
     Q_INVOKABLE QString shownPath(const QString &path) const;
     Q_INVOKABLE bool openUrl(const QUrl &url) const;
     Q_INVOKABLE QString openDataFolder();
+    Q_INVOKABLE void copyText(const QString &text) { emit copyRequested(text); }
     Q_INVOKABLE QString openPath(const QString &path);
     Q_INVOKABLE bool folderExists(const QString &path) const;
     Q_INVOKABLE QString openFile(const QString &path);

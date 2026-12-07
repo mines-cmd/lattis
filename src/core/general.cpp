@@ -1,4 +1,5 @@
 #include "general.h"
+#include "applog.h"
 #include "tomlstring.h"
 #include "autostart.h"
 #include "problems.h"
@@ -721,4 +722,14 @@ void General::loadAutostart()
 
     if (m_loginExists != prevExists || m_loginOurs != prevOurs || m_loginEnabled != prevEnabled)
         emit loginChanged();
+}
+
+QString General::logDir() const
+{
+    return AppLog::dir();
+}
+
+QString General::logFile() const
+{
+    return AppLog::currentFile();
 }

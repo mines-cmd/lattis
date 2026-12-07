@@ -9,9 +9,11 @@ SettingsPage {
 
     readonly property string description: qsTr("How the launcher starts and behaves while a game runs, your data folder, and About.")
 
-    // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder).
+    // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder,
+    // general/troubleshooting).
     function reveal(item) {
-        const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField : null
+        const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField
+                     : item === "troubleshooting" ? troubleshootingCard : null
         if (target === null)
             return
         const flick = root.flickable
@@ -324,6 +326,27 @@ SettingsPage {
                 enabled: AppUpdate.state !== "checking"
                 text: qsTr("Check now")
                 onClicked: AppUpdate.check()
+            }
+        }
+    }
+
+    SettingsSectionHeader { text: qsTr("Troubleshooting") }
+    SettingsCard {
+        id: troubleshootingCard
+        SettingsLabeledRow {
+            label: qsTr("Logs")
+            note: qsTr("What Lattis and your games printed, one file per start. Attach the newest to a bug report.")
+            SettingsButton {
+                text: qsTr("Open folder")
+                onClicked: error.text = GameRunner.openPath(General.logDir)
+            }
+            SettingsButton {
+                text: qsTr("Copy path")
+                enabled: General.logFile !== ""
+                onClicked: {
+                    GameRunner.copyText(General.logFile)
+                    root.message(qsTr("Copied"))
+                }
             }
         }
     }

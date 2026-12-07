@@ -1,6 +1,7 @@
 #include "app/services.h"
 
 #include "core/dateformat.h"
+#include "core/applog.h"
 #include "core/apppaths.h"
 #include "core/gamepagemigration.h"
 #include "core/generalsettings.h"
@@ -83,7 +84,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
     library.setUndoDir(AppPaths::stateDir() + QStringLiteral("/undo"));
     library.setViewStateFile(AppPaths::stateDir() + QStringLiteral("/view-") + AppPaths::dataDirKey(dataDir)
                              + QStringLiteral(".json"));
-    GameRunner &runner = m_runner.emplace(&library, dataDir, AppPaths::cacheDir());
+    GameRunner &runner = m_runner.emplace(&library, dataDir, AppLog::dir());
     if (const QString legendary = qEnvironmentVariable("LATTIS_LEGENDARY"); !legendary.isEmpty())
         runner.setLegendaryProgram(legendary);
     SteamWebApi::adoptLegacyCache(AppPaths::cacheDir(), AppPaths::dataDirKey(dataDir));

@@ -646,7 +646,7 @@ void LaunchTest::linuxGameSession()
     const QString dir = m_data + "/linux-games/SuperTuxKart";
     QCOMPARE(readFile(dir + "/args.txt"), QByteArray("\n")); // printf with no arguments
     QCOMPARE(readFile(dir + "/cwd.txt").trimmed(), QFile::encodeName(dir));
-    QVERIFY(QFile::exists(m_dir->filePath("cache/launch/linux-supertuxkart.log")));
+    QVERIFY(QFile::exists(m_dir->filePath("logs/launch/linux-supertuxkart.log")));
 
     // Recorded in its file: 1 s adds 0 minutes to 640, and sets last played.
     const QByteArray file = readFile(m_data + "/library/games/linux-supertuxkart.toml");
@@ -1079,7 +1079,7 @@ void LaunchTest::openLibrary(const QByteArray &settings)
 
 void LaunchTest::startRunner()
 {
-    m_runner = std::make_unique<GameRunner>(m_library.get(), m_data, m_dir->filePath(QStringLiteral("cache")));
+    m_runner = std::make_unique<GameRunner>(m_library.get(), m_data, m_dir->filePath(QStringLiteral("logs")));
     // The demo has a fake Steam, but `steam` on the PATH is the real one: never run it.
     writeFile(fakeDir() + "/steam.sh", kFakeSteam, true);
     m_runner->setSteamProgram({fakeDir() + "/steam.sh", QStringLiteral("--prefix")});
@@ -1319,7 +1319,7 @@ void LaunchTest::launchRecordsSession()
     QCOMPARE(readFile(fakeDir() + "/args.txt"), QByteArray("--fullscreen\n" + QFile::encodeName(rom) + "\n"));
     QCOMPARE(readFile(fakeDir() + "/cwd.txt").trimmed(), QFile::encodeName(m_data + "/roms/switch/Homebrew"));
     QVERIFY2(!QFile::exists(fakeDir() + "/leak.txt"), "the launcher's descriptors reached the game");
-    QVERIFY(readFile(m_dir->filePath("cache/launch/switch-tetris.log")).contains("something went wrong"));
+    QVERIFY(readFile(m_dir->filePath("logs/launch/switch-tetris.log")).contains("something went wrong"));
 
     // Recorded: 1 s rounds to 0 minutes, but it counts as played.
     const QByteArray file = readFile(m_data + "/library/games/switch-tetris.toml");

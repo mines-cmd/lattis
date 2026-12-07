@@ -177,6 +177,7 @@ lattis_test(offereddefaults_test PRESETS
     SOURCES ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
     LIBS tomlplusplus::tomlplusplus)
+set(APPLOG_SOURCES ../src/core/applog.h ../src/core/applog.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 lattis_test(general_test OFFSCREEN
     SOURCES ../src/core/general.h ../src/core/general.cpp ../src/core/dateformat.h ../src/core/dateformat.cpp
             ../src/core/generalsettings.h ../src/core/generalsettings.cpp
@@ -185,7 +186,7 @@ lattis_test(general_test OFFSCREEN
             ../src/core/overviewsettings.h ../src/core/overviewsettings.cpp
             ../src/core/gamepagemigration.h ../src/core/gamepagemigration.cpp
             ../src/core/autostart.h ../src/core/autostart.cpp
-            ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${CORE_SOURCES}
+            ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${APPLOG_SOURCES} ${CORE_SOURCES}
     LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
 lattis_test(windowstate_test OFFSCREEN
     SOURCES ../src/core/windowstate.h ../src/core/windowstate.cpp
@@ -278,7 +279,6 @@ lattis_test(uidriver_test OFFSCREEN
 lattis_test(singleinstance_test
     SOURCES ../src/core/singleinstance.h ../src/core/singleinstance.cpp
     LIBS Qt6::Network)
-set(APPLOG_SOURCES ../src/core/applog.h ../src/core/applog.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 # The program applog_test runs to see what a crash leaves in the log.
 lattis_test(applog_crasher BENCH SOURCES ${APPLOG_SOURCES})
 # Position independent, as the AppImage's binary is, so its backtrace holds offsets. Not every

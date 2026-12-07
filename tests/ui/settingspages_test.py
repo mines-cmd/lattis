@@ -309,6 +309,9 @@ SCENARIOS = [
              [(APPEARANCE + "rightclick Mine\nwait 400\nclick Delete\nwait 500\nexpect Delete Mine?\n"
                + "expect-has This moves\nclick Delete\nwait 800\nexpect-not Mine\nexpect-has Moved Mine to the trash\n",
                both(exists("themes/Mine.toml", False), trashed("Mine.toml")))], own_theme),
+    Scenario("General: Troubleshooting copies this start's log path and says why the folder can't open",
+             [(OPEN + "expect-not Copied\nclick Copy path\nexpect Copied\nclick Open folder\nwait 400\n"
+               + "expect-has Could not open\n", None)], no_xdg_open),
     Scenario("Steam: copying the folder's path says so",
              [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
     Scenario("Steam: settings.toml that can't be opened says so",

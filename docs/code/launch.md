@@ -4,7 +4,7 @@
 
 ## How a launch works
 
-Everything starts with `GameRunner::launch(gameId)`, which returns a message for a toast or an empty string when there's nothing to say. It looks up the game in the library, picks the right path for its platform (ROM, Steam, Proton, Linux, or Epic), and hands control to the appropriate helper. The outputs are logged to `<logDir>/launch/<game id>.log`.
+Everything starts with `GameRunner::launch(gameId)`, which returns a message for a toast or an empty string when there's nothing to say. It looks up the game in the library, picks the right path for its platform (ROM, Steam, Proton, Linux, or Epic), and hands control to the appropriate helper. The outputs are logged to `<logDir>/launch/<game id>.log`; `Services` passes [`AppLog::dir()`](core.md#the-log-file) as `logDir`, so a game's output sits beside the app's own logs in `<stateDir>/logs/`.
 
 `GameRunner` is a QML singleton, so QML calls it directly. `start()` must be called after the first frame to load settings without blocking startup.
 
@@ -162,7 +162,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `message(text, title, action)` | Text for a toast: a problem or result from a queued Epic job, a refused update, Steam not closing in time. `title` is the short title of an error and empty for a result. `action` is an optional `QVariantMap` for what the toast offers next: `kind` (`openPath` and `openLog`: `path`; `play`: `gameId`; `editGame`: `gameId`, `tab`; `openHeroic`; `settings`: `category`, `item`) plus its arguments. `Main.qml`'s `toastAction()` turns it into the `{ text, run }` link, so C++ names no QML function. `SavesBackup::Service::message` takes the same map, and `GameSaves::backedUpAll(title, written)` tells the overview whether to offer **Open folder** |
 | `sessionStarted(gameId)` / `sessionEnded(gameId)` | A game's session began or ended (any kind) |
 | `emulatorExited(gameId)` | An emulator opened by `openEmulator` (without the game) exited; no session is kept for it |
-| `copyRequested(text)` | The text to put on the clipboard (an uninstalled Epic game's title, as Heroic can't open its page) |
+| `copyRequested(text)` | The text to put on the clipboard (an uninstalled Epic game's title, as Heroic can't open its page; whatever `copyText` was given) |
 | `epicUninstalled(gameId, result)` | An Epic uninstall finished; `result` carries `error`, or `trashless` to ask for a run with files off and permanent on |
 | `epicInstallInfo(appName, plan)` | Legendary's answer for an Install dialog whose `epicInstallPlan` said `checking` |
 
@@ -180,6 +180,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `shownPath(path)` | `string` | The path with `~` for the home folder, as written to the game files |
 | `openUrl(url)` | `bool` | Open a link, folder or file with `xdg-open` (the environment rule above); false when `xdg-open` can't start |
 | `openDataFolder()` | `string` | Open the data dir in the file manager |
+| `copyText(text)` | none | Put `text` on the clipboard, through `copyRequested` (Settings → General's **Copy path**) |
 | `openFile(path)` | `string` | Open a file in its default app; a terminal editor gets a terminal window. The path on failure |
 | `uninstall(gameId)` | `string` | Uninstall a Steam game through Steam |
 | `openSteamProperties(gameId)` | `string` | Open a Steam game's Properties window in Steam (`steam://gameproperties/<appid>`), installed or not; nothing for a Proton shortcut |
