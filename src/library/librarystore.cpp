@@ -884,6 +884,9 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
     Parsed<SteamSettings> steamSettings = parseSteamSettings(settings, QStringLiteral("settings.toml"));
     if (QString &path = steamSettings.value.path; !path.isEmpty() && !path.startsWith(u'~'))
         path = QDir(dataDir).absoluteFilePath(path);
+    // The defaults of an unreadable file would import whatever Steam is found, not the one it names.
+    if (!steamSettings.ok)
+        steamSettings.value.enabled = false;
     s.steam = SteamScan::scan(steamSettings.value, options.steam, previous.steam);
     if (steamSettings.ok)
         s.steam.warnings = steamSettings.warnings + s.steam.warnings;
