@@ -114,7 +114,7 @@ Surface {
                         else if (infoRow.modelData.action === "update")
                             Installer.review(root.fields.game.id)
                         else
-                            Library.platformFilter = infoRow.modelData.filterPlatform
+                            Library.platformFilter = [infoRow.modelData.filterPlatform]
                     }
 
                     ToolTip {

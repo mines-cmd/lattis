@@ -82,6 +82,10 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
     library.setHeroicPendingFile(AppPaths::stateDir() + QStringLiteral("/heroic-pending-")
                                  + AppPaths::dataDirKey(dataDir) + QStringLiteral(".json"));
     library.setUndoDir(AppPaths::stateDir() + QStringLiteral("/undo"));
+    // Before the view state: several saved platforms are only restored while the rail is hidden.
+    library.setRailHidden(general.railHidden());
+    QObject::connect(&general, &General::railHiddenChanged, &library,
+                     [&library, &general] { library.setRailHidden(general.railHidden()); });
     library.setViewStateFile(AppPaths::stateDir() + QStringLiteral("/view-") + AppPaths::dataDirKey(dataDir)
                              + QStringLiteral(".json"));
     GameRunner &runner = m_runner.emplace(&library, dataDir, AppLog::dir());

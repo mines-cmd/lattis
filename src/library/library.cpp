@@ -1845,14 +1845,47 @@ QHash<int, QByteArray> Library::roleNames() const
     };
 }
 
-void Library::setPlatformFilter(const QString &platform)
+void Library::setPlatformFilter(const QStringList &platforms)
 {
-    if (m_platformFilter == platform)
+    QStringList picked;
+    for (const QString &platform : platforms) {
+        if (!platform.isEmpty() && !picked.contains(platform))
+            picked.append(platform);
+    }
+    if (m_platformFilter == picked)
         return;
-    m_platformFilter = platform;
+    m_platformFilter = picked;
     emit platformFilterChanged();
     rebuild();
     m_viewStateTimer.start();
+}
+
+void Library::setRailHidden(bool hidden)
+{
+    m_railHidden = hidden;
+    if (hidden)
+        return;
+    if (m_held && m_held->platforms.size() > 1) {
+        m_held->platforms.clear();
+        m_viewStateTimer.start();
+    }
+    if (m_platformFilter.size() > 1)
+        setPlatformFilter({});
+}
+
+QStringList Library::existingPlatforms(const QStringList &platforms) const
+{
+    QStringList out = platforms;
+    out.removeIf([&](const QString &id) {
+        return std::none_of(m_platforms.cbegin(), m_platforms.cend(), [&](const Platform &p) { return p.id == id; });
+    });
+    return out;
+}
+
+QStringList Library::restorablePlatforms(const QStringList &saved) const
+{
+    const QStringList out = existingPlatforms(saved);
+    return !m_railHidden && out.size() > 1 ? QStringList() : out;
 }
 
 void Library::setSearch(const QString &search)
@@ -2214,7 +2247,7 @@ void Library::showFiltered(const QString &platform, const QStringList &statuses,
     setSearch({});
     setStatusFilter(statuses);
     setTagFilter(tags);
-    setPlatformFilter(platform);
+    setPlatformFilter({platform});
 }
 
 void Library::setSteamFilter(const QStringList &kinds)
@@ -2502,11 +2535,9 @@ void Library::leaveCollection(bool rebuildNow)
     m_showHidden = held.list.showHidden;
     if (platformsDiffer && updatePlatforms())
         emit platformsChanged();
-    const QString platform = std::any_of(m_platforms.cbegin(), m_platforms.cend(),
-                                         [&](const Platform &p) { return p.id == held.platform; })
-        ? held.platform : QString();
-    const bool platformChanged = platform != m_platformFilter;
-    m_platformFilter = platform;
+    const QStringList platforms = existingPlatforms(held.platforms);
+    const bool platformChanged = platforms != m_platformFilter;
+    m_platformFilter = platforms;
     if (platformChanged)
         emit platformFilterChanged();
     emit collectionChanged();
@@ -2616,7 +2647,7 @@ QVariantMap Library::collectionDraft(const QStringList &ids, bool fromFilters) c
     // Inside a collection the filters narrow it, so they aren't a view of the library to save.
     if (fromFilters && !m_held) {
         CollectionRules rules;
-        rules.platform = m_platformFilter;
+        rules.platforms = m_platformFilter;
         rules.installedOnly = m_installedOnly;
         rules.favoritesOnly = m_favoritesOnly;
         rules.statuses = m_statusFilter;
@@ -2650,7 +2681,8 @@ std::optional<CollectionRules> rulesFromVariant(const QVariantMap &rules)
     if (!rules.value(QStringLiteral("enabled")).toBool())
         return std::nullopt;
     CollectionRules r;
-    r.platform = rules.value(QStringLiteral("platform")).toString();
+    r.platforms = rules.value(QStringLiteral("platforms")).toStringList();
+    r.excludedPlatforms = rules.value(QStringLiteral("excludedPlatforms")).toStringList();
     r.installedOnly = rules.value(QStringLiteral("installedOnly")).toBool();
     r.favoritesOnly = rules.value(QStringLiteral("favoritesOnly")).toBool();
     r.statuses = rules.value(QStringLiteral("statuses")).toStringList();
@@ -2736,7 +2768,8 @@ QVariantMap Library::detailsOf(const Collection &collection) const
     }
     return QVariantMap{{QStringLiteral("name"), collection.name},
                        {QStringLiteral("enabled"), collection.rules.has_value()},
-                       {QStringLiteral("platform"), rules.platform},
+                       {QStringLiteral("platforms"), rules.platforms},
+                       {QStringLiteral("excludedPlatforms"), rules.excludedPlatforms},
                        {QStringLiteral("installedOnly"), rules.installedOnly},
                        {QStringLiteral("favoritesOnly"), rules.favoritesOnly},
                        {QStringLiteral("statuses"), rules.statuses},
@@ -3204,10 +3237,11 @@ QStringList Library::effectiveTags() const
     return out;
 }
 
-// The platform and Installed are left to computeRows(), which counts what Installed alone holds back.
+// Installed is left to computeRows(), which counts what Installed alone holds back.
 FilterConditions Library::activeFilters() const
 {
-    return {.favoritesOnly = m_favoritesOnly,
+    return {.platforms = m_platformFilter,
+            .favoritesOnly = m_favoritesOnly,
             .statuses = m_statusFilter,
             .tags = effectiveTags(),
             .matchAllTags = m_tagMatchAll,
@@ -3347,16 +3381,14 @@ bool Library::updatePlatforms()
     if (platforms == m_platforms)
         return false;
     m_platforms = std::move(platforms);
-    if (!m_platformFilter.isEmpty()
-        && std::none_of(m_platforms.cbegin(), m_platforms.cend(), [&](const Platform &p) { return p.id == m_platformFilter; })) {
-        m_platformFilter.clear();
+    if (const QStringList left = existingPlatforms(m_platformFilter); left != m_platformFilter) {
+        m_platformFilter = left;
         emit platformFilterChanged();
     }
-    if (!m_restorePlatform.isEmpty() && !m_platforms.isEmpty()) {
-        const QString wanted = std::exchange(m_restorePlatform, QString());
-        QString &target = m_held ? m_held->platform : m_platformFilter;
-        if (target.isEmpty()
-            && std::any_of(m_platforms.cbegin(), m_platforms.cend(), [&](const Platform &p) { return p.id == wanted; })) {
+    if (!m_restorePlatforms.isEmpty() && !m_platforms.isEmpty()) {
+        const QStringList wanted = restorablePlatforms(std::exchange(m_restorePlatforms, {}));
+        QStringList &target = m_held ? m_held->platforms : m_platformFilter;
+        if (target.isEmpty() && !wanted.isEmpty()) {
             target = wanted;
             if (!m_held)
                 emit platformFilterChanged();
@@ -5712,7 +5744,7 @@ void Library::rebuild()
 QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled, bool expandAll) const
 {
     const bool byPlatform = m_groupBy == QLatin1String("platform");
-    const bool grouped = !m_flat && m_groupBy != QLatin1String("none") && (!byPlatform || m_platformFilter.isEmpty());
+    const bool grouped = !m_flat && m_groupBy != QLatin1String("none") && (!byPlatform || m_platformFilter.size() != 1);
     const FilterConditions filters = activeFilters();
     const QDateTime now = QDateTime::currentDateTimeUtc();
     *notInstalled = 0;
@@ -5734,7 +5766,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
     if (!grouped) {
         for (int i : m_order) {
             const Game &g = m_games.at(i);
-            if ((m_platformFilter.isEmpty() || g.platform == m_platformFilter) && listed(i))
+            if (listed(i))
                 rows.append({i, g.platform, 0});
         }
         return rows;
@@ -5760,7 +5792,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
     QHash<QString, QList<int>> matches;
     for (int i : m_order) {
         const Game &g = m_games.at(i);
-        if (byPlatform ? !groups.contains(g.platform) : !m_platformFilter.isEmpty() && g.platform != m_platformFilter)
+        if (byPlatform && !groups.contains(g.platform))
             continue;
         if (listed(i))
             matches[groupOf(g)].append(i);
@@ -6361,14 +6393,20 @@ void Library::setViewStateFile(const QString &file)
     if (!f.open(QIODevice::ReadOnly))
         return;
     const QJsonObject saved = QJsonDocument::fromJson(f.readAll()).object();
-    m_restorePlatform = saved.value(QLatin1String("platform")).toString();
+    m_restorePlatforms.clear();
+    for (const QJsonValue &id : saved.value(QLatin1String("platforms")).toArray())
+        m_restorePlatforms.append(id.toString());
+    // Older files have the one platform.
+    if (const QString one = saved.value(QLatin1String("platform")).toString();
+        !saved.contains(QLatin1String("platforms")) && !one.isEmpty())
+        m_restorePlatforms = {one};
     m_restoreCollection = saved.value(QLatin1String("collection")).toString();
     m_tagsOpen = saved.value(QLatin1String("tagsOpen")).toBool(true);
     for (const QJsonValue &key : saved.value(QLatin1String("collapsed")).toArray())
         m_collapsed.insert(key.toString());
     if (!m_platforms.isEmpty()) {
-        const QString wanted = std::exchange(m_restorePlatform, QString());
-        if (std::any_of(m_platforms.cbegin(), m_platforms.cend(), [&](const Platform &p) { return p.id == wanted; })) {
+        const QStringList wanted = restorablePlatforms(std::exchange(m_restorePlatforms, {}));
+        if (!wanted.isEmpty()) {
             m_platformFilter = wanted;
             emit platformFilterChanged();
         }
@@ -6390,8 +6428,9 @@ void Library::saveViewState() const
     QJsonArray collapsed;
     for (const QString &key : keys)
         collapsed.append(key);
-    // While a collection is open the platform kept is the normal view's: opening starts on All.
-    const QJsonObject state{{QStringLiteral("platform"), m_held ? m_held->platform : m_platformFilter},
+    // While a collection is open the platforms kept are the normal view's: opening starts on All.
+    const QJsonObject state{{QStringLiteral("platforms"),
+                             QJsonArray::fromStringList(m_held ? m_held->platforms : m_platformFilter)},
                             {QStringLiteral("collapsed"), collapsed},
                             {QStringLiteral("collection"), m_collectionId},
                             {QStringLiteral("tagsOpen"), m_tagsOpen}};

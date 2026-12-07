@@ -12,7 +12,7 @@
 namespace {
 const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("name"),
                                 QStringLiteral("steam_id"),     QStringLiteral("rules"),
-                                QStringLiteral("platform"),     QStringLiteral("installed_only"),
+                                QStringLiteral("platforms"),    QStringLiteral("installed_only"),
                                 QStringLiteral("favorites_only"), QStringLiteral("statuses"),
                                 QStringLiteral("tags"),         QStringLiteral("match_all_tags"),
                                 QStringLiteral("steam"),        QStringLiteral("added"),
@@ -23,7 +23,7 @@ const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("
                                 QStringLiteral("sort_descending"), QStringLiteral("group_by"),
                                 QStringLiteral("excluded_statuses"), QStringLiteral("excluded_tags"),
                                 QStringLiteral("excluded_steam"), QStringLiteral("excluded_play_times"),
-                                QStringLiteral("excluded_achievements")};
+                                QStringLiteral("excluded_achievements"), QStringLiteral("excluded_platforms")};
 
 bool readString(const toml::node &node, const QString &key, const QString &displayPath, QString *out,
                 QStringList *warnings)
@@ -189,8 +189,18 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     readList(value, name, displayPath, &collection.added, &out.warnings);
                 else if (name == QLatin1String("removed"))
                     readList(value, name, displayPath, &collection.removed, &out.warnings);
-                else if (name == QLatin1String("platform"))
-                    ruleKeySeen |= readString(value, name, displayPath, &rules.platform, &out.warnings);
+                else if (name == QLatin1String("platform")) {
+                    // The one platform of older files. toml++ lists keys by name, so `platforms` overrides it.
+                    QString platform;
+                    if (readString(value, name, displayPath, &platform, &out.warnings)) {
+                        ruleKeySeen = true;
+                        if (!platform.isEmpty())
+                            rules.platforms = {platform};
+                    }
+                } else if (name == QLatin1String("platforms"))
+                    ruleKeySeen |= readList(value, name, displayPath, &rules.platforms, &out.warnings);
+                else if (name == QLatin1String("excluded_platforms"))
+                    ruleKeySeen |= readList(value, name, displayPath, &rules.excludedPlatforms, &out.warnings);
                 else if (name == QLatin1String("installed_only"))
                     ruleKeySeen |= readBool(value, name, displayPath, &rules.installedOnly, &out.warnings);
                 else if (name == QLatin1String("favorites_only"))
@@ -292,7 +302,8 @@ CollectionValues collectionValues(const Collection &collection)
     setOrRemove(QStringLiteral("group_by"), !collection.groupBy.isEmpty(), tomlString(collection.groupBy));
     setOrRemove(QStringLiteral("rules"), has, QStringLiteral("true"));
     setOrRemove(QStringLiteral("match_any"), has && rules.matchAny, QStringLiteral("true"));
-    setOrRemove(QStringLiteral("platform"), has && !rules.platform.isEmpty(), tomlString(rules.platform));
+    out.remove.append(QStringLiteral("platform"));
+    setOrRemove(QStringLiteral("platforms"), has && !rules.platforms.isEmpty(), tomlList(rules.platforms));
     setOrRemove(QStringLiteral("installed_only"), has && rules.installedOnly, QStringLiteral("true"));
     setOrRemove(QStringLiteral("favorites_only"), has && rules.favoritesOnly, QStringLiteral("true"));
     setOrRemove(QStringLiteral("statuses"), has && !rules.statuses.isEmpty(), tomlList(rules.statuses));
@@ -308,6 +319,7 @@ CollectionValues collectionValues(const Collection &collection)
     const auto excluded = [&](const QString &key, const QStringList &values) {
         setOrRemove(key, has && !values.isEmpty(), tomlList(values));
     };
+    excluded(QStringLiteral("excluded_platforms"), rules.excludedPlatforms);
     excluded(QStringLiteral("excluded_statuses"), rules.excludedStatuses);
     excluded(QStringLiteral("excluded_tags"), rules.excludedTags);
     excluded(QStringLiteral("excluded_steam"), rules.excludedSteamOwnership);

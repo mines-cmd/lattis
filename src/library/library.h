@@ -73,7 +73,9 @@ class Library : public QAbstractListModel
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT)
     Q_PROPERTY(QString readOnlyNotice READ readOnlyNotice CONSTANT)
     Q_PROPERTY(bool setupPending READ setupPending NOTIFY setupPendingChanged)
-    Q_PROPERTY(QString platformFilter READ platformFilter WRITE setPlatformFilter NOTIFY platformFilterChanged)
+    Q_PROPERTY(QStringList platformFilter READ platformFilter WRITE setPlatformFilter NOTIFY platformFilterChanged)
+    // The picked platform when there is exactly one; "" for All and for several.
+    Q_PROPERTY(QString onlyPlatform READ onlyPlatform NOTIFY platformFilterChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
     Q_PROPERTY(QString groupBy READ groupBy WRITE setGroupBy NOTIFY groupByChanged)
     Q_PROPERTY(bool flat READ flat WRITE setFlat NOTIFY flatChanged)
@@ -178,8 +180,11 @@ public:
     bool setupPending() const { return m_store.setupPending(); }
     Q_INVOKABLE QString finishSetup() { return m_store.finishSetup(); }
 
-    QString platformFilter() const { return m_platformFilter; }
-    void setPlatformFilter(const QString &platform);
+    QStringList platformFilter() const { return m_platformFilter; }
+    void setPlatformFilter(const QStringList &platforms);
+    QString onlyPlatform() const { return m_platformFilter.size() == 1 ? m_platformFilter.constFirst() : QString(); }
+    // The rail picks one platform at a time, so showing it again with several picked goes back to All.
+    void setRailHidden(bool hidden);
 
     QString search() const { return m_search; }
     void setSearch(const QString &search);
@@ -730,6 +735,8 @@ private:
     QStringList effectiveExcludedTags() const;
     bool exclusionsActive() const;
     FilterConditions activeFilters() const;
+    QStringList existingPlatforms(const QStringList &platforms) const;
+    QStringList restorablePlatforms(const QStringList &saved) const;
     bool passesFilters(const Game &game, const FilterConditions &filters, const QDateTime &now) const;
     QString achievementStateOf(const Game &game) const;
     QHash<qint64, qint64> achievementStamps() const;
@@ -817,9 +824,10 @@ private:
     QStringList m_problems;
     QStringList m_seriousProblems; // those of m_problems, but the list settings', that light the app menu's dot
     QSet<QString> m_collapsed;
-    QString m_platformFilter;
+    QStringList m_platformFilter;
+    bool m_railHidden = false;
     QString m_viewStateFile;
-    QString m_restorePlatform;
+    QStringList m_restorePlatforms;
     QTimer m_viewStateTimer;
     QString m_search;
     QStringList m_searchWords;
@@ -851,7 +859,7 @@ private:
         ListSettings list;
         QStringList steam;
         QStringList excludedSteam;
-        QString platform;
+        QStringList platforms;
     };
     std::optional<HeldFilters> m_held;
     // The open collection sets its own sort or grouping; the held list has the ones to go back to.

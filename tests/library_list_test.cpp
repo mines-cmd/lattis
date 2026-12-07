@@ -11,6 +11,8 @@ private slots:
     void addedAndDeletedFiles();
     void brokenFileKeepsLastGoodVersion();
     void platformsAndGroups();
+    void severalPlatforms();
+    void severalPlatformsInViewState();
     void searchFolding();
     void searchMatchesEveryWord();
     void sortOrders();
@@ -183,11 +185,88 @@ void LibraryListTest::platformsAndGroups()
     QCOMPARE(library->data(header, Library::TitleRole).toString(), QStringLiteral("Switch"));
     QCOMPARE(library->data(header, Library::GroupRole).toString(), QStringLiteral("switch"));
 
-    library->setPlatformFilter(QStringLiteral("3ds"));
+    library->setPlatformFilter({QStringLiteral("3ds")});
     QCOMPARE(library->rowCount(), 4);
     const QVariantMap pokemon = library->gameAt(library->rowOfGame(QStringLiteral("3ds-pokemon-ultra-sun")));
     QCOMPARE(pokemon.value("platform").toString(), QStringLiteral("3ds"));
     QCOMPARE(pokemon.value("platformName").toString(), QStringLiteral("3DS"));
+}
+
+void LibraryListTest::severalPlatforms()
+{
+    auto library = openLibrary();
+    library->setRailHidden(true);
+    const auto headers = [&] {
+        QStringList out;
+        for (int row = 0; row < library->rowCount(); ++row) {
+            if (library->data(library->index(row), Library::IsHeaderRole).toBool())
+                out.append(library->data(library->index(row), Library::GroupRole).toString());
+        }
+        return out;
+    };
+
+    library->setPlatformFilter({QStringLiteral("3ds"), QStringLiteral("switch"), QStringLiteral("3ds")});
+    QCOMPARE(library->platformFilter(), (QStringList{"3ds", "switch"}));
+    QVERIFY(library->onlyPlatform().isEmpty());
+    QCOMPARE(headers(), (QStringList{"switch", "3ds"}));
+    for (const QString &id : gameIds(*library)) {
+        const QString platform = library->gameAt(library->rowOfGame(id)).value("platform").toString();
+        QVERIFY2(platform == QLatin1String("switch") || platform == QLatin1String("3ds"), qPrintable(id));
+    }
+
+    // Grouped by something else, only the picked platforms' games are in the groups.
+    const qsizetype listed = gameIds(*library).size();
+    library->setGroupBy(QStringLiteral("status"));
+    QCOMPARE(gameIds(*library).size(), listed);
+    library->setGroupBy(QStringLiteral("platform"));
+
+    library->setPlatformFilter({QStringLiteral("3ds")});
+    QCOMPARE(library->onlyPlatform(), QStringLiteral("3ds"));
+    QVERIFY(headers().isEmpty());
+
+    // Showing the rail with one picked keeps it; with several it goes back to All.
+    library->setRailHidden(false);
+    QCOMPARE(library->platformFilter(), QStringList{"3ds"});
+    library->setRailHidden(true);
+    library->setPlatformFilter({QStringLiteral("3ds"), QStringLiteral("switch")});
+    QSignalSpy changed(library.get(), &Library::platformFilterChanged);
+    library->setRailHidden(false);
+    QVERIFY(library->platformFilter().isEmpty());
+    QCOMPARE(changed.count(), 1);
+}
+
+void LibraryListTest::severalPlatformsInViewState()
+{
+    const QString state = m_data + QStringLiteral("/view.json");
+    {
+        auto library = openLibrary();
+        library->setRailHidden(true);
+        library->setViewStateFile(state);
+        library->setPlatformFilter({QStringLiteral("switch"), QStringLiteral("3ds")});
+        QTRY_VERIFY(readFile(state).contains("\"platforms\""));
+    }
+    {
+        auto library = openLibrary();
+        library->setRailHidden(true);
+        library->setViewStateFile(state);
+        QCOMPARE(library->platformFilter(), (QStringList{"switch", "3ds"}));
+    }
+    {
+        auto library = openLibrary();
+        library->setViewStateFile(state);
+        QVERIFY(library->platformFilter().isEmpty());
+    }
+    // The older single value, and a platform that is gone.
+    writeFile(state, R"({"platform": "3ds"})");
+    {
+        auto library = openLibrary();
+        library->setViewStateFile(state);
+        QCOMPARE(library->platformFilter(), QStringList{"3ds"});
+    }
+    writeFile(state, R"({"platforms": ["gone", "3ds"]})");
+    auto library = openLibrary();
+    library->setViewStateFile(state);
+    QCOMPARE(library->platformFilter(), QStringList{"3ds"});
 }
 
 void LibraryListTest::searchFolding()
@@ -361,13 +440,13 @@ void LibraryListTest::installedOnlyFilter()
     QCOMPARE(gameIds(*library).size(), library->gameCount() - 4);
 
     // Counted only when it matches the rest: the platform, the search and the other filters.
-    library->setPlatformFilter(QStringLiteral("3ds"));
+    library->setPlatformFilter({QStringLiteral("3ds")});
     QCOMPARE(library->notInstalledHidden(), 0);
     library->setPlatformFilter({});
     library->setSearch(QStringLiteral("tennis"));
     QCOMPARE(library->rowCount(), 0);
     QCOMPARE(library->notInstalledHidden(), 1);
-    library->setPlatformFilter(QStringLiteral("steam"));
+    library->setPlatformFilter({QStringLiteral("steam")});
     QCOMPARE(library->notInstalledHidden(), 0);
     library->setPlatformFilter({});
     library->setSearch(QStringLiteral("kart"));
@@ -563,7 +642,7 @@ void LibraryListTest::clearFilters()
     library->setShowHidden(true);
     library->setSearch(QStringLiteral("mario"));
     library->setSort(QStringLiteral("play_time"));
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
 
     QSignalSpy filtersChanged(library.get(), &Library::filtersChanged);
     QSignalSpy reset(library.get(), &QAbstractItemModel::modelReset);
@@ -578,7 +657,7 @@ void LibraryListTest::clearFilters()
     QVERIFY(!library->filtersActive());
     // The search, the platform and the sort stay.
     QCOMPARE(library->search(), QStringLiteral("mario"));
-    QCOMPARE(library->platformFilter(), QStringLiteral("switch"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("switch")});
     QCOMPARE(library->sort(), QStringLiteral("play_time"));
 
     library->clearFilters(); // nothing to clear
@@ -593,7 +672,7 @@ void LibraryListTest::showFiltered()
     library->setShowHidden(true);
     library->setSearch(QStringLiteral("mario"));
     library->setSort(QStringLiteral("play_time"));
-    library->setPlatformFilter(QStringLiteral("3ds"));
+    library->setPlatformFilter({QStringLiteral("3ds")});
 
     // The overview's click replaces every filter, counts uninstalled games too, and leaves the sort.
     library->showFiltered(QStringLiteral("switch"), {QStringLiteral("playing")}, {QStringLiteral("Party")});
@@ -601,7 +680,7 @@ void LibraryListTest::showFiltered()
     QVERIFY(!library->favoritesOnly());
     QVERIFY(!library->showHidden());
     QVERIFY(library->search().isEmpty());
-    QCOMPARE(library->platformFilter(), QStringLiteral("switch"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("switch")});
     QCOMPARE(library->statusFilter(), QStringList{QStringLiteral("playing")});
     QCOMPARE(library->tagFilter(), QStringList{QStringLiteral("Party")});
     QCOMPARE(library->sort(), QStringLiteral("play_time"));
@@ -902,7 +981,7 @@ void LibraryListTest::flatDropsTheGroups()
     library->setGroupBy(QStringLiteral("status"));
     QCOMPARE(headers(), 0);
     QCOMPARE(gameIds(*library), none);
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     QVERIFY(!gameIds(*library).isEmpty());
     for (const QString &id : gameIds(*library))
         QVERIFY(id.startsWith(QLatin1String("switch-")));
@@ -958,7 +1037,7 @@ void LibraryListTest::statusGroupsAndFilter()
     QCOMPARE(library->data(library->index(1), Library::PlatformRole).toString(), QStringLiteral("steam"));
 
     // With a platform selected, still grouped, with only its games.
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     QCOMPARE(headers(), (QStringList{"playing", "not_started", "finished", "completed", "none"}));
     QCOMPARE(library->gameIdAt(1), zelda);
     QCOMPARE(library->nextGroupRow(1, 1), 3); // Pikmin 4, backlog
@@ -1740,7 +1819,7 @@ void LibraryListTest::newGroupings()
     // With a platform selected the groups still show; a collapsed group hides its games, per grouping.
     library->setSearch({});
     library->setInstalledOnly(true);
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     library->setGroupBy(QStringLiteral("year"));
     const QString first = headerGroups(*library).first();
     const int shown = library->rowCount();

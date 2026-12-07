@@ -55,10 +55,13 @@ ColumnLayout {
         const out = []
         if (Library.matchAny)
             out.push({ key: "match-any", text: qsTr("Match any"), off: () => Library.matchAny = false })
-        const platform = General.railHidden && Library.platformFilter !== ""
-            ? Library.gameCounts.find(p => p.id === Library.platformFilter) : undefined
-        if (platform !== undefined)
-            out.push({ key: "platform", text: platform.name, off: () => Library.platformFilter = "" })
+        if (General.railHidden) {
+            for (const p of Library.gameCounts) {
+                if (Library.platformFilter.includes(p.id))
+                    out.push({ key: "platform-" + p.id, text: p.name,
+                               off: () => Library.platformFilter = Library.platformFilter.filter(id => id !== p.id) })
+            }
+        }
         // Installed off is how a collection opens, so there it's Installed on that is the filter.
         if (Library.collectionId !== "" && Library.installedOnly)
             out.push({ key: "installed", text: qsTr("Installed only"), off: () => Library.installedOnly = false })
@@ -252,7 +255,7 @@ ColumnLayout {
                 border.color: Theme.filterButton.border
                 border.width: root.joined ? 0 : Theme.filterButton.borderWidth
                 badgeColor: Theme.filterButton.badge
-                badge: Library.filtersActive || (General.railHidden && Library.platformFilter !== "")
+                badge: Library.filtersActive || (General.railHidden && Library.platformFilter.length > 0)
                 tip: Actions.tip(root.activeFilters.length > 0
                                  ? qsTr("Filters: %1").arg(root.activeFilters.map(f => f.text).join(", "))
                                  : qsTr("Filters"),

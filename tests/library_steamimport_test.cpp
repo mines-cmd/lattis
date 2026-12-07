@@ -181,7 +181,7 @@ void LibrarySteamImportTest::steamGamesInList()
     QVERIFY(hades->installDir.isEmpty());
     QCOMPARE(hades->steamPlayMinutes, -1);
     QCOMPARE(library->rowOfGame(QStringLiteral("steam-1145360")), -1);
-    library->setPlatformFilter(QStringLiteral("steam"));
+    library->setPlatformFilter({QStringLiteral("steam")});
     QCOMPARE(library->notInstalledHidden(), 8); // the demo's Steam games but the hidden Counter-Strike 2
     library->setPlatformFilter({});
 

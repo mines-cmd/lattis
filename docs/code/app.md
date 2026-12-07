@@ -15,7 +15,7 @@ Its constructor makes the objects in an order that matters:
 
 1. The system locale is read from `settings.toml`, then `Library::preload()` starts on a worker thread (it sorts titles in the default locale).
 2. `Theme`, which creates `settings.toml`; `GamePageMigration`; `General` and `Actions`, which read that file.
-3. `Library`, then `GameRunner`, and what both are given.
+3. `Library`, then `GameRunner`, and what both are given. The library is told whether the rail is hidden (now and on `railHiddenChanged`) before it reads its view state, as several picked platforms are only restored with the rail hidden.
 4. The singletons' setups: the Steam fetches, the window state, the lookups, the backups and saves, `Installer`, `AppUpdate`, the app icon, `AppLocation` and `FfmpegTool`.
 
 The objects it owns are members declared in the order they are made, so they are destroyed from the last to the first. A new one goes below everything it uses. It must outlive the QML engine, which holds the singletons.

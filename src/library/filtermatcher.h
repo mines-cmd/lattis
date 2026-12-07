@@ -11,7 +11,8 @@
 // See docs/code/library.md. Empty and default values don't narrow.
 struct FilterConditions
 {
-    QString platform;
+    QStringList platforms;
+    QStringList excludedPlatforms;
     bool installedOnly = false;
     bool favoritesOnly = false;
     QStringList statuses;

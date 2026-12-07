@@ -54,6 +54,7 @@ private slots:
     void overviewFilterLeaves();
     void deletedWhileOpen();
     void restoredFromViewState();
+    void severalPlatforms();
     void tagSearchMatching();
     void makeAddRemove();
     void statesOfASelection();
@@ -114,7 +115,7 @@ void LibraryCollectionsTest::saveUpdateRemove()
     Collection saved;
     saved.id = QStringLiteral("saved");
     saved.name = QStringLiteral("Cozy Switch");
-    saved.rules = CollectionRules{QStringLiteral("switch"), false, true, {}, {"Adventure"}, false, {}};
+    saved.rules = CollectionRules{{QStringLiteral("switch")}, {}, false, true, {}, {"Adventure"}, false, {}};
     saved.removed = {"switch-metroid-dread"};
     QCOMPARE(store.setCollection(saved), QString());
     QCOMPARE(store.collections(), (QList<Collection>{coop(), saved}));
@@ -179,7 +180,7 @@ void LibraryCollectionsTest::persists()
     saved.id = QStringLiteral("saved");
     saved.name = QStringLiteral("Saved");
     saved.steamId = QStringLiteral("uc-1");
-    saved.rules = CollectionRules{QString(), true, false, {"playing"}, {"RPG"}, true, {"owned"}};
+    saved.rules = CollectionRules{{}, {}, true, false, {"playing"}, {"RPG"}, true, {"owned"}};
     saved.added = {"gone-game"};
     {
         auto library = openLibrary();
@@ -340,7 +341,7 @@ void LibraryCollectionsTest::filtersNarrowWithinAndClearReturns()
     library->setFavoritesOnly(true);
     QCOMPARE(gameIds(*library), QStringList{"steam-1145360"});
     library->setFavoritesOnly(false);
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     QVERIFY(!gameIds(*library).contains(QStringLiteral("steam-1145360")));
     QCOMPARE(library->collectionId(), QStringLiteral("mix"));
 
@@ -362,7 +363,7 @@ void LibraryCollectionsTest::leavingBringsTheOldFiltersBack()
     library->setFavoritesOnly(true);
     library->setStatusFilter({QStringLiteral("none")});
     library->setShowHidden(true);
-    library->setPlatformFilter(QStringLiteral("steam"));
+    library->setPlatformFilter({QStringLiteral("steam")});
     library->setSearch(QStringLiteral("hades"));
     const QStringList before = gameIds(*library);
 
@@ -380,7 +381,7 @@ void LibraryCollectionsTest::leavingBringsTheOldFiltersBack()
     QCOMPARE(library->statusFilter(), QStringList{"none"});
     QVERIFY(library->showHidden());
     QVERIFY(library->tagFilter().isEmpty());
-    QCOMPARE(library->platformFilter(), QStringLiteral("steam"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("steam")});
     library->setSearch(QStringLiteral("hades"));
     QCOMPARE(gameIds(*library), before);
 }
@@ -456,7 +457,7 @@ void LibraryCollectionsTest::overviewFilterLeaves()
     library->openCollection(QStringLiteral("mix"));
     library->showFiltered(QStringLiteral("switch"), {}, {});
     QVERIFY(library->collectionId().isEmpty());
-    QCOMPARE(library->platformFilter(), QStringLiteral("switch"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("switch")});
     QVERIFY(gameIds(*library).size() > 3);
 }
 
@@ -470,6 +471,38 @@ void LibraryCollectionsTest::deletedWhileOpen()
     QTRY_VERIFY(library->collectionId().isEmpty());
     QVERIFY(library->collections().isEmpty());
     QVERIFY(library->favoritesOnly());
+}
+
+void LibraryCollectionsTest::severalPlatforms()
+{
+    const QString path = m_data + QStringLiteral("/library/collections.toml");
+    writeFile(path, "[[collection]]\nid = \"old\"\nname = \"Old\"\nrules = true\nplatform = \"switch\"\n");
+    auto library = openLibrary();
+    QCOMPARE(library->collectionDetails(QStringLiteral("old")).value("platforms").toStringList(), QStringList{"switch"});
+
+    // The next save writes the new form.
+    Collection old = library->store().collections().constFirst();
+    old.name = QStringLiteral("Renamed");
+    QCOMPARE(library->store().setCollection(old), QString());
+    QVERIFY(readFile(path).contains("platforms = [\"switch\"]"));
+    QVERIFY(!readFile(path).contains("platform = "));
+
+    // Save as collection copies every picked platform.
+    library->setRailHidden(true);
+    library->setPlatformFilter({QStringLiteral("switch"), QStringLiteral("3ds")});
+    const QVariantMap draft = library->collectionDraft({}, true);
+    QVERIFY(draft.value("enabled").toBool());
+    QCOMPARE(draft.value("platforms").toStringList(), (QStringList{"switch", "3ds"}));
+
+    // The normal view's platforms are held while a collection is open, and go with the rail shown again.
+    library->openCollection(QStringLiteral("old"));
+    QVERIFY(library->platformFilter().isEmpty());
+    library->closeCollection();
+    QCOMPARE(library->platformFilter(), (QStringList{"switch", "3ds"}));
+    library->openCollection(QStringLiteral("old"));
+    library->setRailHidden(false);
+    library->closeCollection();
+    QVERIFY(library->platformFilter().isEmpty());
 }
 
 void LibraryCollectionsTest::restoredFromViewState()
@@ -488,7 +521,7 @@ void LibraryCollectionsTest::restoredFromViewState()
     QVERIFY(library->tagsOpen());
     QVERIFY(library->platformFilter().isEmpty()); // the normal view's platform is held
     library->closeCollection();
-    QCOMPARE(library->platformFilter(), QStringLiteral("switch"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("switch")});
 
     // A collection that is gone is dropped.
     writeFile(state, R"({"collection": "gone"})");
@@ -710,7 +743,7 @@ void LibraryCollectionsTest::savedFromTheFilters()
     library->setTagFilter({"Co-op", "RPG"});
     library->setTagMatchAll(true);
     library->setStatusFilter({"none"});
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     library->setFavoritesOnly(true);
     library->setInstalledOnly(true);
     QVERIFY(!addCollectionFromFilters(*library, QStringLiteral("  ")).isEmpty());
@@ -723,7 +756,7 @@ void LibraryCollectionsTest::savedFromTheFilters()
     QVERIFY(saved.removed.isEmpty());
     QVERIFY(saved.rules.has_value());
     CollectionRules expected;
-    expected.platform = QStringLiteral("switch");
+    expected.platforms = {QStringLiteral("switch")};
     expected.installedOnly = true;
     expected.favoritesOnly = true;
     expected.statuses = {"none"};
@@ -964,7 +997,7 @@ void LibraryCollectionsTest::editRulesAndExceptions()
     // Other rules, one added and the removed exception dropped, in one Undo step.
     QVariantMap rules = details;
     rules.insert("favoritesOnly", false);
-    rules.insert("platform", QStringLiteral("switch"));
+    rules.insert("platforms", QStringList{QStringLiteral("switch")});
     rules.insert("statuses", QStringList{"playing"});
     rules.insert("tags", QStringList{"Co-op", "Gone"});
     rules.insert("matchAllTags", true);
@@ -978,7 +1011,7 @@ void LibraryCollectionsTest::editRulesAndExceptions()
     const Collection edited = library->store().collections().first();
     QCOMPARE(edited.added, QStringList{"switch-pikmin-4"});
     QVERIFY(edited.removed.isEmpty());
-    QCOMPARE(edited.rules->platform, QStringLiteral("switch"));
+    QCOMPARE(edited.rules->platforms, QStringList{QStringLiteral("switch")});
     QVERIFY(edited.rules->installedOnly);
     QVERIFY(!edited.rules->favoritesOnly);
     QCOMPARE(edited.rules->statuses, QStringList{"playing"});
@@ -1039,7 +1072,7 @@ void LibraryCollectionsTest::countsMatchesOfUnsavedRules()
     QCOMPARE(library->countCollectionMatches(id, rules, {}, {"steam-1145360"}), everything + 1);
 
     // Narrower unsaved rules count fewer, without writing anything.
-    rules.insert("platform", QStringLiteral("switch"));
+    rules.insert("platforms", QStringList{QStringLiteral("switch")});
     const int onSwitch = library->countCollectionMatches(id, rules, {}, {});
     QVERIFY(onSwitch > 0 && onSwitch < everything);
     QCOMPARE(library->store().collections().first(), c);

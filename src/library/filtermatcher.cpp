@@ -11,7 +11,7 @@ QString statusOf(const Game &game)
 bool matchesFilters(const Game &game, const FilterConditions &c, const QDateTime &now,
                     const AchievementStateOf &achievementState)
 {
-    if (!c.platform.isEmpty() && game.platform != c.platform)
+    if ((!c.platforms.isEmpty() && !c.platforms.contains(game.platform)) || c.excludedPlatforms.contains(game.platform))
         return false;
     if (c.installedOnly && !game.installed)
         return false;

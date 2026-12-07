@@ -214,7 +214,7 @@ Rectangle {
         case "clear_filters":
             Library.clearFilters()
             if (General.railHidden)
-                Library.platformFilter = ""
+                Library.platformFilter = []
             break
         case "cycle_sort": {
             const orders = ["title", "last_played", "play_time"]
@@ -245,7 +245,7 @@ Rectangle {
             Library.installedOnly = false
         if (Library.expandToGame(id) < 0) {
             Library.clearFilters()
-            Library.platformFilter = ""
+            Library.platformFilter = []
         }
         if (Library.expandToGame(id) < 0 && Library.collectionId !== "")
             Library.closeCollection()

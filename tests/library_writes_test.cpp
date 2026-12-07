@@ -371,7 +371,7 @@ void LibraryWritesTest::failedWritesGoToProblems()
     const QString view = state + QStringLiteral("/view.json");
     library->setViewStateFile(view);
     ReadOnlyFolder lockState(state);
-    library->setPlatformFilter(QStringLiteral("switch"));
+    library->setPlatformFilter({QStringLiteral("switch")});
     QTRY_COMPARE_WITH_TIMEOUT(failures(view).size(), 1, 5000);
     lockState.open();
     library->setPlatformFilter({});

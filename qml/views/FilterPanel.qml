@@ -355,8 +355,8 @@ MotionPopup {
                     Segment {
                         text: qsTr("All")
                         detail: root.platformCounts.total
-                        selected: Library.platformFilter === ""
-                        onClicked: Library.platformFilter = ""
+                        selected: Library.platformFilter.length === 0
+                        onClicked: Library.platformFilter = []
                     }
                     Repeater {
                         model: root.platformList
@@ -365,8 +365,8 @@ MotionPopup {
                             required property var modelData
                             text: modelData.name
                             detail: modelData.count
-                            selected: Library.platformFilter === modelData.id
-                            onClicked: Library.platformFilter = modelData.id
+                            selected: Library.platformFilter.includes(modelData.id)
+                            onClicked: Library.platformFilter = [modelData.id]
                         }
                     }
                 }
@@ -670,12 +670,12 @@ MotionPopup {
             SettingsButton {
                 Layout.fillWidth: true
                 text: qsTr("Clear filters")
-                enabled: Library.filtersActive || (General.railHidden && Library.platformFilter !== "")
+                enabled: Library.filtersActive || (General.railHidden && Library.platformFilter.length > 0)
                 focusPolicy: Qt.StrongFocus
                 onClicked: {
                     Library.clearFilters()
                     if (General.railHidden)
-                        Library.platformFilter = ""
+                        Library.platformFilter = []
                 }
                 PopoverFocusRing {}
             }

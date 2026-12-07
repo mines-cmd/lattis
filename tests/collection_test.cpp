@@ -44,6 +44,7 @@ private slots:
     void filterRulesMatch();
     void excludedRoundTripAndMatch();
     void matchAnyRoundTripAndMatch();
+    void severalPlatforms();
     void deletedTagsIgnored();
     void linkedCopies();
     void missingIds();
@@ -69,7 +70,7 @@ void CollectionTest::parseAll()
     QCOMPARE(cozy.steamId, QStringLiteral("uc-1"));
     QCOMPARE(cozy.removed, QStringList{"y"});
     QVERIFY(cozy.rules);
-    QCOMPARE(cozy.rules->platform, QStringLiteral("switch"));
+    QCOMPARE(cozy.rules->platforms, QStringList{QStringLiteral("switch")});
     QVERIFY(cozy.rules->installedOnly && cozy.rules->favoritesOnly && cozy.rules->matchAllTags);
     QCOMPARE(cozy.rules->statuses, QStringList{"playing"});
     QCOMPARE(cozy.rules->tags, QStringList{"RPG"});
@@ -116,7 +117,7 @@ void CollectionTest::valuesRoundTrip()
     c.added = {"a", "b"};
     c.removed = {"c"};
     c.rules = rulesOf([](CollectionRules &r) {
-        r.platform = QStringLiteral("switch");
+        r.platforms = {QStringLiteral("switch")};
         r.tags = {"RPG", "Co-op"};
         r.matchAllTags = true;
         r.statuses = {"playing", "none"};
@@ -159,7 +160,7 @@ void CollectionTest::rulesAndExceptions()
 {
     Collection c;
     c.rules = rulesOf([](CollectionRules &r) {
-        r.platform = QStringLiteral("switch");
+        r.platforms = {QStringLiteral("switch")};
         r.favoritesOnly = true;
         r.tags = {"RPG", "Co-op"};
     });
@@ -437,6 +438,55 @@ void CollectionTest::matchAnyRoundTripAndMatch()
     QVERIFY(!CollectionMatcher(c, &known).isMember(g));
     c.rules->statuses = {"playing"};
     QVERIFY(CollectionMatcher(c, &known).isMember(g));
+}
+
+void CollectionTest::severalPlatforms()
+{
+    // The one platform of an older file reads as a list of one; `platforms` wins when both are there.
+    const auto old = parseCollections("[[collection]]\nid = \"a\"\nrules = true\nplatform = \"switch\"\n\n"
+                                      "[[collection]]\nid = \"b\"\nrules = true\nplatforms = [\"3ds\"]\n"
+                                      "platform = \"switch\"\n",
+                                      QStringLiteral("collections.toml"));
+    QVERIFY2(old.warnings.isEmpty(), qPrintable(old.warnings.join(u'\n')));
+    QCOMPARE(old.value.at(0).rules->platforms, QStringList{"switch"});
+    QCOMPARE(old.value.at(1).rules->platforms, QStringList{"3ds"});
+    QVERIFY(collectionValues(old.value.at(0)).remove.contains(QStringLiteral("platform")));
+
+    Collection c;
+    c.id = QStringLiteral("x");
+    c.name = QStringLiteral("Handhelds");
+    c.rules = rulesOf([](CollectionRules &r) {
+        r.platforms = {"switch", "3ds"};
+        r.excludedPlatforms = {"steam"};
+    });
+    QByteArray text = "[[collection]]\n";
+    for (const auto &[key, value] : collectionValues(c).set)
+        text += key.toUtf8() + " = " + value.toUtf8() + "\n";
+    const auto back = parseCollections(text, QStringLiteral("collections.toml"));
+    QVERIFY2(back.warnings.isEmpty(), qPrintable(back.warnings.join(u'\n')));
+    QCOMPARE(back.value, QList<Collection>{c});
+    Collection plain = c;
+    plain.rules = CollectionRules{};
+    for (const QString &key : {"platforms", "excluded_platforms"})
+        QVERIFY2(collectionValues(plain).remove.contains(key), qPrintable(key));
+
+    QVERIFY(isMember(game("g", "switch"), c));
+    QVERIFY(isMember(game("g", "3ds"), c));
+    QVERIFY(!isMember(game("g", "ps4"), c));
+    QVERIFY(!isMember(game("g", "steam"), c));
+
+    c.rules = rulesOf([](CollectionRules &r) { r.excludedPlatforms = {"switch", "3ds"}; });
+    QVERIFY(!isMember(game("g", "3ds"), c));
+    QVERIFY(isMember(game("g", "ps4"), c));
+
+    // Platforms narrow under Match any too.
+    c.rules = rulesOf([](CollectionRules &r) {
+        r.matchAny = true;
+        r.platforms = {"switch"};
+        r.statuses = {"none"};
+    });
+    QVERIFY(isMember(game("g", "switch"), c));
+    QVERIFY(!isMember(game("g", "ps4"), c));
 }
 
 void CollectionTest::deletedTagsIgnored()

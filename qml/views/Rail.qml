@@ -88,7 +88,7 @@ Item {
     }
 
     function showSelected() {
-        const i = Library.platforms.findIndex(p => p.id === Library.platformFilter)
+        const i = Library.platforms.findIndex(p => p.id === Library.onlyPlatform)
         const button = platformRepeater.itemAt(i)
         if (!button)
             return
@@ -327,8 +327,8 @@ Item {
             root.failed(qsTr("Couldn't hide %1").arg(platform?.name ?? id), error)
             return
         }
-        if (Library.platformFilter === id)
-            Library.platformFilter = ""
+        if (Library.onlyPlatform === id)
+            Library.platformFilter = []
         root.undoable(qsTr("%1 is hidden from the rail").arg(platform?.name ?? id), {
             text: qsTr("Undo"),
             isUndo: true,
@@ -385,8 +385,8 @@ Item {
         function onClosed() { railMenu.closedAt = Date.now() }
         function onFailed(title, error) { root.failed(title, error) }
         function onPlatformHidden(id) {
-            if (Library.platformFilter === id)
-                Library.platformFilter = ""
+            if (Library.onlyPlatform === id)
+                Library.platformFilter = []
         }
     }
 
@@ -534,8 +534,8 @@ Item {
             enabled: !General.railHidden
             icon: Icons.library
             tip: Actions.tip(qsTr("All games"), Actions.keys.show_all)
-            selected: Library.platformFilter === ""
-            onClicked: Library.platformFilter = ""
+            selected: Library.platformFilter.length === 0
+            onClicked: Library.platformFilter = []
         }
         // The platforms leave the layout when they've faded, while the button above (which fades a little behind them)
         // is still showing: without this the layout would spread it down the rail for those frames.
@@ -622,8 +622,8 @@ Item {
                         onDragEnded: dropped => root.endDrag(dropped)
                         icon: Icons.forPlatform(modelData.icon)
                         tip: Actions.tip(modelData.name, Actions.keys["show_platform_" + (index + 1)] ?? [])
-                        selected: Library.platformFilter === modelData.id
-                        onClicked: Library.platformFilter = modelData.id
+                        selected: Library.onlyPlatform === modelData.id
+                        onClicked: Library.platformFilter = [modelData.id]
                         hasMenu: true
                         menuOpen: (platformMenu.item?.visible ?? false) && platformMenu.item.platform.id === modelData.id
                         onMenuRequested: root.openPlatformMenu(button, modelData)

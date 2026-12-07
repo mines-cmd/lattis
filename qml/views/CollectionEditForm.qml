@@ -23,7 +23,8 @@ ColumnLayout {
     property string nameError
     property bool rulesOn: false
     property string tab: "rules"
-    property string platform
+    property var platforms: []
+    property var excludedPlatforms: []
     property bool installedOnly: false
     property bool favoritesOnly: false
     property var statuses: []
@@ -87,26 +88,39 @@ ColumnLayout {
 
     readonly property var rules: ({
         sort: sort, sortDescending: sortDescending, groupBy: groupBy,
-        enabled: rulesOn, platform: platform, installedOnly: installedOnly, favoritesOnly: favoritesOnly,
+        enabled: rulesOn, platforms: platforms, excludedPlatforms: excludedPlatforms, installedOnly: installedOnly, favoritesOnly: favoritesOnly,
         statuses: statuses, tags: tags, matchAllTags: matchAllTags && tags.length >= 2, steam: steam,
         yearFrom: yearFrom, yearTo: yearTo, minRating: minRating, playTimes: playTimes,
         lastPlayed: lastPlayed, achievements: achievements, matchAny: matchAny,
         excludedStatuses: excludedStatuses, excludedTags: excludedTags, excludedSteam: excludedSteam,
         excludedPlayTimes: excludedPlayTimes, excludedAchievements: excludedAchievements
     })
-    readonly property bool hasRules: platform !== "" || installedOnly || favoritesOnly || statuses.length > 0
+    readonly property bool hasRules: platforms.length > 0 || excludedPlatforms.length > 0 || installedOnly || favoritesOnly || statuses.length > 0
         || tags.length > 0 || steam.length > 0 || yearFrom > 0 || yearTo > 0 || minRating >= 0
         || playTimes.length > 0 || lastPlayed !== "" || achievements.length > 0 || matchAny
         || excludedStatuses.length > 0 || excludedTags.length > 0 || excludedSteam.length > 0
         || excludedPlayTimes.length > 0 || excludedAchievements.length > 0
 
+    // The dropdown holds one platform; rules naming more, or excluding some, get an entry of their own (id null).
+    readonly property var platformChoice: excludedPlatforms.length === 0 && platforms.length <= 1 ? platforms[0] ?? "" : null
     readonly property var platformChoices: {
         const choices = [{ id: "", name: qsTr("Any platform") }]
         for (const p of Library.platforms)
             choices.push({ id: p.id, name: p.name })
-        if (platform !== "" && !choices.some(c => c.id === platform))
-            choices.push({ id: platform, name: platform })
+        const nameOf = id => choices.find(c => c.id === id)?.name ?? id
+        if (platformChoice === null)
+            choices.push({ id: null, name: platforms.map(nameOf)
+                .concat(excludedPlatforms.map(id => qsTr("Not %1").arg(nameOf(id)))).join(", ") })
+        else if (!choices.some(c => c.id === platformChoice))
+            choices.push({ id: platformChoice, name: platformChoice })
         return choices
+    }
+
+    function pickPlatform(id) {
+        if (id === null)
+            return
+        platforms = id === "" ? [] : [id]
+        excludedPlatforms = []
     }
 
     readonly property var onlyChoices: [
@@ -237,7 +251,8 @@ ColumnLayout {
         sort = d.sort ?? ""
         sortDescending = d.sortDescending ?? false
         groupBy = d.groupBy ?? ""
-        platform = d.platform ?? ""
+        platforms = d.platforms ?? []
+        excludedPlatforms = d.excludedPlatforms ?? []
         installedOnly = d.installedOnly ?? false
         favoritesOnly = d.favoritesOnly ?? false
         statuses = d.statuses ?? []
@@ -297,7 +312,8 @@ ColumnLayout {
     }
 
     function clearRules() {
-        platform = ""
+        platforms = []
+        excludedPlatforms = []
         installedOnly = false
         favoritesOnly = false
         statuses = []
@@ -724,8 +740,8 @@ ColumnLayout {
                             SettingsComboBox {
                                 Layout.fillWidth: true
                                 model: root.platformChoices.map(c => c.name)
-                                currentIndex: Math.max(0, root.platformChoices.findIndex(c => c.id === root.platform))
-                                onActivated: index => root.platform = root.platformChoices[index].id
+                                currentIndex: Math.max(0, root.platformChoices.findIndex(c => c.id === root.platformChoice))
+                                onActivated: index => root.pickPlatform(root.platformChoices[index].id)
                             }
                         }
                         Rule {

@@ -89,7 +89,7 @@ static QDataStream &operator<<(QDataStream &s, const Collection &c)
     s << c.id << c.name << c.added << c.removed << c.steamId << c.sort << c.sortDescending << c.groupBy
       << c.rules.has_value();
     if (c.rules) {
-        s << c.rules->platform << c.rules->installedOnly << c.rules->favoritesOnly << c.rules->statuses << c.rules->tags
+        s << c.rules->platforms << c.rules->excludedPlatforms << c.rules->installedOnly << c.rules->favoritesOnly << c.rules->statuses << c.rules->tags
           << c.rules->matchAllTags << c.rules->steamOwnership << qint32(c.rules->yearFrom) << qint32(c.rules->yearTo)
           << c.rules->minRating << c.rules->playTimes << c.rules->lastPlayed << c.rules->achievements
           << c.rules->excludedStatuses << c.rules->excludedTags << c.rules->excludedSteamOwnership
@@ -107,7 +107,7 @@ static QDataStream &operator>>(QDataStream &s, Collection &c)
         CollectionRules r;
         qint32 yearFrom = 0;
         qint32 yearTo = 0;
-        s >> r.platform >> r.installedOnly >> r.favoritesOnly >> r.statuses >> r.tags >> r.matchAllTags >> r.steamOwnership
+        s >> r.platforms >> r.excludedPlatforms >> r.installedOnly >> r.favoritesOnly >> r.statuses >> r.tags >> r.matchAllTags >> r.steamOwnership
             >> yearFrom >> yearTo >> r.minRating >> r.playTimes >> r.lastPlayed >> r.achievements >> r.excludedStatuses
             >> r.excludedTags >> r.excludedSteamOwnership >> r.excludedPlayTimes >> r.excludedAchievements >> r.matchAny;
         r.yearFrom = yearFrom;

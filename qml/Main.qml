@@ -890,19 +890,19 @@ ApplicationWindow {
         if (name.startsWith("show_platform_")) {
             const platform = Library.platforms[parseInt(name.slice("show_platform_".length)) - 1]
             if (platform !== undefined)
-                Library.platformFilter = platform.id
+                Library.platformFilter = [platform.id]
             return
         }
         switch (name) {
         case "show_all":
-            Library.platformFilter = ""
+            Library.platformFilter = []
             break
         case "next_view":
         case "previous_view": {
             const views = [""].concat(Library.platforms.map(p => p.id))
             const step = name === "next_view" ? 1 : -1
-            const i = views.indexOf(Library.platformFilter)
-            Library.platformFilter = views[(i + step + views.length) % views.length]
+            const i = views.indexOf(Library.onlyPlatform)
+            Library.platformFilter = [views[(i + step + views.length) % views.length]]
             break
         }
         case "toggle_favorite":
