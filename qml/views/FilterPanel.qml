@@ -9,7 +9,7 @@ MotionPopup {
     id: root
 
     signal closedByKey()
-    signal collectionDialogRequested(string mode, string id, string name)
+    signal collectionDialogRequested(string mode, string id)
 
     readonly property var directionNames: ({
         title: [qsTr("A to Z"), qsTr("Z to A")],
@@ -663,7 +663,7 @@ MotionPopup {
                 Layout.fillWidth: true
                 text: qsTr("Save as collection")
                 focusPolicy: Qt.StrongFocus
-                onClicked: root.collectionDialogRequested("save", "", "")
+                onClicked: root.collectionDialogRequested("save", "")
                 PopoverFocusRing {}
             }
 

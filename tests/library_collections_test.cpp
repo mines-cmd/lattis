@@ -8,6 +8,31 @@
 #include <QTemporaryDir>
 
 // The library tests on collections.toml: loading, saving through the store, the cache, Undo's reach.
+namespace {
+QString addCollection(Library &library, const QString &name, const QStringList &ids)
+{
+    QVariantMap draft = library.collectionDraft(ids, false);
+    draft.insert(QStringLiteral("name"), name);
+    return library.editCollection({}, draft, {}, {}, ids);
+}
+
+QString addCollectionFromFilters(Library &library, const QString &name)
+{
+    QVariantMap draft = library.collectionDraft({}, true);
+    if (!draft.value(QStringLiteral("enabled")).toBool())
+        return QStringLiteral("no filters");
+    draft.insert(QStringLiteral("name"), name);
+    return library.editCollection({}, draft, {}, {});
+}
+
+QString renameCollection(Library &library, const QString &id, const QString &name)
+{
+    QVariantMap details = library.collectionDetails(id);
+    details.insert(QStringLiteral("name"), name);
+    return library.editCollection(id, details, {}, {});
+}
+}
+
 class LibraryCollectionsTest : public LibraryTestBase
 {
     Q_OBJECT
@@ -494,7 +519,7 @@ void LibraryCollectionsTest::makeAddRemove()
     QSignalSpy offered(library.get(), &Library::undoOffered);
     const QStringList two{"steam-1145360", "switch-pikmin-4"};
 
-    QCOMPARE(library->addCollection(QStringLiteral("  Weekend "), two), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("  Weekend "), two), QString());
     QCOMPARE(library->collections().size(), 1);
     QCOMPARE(library->collections().first().toMap().value("name").toString(), QStringLiteral("Weekend"));
     QCOMPARE(library->collections().first().toMap().value("count").toInt(), 2);
@@ -528,9 +553,9 @@ void LibraryCollectionsTest::makeAddRemove()
 void LibraryCollectionsTest::statesOfASelection()
 {
     auto library = openLibrary();
-    QCOMPARE(library->addCollection(QStringLiteral("A"), {"steam-1145360", "switch-pikmin-4"}), QString());
-    QCOMPARE(library->addCollection(QStringLiteral("B"), {"steam-1145360"}), QString());
-    QCOMPARE(library->addCollection(QStringLiteral("C"), {}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("A"), {"steam-1145360", "switch-pikmin-4"}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("B"), {"steam-1145360"}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("C"), {}), QString());
 
     const QVariantMap states = library->collectionStates({"steam-1145360", "switch-pikmin-4"});
     QCOMPARE(states.value("a").toInt(), 1);
@@ -573,7 +598,7 @@ void LibraryCollectionsTest::linkedCopiesTogether()
     const QString main = QStringLiteral("switch-mario-kart-8-deluxe");
     const QString copy = QStringLiteral("switch-metroid-dread");
     QCOMPARE(library->linkCopy(copy, main), QString());
-    QCOMPARE(library->addCollection(QStringLiteral("Racing"), {main}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("Racing"), {main}), QString());
     QCOMPARE(library->collectionStates({copy}).value("racing").toInt(), 1);
 
     // Removing the copy removes the group's entry, whichever id the file holds.
@@ -585,12 +610,12 @@ void LibraryCollectionsTest::linkedCopiesTogether()
 void LibraryCollectionsTest::namesAndIds()
 {
     auto library = openLibrary();
-    QVERIFY(!library->addCollection(QStringLiteral("   "), {}).isEmpty());
-    QCOMPARE(library->addCollection(QStringLiteral("Co-op"), {}), QString());
-    QVERIFY(!library->addCollection(QStringLiteral("co-OP"), {}).isEmpty());
+    QVERIFY(!addCollection(*library, QStringLiteral("   "), {}).isEmpty());
+    QCOMPARE(addCollection(*library, QStringLiteral("Co-op"), {}), QString());
+    QVERIFY(!addCollection(*library, QStringLiteral("co-OP"), {}).isEmpty());
     // Another name with the same id gets a number.
-    QCOMPARE(library->addCollection(QStringLiteral("Co op"), {}), QString());
-    QCOMPARE(library->addCollection(QStringLiteral("日本語"), {}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("Co op"), {}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("日本語"), {}), QString());
     QStringList ids;
     for (const Collection &c : library->store().collections())
         ids.append(c.id);
@@ -601,12 +626,12 @@ void LibraryCollectionsTest::renameAndDelete()
 {
     auto library = openLibrary();
     QSignalSpy offered(library.get(), &Library::undoOffered);
-    QCOMPARE(library->addCollection(QStringLiteral("One"), {"steam-1145360"}), QString());
-    QCOMPARE(library->addCollection(QStringLiteral("Two"), {}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("One"), {"steam-1145360"}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("Two"), {}), QString());
 
-    QVERIFY(!library->renameCollection(QStringLiteral("one"), QStringLiteral("two")).isEmpty());
-    QVERIFY(!library->renameCollection(QStringLiteral("one"), QString()).isEmpty());
-    QCOMPARE(library->renameCollection(QStringLiteral("one"), QStringLiteral("Uno")), QString());
+    QVERIFY(!renameCollection(*library, QStringLiteral("one"), QStringLiteral("two")).isEmpty());
+    QVERIFY(!renameCollection(*library, QStringLiteral("one"), QString()).isEmpty());
+    QCOMPARE(renameCollection(*library, QStringLiteral("one"), QStringLiteral("Uno")), QString());
     QCOMPARE(library->store().collections().first().name, QStringLiteral("Uno"));
     QCOMPARE(library->store().collections().first().id, QStringLiteral("one")); // the id stays
     QCOMPARE(library->store().collections().first().added, QStringList{"steam-1145360"});
@@ -641,14 +666,14 @@ void LibraryCollectionsTest::savedAndEditedWithExclusionsAndMatchAny()
     library->setInstalledOnly(false);
     library->setFavoritesOnly(false);
     library->setMatchAny(true);
-    QVERIFY(!library->addCollectionFromFilters(QStringLiteral("Any")).isEmpty()); // Any alone narrows nothing
+    QVERIFY(!addCollectionFromFilters(*library, QStringLiteral("Any")).isEmpty()); // Any alone narrows nothing
 
     library->setFilterState(QStringLiteral("status"), QStringLiteral("dropped"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("tag"), QStringLiteral("RPG"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("steam"), QStringLiteral("family"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("playTime"), QStringLiteral("never"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("achievements"), QStringLiteral("completed"), Library::FilterExcluded);
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Not those")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Not those")), QString());
 
     const CollectionRules rules = *library->store().collections().first().rules;
     QVERIFY(rules.matchAny);
@@ -679,7 +704,7 @@ void LibraryCollectionsTest::savedFromTheFilters()
 
     library->setInstalledOnly(false);
     library->setFavoritesOnly(false);
-    QVERIFY(!library->addCollectionFromFilters(QStringLiteral("Everything")).isEmpty()); // nothing to save
+    QVERIFY(!addCollectionFromFilters(*library, QStringLiteral("Everything")).isEmpty()); // nothing to save
     QVERIFY(library->store().collections().isEmpty());
 
     library->setTagFilter({"Co-op", "RPG"});
@@ -688,9 +713,9 @@ void LibraryCollectionsTest::savedFromTheFilters()
     library->setPlatformFilter(QStringLiteral("switch"));
     library->setFavoritesOnly(true);
     library->setInstalledOnly(true);
-    QVERIFY(!library->addCollectionFromFilters(QStringLiteral("  ")).isEmpty());
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("My filters")), QString());
-    QCOMPARE(offered.last().at(1).toString(), QStringLiteral("Collection My filters saved from the filters"));
+    QVERIFY(!addCollectionFromFilters(*library, QStringLiteral("  ")).isEmpty());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("My filters")), QString());
+    QCOMPARE(offered.last().at(1).toString(), QStringLiteral("Collection My filters made"));
 
     const Collection saved = library->store().collections().first();
     QCOMPARE(saved.id, QStringLiteral("my-filters"));
@@ -705,7 +730,7 @@ void LibraryCollectionsTest::savedFromTheFilters()
     expected.tags = {"Co-op", "RPG"};
     expected.matchAllTags = true;
     QCOMPARE(*saved.rules, expected);
-    QVERIFY(!library->addCollectionFromFilters(QStringLiteral("my FILTERS")).isEmpty()); // name taken
+    QVERIFY(!addCollectionFromFilters(*library, QStringLiteral("my FILTERS")).isEmpty()); // name taken
 
     // The filters in the panel stay as they were; Undo takes the collection out.
     QCOMPARE(library->tagFilter(), (QStringList{"Co-op", "RPG"}));
@@ -717,7 +742,7 @@ void LibraryCollectionsTest::savedFromTheFilters()
     library->setPlatformFilter({});
     library->setFavoritesOnly(false);
     library->setStatusFilter({});
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Co-op games")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Co-op games")), QString());
     QVERIFY(!library->store().collections().first().rules->matchAllTags);
 }
 
@@ -729,7 +754,7 @@ void LibraryCollectionsTest::savedFiltersAreAFixedScope()
     library->setTagFilter({"Co-op"});
     const QStringList coOp = gameIds(*library);
     QVERIFY(coOp.size() >= 2);
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Co-op games")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Co-op games")), QString());
     library->clearFilters();
     library->setInstalledOnly(false);
     const QStringList everything = gameIds(*library);
@@ -1051,7 +1076,7 @@ void LibraryCollectionsTest::savedFromTheMoreFilters()
     library->setPlayTimeFilter({"never", "2_10h"});
     library->setLastPlayedFilter(QStringLiteral("year"));
     library->setAchievementFilter({"none"});
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Recent")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Recent")), QString());
 
     const Collection saved = library->store().collections().first();
     QCOMPARE(saved.rules->yearFrom, 2015);
@@ -1065,7 +1090,7 @@ void LibraryCollectionsTest::savedFromTheMoreFilters()
     library->clearFilters();
     library->setInstalledOnly(false);
     library->setYearTo(2000);
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Old")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Old")), QString());
     library->clearFilters();
     library->setInstalledOnly(false);
 
@@ -1074,7 +1099,7 @@ void LibraryCollectionsTest::savedFromTheMoreFilters()
     library->setYearTo(2020);
     const QStringList expectedIds = gameIds(*library);
     QVERIFY(!expectedIds.isEmpty());
-    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Years")), QString());
+    QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Years")), QString());
     library->clearFilters();
     library->setInstalledOnly(false);
     library->openCollection(QStringLiteral("years"));
@@ -1243,7 +1268,7 @@ void LibraryCollectionsTest::steamImportAgainReplacesGames()
     QCOMPARE(library->importSteamCollections(account, {"uc-AbCdEf1", "uc-GhIjKl2"}).value("error").toString(), QString());
 
     // The user renames one and adds a game to it by hand.
-    QCOMPARE(library->renameCollection(QStringLiteral("weekend-games"), QStringLiteral("Saturdays")), QString());
+    QCOMPARE(renameCollection(*library, QStringLiteral("weekend-games"), QStringLiteral("Saturdays")), QString());
     QCOMPARE(library->setCollectionMembers({"switch-pikmin-4"}, QStringLiteral("weekend-games"), true), QString());
     QVERIFY(rowNamed(library->readSteamCollections(account).value("collections").toList(), "Weekend Games")
                 .value("imported").toBool());
@@ -1295,7 +1320,7 @@ void LibraryCollectionsTest::steamImportNamesAndFailures()
     const QString account = QStringLiteral("39734273");
 
     // A name the user already has is never overwritten: Steam's collection arrives under another name.
-    QCOMPARE(library->addCollection(QStringLiteral("weekend games"), {"switch-pikmin-4"}), QString());
+    QCOMPARE(addCollection(*library, QStringLiteral("weekend games"), {"switch-pikmin-4"}), QString());
     const QVariantMap done = library->importSteamCollections(account, {"uc-AbCdEf1"});
     QCOMPARE(done.value("added").toList().first().toMap().value("name").toString(), QStringLiteral("Weekend Games (Steam)"));
     QCOMPARE(library->store().collections().size(), 2);

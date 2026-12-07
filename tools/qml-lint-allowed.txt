@@ -61,7 +61,6 @@ missing-property qml/setup/SetupWelcome.qml 3
 missing-property qml/views/AchievementsPanel.qml 3
 missing-property qml/views/AppMenu.qml 2
 missing-property qml/views/Backdrop.qml 5
-missing-property qml/views/CollectionDialog.qml 5
 missing-property qml/views/GalleryPage.qml 4
 missing-property qml/views/GameDetails.qml 35
 missing-property qml/views/GameEditor.qml 13

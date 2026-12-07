@@ -56,7 +56,7 @@ Item {
     }
 
     function collectionDialogForScreenshot(id) {
-        window.browser.askCollection("edit", id, "", [])
+        window.browser.askCollection(id === "new" || id === "save" ? id : "edit", id, [])
     }
 
     function playHistoryForScreenshot(id) {

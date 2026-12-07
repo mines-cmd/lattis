@@ -233,7 +233,7 @@ Rectangle {
 
     function focusList() { list.forceActiveFocus() }
 
-    function askCollection(mode, id, name, ids) { searchRow.askCollection(mode, id, name, ids) }
+    function askCollection(mode, id, ids) { searchRow.askCollection(mode, id, ids) }
 
     function selectGame(id) {
         selectedId = id
@@ -380,7 +380,7 @@ Rectangle {
         function onFailed(title, error) { root.failed(title, error) }
         function onManagerChosen(id) { root.modManagerRequested(id) }
         function onNewTagRequested(ids) { root.askNewTag(ids) }
-        function onNewCollectionRequested(ids) { searchRow.askCollection("new", "", "", ids) }
+        function onNewCollectionRequested(ids) { searchRow.askCollection("new", "", ids) }
         function onOpened() { root.placeMenu() }
         function onHeightChanged() { root.placeMenu() }
         function onWidthChanged() { root.placeMenu() }

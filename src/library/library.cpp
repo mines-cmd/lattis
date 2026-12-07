@@ -2586,11 +2586,6 @@ QString Library::setCollectionMembers(const QStringList &ids, const QString &col
     return error;
 }
 
-QString Library::addCollection(const QString &name, const QStringList &ids)
-{
-    return makeCollection(name, ids, std::nullopt);
-}
-
 namespace {
 QString freeCollectionId(const QString &name, const QSet<QString> &taken)
 {
@@ -2602,64 +2597,50 @@ QString freeCollectionId(const QString &name, const QSet<QString> &taken)
 }
 }
 
-QString Library::makeCollection(const QString &name, const QStringList &ids, const std::optional<CollectionRules> &rules)
+QString Library::collectionNameError(const QString &id, const QString &name) const
 {
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty())
         return tr("A collection needs a name");
-    QSet<QString> taken;
     for (const Collection &c : m_store.collections()) {
-        if (c.name.compare(trimmed, Qt::CaseInsensitive) == 0)
+        if (c.id != id && c.name.compare(trimmed, Qt::CaseInsensitive) == 0)
             return tr("There is already a collection called %1").arg(c.name);
-        taken.insert(c.id);
     }
-    Collection c;
-    c.name = trimmed;
-    c.rules = rules;
-    c.id = freeCollectionId(trimmed, taken);
-    for (const QString &id : ids) {
-        if (!c.added.contains(id))
-            c.added.append(id);
-    }
-
-    m_undo.start();
-    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
-    const QString error = m_store.setCollection(c);
-    const QString games = c.added.size() == 1 ? tr("1 game") : tr("%1 games").arg(c.added.size());
-    commitUndo(rules                ? tr("Collection %1 saved from the filters").arg(trimmed)
-               : c.added.isEmpty() ? tr("Collection %1 made").arg(trimmed)
-                                    : tr("Collection %1 made with %2").arg(trimmed, games));
-    return error;
+    return {};
 }
 
-QString Library::addCollectionFromFilters(const QString &name)
+QVariantMap Library::collectionDraft(const QStringList &ids, bool fromFilters) const
 {
-    if (m_held)
-        return tr("Leave the open collection first");
-    CollectionRules rules;
-    rules.platform = m_platformFilter;
-    rules.installedOnly = m_installedOnly;
-    rules.favoritesOnly = m_favoritesOnly;
-    rules.statuses = m_statusFilter;
-    rules.tags = effectiveTags();
-    rules.matchAllTags = m_tagMatchAll && rules.tags.size() >= 2;
-    rules.steamOwnership = m_steamFilter;
-    rules.yearFrom = m_yearFrom;
-    rules.yearTo = m_yearTo;
-    rules.minRating = m_minRating;
-    rules.playTimes = m_playTimeFilter;
-    rules.lastPlayed = m_lastPlayedFilter;
-    rules.achievements = m_achievementFilter;
-    rules.excludedStatuses = m_excludedStatuses;
-    rules.excludedTags = effectiveExcludedTags();
-    rules.excludedSteamOwnership = m_excludedSteam;
-    rules.excludedPlayTimes = m_excludedPlayTimes;
-    rules.excludedAchievements = m_excludedAchievements;
-    // Any on its own narrows nothing, so it doesn't count as a filter to save.
-    if (rules == CollectionRules{})
-        return tr("There are no filters to save");
-    rules.matchAny = m_matchAny;
-    return makeCollection(name, {}, rules);
+    Collection draft;
+    draft.added = ids;
+    // Inside a collection the filters narrow it, so they aren't a view of the library to save.
+    if (fromFilters && !m_held) {
+        CollectionRules rules;
+        rules.platform = m_platformFilter;
+        rules.installedOnly = m_installedOnly;
+        rules.favoritesOnly = m_favoritesOnly;
+        rules.statuses = m_statusFilter;
+        rules.tags = effectiveTags();
+        rules.matchAllTags = m_tagMatchAll && rules.tags.size() >= 2;
+        rules.steamOwnership = m_steamFilter;
+        rules.yearFrom = m_yearFrom;
+        rules.yearTo = m_yearTo;
+        rules.minRating = m_minRating;
+        rules.playTimes = m_playTimeFilter;
+        rules.lastPlayed = m_lastPlayedFilter;
+        rules.achievements = m_achievementFilter;
+        rules.excludedStatuses = m_excludedStatuses;
+        rules.excludedTags = effectiveExcludedTags();
+        rules.excludedSteamOwnership = m_excludedSteam;
+        rules.excludedPlayTimes = m_excludedPlayTimes;
+        rules.excludedAchievements = m_excludedAchievements;
+        // Any on its own narrows nothing, so it doesn't count as a filter to save.
+        if (rules != CollectionRules{}) {
+            rules.matchAny = m_matchAny;
+            draft.rules = rules;
+        }
+    }
+    return detailsOf(draft);
 }
 
 namespace {
@@ -2733,8 +2714,11 @@ QVariantMap Library::collectionDetails(const QString &id) const
 {
     const QList<Collection> &all = m_store.collections();
     const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
-    if (found == all.cend())
-        return {};
+    return found == all.cend() ? QVariantMap() : detailsOf(*found);
+}
+
+QVariantMap Library::detailsOf(const Collection &collection) const
+{
     const auto titled = [&](const QStringList &ids) {
         QVariantList out;
         for (const QString &gameId : ids) {
@@ -2744,14 +2728,14 @@ QVariantMap Library::collectionDetails(const QString &id) const
         }
         return out;
     };
-    const CollectionRules rules = found->rules.value_or(CollectionRules{});
+    const CollectionRules rules = collection.rules.value_or(CollectionRules{});
     QStringList deletedTags;
     for (const QString &tag : rules.tags + rules.excludedTags) {
         if (!m_tagNames.contains(tag))
             deletedTags.append(tag);
     }
-    return QVariantMap{{QStringLiteral("name"), found->name},
-                       {QStringLiteral("enabled"), found->rules.has_value()},
+    return QVariantMap{{QStringLiteral("name"), collection.name},
+                       {QStringLiteral("enabled"), collection.rules.has_value()},
                        {QStringLiteral("platform"), rules.platform},
                        {QStringLiteral("installedOnly"), rules.installedOnly},
                        {QStringLiteral("favoritesOnly"), rules.favoritesOnly},
@@ -2772,11 +2756,11 @@ QVariantMap Library::collectionDetails(const QString &id) const
                        {QStringLiteral("excludedPlayTimes"), rules.excludedPlayTimes},
                        {QStringLiteral("excludedAchievements"), rules.excludedAchievements},
                        {QStringLiteral("matchAny"), rules.matchAny},
-                       {QStringLiteral("sort"), found->sort},
-                       {QStringLiteral("sortDescending"), found->sortDescending},
-                       {QStringLiteral("groupBy"), found->groupBy},
-                       {QStringLiteral("added"), titled(found->added)},
-                       {QStringLiteral("removed"), titled(found->removed)}};
+                       {QStringLiteral("sort"), collection.sort},
+                       {QStringLiteral("sortDescending"), collection.sortDescending},
+                       {QStringLiteral("groupBy"), collection.groupBy},
+                       {QStringLiteral("added"), titled(collection.added)},
+                       {QStringLiteral("removed"), titled(collection.removed)}};
 }
 
 int Library::countCollectionMatches(const QString &id, const QVariantMap &rules, const QStringList &dropAdded,
@@ -2785,9 +2769,9 @@ int Library::countCollectionMatches(const QString &id, const QVariantMap &rules,
 {
     const QList<Collection> &all = m_store.collections();
     const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
-    if (found == all.cend())
+    if (found == all.cend() && !id.isEmpty())
         return 0;
-    Collection c = *found;
+    Collection c = id.isEmpty() ? Collection{} : *found;
     c.rules = rulesFromVariant(rules);
     applyExceptions(c, dropAdded, dropRemoved, moreAdded, moreRemoved);
     const CollectionMatcher matcher = matcherOf(c);
@@ -2800,9 +2784,27 @@ QString Library::editCollection(const QString &id, const QVariantMap &rules, con
 {
     const QList<Collection> &all = m_store.collections();
     const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
-    if (found == all.cend())
+    const bool creating = id.isEmpty();
+    if (!creating && found == all.cend())
         return tr("That collection no longer exists");
-    Collection c = *found;
+    const Collection before = creating ? Collection{} : *found;
+    Collection c = before;
+    if (creating || rules.contains(QStringLiteral("name"))) {
+        const QString name = rules.value(QStringLiteral("name")).toString().trimmed();
+        // An unchanged name stands, even one that a hand-edited file gave to two collections.
+        if (creating || name != before.name) {
+            const QString error = collectionNameError(id, name);
+            if (!error.isEmpty())
+                return error;
+            c.name = name;
+        }
+    }
+    if (creating) {
+        QSet<QString> taken;
+        for (const Collection &other : all)
+            taken.insert(other.id);
+        c.id = freeCollectionId(c.name, taken);
+    }
     c.rules = rulesFromVariant(rules);
     const QString sort = rules.value(QStringLiteral("sort")).toString();
     const QString groupBy = rules.value(QStringLiteral("groupBy")).toString();
@@ -2810,14 +2812,24 @@ QString Library::editCollection(const QString &id, const QVariantMap &rules, con
     c.sortDescending = !c.sort.isEmpty() && rules.value(QStringLiteral("sortDescending")).toBool();
     c.groupBy = listGroupings().contains(groupBy) ? groupBy : QString();
     applyExceptions(c, dropAdded, dropRemoved, moreAdded, moreRemoved);
-    if (c == *found)
+    if (c == before)
         return {};
 
+    QString text;
+    if (creating) {
+        const QString games = c.added.size() == 1 ? tr("1 game") : tr("%1 games").arg(c.added.size());
+        text = c.added.isEmpty() ? tr("Collection %1 made").arg(c.name)
+                                 : tr("Collection %1 made with %2").arg(c.name, games);
+    } else {
+        Collection renamed = before;
+        renamed.name = c.name;
+        text = c == renamed ? tr("Collection renamed to %1").arg(c.name) : tr("Collection %1 changed").arg(c.name);
+    }
     m_undo.start();
     m_undo.keepCopy(QStringLiteral("library/collections.toml"));
     const QString error = m_store.setCollection(c);
-    commitUndo(tr("Collection %1 changed").arg(c.name));
-    if (error.isEmpty() && id == m_collectionId) {
+    commitUndo(text);
+    if (error.isEmpty() && !creating && id == m_collectionId) {
         applyCollectionView(c);
         rebuild();
     }
@@ -2845,30 +2857,6 @@ QString Library::renameTagInCollections(const QString &from, const QString &to)
             firstError = error;
     }
     return firstError;
-}
-
-QString Library::renameCollection(const QString &id, const QString &name)
-{
-    const QString trimmed = name.trimmed();
-    if (trimmed.isEmpty())
-        return tr("A collection needs a name");
-    const QList<Collection> &all = m_store.collections();
-    const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
-    if (found == all.cend())
-        return tr("That collection no longer exists");
-    if (found->name == trimmed)
-        return {};
-    for (const Collection &c : all) {
-        if (c.id != id && c.name.compare(trimmed, Qt::CaseInsensitive) == 0)
-            return tr("There is already a collection called %1").arg(c.name);
-    }
-    Collection c = *found;
-    c.name = trimmed;
-    m_undo.start();
-    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
-    const QString error = m_store.setCollection(c);
-    commitUndo(tr("Collection renamed to %1").arg(trimmed));
-    return error;
 }
 
 QString Library::deleteCollection(const QString &id)

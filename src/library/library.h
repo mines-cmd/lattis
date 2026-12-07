@@ -254,8 +254,8 @@ public:
     Q_INVOKABLE void closeCollection();
     Q_INVOKABLE QVariantMap collectionStates(const QStringList &ids) const;
     Q_INVOKABLE QString setCollectionMembers(const QStringList &ids, const QString &collectionId, bool member);
-    Q_INVOKABLE QString addCollection(const QString &name, const QStringList &ids);
-    Q_INVOKABLE QString addCollectionFromFilters(const QString &name);
+    Q_INVOKABLE QVariantMap collectionDraft(const QStringList &ids, bool fromFilters) const;
+    Q_INVOKABLE QString collectionNameError(const QString &id, const QString &name) const;
     Q_INVOKABLE QVariantMap collectionDetails(const QString &id) const;
     Q_INVOKABLE QString editCollection(const QString &id, const QVariantMap &rules, const QStringList &dropAdded,
                                        const QStringList &dropRemoved, const QStringList &moreAdded = {},
@@ -264,7 +264,6 @@ public:
                                            const QStringList &dropRemoved, const QStringList &moreAdded = {},
                                            const QStringList &moreRemoved = {}) const;
     Q_INVOKABLE QVariantList findGames(const QString &search, int limit) const;
-    Q_INVOKABLE QString renameCollection(const QString &id, const QString &name);
     Q_INVOKABLE QString deleteCollection(const QString &id);
     Q_INVOKABLE QVariantList steamCollectionAccounts() const;
     Q_INVOKABLE QVariantMap readSteamCollections(const QString &accountId) const;
@@ -706,7 +705,7 @@ private:
     {
         return CollectionMatcher(collection, &m_tagNames, [this](const Game &g) { return achievementStateOf(g); });
     }
-    QString makeCollection(const QString &name, const QStringList &ids, const std::optional<CollectionRules> &rules);
+    QVariantMap detailsOf(const Collection &collection) const;
     QString renameTagInCollections(const QString &from, const QString &to);
     bool enterCollection(const QString &id, bool rebuildNow);
     void leaveCollection(bool rebuildNow);

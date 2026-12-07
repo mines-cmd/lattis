@@ -8,13 +8,19 @@ import "../components/TagSearch.js" as TagSearch
 ColumnLayout {
     id: root
 
+    // Empty makes a new collection, starting with `ids` or, with `fromFilters`, the filters now on.
     property string collectionId
+    property var ids: []
+    property bool fromFilters: false
+    readonly property bool creating: collectionId === ""
     spacing: Theme.gameEditor.rowSpacing
-    // Closes the dialog; the text is what Library.editCollection refused with, if anything.
+    // Closes the dialog; the text is what Library.editCollection failed with, if anything.
     signal finished(string error)
     signal cancelled()
 
     property string name
+    property bool renaming: false
+    property string nameError
     property bool rulesOn: false
     property string tab: "rules"
     property string platform
@@ -224,7 +230,7 @@ ColumnLayout {
     }
 
     function load() {
-        const d = Library.collectionDetails(collectionId)
+        const d = creating ? Library.collectionDraft(ids, fromFilters) : Library.collectionDetails(collectionId)
         name = d.name ?? ""
         rulesOn = d.enabled ?? false
         tab = "rules"
@@ -253,15 +259,41 @@ ColumnLayout {
         excludedAchievements = d.excludedAchievements ?? []
         matchAny = d.matchAny ?? false
         chosenTags = tags.concat(excludedTags.filter(t => !tags.includes(t)))
-        added = d.added ?? []
+        added = creating ? [] : d.added ?? []
         removed = d.removed ?? []
         dropAdded = []
         dropRemoved = []
-        takeAdded = []
+        takeAdded = creating ? d.added : []
         takeRemoved = []
         generation++
         recount()
-        form.forceActiveFocus()
+        nameError = ""
+        renaming = false
+        if (creating)
+            editName()
+        else
+            root.forceActiveFocus()
+    }
+
+    function editName() {
+        renaming = true
+        nameField.text = name
+        nameField.selectAll()
+        nameField.forceActiveFocus()
+    }
+
+    // A new collection has no name to fall back to, so an empty field stays open.
+    function commitName() {
+        if (!renaming)
+            return
+        const typed = nameField.text.trim()
+        if (typed !== "") {
+            name = typed
+            nameError = Library.collectionNameError(collectionId, typed)
+        } else if (name === "") {
+            return
+        }
+        renaming = false
     }
 
     function clearRules() {
@@ -294,8 +326,27 @@ ColumnLayout {
     }
 
     function submit() {
-        finished(Library.editCollection(collectionId, rules, dropAdded, dropRemoved,
+        commitName()
+        nameError = Library.collectionNameError(collectionId, name)
+        if (nameError !== "") {
+            editName()
+            return
+        }
+        finished(Library.editCollection(collectionId, Object.assign({ name: name }, rules), dropAdded, dropRemoved,
                                         idsOf(takeAdded), idsOf(takeRemoved)))
+    }
+
+    Keys.onReturnPressed: if (creating) submit()
+    Keys.onEnterPressed: if (creating) submit()
+
+    TapHandler {
+        onTapped: eventPoint => {
+            if (root.renaming && !nameField.contains(nameField.mapFromItem(root, eventPoint.position))) {
+                root.commitName()
+                if (!root.renaming)
+                    root.forceActiveFocus()
+            }
+        }
     }
 
     onRulesChanged: recountTimer.restart()
@@ -492,40 +543,101 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    ColumnLayout {
         Layout.fillWidth: true
-        spacing: Theme.layout.spacing
+        spacing: Theme.layout.spacing / 2
 
-        ColumnLayout {
+        Label {
+            text: root.creating ? qsTr("New collection") : qsTr("Edit collection")
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.font.smallSize
+        }
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 0
+            spacing: Theme.layout.spacing
 
-            Label {
-                text: qsTr("Edit collection")
-                color: Theme.gameEditor.hintColor
-                font.pixelSize: Theme.font.smallSize
+            // The title is as tall as the field, so the rows below don't move when it opens.
+            RowLayout {
+                visible: !root.renaming
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.controls.inputHeight
+                spacing: Theme.layout.spacing / 2
+
+                Label {
+                    Layout.maximumWidth: implicitWidth
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: root.name
+                    elide: Text.ElideRight
+                    color: Theme.gameEditor.headingColor
+                    font.weight: Theme.font.strongWeight
+                    font.pixelSize: Theme.gameEditor.headingFontSize
+
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: root.editName()
+                    }
+                }
+                IconButton {
+                    implicitWidth: Theme.controls.inputHeight
+                    implicitHeight: Theme.controls.inputHeight
+                    icon: Icons.editLine
+                    plain: true
+                    activeFocusOnTab: true
+                    tip: qsTr("Rename")
+                    onClicked: root.editName()
+                }
+                Item { Layout.fillWidth: true }
+            }
+            SettingsTextField {
+                id: nameField
+                visible: root.renaming
+                Layout.fillWidth: true
+                placeholderText: qsTr("Name of the collection")
+                font.pixelSize: text === "" ? Theme.font.size : Theme.gameEditor.headingFontSize
+                font.weight: text === "" ? Font.Normal : Theme.font.strongWeight
+                invalid: root.nameError !== ""
+                onTextEdited: root.nameError = ""
+                onActiveFocusChanged: if (!activeFocus) root.commitName()
+                onAccepted: {
+                    root.commitName()
+                    if (!root.renaming)
+                        root.forceActiveFocus()
+                }
+                // Return would otherwise reach the form and create the collection.
+                Keys.onReturnPressed: event => { accepted(); event.accepted = true }
+                Keys.onEnterPressed: event => { accepted(); event.accepted = true }
+                Keys.onEscapePressed: event => {
+                    event.accepted = root.name !== ""
+                    if (!event.accepted)
+                        return
+                    root.renaming = false
+                    root.nameError = ""
+                    root.forceActiveFocus()
+                }
             }
             Label {
-                Layout.fillWidth: true
-                text: root.name
-                elide: Text.ElideRight
-                color: Theme.gameEditor.headingColor
-                font.weight: Theme.font.strongWeight
-                font.pixelSize: Theme.gameEditor.headingFontSize
+                text: qsTr("Add games by rules")
+                color: Theme.gameEditor.hintColor
+
+                HoverHandler { id: rulesHover }
+                ToolTip.visible: rulesHover.hovered
+                ToolTip.delay: Theme.tooltip.delay
+                ToolTip.text: qsTr("On: games that match the rules join the collection by themselves, alongside the ones you add by hand. Off: only the games you add by hand.")
+            }
+            SettingsSwitch {
+                checked: root.rulesOn
+                onToggled: root.rulesOn = checked
             }
         }
         Label {
-            text: qsTr("Add games by rules")
-            color: Theme.gameEditor.hintColor
-
-            HoverHandler { id: rulesHover }
-            ToolTip.visible: rulesHover.hovered
-            ToolTip.delay: Theme.tooltip.delay
-            ToolTip.text: qsTr("On: games that match the rules join the collection by themselves, alongside the ones you add by hand. Off: only the games you add by hand.")
-        }
-        SettingsSwitch {
-            checked: root.rulesOn
-            onToggled: root.rulesOn = checked
+            visible: root.nameError !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: root.nameError
+            color: Theme.controls.inputBorderInvalid
+            font.pixelSize: Theme.font.smallSize
         }
     }
 
@@ -942,7 +1054,8 @@ ColumnLayout {
             }
             SettingsButton {
                 primary: true
-                text: qsTr("Save")
+                text: root.creating ? qsTr("Create") : qsTr("Save")
+                enabled: !root.creating || (root.renaming ? nameField.text.trim() : root.name) !== ""
                 onClicked: root.submit()
             }
         }

@@ -141,12 +141,11 @@ ColumnLayout {
                                                excluded: f.excluded === true }))
     }
 
-    function askCollection(mode, id, name, ids) {
+    function askCollection(mode, id, ids) {
         collectionDialog.active = true
         const dialog = collectionDialog.item
         dialog.mode = mode
         dialog.collectionId = id
-        dialog.startName = name
         dialog.ids = ids
         dialog.prepare()
         dialog.open()
@@ -281,9 +280,9 @@ ColumnLayout {
             Connections {
                 target: filterPanel.item
                 function onClosedByKey() { root.focusList() }
-                function onCollectionDialogRequested(mode, id, name) {
+                function onCollectionDialogRequested(mode, id) {
                     filterPanel.item.close()
-                    root.askCollection(mode, id, name, [])
+                    root.askCollection(mode, id, [])
                 }
             }
         }
@@ -325,9 +324,9 @@ ColumnLayout {
             Connections {
                 target: collectionsPopup.item
                 function onClosedByKey() { root.focusList() }
-                function onCollectionDialogRequested(mode, id, name) {
+                function onCollectionDialogRequested(mode, id) {
                     collectionsPopup.item.close()
-                    root.askCollection(mode, id, name, [])
+                    root.askCollection(mode, id, [])
                 }
                 function onSteamImportRequested() {
                     collectionsPopup.item.close()

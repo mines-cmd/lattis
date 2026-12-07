@@ -8,7 +8,7 @@ MotionPopup {
     id: root
 
     signal closedByKey()
-    signal collectionDialogRequested(string mode, string id, string name)
+    signal collectionDialogRequested(string mode, string id)
     signal collectionDeleted(string id)
     signal steamImportRequested()
 
@@ -138,7 +138,7 @@ MotionPopup {
                 Layout.preferredWidth: 1
                 iconPath: Icons.add
                 text: qsTr("New collection")
-                onClicked: root.collectionDialogRequested("new", "", "")
+                onClicked: root.collectionDialogRequested("new", "")
             }
             CollectionRow {
                 Layout.fillWidth: true
@@ -156,16 +156,9 @@ MotionPopup {
             atPointer: true
 
             SettingsMenuItem {
-                iconPath: Icons.editLine
-                text: qsTr("Rename")
-                onTriggered: root.collectionDialogRequested("rename", collectionMenu.collection.id,
-                                                            collectionMenu.collection.name)
-            }
-            SettingsMenuItem {
                 iconPath: Icons.gear
                 text: qsTr("Edit")
-                onTriggered: root.collectionDialogRequested("edit", collectionMenu.collection.id,
-                                                            collectionMenu.collection.name)
+                onTriggered: root.collectionDialogRequested("edit", collectionMenu.collection.id)
             }
             SettingsMenuItem {
                 iconPath: Icons.deleteBin6Line
