@@ -73,7 +73,7 @@ The style used to set `details.stats`, `action_buttons`, `info_rows`, `show_desc
 
 Started from a menu or as an AppImage, what the app prints to stderr is usually lost, so `AppLog` also writes it to a file: everything Qt's logging filter lets through, from every thread, whether it comes from Lattis, Qt or QML. Debug lines follow the filter too, so `QT_LOGGING_RULES` makes a verbose file and there is no log level setting. The message handler writes the line and then calls the handler that was there before, so stderr prints exactly what it would without it.
 
-Each start has its own file, `<stateDir>/logs/lattis-<yyyyMMdd-HHmmss>.log`, with `-<pid>` added when that name is taken (a copy on another data dir started in the same second). Two copies never share a file, nothing rotates while the app runs, and the newest file is the last start. `prune()` runs after the first frame and keeps the 10 newest, never deleting the running copy's own.
+Each start has its own file, `<stateDir>/logs/lattis-<yyyyMMdd-HHmmss>.log`, with `-<pid>` added when that name is taken (a copy on another data dir started in the same second). Two copies never share a file and nothing rotates while the app runs. The newest file is the last start, which isn't always the running app's: a start that finds Lattis already running on its data dir writes a few lines of its own and quits, so the UI takes the path from `currentFile()`. `prune()` runs after the first frame and keeps the 10 newest, never deleting the running copy's own. The folder also holds `launch/`, the [output of started programs](launch.md#how-a-launch-works), which `prune()` leaves alone.
 
 A file starts with a header: the version (and whether it is an AppImage), Qt, the system and kernel, the session, desktop, platform theme and scale, the data dir and the start time. The scale is only known once a window shows, so the header keeps room for it and `setScale()` fills it in at the first frame; `unknown` there means the run never got that far. Then one line per message, the further lines of a long one indented:
 
@@ -87,12 +87,12 @@ The levels are `D`, `I`, `W`, `C` and `F`. Lines are written unbuffered, so a ha
 
 **Categories.** Every line Lattis prints names a `lattis.<area>` logging category (`lattis.startup`, `lattis.launch`, `lattis.steam.web`), so a log says where it came from and `QT_LOGGING_RULES` can pick one out. A new message takes its area's category rather than `qWarning()` or `qInfo()`. `lattis.hooks` and `lattis.uitest` are the screenshot hooks and the UI test script, whose lines the tools and tests read.
 
-**No secrets.** A log is meant to be sent to someone, so no line may hold an API key, a client secret, a token, a password, a cookie or a URL's query. Two helpers cover text that Lattis didn't write itself:
+**No secrets.** A log is meant to be sent to someone, so no line of the app's own log may hold an API key, a client secret, a token, a password, a cookie or a URL's query. Two helpers cover text that Lattis didn't write itself:
 
 - `Http::errorText(reply)` instead of `reply->errorString()`, which quotes the whole URL, query included (the Steam Web API's key and token, a download's signature).
 - `Redact::text()` (`redact.h`) for a command line (launch options and arguments are the user's) and for another program's output copied into the log (Legendary, Heroic, an emulator that closed at once). It cuts URL queries and user names, and the values of arguments, variables and JSON fields whose names say password, token, secret, API key or cookie. It goes by names and shapes, so it is a second line of defense, not a reason to log something that is known to be secret.
 
-Paths, which hold the user's name, and game titles stay.
+Paths, which hold the user's name, and game titles stay. None of this covers the files in `launch/`, which programs write themselves.
 
 `main()` installs it before `QGuiApplication`, so the platform plugin's warnings are in the file. The application name and version are set statically before that, as the state dir and the header need them.
 

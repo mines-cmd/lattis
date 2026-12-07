@@ -18,7 +18,25 @@ Everything Lattis keeps lives in one folder, `~/.local/share/lattis/`. **Open** 
 
 You can put art in `art/<game>/` yourself, as `hero`, `cover`, `logo` or `icon` in PNG, JPEG or WebP. Art larger than Lattis ever shows is shrunk in place in the background (heroes to 3840 px, covers to 1800, logos to 1280, icons to 512), however it got there, and the larger file is not kept. If you want the full-size original, keep a copy somewhere else. The game you're looking at is shrunk once you move to another.
 
-Outside it, Lattis keeps only what it can rebuild: a cache in `~/.cache/lattis/` (safe to delete; it holds the library's startup snapshot and display copies of hero art, which decode faster, made again when missing) and window sizes in `~/.local/state/lattis/`.
+Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/lattis/` (safe to delete; it holds the library's startup snapshot and display copies of hero art, which decode faster, made again when missing), and in `~/.local/state/lattis/` things about this computer, such as window sizes and the [logs](#logs).
+
+## Logs
+
+Lattis writes down what happens, so that a problem can be looked into afterwards. The logs are in `~/.local/state/lattis/logs/`. **Open folder** beside "Logs", under Troubleshooting on Settings → General, opens it, and [Reporting a problem](getting-started.md#reporting-a-problem) says which file to send.
+
+| Path | What's in it |
+|---|---|
+| `lattis-<date>-<time>.log` | What Lattis printed, one file for each time it started. The 10 newest are kept, and one file stops growing at 10 MB |
+| `launch/<game id>.log` | What the program Lattis started for a game printed (its emulator, a Linux program, umu-launcher or Heroic), from the last launch |
+| `launch/<emulator id>.log`, `launch/heroic.log` | The same for an emulator or Heroic opened on its own |
+| `launch/steam.log` | What the `steam` command printed. It is added to each time and never trimmed |
+
+Look through a file before you share it:
+
+- **Lattis's own logs** (`lattis-*.log`) hold paths, which include your user name, and your games' titles. API keys, passwords and sign-in tokens are left out of them.
+- **The files in `launch/`** are whatever the game or launcher printed, and Lattis removes nothing from them. They can contain sign-in values: Heroic's output can include some such as `-AUTH_PASSWORD=…`. Check these before sending one, and cut out anything like that.
+
+The whole folder is safe to delete: Lattis makes it again.
 
 ## Editing by hand
 

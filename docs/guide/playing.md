@@ -13,7 +13,7 @@ Select a game and click **Launch**, press Enter, or double-click it in the list.
 
 **Open a mod manager** is in the game's menu (one **Open <name>** per manager linked to the game, with **Add a mod manager** under them) and a button you can add to the game's page in `[game_page] buttons` as `mod_manager`: one icon, shown only when the game has a linked manager, with a dot while one runs. With several managers it opens a menu of them. If the manager shares the game's Proton prefix and the game has never run, Lattis says to run the game once first, with a Launch button. Add and link managers on Settings → Mod managers, or under **Mod managers** in the game's Properties (**Link**, **Add**, and × to unlink; Save writes the links).
 
-When a game won't start, its emulator's or program's output is in `~/.local/state/lattis/logs/launch/<game id>.log`. **Open folder** beside "Logs" on Settings → General opens the logs folder, and **Copy path** copies the path of the log Lattis itself is writing.
+When a game won't start, look at what its emulator or program printed, in `~/.local/state/lattis/logs/launch/<game id>.log`; the next launch of the game replaces it. A game that Steam runs has no file of its own: what the `steam` command printed is in `launch/steam.log`. **Open folder** beside "Logs" on Settings → General opens the logs folder, and [Reporting a problem](getting-started.md#reporting-a-problem) says what to send.
 
 ## While a game runs
 

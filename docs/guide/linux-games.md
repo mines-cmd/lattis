@@ -24,7 +24,7 @@ Linux games take launch options the way Steam does: `gamemoderun %command% --ful
 
 ## Playing
 
-**Launch** runs the program in its own folder (or the one set in **Start in another folder**). Its output goes to `~/.local/state/lattis/logs/launch/<game id>.log`, which is the place to look when a game won't start.
+**Launch** runs the program in its own folder (or the one set in **Start in another folder**). Its output goes to `~/.local/state/lattis/logs/launch/<game id>.log`, which is the place to look when a game won't start (see [Logs](data-folder.md#logs)).
 
 The game counts as running while anything it started is still running, so a script that starts the real game and exits still records the whole session.
 

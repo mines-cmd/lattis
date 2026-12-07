@@ -65,7 +65,7 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 
 | Page | What's on it |
 |---|---|
-| General | Show toolbar, Show rail, the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now), the setup guide, About |
+| General | Show toolbar, Show rail, the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now), the setup guide, the logs (under Troubleshooting), About |
 | Game page | What the game's page shows and in what order: the chips beside Launch (the eye beside a chip hides or shows its icon), the buttons, the panels beside the description (the info panel, Friends and Achievements: drag to reorder, switch to hide), the info panel rows (the same entries as the chips, Steam ones and Last backup included; drag a row by its dots to move it; holding it near the top or bottom of the page scrolls it), how play time is written ("206,7 hours" or "206h 42m"), the period Recent play time counts, and which of the description, tags and media (Steam clips and screenshots, an emulator's screenshots) show and in what order, and whether the media shows screenshots and video |
 | Appearance | The theme in use: pick one, or mix colors and a style, and save the pair as a theme |
 | Customize | Every color and style setting, by part of the window, with the colors and style in use |
@@ -78,3 +78,13 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 | Keyboard | Every shortcut, and changing them |
 
 Changes in Settings are saved as you make them; there's no Save button.
+
+## Reporting a problem
+
+Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issues): say what you did, what you expected and what happened, and attach the log of the run where it happened.
+
+- **Lattis is still open:** click **Copy path** beside "Logs", under Troubleshooting on Settings → General. That is the path of the log this run is writing; paste it into the file picker when you attach it.
+- **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. Starting Lattis again makes a new file, and so does starting it while it is already open (a file of a few lines saying so), so the newest one is often not the one you want. Only the 10 newest are kept, so fetch it soon.
+- **A game didn't start:** also attach `launch/<game id>.log` from the same folder (`launch/steam.log` for a game Steam runs). Do it before launching that game again, which replaces its file.
+
+Read what you attach first, above all the files in `launch/`, which can contain sign-in values (see [Logs](data-folder.md#logs)).

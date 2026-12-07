@@ -4,7 +4,18 @@
 
 ## How a launch works
 
-Everything starts with `GameRunner::launch(gameId)`, which returns a message for a toast or an empty string when there's nothing to say. It looks up the game in the library, picks the right path for its platform (ROM, Steam, Proton, Linux, or Epic), and hands control to the appropriate helper. The outputs are logged to `<logDir>/launch/<game id>.log`; `Services` passes [`AppLog::dir()`](core.md#the-log-file) as `logDir`, so a game's output sits beside the app's own logs in `<stateDir>/logs/`.
+Everything starts with `GameRunner::launch(gameId)`, which returns a message for a toast or an empty string when there's nothing to say. It looks up the game in the library, picks the right path for its platform (ROM, Steam, Proton, Linux, or Epic), and hands control to the appropriate helper.
+
+**Output files.** What a started program prints goes to a file in `<logDir>/launch/`. `Services` passes [`AppLog::dir()`](core.md#the-log-file) as `logDir`, so this output sits beside the app's own logs in `<stateDir>/logs/`.
+
+| File | Holds | At the next start of the same program |
+|---|---|---|
+| `<game id>.log` | A program Lattis runs for the game: its emulator, a Linux program, umu-launcher, or the Heroic that starts an Epic game | Replaced |
+| `<emulator id>.log` | An emulator opened without a game | Replaced |
+| `heroic.log` | Heroic opened or handed a request, outside a game's launch | Replaced |
+| `steam.log` | The `steam` command, for Steam games and Proton games run by Steam | Appended to; never capped or deleted |
+
+These files are the programs' raw output: nothing scrubs them, so they can hold sign-in values (Heroic prints launch arguments such as `-AUTH_PASSWORD=…`), and `AppLog::prune()` doesn't touch them. When a game or the Heroic launching one fails within `kQuickExitSeconds`, the last 20 lines of its file are copied into the app's own log, through [`Redact::text()`](core.md#the-log-file).
 
 `GameRunner` is a QML singleton, so QML calls it directly. `start()` must be called after the first frame to load settings without blocking startup.
 
