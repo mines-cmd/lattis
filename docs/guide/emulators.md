@@ -20,7 +20,7 @@ Steam, Proton and Linux are platforms too. Lattis adds them by itself when they'
 
 Lattis knows twenty emulators out of the box, among them Eden, Ryubing and Lichii (Switch; Lichii also runs Switch 2), Azahar (3DS), Dolphin (GameCube and Wii), Cemu (Wii U), PCSX2 (PS2), RPCS3 (PS3), shadPS4 (PS4), PPSSPP (PSP), melonDS (DS) and mGBA (Game Boy Advance, Game Boy and Game Boy Color). The older systems have one each: puNES (NES), Snes9x (SNES), BlastEm (Genesis), ares (Master System and Game Gear), Flycast (Dreamcast) and MAME (arcade). Settings → Emulators lists them all. Eden is the Switch emulator Lattis offers first; Ryubing is no longer developed, but an existing Ryubing install is still found and launches your Switch games when Eden isn't installed.
 
-**Installed emulators are found by themselves.** Lattis looks for each one as a Flatpak, as a program on your `PATH`, or as an AppImage in `~/Applications` or `~/AppImages`. If yours is somewhere else, type or paste its program's path into the **Program** box, or choose it with **Browse**; **Detect automatically** goes back to finding it. "(portable)" after an install means the emulator keeps its data beside its program.
+**Installed emulators are found by themselves.** Lattis looks for each one as a Flatpak, as a program on your `PATH`, or as an AppImage in `~/Applications` or `~/AppImages`. If yours is somewhere else, type or paste its program's path into the **Program** box, or choose it with **Browse**; **Detect automatically** goes back to finding it (emptying the box doesn't). A typed path has to be a file that is there, not a folder or a bare program name. "(portable)" after an install means the emulator keeps its data beside its program.
 
 **Arguments** added on an emulator's row go to every game it runs, like `--fullscreen`. A single game can have its own arguments too, in its Properties.
 
@@ -73,7 +73,7 @@ Its row, under **Yours**, sets:
 - **Name.** The emulator's id is made from the name when you add it and doesn't change after; the name can.
 - **Platforms** it runs games for. Adding a platform here doesn't add the emulator to that platform's list; Settings → Platforms does.
 - **ROM extensions**: the files in ROM folders that are its games, like `3ds cci cxi`.
-- **Program**, with **Browse**, or its **Flatpak app id**, like `org.citra_emu.citra`.
+- **Program**, typed or chosen with **Browse**, or its **Flatpak app id**, like `org.citra_emu.citra`.
 - **Command**: how it's started. `{exe}` is the program, `{args}` the arguments, `{rom}` the game's file, `{romdir}` the folder it's in. Most emulators take `{exe} {args} {rom}`, the default.
 - **Arguments** and **Screenshot folders**, as for the built-in ones.
 - **Save folders**, as for the built-in ones.

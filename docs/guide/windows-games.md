@@ -83,6 +83,7 @@ A Windows game's Wine prefix is a folder holding the Windows system Proton runs 
 The **Prefix** row is under the Proton version, in Add a game and in Properties, while a Proton version is chosen:
 
 - The pencil picks a folder. An empty one, or one that doesn't exist yet, becomes a new prefix: Lattis makes the folder when you save, and Proton fills it at the first launch. A prefix that is there already is used as it is; picking its `pfx` or `drive_c` folder picks the prefix that holds it.
+- Or click the box and type or paste the folder's full path, then press Enter or click elsewhere (Esc takes it back).
 - The folder button, in Properties, opens the prefix.
 - The arrow goes back to Steam's folder.
 
