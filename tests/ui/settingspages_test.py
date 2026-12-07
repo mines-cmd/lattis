@@ -192,7 +192,7 @@ SCENARIOS = [
     Scenario("Emulators: an emulator's fields go back when emulators.toml can't be written",
              [(OPEN + "click Emulators\nwait 600\nclick My Emu\nwait 500\n" + retype("iso", "cso")
                + retype("org.example.MyEmu", "org.other") + retype("--windowed", "--borderless")
-               + retype("/opt/my-emu", "/opt/other"),
+               + retype("/opt/my-emu", "/bin/sh"),
                has("library/emulators.toml", 'extensions = ["iso"]', "org.example.MyEmu", "--windowed", "/opt/my-emu"))],
              read_only("library/emulators.toml", writes={"library/emulators.toml": OWN_EMULATOR})),
     Scenario("Keyboard: a recorded shortcut is saved and works in the main window, the old one doesn't",
@@ -282,6 +282,11 @@ SCENARIOS = [
                + "click None\ntype --fullscreen\nkey Return\nwait 600\nexpect --fullscreen\n",
                has("library/emulators.toml", 'extensions = ["iso", "cso"]', 'flatpak = "org.example.MyEmu"',
                    '"--fullscreen"'))], demo),
+    Scenario("Emulators: a typed program is checked, then saved; a cleared box keeps it",
+             [(ADD_EMULATOR + "click Not found; choose the program\ntype /nowhere\nkey Return\nwait 300\n"
+               + "expect Nothing is at this path\nkey Ctrl+A\ntype /bin/sh\nkey Return\nwait 600\n"
+               + "expect-not Nothing is at this path\nclick /bin/sh\nkey Ctrl+A\nkey Delete\nkey Return\nwait 600\n"
+               + "expect /bin/sh\n", has("library/emulators.toml", 'path = "/bin/sh"'))], demo),
     Scenario("Emulators: Remove emulator asks first and takes it out of emulators.toml",
              [(ADD_EMULATOR + "click Remove emulator\nwait 400\nexpect Remove My Emu?\nclick Remove\nwait 600\n"
                + "expect-not My Emu\n", has("library/emulators.toml", absent=('id = "my-emu"',)))], demo),

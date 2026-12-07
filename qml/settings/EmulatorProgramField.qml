@@ -18,71 +18,18 @@ ColumnLayout {
     }
 
     SectionTitle { text: root.title }
-    RowLayout {
+    PathField {
         Layout.fillWidth: true
-        spacing: Theme.controls.controlSpacing
+        path: root.emulator.path
+        copyValue: path !== "" ? path : root.emulator.found ? root.emulator.install : ""
+        missingText: root.emulator.found && root.emulator.install !== "" ? root.emulator.install
+                   : root.emulator.found ? qsTr("Found automatically")
+                                         : qsTr("Not found; choose the program")
+        missingColor: Theme.controls.placeholderColor
+        editable: true
+        kind: "file"
+        onCommitted: path => root.save(path)
 
-        SettingsTextField {
-            id: pathField
-            Layout.fillWidth: true
-            implicitHeight: Theme.controls.inputHeight
-            text: root.emulator.path
-            savedText: root.emulator.path
-            placeholderText: root.emulator.found && root.emulator.install !== "" ? root.emulator.install
-                           : root.emulator.found ? qsTr("Found automatically")
-                                                 : qsTr("Not found; choose the program")
-            rightPadding: copyPath.visible ? copyPath.width : leftPadding
-            onEditingFinished: if (text !== root.emulator.path) root.save(text)
-            // A new value from the file: show it unless it's being typed over.
-            Connections {
-                target: root
-                function onEmulatorChanged() { if (!pathField.activeFocus) pathField.text = root.emulator.path }
-            }
-
-            AbstractButton {
-                id: copyPath
-                readonly property string value: pathField.text !== "" ? pathField.text
-                                                : root.emulator.found ? root.emulator.install : ""
-                property bool copied: false
-
-                visible: value !== ""
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: height
-                hoverEnabled: true
-                focusPolicy: Qt.NoFocus
-                background: Rectangle {
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(1, Theme.controls.inputBorderWidth)
-                    height: parent.height / 2
-                    color: Theme.controls.inputBorder
-                }
-                contentItem: Item {
-                    Icon {
-                        anchors.centerIn: parent
-                        path: copyPath.copied ? Icons.check : Icons.copy
-                        size: Theme.controls.iconSize
-                        color: copyPath.hovered ? Theme.controls.inputText : Theme.controls.descriptionColor
-                    }
-                }
-                ToolTip.visible: hovered
-                ToolTip.delay: Theme.tooltip.delay
-                ToolTip.text: copied ? qsTr("Copied") : qsTr("Copy the full path")
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                TextEdit { id: clipboard; visible: false }
-                Timer { id: copiedReset; interval: 1500; onTriggered: copyPath.copied = false }
-                onClicked: {
-                    clipboard.text = value
-                    clipboard.selectAll()
-                    clipboard.copy()
-                    copied = true
-                    copiedReset.restart()
-                }
-            }
-        }
         SettingsButton {
             text: qsTr("Browse")
             tip: qsTr("Choose the emulator's program or AppImage")
