@@ -58,6 +58,10 @@ QString DetachedProcess::start(const LaunchCommand &command, const QString &work
         envp.append(var.data());
     envp.append(nullptr);
 
+    // A new file each time: an earlier run still writing keeps its own, and the masking of its secrets
+    // (core/gamelogs.h) can't write into this one.
+    ::unlink(log.constData());
+
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);

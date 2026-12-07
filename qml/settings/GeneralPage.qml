@@ -333,20 +333,34 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("Troubleshooting") }
     SettingsCard {
         id: troubleshootingCard
+        property int openTicket: 0
+        property int copyTicket: 0
         SettingsLabeledRow {
             label: qsTr("Logs")
             note: qsTr("What Lattis and your games printed, one file per start. Attach the newest to a bug report.")
+            // Both wait for the secrets in the game output to be masked.
             SettingsButton {
                 text: qsTr("Open folder")
-                onClicked: error.text = GameRunner.openPath(General.logDir)
+                enabled: troubleshootingCard.openTicket === 0
+                onClicked: troubleshootingCard.openTicket = GameRunner.scrubLogs()
             }
             SettingsButton {
                 text: qsTr("Copy path")
-                enabled: General.logFile !== ""
-                onClicked: {
-                    GameRunner.copyText(General.logFile)
-                    root.message(qsTr("Copied"))
-                }
+                enabled: General.logFile !== "" && troubleshootingCard.copyTicket === 0
+                onClicked: troubleshootingCard.copyTicket = GameRunner.scrubLogs()
+            }
+        }
+    }
+    Connections {
+        target: GameRunner
+        function onLogsScrubbed(ticket) {
+            if (ticket === troubleshootingCard.openTicket) {
+                troubleshootingCard.openTicket = 0
+                error.text = GameRunner.openPath(General.logDir)
+            } else if (ticket === troubleshootingCard.copyTicket) {
+                troubleshootingCard.copyTicket = 0
+                GameRunner.copyText(General.logFile)
+                root.message(qsTr("Copied"))
             }
         }
     }

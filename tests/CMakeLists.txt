@@ -292,6 +292,8 @@ lattis_test(applog_test
 add_dependencies(applog_test applog_crasher)
 lattis_test(redact_test
     SOURCES ../src/core/redact.h)
+lattis_test(gamelogs_test
+    SOURCES ../src/core/gamelogs.h ../src/core/gamelogs.cpp ../src/core/redact.h)
 lattis_test(oldname_test
     SOURCES ../src/core/oldname.h ../src/core/oldname.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 
@@ -464,6 +466,7 @@ lattis_test(launch_test PRESETS
             ../src/core/restart.h ../src/core/restart.cpp
             ../src/launch/detachedprocess.h ../src/launch/detachedprocess.cpp
             ../src/launch/gamerunner.h ../src/launch/gamerunner.cpp
+            ../src/core/gamelogs.h ../src/core/gamelogs.cpp
             ../src/heroic/legendaryjobs.h ../src/heroic/legendaryjobs.cpp
             ../src/heroic/epicinstall.h ../src/heroic/epicinstall.cpp
     LIBS library_objects

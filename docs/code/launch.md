@@ -13,9 +13,11 @@ Everything starts with `GameRunner::launch(gameId)`, which returns a message for
 | `<game id>.log` | A program Lattis runs for the game: its emulator, a Linux program, umu-launcher, or the Heroic that starts an Epic game | Replaced |
 | `<emulator id>.log` | An emulator opened without a game | Replaced |
 | `heroic.log` | Heroic opened or handed a request, outside a game's launch | Replaced |
-| `steam.log` | The `steam` command, for Steam games and Proton games run by Steam | Appended to; never capped or deleted |
+| `steam.log` | The `steam` command, for Steam games and Proton games run by Steam | Appended to; trimmed past 10 MB |
 
-These files are the programs' raw output: nothing scrubs them, so they can hold sign-in values (Heroic prints launch arguments such as `-AUTH_PASSWORD=…`), and `AppLog::prune()` doesn't touch them. When a game or the Heroic launching one fails within `kQuickExitSeconds`, the last 20 lines of its file are copied into the app's own log, through [`Redact::text()`](core.md#the-log-file).
+"Replaced" means the old file is removed and a new one made, so an earlier run that is still writing keeps its own, no longer in the folder.
+
+The programs write these files themselves, through a descriptor of their own, so they don't depend on the app staying open; `AppLog::prune()` doesn't touch them. Their secrets are masked and `steam.log` is trimmed afterwards ([game output](core.md#game-output)): `GameRunner` masks a file when the program it started for it exits, and `scrubLogs()` goes over the whole folder on its one worker thread, from `start()` and from Settings → General's **Open folder** and **Copy path**, which act on `logsScrubbed(ticket)`. `runSteam()` also trims `steam.log` before it starts the command. When a game or the Heroic launching one fails within `kQuickExitSeconds`, the last 20 lines of its file are copied into the app's own log, through [`Redact::text()`](core.md#the-log-file).
 
 `GameRunner` is a QML singleton, so QML calls it directly. `start()` must be called after the first frame to load settings without blocking startup.
 
@@ -192,6 +194,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `openUrl(url)` | `bool` | Open a link, folder or file with `xdg-open` (the environment rule above); false when `xdg-open` can't start |
 | `openDataFolder()` | `string` | Open the data dir in the file manager |
 | `copyText(text)` | none | Put `text` on the clipboard, through `copyRequested` (Settings → General's **Copy path**) |
+| `scrubLogs()` | a ticket | Mask the secrets in the game output files off the main thread; `logsScrubbed(ticket)` when done |
 | `openFile(path)` | `string` | Open a file in its default app; a terminal editor gets a terminal window. The path on failure |
 | `uninstall(gameId)` | `string` | Uninstall a Steam game through Steam |
 | `openSteamProperties(gameId)` | `string` | Open a Steam game's Properties window in Steam (`steam://gameproperties/<appid>`), installed or not; nothing for a Proton shortcut |

@@ -87,4 +87,4 @@ Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issu
 - **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. If you haven't started Lattis since, that is the newest one; each later start makes a new file. (Opening Lattis while it is already open only shows its window and makes none.) Only the 10 newest are kept, so fetch it soon.
 - **A game didn't start:** also attach `launch/<game id>.log` from the same folder (`launch/steam.log` for a game Steam runs). Do it before launching that game again, which replaces its file.
 
-Read what you attach first, above all the files in `launch/`, which can contain sign-in values (see [Logs](data-folder.md#logs)).
+Click **Open folder** or **Copy path** before you attach a file from `launch/`, even if you already know where it is: that is when Lattis hides the passwords and tokens it recognizes in them. It doesn't recognize everything, so read what you attach first (see [Logs](data-folder.md#logs)).

@@ -436,6 +436,7 @@ qt_add_qml_module(lattis
         src/core/apppaths.h src/core/apppaths.cpp
         src/core/dateformat.h src/core/dateformat.cpp
         src/core/gameid.h src/core/gameid.cpp
+        src/core/gamelogs.h src/core/gamelogs.cpp
         src/core/gameupdate.h
         src/core/parsed.h
         src/core/paths.h

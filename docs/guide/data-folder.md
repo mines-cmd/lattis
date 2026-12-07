@@ -29,12 +29,13 @@ Lattis writes down what happens, so that a problem can be looked into afterwards
 | `lattis-<date>-<time>.log` | What Lattis printed, one file for each time it started (opening it while it is already open makes none). The 10 newest are kept, and one file stops growing at 10 MB |
 | `launch/<game id>.log` | What the program Lattis started for a game printed (its emulator, a Linux program, umu-launcher or Heroic), from the last launch |
 | `launch/<emulator id>.log`, `launch/heroic.log` | The same for an emulator or Heroic opened on its own |
-| `launch/steam.log` | What the `steam` command printed. It is added to each time and never trimmed |
+| `launch/steam.log` | What the `steam` command, and a Steam started by it, printed. It is added to each time, and past 10 MB only the newest 5 MB are kept, once nothing is writing it |
 
 Look through a file before you share it:
 
 - **Lattis's own logs** (`lattis-*.log`) hold paths, which include your user name, and your games' titles. API keys, passwords and sign-in tokens are left out of them.
-- **The files in `launch/`** are whatever the game or launcher printed, and Lattis removes nothing from them. They can contain sign-in values: Heroic's output can include some such as `-AUTH_PASSWORD=…`. Check these before sending one, and cut out anything like that.
+- **The files in `launch/`** are whatever the game or launcher printed. Lattis overwrites with `*` the passwords, tokens, secrets, API keys, cookies and web address queries it recognizes in them, such as Heroic's `-AUTH_PASSWORD=…`. It does so when a program it started closes, after Lattis starts, and when you click **Open folder** or **Copy path** (which wait for it). So a file can still hold them if you get it another way while it is being written, or after Lattis was closed before the game and hasn't been opened since.
+- **Not everything is recognized.** Lattis goes by names and shapes: a value under another name, an `Authorization: Bearer …` line, `token: …` written without quotes, or a value on a different line from its name stays. Check a file before sending it, and cut out anything like that.
 
 The whole folder is safe to delete: Lattis makes it again.
 

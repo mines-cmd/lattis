@@ -13,10 +13,12 @@
 #include <QLoggingCategory>
 #include <QObject>
 #include <QStringList>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
 
+#include <atomic>
 #include <functional>
 #include <optional>
 
@@ -69,6 +71,8 @@ public:
     Q_INVOKABLE QString openDataFolder();
     Q_INVOKABLE void copyText(const QString &text) { emit copyRequested(text); }
     Q_INVOKABLE QString openPath(const QString &path);
+    // Masks the secrets in the game output files, off the main thread; `logsScrubbed` carries the number returned.
+    Q_INVOKABLE int scrubLogs();
     Q_INVOKABLE bool folderExists(const QString &path) const;
     Q_INVOKABLE QString openFile(const QString &path);
     QString problemFile(const QString &message) const;
@@ -202,6 +206,7 @@ signals:
     void message(const QString &text, const QString &title, const QVariantMap &action = {});
     void copyRequested(const QString &text);
     void emulatorExited(const QString &gameId);
+    void logsScrubbed(int ticket);
 
 private:
     struct Session
@@ -233,6 +238,10 @@ private:
     std::pair<QString, bool> prefixRunner(const QString &gameId) const;
     // The name of a manager of the game that is running, or empty.
     QString runningManagerFor(const QString &gameId) const;
+    // Starts it with its output in <logs>/launch/<file>, which is scrubbed when it exits.
+    QString startLogged(DetachedProcess *process, const LaunchCommand &command, const QString &workingDir,
+                        const QString &logPath);
+    QString launchLogDir() const { return m_logDir + QStringLiteral("/launch"); }
     QString startSession(const QString &gameId, const QString &name, const LaunchCommand &command,
                          const QString &workingDir, bool followSession);
     void onFinished(const QString &gameId, int exitCode, bool crashed);
@@ -292,6 +301,10 @@ private:
     Library *m_library;
     QString m_dataDir;
     QString m_logDir;
+    // One thread, so a scrub asked for later ends later.
+    QThreadPool m_logPool;
+    std::atomic<bool> m_stopScrubbing = false;
+    int m_scrubTicket = 0;
     LaunchSettings m_settings;
     QStringList m_problems;
     QHash<QString, Session> m_sessions;

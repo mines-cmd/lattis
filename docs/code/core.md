@@ -92,7 +92,17 @@ The levels are `D`, `I`, `W`, `C` and `F`. Lines are written unbuffered, so a ha
 - `Http::errorText(reply)` instead of `reply->errorString()`, which quotes the whole URL, query included (the Steam Web API's key and token, a download's signature).
 - `Redact::text()` (`redact.h`) for a command line (launch options and arguments are the user's) and for another program's output copied into the log (Legendary, Heroic, an emulator that closed at once). It cuts URL queries and user names, and the values of arguments, variables and JSON fields whose names say password, token, secret, API key or cookie. It goes by names and shapes, so it is a second line of defense, not a reason to log something that is known to be secret.
 
-Paths, which hold the user's name, and game titles stay. None of this covers the files in `launch/`, which programs write themselves.
+Paths, which hold the user's name, and game titles stay. The files in `launch/`, which programs write themselves, are treated afterwards.
+
+### Game output
+
+`GameLogs` (`gamelogs.*`) works on files another process may still be writing, so it never moves or shortens one in use:
+
+- `mask()` overwrites what `Redact::mask()` finds (the same patterns as `text()`) with `*`, byte for byte, through its own descriptor. A writer's position and the file's length stay as they were. It reads by line, in 1 MB pieces, so a name and a value on different lines are not seen.
+- `trim()` replaces a file past 10 MB with its newest half, already masked. It does nothing while another process has the file open (looked up in `/proc`), whose output would go on into the old one. So a Steam started by `steam.log`'s command can take the file past the limit until it quits.
+- `sweep()` does both for the folder: `steam.log` is trimmed, every `*.log` masked.
+
+Not covered: what the patterns don't recognize (another name, `Authorization: Bearer …`, an unquoted `token: …`, quotes escaped inside a JSON string, UTF-16 output), and what is written after the last pass.
 
 `main()` installs it before `QGuiApplication`, so the platform plugin's warnings are in the file. The application name and version are set statically before that, as the state dir and the header need them.
 
@@ -266,7 +276,8 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | File | Responsibility |
 |---|---|
 | `applog.*` | `AppLog`: the log file of each start |
-| `redact.h` | `Redact::text()`: takes secrets out of text before it is logged |
+| `redact.h` | `Redact::text()` takes secrets out of text before it is logged; `Redact::mask()` overwrites them in place |
+| `gamelogs.*` | `GameLogs`: masking secrets in the game output files, trimming `steam.log` |
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
 | `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
 | `paths.h` | `Paths::expandHome(path, home)` (`~` and `~/…`; `~name` stays as written) and `Paths::tilde(path, home)`, the reverse, for a path as shown (unchanged without a home) |

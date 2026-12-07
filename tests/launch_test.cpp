@@ -221,6 +221,7 @@ private slots:
     void init();
     void cleanup();
     void launchRecordsSession();
+    void gameOutputLosesSecrets();
     void shortSessionIsNotCounted();
     void quickFailureIsReported();
     void sameGameDoesNotStartTwice();
@@ -1294,6 +1295,30 @@ void LaunchTest::startFakeSteam(const QString &root, QProcess &steam)
     steam.start(root + QStringLiteral("/ubuntu12_32/steam"), {QStringLiteral("60")});
     QVERIFY(steam.waitForStarted());
     writeFile(m_dir->filePath(QStringLiteral("no-home/.steam/steam.pid")), QByteArray::number(steam.processId()));
+}
+
+void LaunchTest::gameOutputLosesSecrets()
+{
+    openLibrary("[launch]\n");
+    const QString log = m_dir->filePath(QStringLiteral("logs/launch/switch-tetris.log"));
+    // Left by a run the app didn't see end.
+    const QString left = m_dir->filePath(QStringLiteral("logs/launch/linux-left.log"));
+    QDir().mkpath(QFileInfo(left).absolutePath());
+    writeFile(left, "game -AUTH_PASSWORD=made-up\n");
+    QSignalSpy scrubbed(m_runner.get(), &GameRunner::logsScrubbed);
+    const int ticket = m_runner->scrubLogs();
+    // The sweep of the start ends first.
+    QTRY_VERIFY(!scrubbed.isEmpty() && scrubbed.constLast().constFirst().toInt() == ticket);
+    QCOMPARE(readFile(left), QByteArray("game -AUTH_PASSWORD=*******\n"));
+
+    // A launch writes a new file: one an earlier run still holds is not written over.
+    writeFile(log, "earlier run\n");
+    QFile earlier(log);
+    QVERIFY(earlier.open(QIODevice::ReadOnly));
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launch(QStringLiteral("switch-tetris")), QString());
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(earlier.readAll(), QByteArray("earlier run\n"));
 }
 
 void LaunchTest::launchRecordsSession()
