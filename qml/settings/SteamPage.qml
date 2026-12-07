@@ -185,8 +185,8 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Windows games Steam runs with Proton, as non-Steam shortcuts. They launch through "
-                   + "Steam and keep the play time it records.")
+        text: qsTr("Windows games set to run with Steam are non-Steam shortcuts: they launch through "
+                   + "Steam and keep the play time it records. Games run with umu-launcher aren't in Steam.")
     }
     SettingsCard {
         enabled: root.steam.found

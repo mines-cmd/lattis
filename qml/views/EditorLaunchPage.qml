@@ -162,6 +162,8 @@ ColumnLayout {
             help: root.editor.linuxGame
                   ? qsTr("The program or script the launcher runs, with the launch options below. "
                          + "It counts as running until every process it started has ended.")
+                  : root.editor.umuGame
+                  ? qsTr("The .exe umu-launcher runs with Proton, with the launch options below.")
                   : qsTr("The .exe Steam runs, the target of the game's shortcut in Steam. Changing it "
                          + "here changes the shortcut, and the other way around.")
 
@@ -190,6 +192,9 @@ ColumnLayout {
                 text: root.editor.linuxGame
                       ? qsTr("Game not found: there's no program there, or it isn't executable. "
                              + "Locate it if the game moved; picking it makes it executable.")
+                      : root.editor.umuGame
+                      ? qsTr("Game not found: there's no program there, so umu-launcher can't start it. "
+                             + "Locate it if the game moved.")
                       : qsTr("Game not found: there's no program there, so Steam can't start it. "
                              + "Locate it if the game moved.")
             }
@@ -198,6 +203,9 @@ ColumnLayout {
                 text: root.editor.linuxGame
                       ? qsTr("Uninstalled: its files were deleted. Locating the program brings it "
                              + "back, with the same play time.")
+                      : root.editor.umuGame
+                      ? qsTr("Uninstalled: its files were deleted. Locating the program brings it "
+                             + "back, with the same prefix and play time.")
                       : qsTr("Uninstalled: it has no shortcut in Steam. Locating the program adds one "
                              + "again, with the same prefix and play time.")
             }
@@ -214,7 +222,7 @@ ColumnLayout {
                 visible: root.editor.startDirShown === ""
                 text: qsTr("Start in another folder")
                 iconPath: Icons.folder
-                tip: root.editor.linuxGame ? qsTr("The folder the program starts in: by default, its own")
+                tip: root.editor.linuxGame || root.editor.umuGame ? qsTr("The folder the program starts in: by default, its own")
                                          : qsTr("Steam's \"Start in\": by default, the program's own folder")
                 onClicked: root.editor.folderPickerLoader.pickFor("start")
             }
