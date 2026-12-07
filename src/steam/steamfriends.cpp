@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-Q_LOGGING_CATEGORY(lcSteamFriends, "launcher.steam.friends")
+Q_LOGGING_CATEGORY(lcSteamFriends, "lattis.steam.friends")
 
 namespace {
 constexpr qint64 kDaySeconds = 86400;

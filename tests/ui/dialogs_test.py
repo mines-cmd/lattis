@@ -51,7 +51,7 @@ def sleeper_running(expected):
 
 def last_command(line):
     def check(result, dirs):
-        commands = [out for out in result.output.splitlines() if out.startswith("uitest:")]
+        commands = [out for out in result.output.splitlines() if out.startswith("lattis.uitest:")]
         if not commands or commands[-1] != line:
             return [f"the app didn't quit right after '{line}' (last: {commands[-1] if commands else 'none'})"]
     return check
@@ -121,7 +121,7 @@ DIABLO, FFXIV, HADES = "proton-diablo-iv.toml", "proton-final-fantasy-xiv-online
 
 SCENARIOS = [
     Scenario("Ctrl+Q with nothing running quits at once, with no question",
-             [("expect Hades\nkey Ctrl+Q\nwait 2000\nexpect Quit Lattis?\n", last_command("uitest: key Ctrl+Q"))],
+             [("expect Hades\nkey Ctrl+Q\nwait 2000\nexpect Quit Lattis?\n", last_command("lattis.uitest: key Ctrl+Q"))],
              sleeper, quits=True),
     Scenario("Ctrl+Q while a game runs asks first; Cancel keeps the app and the game",
              [(RUN_SLEEPER + "key Ctrl+Q\nwait 500\nexpect Quit Lattis?\n"
@@ -131,7 +131,7 @@ SCENARIOS = [
                sleeper_running(True))], sleeper),
     Scenario("Quit in the quit prompt quits and leaves the game running",
              [(RUN_SLEEPER + "key Ctrl+Q\nwait 500\nexpect Quit Lattis?\nclick Quit\nwait 2000\nexpect NOT REACHED\n",
-               both(last_command("uitest: click Quit"), sleeper_running(True)))], sleeper, quits=True),
+               both(last_command("lattis.uitest: click Quit"), sleeper_running(True)))], sleeper, quits=True),
     Scenario("the waiting-changes prompt: Cancel changes nothing",
              [(HADES_WAITS + "click Cancel\nwait 600\nexpect-not Undo the changes waiting for Steam?\n",
                stop_steam(both(undone([DIABLO, FFXIV], {}), still_waits)))], steam_waiting),

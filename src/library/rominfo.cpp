@@ -13,7 +13,7 @@
 #include <optional>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcRomInfo, "launcher.rominfo")
+Q_LOGGING_CATEGORY(lcRomInfo, "lattis.rominfo")
 
 namespace RomInfoReader {
 namespace {

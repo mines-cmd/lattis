@@ -11,8 +11,12 @@
 #include "saves/savesbackup.h"
 #include "theme/theme.h"
 
+#include <QLoggingCategory>
+
 #include <memory>
 #include <optional>
+
+Q_DECLARE_LOGGING_CATEGORY(lcStartup)
 
 // Every object the app is built from, made and connected in an order that matters. Must outlive the QML engine.
 class Services

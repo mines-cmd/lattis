@@ -38,6 +38,8 @@
 
 #include <utility>
 
+Q_LOGGING_CATEGORY(lcStartup, "lattis.startup")
+
 Services::Services(const QString &dataDirectory, const QStringList &arguments)
     : m_dataDir(dataDirectory)
 {
@@ -62,7 +64,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
         const QString marker = AppPaths::stateDir() + QStringLiteral("/game-page-migrated-") + AppPaths::dataDirKey(dataDir);
         GamePageMigration::run(dataDir + QStringLiteral("/settings.toml"), marker, theme.legacyGamePage(), &migrationError);
         if (!migrationError.isEmpty())
-            qWarning().noquote() << "can't move the game page settings out of the style:" << migrationError;
+            qCWarning(lcStartup).noquote() << "can't move the game page settings out of the style:" << migrationError;
     }
     General &general = m_general.emplace(dataDir);
     DateFormat::setSystemLocale(general.systemLocale());
@@ -190,9 +192,9 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                         library.store().forgetCache();
                         QString error;
                         if (Restart::start(arguments, &error))
-                            qInfo() << "restarting on the restored library";
+                            qCInfo(lcStartup) << "restarting on the restored library";
                         else
-                            qCritical().noquote() << "can't start the app again after the import:" << error;
+                            qCCritical(lcStartup).noquote() << "can't start the app again after the import:" << error;
                         QCoreApplication::quit();
                     }});
     SavesBackup::Service &savesBackup = m_savesBackup.emplace(

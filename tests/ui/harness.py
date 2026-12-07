@@ -117,7 +117,7 @@ def run_app(binary, dirs, script):
     except subprocess.TimeoutExpired as e:
         code = -1
         output = ((e.stdout or b"").decode(errors="replace") + (e.stderr or b"").decode(errors="replace")
-                  + "\nuitest: FAIL the app didn't exit in 90 s\n")
+                  + "\nlattis.uitest: FAIL the app didn't exit in 90 s\n")
     match = FRAME_PATTERN.search(output)
     return Result(code, output, int(match.group(1)) if match else None)
 
@@ -127,11 +127,11 @@ def problems(result, expect_clean_exit=True):
     if expect_clean_exit and result.code != 0:
         found.append(f"exit code {result.code}")
     for line in result.output.splitlines():
-        if line.startswith("uitest: FAIL"):
+        if line.startswith("lattis.uitest: FAIL"):
             found.append(line)
         elif WARNING_PATTERN.search(line) and not any(known in line for known in KNOWN_WARNINGS):
             found.append("warning: " + line.strip())
-    if result.code == 0 and "uitest: done" not in result.output:
+    if result.code == 0 and "lattis.uitest: done" not in result.output:
         found.append("the script didn't finish")
     if result.frame_ms is None:
         found.append("no first frame logged")
@@ -164,12 +164,12 @@ def run_scenarios(scenarios):
                 shown.update(text for _, text in known)
                 step_problems = [p for p in step_problems if p not in {p for p, _ in known}]
                 # A known bug that failed the script's last expect exits with 1; nothing else went wrong.
-                if any(p.startswith("uitest: FAIL") for p, _ in known) and step_problems == [f"exit code {result.code}"]:
+                if any(p.startswith("lattis.uitest: FAIL") for p, _ in known) and step_problems == [f"exit code {result.code}"]:
                     step_problems = []
                 found += [f"run {number}: {p}" for p in step_problems]
                 if step_problems:
                     tail = [line for line in result.output.splitlines()
-                            if line.startswith("uitest:") and not any(line in p for p in step_problems)]
+                            if line.startswith("lattis.uitest:") and not any(line in p for p in step_problems)]
                     found += ["    " + line for line in tail[-6:]]
                     break
             if not found:

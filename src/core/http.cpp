@@ -1,4 +1,5 @@
 #include "http.h"
+#include "redact.h"
 
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -10,7 +11,7 @@
 
 #include <memory>
 
-Q_LOGGING_CATEGORY(lcHttp, "launcher.http")
+Q_LOGGING_CATEGORY(lcHttp, "lattis.http")
 
 namespace Http {
 namespace {
@@ -103,6 +104,15 @@ bool allows(const Policy &policy, const QUrl &url)
 {
     return policy.schemes.isEmpty() || policy.schemes.contains(url.scheme())
            || (policy.localHttp && url.scheme() == QLatin1String("http") && url.host() == QLatin1String("127.0.0.1"));
+}
+
+QString errorText(const QNetworkReply *reply)
+{
+    QString text = reply->errorString();
+    // Qt quotes the URL decoded, spaces and all, so only the exact string finds where its query ends.
+    for (const QUrl &url : {reply->url(), reply->request().url()})
+        text.replace(url.toString(), url.toString(QUrl::RemoveQuery | QUrl::RemoveUserInfo));
+    return Redact::text(text);
 }
 
 QNetworkReply *get(const QNetworkRequest &request, const Policy &policy, QObject *owner, QNetworkAccessManager *via)

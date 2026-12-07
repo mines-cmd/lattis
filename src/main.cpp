@@ -40,7 +40,7 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
     app.setWindowIcon(icon);
     // Inter is the schema's default font.family; a failure leaves the text in the system font.
     if (QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Launcher/resources/fonts/InterVariable.ttf")) < 0)
-        qWarning() << "can't load the bundled Inter font; the text falls back to the system font";
+        qCWarning(lcStartup) << "can't load the bundled Inter font; the text falls back to the system font";
     // Art the library copies is shrunk, but art put in art/ by hand can be huge. Images are
     // shown through sourceSize, so only the scaled copy stays in memory.
     ArtImage::allowLargeImages();
@@ -53,21 +53,21 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
 #endif
 
     for (const QString &line : moved)
-        qInfo().noquote() << "old name:" << line;
+        qCInfo(lcStartup).noquote() << "old name:" << line;
 
     const QString dataDir = AppPaths::dataDir();
     QDir().mkpath(dataDir);
-    qInfo().noquote() << "data dir:" << dataDir;
+    qCInfo(lcStartup).noquote() << "data dir:" << dataDir;
 
     SingleInstance instance(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation),
                             AppPaths::dataDirKey(dataDir));
     const bool locked = Restart::waits(arguments) ? instance.waitForLock(Restart::kWaitMs) : instance.tryLock();
     if (!locked) {
         if (instance.activateRunning()) {
-            qInfo() << "already running on this data dir; showing its window";
+            qCInfo(lcStartup) << "already running on this data dir; showing its window";
             return 0;
         }
-        qCritical() << "another copy of Lattis holds this data dir but doesn't answer";
+        qCCritical(lcStartup) << "another copy of Lattis holds this data dir but doesn't answer";
         return 1;
     }
 
@@ -87,13 +87,13 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
         QObject::connect(
             window, &QQuickWindow::frameSwapped, window,
             [&startup, &services, &instance, window] {
-                qInfo() << "first frame after" << startup.elapsed() << "ms";
+                qCInfo(lcStartup) << "first frame after" << startup.elapsed() << "ms";
                 window->setProperty("startedUp", true);
                 AppLog::setScale(window->effectiveDevicePixelRatio());
                 services.startAfterFirstFrame();
                 QTimer::singleShot(0, window, &AppLog::prune);
                 if (!instance.listen())
-                    qWarning() << "can't listen for other copies of the app starting";
+                    qCWarning(lcStartup) << "can't listen for other copies of the app starting";
             },
             Qt::SingleShotConnection);
 

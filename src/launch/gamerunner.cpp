@@ -6,6 +6,7 @@
 #include "heroicscan.h"
 #include "apppaths.h"
 #include "launchcommand.h"
+#include "redact.h"
 #include "umu.h"
 #include "library.h"
 #include "paths.h"
@@ -28,7 +29,7 @@
 #include <signal.h>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcLaunch, "launcher.launch")
+Q_LOGGING_CATEGORY(lcLaunch, "lattis.launch")
 
 namespace {
 QStringList lastLines(const QString &path, int count)
@@ -386,7 +387,8 @@ void GameRunner::onInfoReady(const QString &appName, const QByteArray &json, con
     if (error.isEmpty())
         info = EpicInstall::parseInfo(json);
     if (!error.isEmpty())
-        qCWarning(lcLaunch).noquote() << QStringLiteral("legendary info %1 failed: %2").arg(appName, error);
+        qCWarning(lcLaunch).noquote()
+            << QStringLiteral("legendary info %1 failed: %2").arg(appName, Redact::text(error));
     if (info)
         m_epicInfo.insert(appName, *info);
     emit epicInstallInfo(appName, installPlan(appName, info ? &*info : nullptr,
@@ -802,7 +804,8 @@ QString GameRunner::runHeroic(const QStringList &args)
     if (!program.found())
         return tr("Heroic isn't found");
     const LaunchCommand command{program.program, args, {}};
-    qCInfo(lcLaunch).noquote() << QStringLiteral("handing over to Heroic: %1").arg(command.toString());
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("handing over to Heroic: %1").arg(Redact::text(command.toString()));
     // Watched only to reap it when it exits.
     auto *process = new DetachedProcess(this);
     const QString error = process->start(command, QDir::homePath(), m_logDir + QStringLiteral("/launch/heroic.log"));
@@ -966,7 +969,8 @@ QString GameRunner::launchHeroicGame(const Game &game)
     session.lastPlayed = HeroicScan::lastPlayed(session.root, session.appName).value_or(0);
     session.process = new DetachedProcess(this);
     const LaunchCommand command{program.program, HeroicLocate::launchArgs(program, entry->appName), {}};
-    qCInfo(lcLaunch).noquote() << QStringLiteral("launching %1 through Heroic: %2").arg(game.id, command.toString());
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("launching %1 through Heroic: %2").arg(game.id, Redact::text(command.toString()));
     const QString log = QStringLiteral("%1/launch/%2.log").arg(m_logDir, game.id);
     if (const QString error = session.process->start(command, QDir::homePath(), log); !error.isEmpty()) {
         delete session.process;
@@ -998,7 +1002,7 @@ void GameRunner::onHeroicProcessExited(const QString &gameId, DetachedProcess *p
     if ((crashed || exitCode != 0) && session->since.elapsed() < kQuickExitSeconds * 1000) {
         const QString log = QStringLiteral("%1/launch/%2.log").arg(m_logDir, gameId);
         for (const QString &line : lastLines(log, 20))
-            qCWarning(lcLaunch).noquote() << QStringLiteral("Heroic: %1").arg(line);
+            qCWarning(lcLaunch).noquote() << QStringLiteral("Heroic: %1").arg(Redact::text(line));
         qCWarning(lcLaunch).noquote() << "full output in" << log;
         emit message(tr("Heroic closed right away"), tr("Couldn't launch %1").arg(runningTitle(gameId)),
                      {{QStringLiteral("kind"), QStringLiteral("openLog")}, {QStringLiteral("path"), log}});
@@ -1668,7 +1672,8 @@ QString GameRunner::startSession(const QString &gameId, const QString &name, con
     session.process = new DetachedProcess(this);
     session.process->setFollowSession(followSession);
     session.process->setSessionPollInterval(m_sessionPollMs);
-    qCInfo(lcLaunch).noquote() << QStringLiteral("launching %1 with %2: %3").arg(gameId, name, command.toString());
+    qCInfo(lcLaunch).noquote() << QStringLiteral("launching %1 with %2: %3")
+                                      .arg(gameId, name, Redact::text(command.toString()));
     const QString error = session.process->start(command, workingDir, session.logPath);
     if (!error.isEmpty()) {
         delete session.process;
@@ -1706,7 +1711,7 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
                      "offline."));
     } else if (!session.forceClosed && (crashed || exitCode != 0) && seconds < kQuickExitSeconds) {
         for (const QString &line : lastLines(session.logPath, 20))
-            qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, line);
+            qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, Redact::text(line));
         qCWarning(lcLaunch).noquote() << "full output in" << session.logPath;
         emit message(tr("%1 closed right away").arg(session.emulatorName),
                      tr("Couldn't launch %1").arg(runningTitle(gameId)),
@@ -1745,7 +1750,8 @@ QString GameRunner::openEmulator(const QString &gameId)
         return problem;
     const EmulatorDef *emulator = Emulators::find(m_library->emulators(), emulatorId);
     const LaunchCommand command = buildLaunchCommand(*emulator, m_library->installs().value(emulatorId), {});
-    qCInfo(lcLaunch).noquote() << QStringLiteral("opening %1: %2").arg(emulator->name, command.toString());
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("opening %1: %2").arg(emulator->name, Redact::text(command.toString()));
 
     // Watched only to reap it when it exits; its time isn't the game's.
     auto *process = new DetachedProcess(this);

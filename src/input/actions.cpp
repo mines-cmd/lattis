@@ -15,7 +15,7 @@
 
 #include <toml++/toml.hpp>
 
-Q_LOGGING_CATEGORY(lcActions, "launcher.actions")
+Q_LOGGING_CATEGORY(lcActions, "lattis.actions")
 
 using ActionSchema::Action;
 using ActionSchema::Scope;

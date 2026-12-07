@@ -4,12 +4,15 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QLoggingCategory>
 #include <QMetaEnum>
 #include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStyleHints>
 #include <QTextStream>
+
+Q_LOGGING_CATEGORY(lcUiTest, "lattis.uitest")
 
 namespace {
 constexpr int ItemTimeoutMs = 2000;
@@ -47,7 +50,7 @@ UiDriver::UiDriver(QQuickWindow *window, const QString &scriptPath, QObject *par
 {
     QFile file(scriptPath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qInfo().noquote() << "uitest: FAIL can't read" << scriptPath;
+        qCInfo(lcUiTest).noquote() << "FAIL can't read" << scriptPath;
         QTimer::singleShot(0, this, [this] { finish(1); });
         return;
     }
@@ -77,7 +80,7 @@ void UiDriver::start()
 void UiDriver::step()
 {
     if (m_index >= m_commands.size()) {
-        qInfo().noquote() << "uitest: done";
+        qCInfo(lcUiTest).noquote() << "done";
         finish(0);
         return;
     }
@@ -112,7 +115,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!item)
             return false;
         click(item);
-        qInfo().noquote() << "uitest: click" << command.argument;
+        qCInfo(lcUiTest).noquote() << "click" << command.argument;
         settle();
         return true;
     }
@@ -121,7 +124,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!item)
             return false;
         click(item);
-        qInfo().noquote() << "uitest: click-first" << command.argument;
+        qCInfo(lcUiTest).noquote() << "click-first" << command.argument;
         settle();
         return true;
     }
@@ -130,7 +133,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!item)
             return false;
         click(item, Qt::LeftButton, command.name == u"ctrl-click" ? Qt::ControlModifier : Qt::ShiftModifier);
-        qInfo().noquote() << "uitest:" << command.name << command.argument;
+        qCInfo(lcUiTest).noquote() << command.name << command.argument;
         settle();
         return true;
     }
@@ -139,7 +142,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!item)
             return false;
         click(item, Qt::RightButton);
-        qInfo().noquote() << "uitest: rightclick" << command.argument;
+        qCInfo(lcUiTest).noquote() << "rightclick" << command.argument;
         settle();
         return true;
     }
@@ -150,7 +153,7 @@ bool UiDriver::tryCommand(const Command &command)
         m_pointer = center(item);
         mouse(m_held ? m_held.data() : item->window(), QEvent::MouseMove, m_pointer, Qt::NoButton,
               m_held ? Qt::LeftButton : Qt::NoButton);
-        qInfo().noquote() << "uitest: hover" << command.argument;
+        qCInfo(lcUiTest).noquote() << "hover" << command.argument;
         settle();
         return true;
     }
@@ -166,7 +169,7 @@ bool UiDriver::tryCommand(const Command &command)
         m_pointer = center(item);
         mouse(m_held, QEvent::MouseMove, m_pointer, Qt::NoButton, Qt::NoButton);
         mouse(m_held, QEvent::MouseButtonPress, m_pointer, Qt::LeftButton, Qt::LeftButton);
-        qInfo().noquote() << "uitest: press" << command.argument;
+        qCInfo(lcUiTest).noquote() << "press" << command.argument;
         settle();
         return true;
     }
@@ -177,7 +180,7 @@ bool UiDriver::tryCommand(const Command &command)
         }
         mouse(m_held, QEvent::MouseButtonRelease, m_pointer, Qt::LeftButton, Qt::NoButton);
         m_held = nullptr;
-        qInfo().noquote() << "uitest: release";
+        qCInfo(lcUiTest).noquote() << "release";
         settle();
         return true;
     }
@@ -192,7 +195,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!item)
             return false;
         drag(item, QPointF(offset[0].toDouble(), offset[1].toDouble()));
-        qInfo().noquote() << "uitest: drag" << command.argument;
+        qCInfo(lcUiTest).noquote() << "drag" << command.argument;
         settle();
         return true;
     }
@@ -201,13 +204,13 @@ bool UiDriver::tryCommand(const Command &command)
             fail(QStringLiteral("line %1: unknown key %2").arg(command.line).arg(command.argument));
             return false;
         }
-        qInfo().noquote() << "uitest: key" << command.argument;
+        qCInfo(lcUiTest).noquote() << "key" << command.argument;
         settle();
         return true;
     }
     if (command.name == u"type") {
         type(command.argument);
-        qInfo().noquote() << "uitest: type" << command.argument;
+        qCInfo(lcUiTest).noquote() << "type" << command.argument;
         settle();
         return true;
     }
@@ -216,7 +219,7 @@ bool UiDriver::tryCommand(const Command &command)
         if (!control)
             return false;
         click(control);
-        qInfo().noquote() << "uitest: toggle" << command.argument;
+        qCInfo(lcUiTest).noquote() << "toggle" << command.argument;
         settle();
         return true;
     }
@@ -266,7 +269,7 @@ bool UiDriver::tryCommand(const Command &command)
         return true;
     }
     if (command.name == u"quit") {
-        qInfo().noquote() << "uitest: done";
+        qCInfo(lcUiTest).noquote() << "done";
         finish(0);
         return true;
     }
@@ -423,7 +426,7 @@ void UiDriver::type(const QString &text)
 
 void UiDriver::fail(const QString &reason)
 {
-    qInfo().noquote() << "uitest: FAIL" << reason;
+    qCInfo(lcUiTest).noquote() << "FAIL" << reason;
     finish(1);
 }
 

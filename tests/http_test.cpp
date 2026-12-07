@@ -355,6 +355,7 @@ private slots:
     void aReplyGoesWithItsOwner();
     void theAppNamesItselfOnlyWhenAsked();
     void unreadableNamesTheService();
+    void errorTextDropsTheQuery();
 };
 
 void HttpTest::initTestCase()
@@ -587,6 +588,22 @@ void HttpTest::theAppNamesItselfOnlyWhenAsked()
 void HttpTest::unreadableNamesTheService()
 {
     QCOMPARE(Http::unreadable(QStringLiteral("IGDB")), QStringLiteral("IGDB sent an answer the launcher couldn't read"));
+}
+
+void HttpTest::errorTextDropsTheQuery()
+{
+    FakeHttpServer server;
+    server.on("/refused", {.status = 403});
+    QUrl url = server.url(QStringLiteral("/refused"));
+    // A space comes out decoded in Qt's text, so what follows it has no URL to be told by.
+    url.setQuery(QStringLiteral("name=two words&key=sesame"));
+    QNetworkReply *reply = Http::get(QNetworkRequest(url), {}, this);
+    QSignalSpy finished(reply, &QNetworkReply::finished);
+    QVERIFY(finished.wait());
+    const QString text = Http::errorText(reply);
+    QVERIFY2(text.contains(QStringLiteral("/refused")), qPrintable(text));
+    QVERIFY2(!text.contains(QStringLiteral("sesame")) && !text.contains(QStringLiteral("words")), qPrintable(text));
+    reply->deleteLater();
 }
 
 QTEST_GUILESS_MAIN(HttpTest)

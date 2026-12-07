@@ -55,6 +55,9 @@ bool timedOut(const QNetworkReply *reply);
 bool tooLarge(const QNetworkReply *reply);
 bool abortedOnQuit(const QNetworkReply *reply);
 
+// reply->errorString() without the queries of the URLs it quotes, which can hold keys and signatures.
+QString errorText(const QNetworkReply *reply);
+
 // "<service> sent an answer the launcher couldn't read", for an answer that arrived and can't be understood.
 QString unreadable(const QString &service);
 // "<service> sent more than the launcher accepts", for an answer that was too large.

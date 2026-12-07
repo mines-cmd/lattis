@@ -1,6 +1,7 @@
 #include "legendaryjobs.h"
 
 #include "launchcommand.h"
+#include "redact.h"
 
 #include <QDir>
 #include <QFile>
@@ -477,7 +478,9 @@ void LegendaryJobs::onFinished(int exitCode, QProcess::ExitStatus status)
         result.error = status == QProcess::NormalExit ? LegendaryOutput::failureLine(m_tail)
                                                       : tr("Legendary stopped unexpectedly");
         qCWarning(lcLegendary).noquote() << QStringLiteral("legendary %1 failed (%2):\n%3")
-                                                .arg(kindName(result.kind)).arg(exitCode).arg(m_tail.join(u'\n'));
+                                                .arg(kindName(result.kind))
+                                                .arg(exitCode)
+                                                .arg(Redact::text(m_tail.join(u'\n')));
     }
     m_waiting = result;
     // The main process is gone; its workers may not be (they ignore SIGINT, or it crashed). The job is over only when
@@ -502,7 +505,8 @@ void LegendaryJobs::finishJob(const Result &result)
             if (!m_checkFile.isEmpty() && f.open(QIODevice::WriteOnly | QIODevice::Truncate))
                 f.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8());
         } else {
-            qCWarning(lcLegendary).noquote() << QStringLiteral("the update check failed: %1").arg(result.error);
+            qCWarning(lcLegendary).noquote()
+                << QStringLiteral("the update check failed: %1").arg(Redact::text(result.error));
         }
     }
     if (!result.ok && !result.cancelled && !hidden(job)) {

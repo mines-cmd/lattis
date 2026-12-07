@@ -7,7 +7,7 @@
 #include <QFileInfo>
 #include <QLoggingCategory>
 
-Q_LOGGING_CATEGORY(lcRomDb, "launcher.romdb")
+Q_LOGGING_CATEGORY(lcRomDb, "lattis.romdb")
 
 namespace {
 const QSet<QString> kCrcPlatforms = {QStringLiteral("gba"),     QStringLiteral("n64"), QStringLiteral("nes"),

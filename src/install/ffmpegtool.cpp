@@ -15,7 +15,7 @@
 #include <QTimer>
 #include <QtConcurrent>
 
-Q_LOGGING_CATEGORY(lcFfmpeg, "launcher.ffmpeg")
+Q_LOGGING_CATEGORY(lcFfmpeg, "lattis.ffmpeg")
 
 FfmpegTool::Setup FfmpegTool::s_setup;
 

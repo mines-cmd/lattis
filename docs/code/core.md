@@ -83,6 +83,15 @@ A file starts with a header: the version (and whether it is an AppImage), Qt, th
 
 The levels are `D`, `I`, `W`, `C` and `F`. Lines are written unbuffered, so a hang or a crash leaves everything said before it. A normal quit ends the file with `exited with <code>`; a file without that line is a run that was killed or died. A file stops at 10 MB with one line saying it was cut, so a warning in a loop can't fill the disk. If no file can be made, one warning says so and only stderr is used.
 
+**Categories.** Every line Lattis prints names a `lattis.<area>` logging category (`lattis.startup`, `lattis.launch`, `lattis.steam.web`), so a log says where it came from and `QT_LOGGING_RULES` can pick one out. A new message takes its area's category rather than `qWarning()` or `qInfo()`. `lattis.hooks` and `lattis.uitest` are the screenshot hooks and the UI test script, whose lines the tools and tests read.
+
+**No secrets.** A log is meant to be sent to someone, so no line may hold an API key, a client secret, a token, a password, a cookie or a URL's query. Two helpers cover text that Lattis didn't write itself:
+
+- `Http::errorText(reply)` instead of `reply->errorString()`, which quotes the whole URL, query included (the Steam Web API's key and token, a download's signature).
+- `Redact::text()` (`redact.h`) for a command line (launch options and arguments are the user's) and for another program's output copied into the log (Legendary, Heroic, an emulator that closed at once). It cuts URL queries and user names, and the values of arguments, variables and JSON fields whose names say password, token, secret, API key or cookie. It goes by names and shapes, so it is a second line of defense, not a reason to log something that is known to be secret.
+
+Paths, which hold the user's name, and game titles stay.
+
 `main()` installs it before `QGuiApplication`, so the platform plugin's warnings are in the file. The application name and version are set statically before that, as the state dir and the header need them.
 
 ---
@@ -212,6 +221,8 @@ A request the quit cuts off has failed nobody, so its caller says nothing of it:
 
 A reply stopped for its size can still end without an error, when the last bytes were already in, so a caller with a limit asks `tooLarge()` before it looks at `error()`.
 
+`errorText(reply)` is a failed reply's `errorString()` without the queries of the URLs it quotes; every caller uses it, as the text ends up in logs.
+
 `unreadable(service)` is the one text for an answer that arrived and can't be understood ("IGDB sent an answer the launcher couldn't read"), and `tooMuch(service)` the one for an answer over its limit ("GitHub sent more than the launcher accepts").
 
 `http_test` runs a redirect to another origin, a body over the limit, a timeout and a quit against each of these callers through its own API, so a caller's row there says what it does today, a missing rule included. An answer of exactly the limit is taken, and `MetadataHttp::download` is also asked for URLs its schemes refuse.
@@ -253,6 +264,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | File | Responsibility |
 |---|---|
 | `applog.*` | `AppLog`: the log file of each start |
+| `redact.h` | `Redact::text()`: takes secrets out of text before it is logged |
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
 | `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
 | `paths.h` | `Paths::expandHome(path, home)` (`~` and `~/…`; `~name` stays as written) and `Paths::tilde(path, home)`, the reverse, for a path as shown (unchanged without a home) |
@@ -328,7 +340,7 @@ Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it sta
 | `shot <png>` | Saves the window. |
 | `quit` | Ends the script. |
 
-Items are found in the main window and in any other visible window (Settings); the last window opened gets the keys, and `shot` saves it. The commands that look for an item retry every 50 ms for 2 s; those that act (clicks, `hover`, `press`, `release`, `key`, `type`) then pause 250 ms so the page can settle. A command that can't succeed logs `uitest: FAIL …` with the texts on screen and exits with 1; a finished script logs `uitest: done` and exits with 0. The whole script may take 60 s. `uidriver_test` runs the driver on a small offscreen window of its own and checks those lines and exit codes: a script that can't be read, an unknown command or key, a `drag` without its offset, an item that never shows; and what `hover`, `press`, `release` and `expect-fits` do.
+Items are found in the main window and in any other visible window (Settings); the last window opened gets the keys, and `shot` saves it. The commands that look for an item retry every 50 ms for 2 s; those that act (clicks, `hover`, `press`, `release`, `key`, `type`) then pause 250 ms so the page can settle. A command that can't succeed logs `FAIL …` (category `lattis.uitest`) with the texts on screen and exits with 1; a finished script logs `done` and exits with 0. The whole script may take 60 s. `uidriver_test` runs the driver on a small offscreen window of its own and checks those lines and exit codes: a script that can't be read, an unknown command or key, a `drag` without its offset, an item that never shows; and what `hover`, `press`, `release` and `expect-fits` do.
 
 ### AppLog
 

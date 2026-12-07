@@ -17,7 +17,7 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 
-Q_LOGGING_CATEGORY(lcMetadata, "launcher.metadata")
+Q_LOGGING_CATEGORY(lcMetadata, "lattis.metadata")
 
 namespace {
 const QString kTokenFile = QStringLiteral("igdb-token");
@@ -147,7 +147,7 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
             if (parseError.error != QJsonParseError::NoError)
                 out.error = Http::unreadable(name);
         }
-        // The path only: a URL's query could hold a key, and Qt's error text quotes the whole URL.
+        // The path only: a URL's query could hold a key.
         // A normal 404: ProtonDB has no reports for the game, SteamGridDB doesn't know the app id and
         // findArt() goes on to search by title, or a Steam app has no logo at the fixed path.
         const QString requested = reply->url().path();
@@ -156,10 +156,8 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
                 || (service == Service::SteamGridDb
                     && (requested.contains(QLatin1String("/games/steam/")) || requested.endsWith(QLatin1String("/logo.png")))));
         if (!out.ok() && !expected) {
-            QString detail = reply->errorString();
-            if (const QString query = reply->url().query(QUrl::FullyEncoded); !query.isEmpty())
-                detail.remove(query);
-            qCWarning(lcMetadata).noquote() << reply->url().path() << out.status << detail << "→" << out.error;
+            qCWarning(lcMetadata).noquote() << reply->url().path() << out.status << Http::errorText(reply) << "→"
+                                            << out.error;
         }
         if (context)
             done(out);

@@ -8,7 +8,7 @@
 #include <QNetworkReply>
 #include <QUrl>
 
-Q_LOGGING_CATEGORY(lcRomDbFetch, "launcher.romdb")
+Q_LOGGING_CATEGORY(lcRomDbFetch, "lattis.romdb.fetch")
 
 namespace RomDbFetch {
 namespace {
@@ -55,7 +55,9 @@ bool download(const QString &base, const QString &platform, const QString &path,
         if (reply->error() == QNetworkReply::NoError && !Http::tooLarge(reply))
             body = reply->readAll();
         else if (!Http::tooLarge(reply))
-            qCDebug(lcRomDbFetch).noquote() << "could not download" << request.url().toString() << reply->errorString();
+            qCDebug(lcRomDbFetch).noquote() << "could not download"
+                                           << request.url().toString(QUrl::RemoveQuery | QUrl::RemoveUserInfo)
+                                           << Http::errorText(reply);
     });
     // A page that isn't a database (an error page with a 200) parses to nothing.
     if (RomDb::parse(body).isEmpty())

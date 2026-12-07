@@ -15,6 +15,8 @@
 
 #include <span>
 
+Q_LOGGING_CATEGORY(lcHooks, "lattis.hooks")
+
 namespace {
 void logMemory()
 {
@@ -28,14 +30,14 @@ void logMemory()
         else if (line.startsWith("VmHWM:"))
             peakKb = line.mid(6).trimmed().split(' ').value(0).toLongLong();
     }
-    qInfo().noquote() << QStringLiteral("memory: %1 MB, peak %2 MB")
-                             .arg(rssKb / 1024.0, 0, 'f', 1)
-                             .arg(peakKb / 1024.0, 0, 'f', 1);
+    qCInfo(lcHooks).noquote() << QStringLiteral("memory: %1 MB, peak %2 MB")
+                                  .arg(rssKb / 1024.0, 0, 'f', 1)
+                                  .arg(peakKb / 1024.0, 0, 'f', 1);
 }
 
 void logHook(const char *name, const QString &argument = {})
 {
-    qInfo().noquote() << "hook:" << name << argument;
+    qCInfo(lcHooks).noquote() << "hook:" << name << argument;
 }
 
 struct Target {
@@ -83,7 +85,7 @@ void epicUpdate(const Target &target, const char *, const QVariantList &a)
 void epicVerify(const Target &target, const char *, const QVariantList &a)
 {
     if (const QString error = target.services.runner().verifyEpic(a[0].toString()); !error.isEmpty())
-        qWarning().noquote() << "epicVerify:" << error;
+        qCWarning(lcHooks).noquote() << "epicVerify:" << error;
 }
 
 void epicInstall(const Target &target, const char *, const QVariantList &a)
@@ -92,7 +94,7 @@ void epicInstall(const Target &target, const char *, const QVariantList &a)
     const QString game = a[0].toString();
     const QString error = runner.installEpic(game, runner.epicInstallPlan(game).value(QStringLiteral("folder")).toString());
     if (!error.isEmpty())
-        qWarning().noquote() << "epicInstall:" << error;
+        qCWarning(lcHooks).noquote() << "epicInstall:" << error;
 }
 
 void scanLookup(const Target &target, const char *, const QVariantList &a)
@@ -132,7 +134,7 @@ void addFile(const Target &, const char *, const QVariantList &a)
     const QString path = a[0].toString();
     QDir().mkpath(QFileInfo(path).path());
     if (QFile file(path); !file.open(QIODevice::WriteOnly))
-        qWarning().noquote() << "addFile:" << path << file.errorString();
+        qCWarning(lcHooks).noquote() << "addFile:" << path << file.errorString();
 }
 
 // How a row reads its variable: whether it acts, and what it passes.

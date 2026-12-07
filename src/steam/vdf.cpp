@@ -2,7 +2,7 @@
 
 #include <optional>
 
-Q_LOGGING_CATEGORY(lcSteam, "launcher.steam")
+Q_LOGGING_CATEGORY(lcSteam, "lattis.steam")
 
 namespace Vdf {
 namespace {

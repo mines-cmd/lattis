@@ -14,7 +14,7 @@
 #include <QLoggingCategory>
 #include <QRegularExpression>
 
-Q_LOGGING_CATEGORY(lcSteamWeb, "launcher.steam.web")
+Q_LOGGING_CATEGORY(lcSteamWeb, "lattis.steam.web")
 
 namespace {
 constexpr qint64 kDaySeconds = 86400;

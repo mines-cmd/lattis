@@ -8,6 +8,7 @@
 #include "offereddefaults.h"
 #include "paths.h"
 #include "problems.h"
+#include "redact.h"
 #include "romdbfetch.h"
 #include "romscan.h"
 #include "steamart.h"
@@ -31,7 +32,7 @@
 
 #include <cstdio>
 
-Q_LOGGING_CATEGORY(lcLibrary, "launcher.library")
+Q_LOGGING_CATEGORY(lcLibrary, "lattis.library")
 
 namespace {
 // A change to the library's files: `problem` is the sentence its caller gets, empty when it worked, and it
@@ -1593,7 +1594,7 @@ QString LibraryStore::applySteamQueue()
     const SteamSync::ApplyResult r =
         SteamSync::apply(steam, edits, m_steamBackupDir, [this] { return steamPid() > 0; }, shortcutEdits);
     for (const QString &line : r.log)
-        qCInfo(lcSteam).noquote() << line;
+        qCInfo(lcSteam).noquote() << Redact::text(line);
 
     for (const SteamSync::ShortcutEdit &e : r.shortcutsApplied) {
         const quint32 appId = e.shortcut.appId;
@@ -1636,7 +1637,7 @@ QString LibraryStore::applySteamQueue()
         const bool shortcut = shortcutGames.contains(e.appId);
         qCInfo(lcSteam).noquote() << QStringLiteral("%1: applied %2 \"%3\" to Steam")
                                          .arg(shortcut ? shortcutGames.value(e.appId) : GameId::forSteamApp(e.appId),
-                                              e.key, e.value);
+                                              e.key, Redact::text(e.value));
         if (e.key == QLatin1String("proton")) {
             if (e.value.isEmpty())
                 steam.compatTools.remove(e.appId);
@@ -1687,7 +1688,7 @@ void LibraryStore::applySteamSync(const ScanResult &result)
     if (!result.steamRecord || m_versionStatus.readOnly)
         return;
     for (const QString &line : result.steamSyncLog)
-        qCInfo(lcSteam).noquote() << line;
+        qCInfo(lcSteam).noquote() << Redact::text(line);
     m_steamRecord = result.steamRecord;
 
     if (!result.steamGameWrites.isEmpty()) {

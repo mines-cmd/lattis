@@ -2,6 +2,7 @@
 #include "atomicwrite.h"
 #include "apppaths.h"
 #include "http.h"
+#include "redact.h"
 
 #include <QDir>
 #include <QFile>
@@ -11,7 +12,7 @@
 #include <QNetworkReply>
 #include <QUrl>
 
-Q_LOGGING_CATEGORY(lcSavesManifest, "launcher.saves")
+Q_LOGGING_CATEGORY(lcSavesManifest, "lattis.saves")
 
 namespace SavesManifest {
 namespace {
@@ -61,8 +62,8 @@ Reply get(const QString &url, const QString &etag, int timeoutMs, const std::fun
         if (Http::tooLarge(reply)) {
             out.error = QStringLiteral("the manifest is larger than the launcher accepts");
         } else if (reply->error() != QNetworkReply::NoError) {
-            out.error = reply->errorString();
-            qCDebug(lcSavesManifest).noquote() << "could not download" << url << out.error;
+            out.error = Http::errorText(reply);
+            qCDebug(lcSavesManifest).noquote() << "could not download" << Redact::text(url) << out.error;
         } else {
             out.body = reply->readAll();
             out.etag = QString::fromUtf8(reply->rawHeader("ETag"));

@@ -60,7 +60,7 @@ QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(
             return;
         const QByteArray body = reply->readAll();
         done({.json = body,
-              .networkError = reply->error() == QNetworkReply::NoError ? QString() : reply->errorString()});
+              .networkError = reply->error() == QNetworkReply::NoError ? QString() : Http::errorText(reply)});
     });
     return reply;
 }

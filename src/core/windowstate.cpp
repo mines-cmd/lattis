@@ -23,7 +23,7 @@
 #include <malloc.h>
 #endif
 
-Q_LOGGING_CATEGORY(lcWindowState, "launcher.windowstate")
+Q_LOGGING_CATEGORY(lcWindowState, "lattis.windowstate")
 
 WindowState::WindowState(const QString &stateDir, const QString &dataDirKey, QObject *parent)
     : QObject(parent)

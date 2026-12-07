@@ -89,36 +89,36 @@ int UiDriverTest::run(const QByteArray &script)
 void UiDriverTest::unreadableScript()
 {
     const QString path = m_dir.filePath(QStringLiteral("missing.txt"));
-    QTest::ignoreMessage(QtInfoMsg, qPrintable(QStringLiteral("uitest: FAIL can't read ") + path));
+    QTest::ignoreMessage(QtInfoMsg, qPrintable(QStringLiteral("FAIL can't read ") + path));
     QCOMPARE(runFile(path), 1);
 }
 
 void UiDriverTest::unknownCommand()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 3: unknown command frobnicate");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 3: unknown command frobnicate");
     QCOMPARE(run("# a comment\n\nfrobnicate Hello\nquit\n"), 1);
 }
 
 void UiDriverTest::unknownKeys()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 1: unknown key Ctrl+Nokey");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 1: unknown key Ctrl+Nokey");
     QCOMPARE(run("key Ctrl+Nokey\n"), 1);
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 1: unknown key Hyper+A");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 1: unknown key Hyper+A");
     QCOMPARE(run("key Hyper+A\n"), 1);
 }
 
 void UiDriverTest::dragWithoutAnOffset()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 1: drag wants '<text> by <dx> <dy>'");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 1: drag wants '<text> by <dx> <dy>'");
     QCOMPARE(run("drag Hello by 10\n"), 1);
 }
 
 // The 2 s the driver waits for an item, once.
 void UiDriverTest::itemThatNeverShows()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: click Hello");
+    QTest::ignoreMessage(QtInfoMsg, "click Hello");
     QTest::ignoreMessage(QtInfoMsg,
-                         QRegularExpression(QStringLiteral("^uitest: FAIL line 2: expect Goodbye didn't happen\\. "
+                         QRegularExpression(QStringLiteral("^FAIL line 2: expect Goodbye didn't happen\\. "
                                                            "On screen: Hello$")));
     QCOMPARE(run("click Hello\nexpect Goodbye\nquit\n"), 1);
     QCOMPARE(button()->property("clicks").toInt(), 1); // the line before it ran
@@ -126,16 +126,16 @@ void UiDriverTest::itemThatNeverShows()
 
 void UiDriverTest::scriptThatPasses()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: click Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "click Hello");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     QCOMPARE(run("expect Hello\nexpect-has ell\nexpect-not Goodbye\nexpect-not-has bye\nclick Hello\n"), 0);
     QCOMPARE(button()->property("clicks").toInt(), 1);
 }
 
 void UiDriverTest::hoverMovesThePointerOverAnItem()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: hover Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "hover Hello");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     QCOMPARE(run("hover Hello\n"), 0);
     QVERIFY(button()->property("hovered").toBool());
     QVERIFY(!button()->property("held").toBool());
@@ -144,18 +144,18 @@ void UiDriverTest::hoverMovesThePointerOverAnItem()
 
 void UiDriverTest::pressHoldsTheButtonUntilRelease()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     QCOMPARE(run("press Hello\nwait 100\n"), 0);
     QVERIFY(button()->property("held").toBool());
     QCOMPARE(button()->property("clicks").toInt(), 0);
 
     cleanup();
     init();
-    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: hover Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: release");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "hover Hello");
+    QTest::ignoreMessage(QtInfoMsg, "release");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     // A hover while the button is held drags: the press stays on the item.
     QCOMPARE(run("press Hello\nhover Hello\nrelease\n"), 0);
     QVERIFY(!button()->property("held").toBool());
@@ -164,10 +164,10 @@ void UiDriverTest::pressHoldsTheButtonUntilRelease()
 
 void UiDriverTest::releaseAndPressTakeTurns()
 {
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 1: release without a press");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 1: release without a press");
     QCOMPARE(run("release\n"), 1);
-    QTest::ignoreMessage(QtInfoMsg, "uitest: press Hello");
-    QTest::ignoreMessage(QtInfoMsg, "uitest: FAIL line 2: press while the button is held");
+    QTest::ignoreMessage(QtInfoMsg, "press Hello");
+    QTest::ignoreMessage(QtInfoMsg, "FAIL line 2: press while the button is held");
     QCOMPARE(run("press Hello\npress Hello\n"), 1);
 }
 
@@ -188,10 +188,10 @@ void UiDriverTest::textThatFits()
     item->setParent(m_window.get());
     item->setParentItem(m_window->contentItem());
 
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     QCOMPARE(run("expect-fits Short\nexpect-fits Shortened to fit its width\n"), 0);
     for (const char *clipped : {"Clipped in its field", "Wider than its box"}) {
-        QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-fits %1 "
+        QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^FAIL line 1: expect-fits %1 "
                                                                           "didn't happen\\.").arg(QLatin1String(clipped))));
         QCOMPARE(run(QByteArray("expect-fits ") + clipped + "\n"), 1);
     }
@@ -214,13 +214,13 @@ void UiDriverTest::countsAndOrder()
     item->setParent(m_window.get());
     item->setParentItem(m_window->contentItem());
 
-    QTest::ignoreMessage(QtInfoMsg, "uitest: done");
+    QTest::ignoreMessage(QtInfoMsg, "done");
     QCOMPARE(run("expect-count 2 Twice\nexpect-count 1 Lower\nexpect-count 0 Hidden\nexpect-above Twice | Lower\n"), 0);
-    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-count 1 Twice ")));
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^FAIL line 1: expect-count 1 Twice ")));
     QCOMPARE(run("expect-count 1 Twice\n"), 1);
-    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-above Lower \\| Twice ")));
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^FAIL line 1: expect-above Lower \\| Twice ")));
     QCOMPARE(run("expect-above Lower | Twice\n"), 1);
-    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^uitest: FAIL line 1: expect-count wants")));
+    QTest::ignoreMessage(QtInfoMsg, QRegularExpression(QStringLiteral("^FAIL line 1: expect-count wants")));
     QCOMPARE(run("expect-count Twice\n"), 1);
 }
 

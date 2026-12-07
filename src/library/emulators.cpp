@@ -12,11 +12,14 @@
 #include <QStandardPaths>
 #include <QFile>
 #include <QFileInfo>
+#include <QLoggingCategory>
 #include <QRegularExpression>
 
 #include <toml++/toml.hpp>
 
 #include <algorithm>
+
+Q_LOGGING_CATEGORY(lcEmulators, "lattis.emulators")
 
 namespace EmulatorFields {
 namespace {
@@ -582,7 +585,7 @@ const QList<EmulatorEntry> &presets()
             const Parsed<EmulatorEntry> preset =
                 parsePreset(file.readAll(), QStringLiteral("built-in emulators/%1").arg(name));
             for (const QString &warning : preset.warnings)
-                qWarning().noquote() << warning;
+                qCWarning(lcEmulators).noquote() << warning;
             if (preset.ok)
                 out.append(preset.value);
         }

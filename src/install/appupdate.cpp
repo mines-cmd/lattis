@@ -21,7 +21,7 @@
 #include <QTextFrame>
 #include <QTextTable>
 
-Q_LOGGING_CATEGORY(lcAppUpdate, "launcher.appupdate")
+Q_LOGGING_CATEGORY(lcAppUpdate, "lattis.appupdate")
 
 AppUpdate::Setup AppUpdate::s_setup;
 

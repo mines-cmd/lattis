@@ -252,7 +252,7 @@ void AppImageDownload::replyFinished()
         return;
     }
     if (m_reply->error() != QNetworkReply::NoError) {
-        fail(tr("The download failed: %1").arg(m_reply->errorString()));
+        fail(tr("The download failed: %1").arg(Http::errorText(m_reply)));
         return;
     }
     if (m_paceBytes > 0 && m_reply->bytesAvailable() > 0) {

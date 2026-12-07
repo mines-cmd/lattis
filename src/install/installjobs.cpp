@@ -7,7 +7,7 @@
 #include <QFileInfo>
 #include <QNetworkReply>
 
-Q_LOGGING_CATEGORY(lcInstall, "launcher.install")
+Q_LOGGING_CATEGORY(lcInstall, "lattis.install")
 
 namespace {
 constexpr qint64 FixtureAssetSize = 2 * 1024 * 1024;

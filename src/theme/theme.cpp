@@ -21,7 +21,7 @@
 
 #include <algorithm>
 
-Q_LOGGING_CATEGORY(lcTheme, "launcher.theme")
+Q_LOGGING_CATEGORY(lcTheme, "lattis.theme")
 
 using ThemeSchema::Setting;
 using ThemeSchema::Type;

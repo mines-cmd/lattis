@@ -48,14 +48,14 @@ fresh() { # fresh <name>: a new copy of the setup as $work/<name>
 run() { # run <binary> <name> <label>: prints "<label> <first frame> <rss> <peak>"
     log="$work/$2.log"
     LATTIS_BINARY=$1 LATTIS_LOG="$log" tools/screenshot.sh "$work/$2" "$work/$2.png" "$delay" >/dev/null
-    grep -q "^data dir: $work/" "$log" || { echo "stop: $3 did not run on the scratch data dir" >&2; exit 1; }
+    grep -qE "^(lattis\.startup: )?data dir: $work/" "$log" || { echo "stop: $3 did not run on the scratch data dir" >&2; exit 1; }
     if grep -q "Steam at " "$log" && ! grep "Steam at " "$log" | grep -q "Steam at $work/"; then
         echo "stop: $3 found a Steam outside the scratch folder:" >&2
         grep "Steam at " "$log" >&2
         exit 1
     fi
-    frame=$(sed -n 's/^first frame after \([0-9]*\) ms/\1/p' "$log")
-    mem=$(sed -n 's/^memory: \([0-9.]*\) MB, peak \([0-9.]*\) MB/\1 \2/p' "$log" | tail -1)
+    frame=$(sed -n -E 's/^(lattis\.startup: )?first frame after ([0-9]*) ms/\2/p' "$log")
+    mem=$(sed -n -E 's/^(lattis\.hooks: )?memory: ([0-9.]*) MB, peak ([0-9.]*) MB/\2 \3/p' "$log" | tail -1)
     echo "$3 ${frame:-?} ${mem:-? ?}"
 }
 

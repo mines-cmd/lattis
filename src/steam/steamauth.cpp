@@ -116,7 +116,7 @@ void SteamAuth::post(const QString &method, const QJsonObject &input, AnswerCall
         const QByteArray eresult = reply->rawHeader("x-eresult");
         if (reply->error() != QNetworkReply::NoError && reply->error() != QNetworkReply::ProtocolInvalidOperationError
             && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
-            answer.networkError = reply->errorString();
+            answer.networkError = Http::errorText(reply);
         } else if (eresult.isEmpty()) {
             answer.networkError = QStringLiteral("Steam sent no result");
         } else {

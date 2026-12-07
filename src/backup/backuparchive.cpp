@@ -22,7 +22,7 @@
 #include <memory>
 #include <vector>
 
-Q_LOGGING_CATEGORY(lcBackup, "launcher.backup")
+Q_LOGGING_CATEGORY(lcBackup, "lattis.backup")
 
 namespace Archive {
 namespace {
