@@ -18,6 +18,7 @@ private slots:
     void emptiedFileIsDeleted();
     void addGameOutsideRomFolders();
     void addGameInsideRomFolder();
+    void unsureRomsWaitForAnAnswer();
     void addGameRefused();
     void removeGameFile();
     void setGamesValueReloadsOnceAndUndoes();
@@ -393,6 +394,30 @@ void LibraryEditTest::addGameInsideRomFolder()
     library->store().waitForIdle();
     QCoreApplication::processEvents();
     QCOMPARE(readFile(romIndexPath("switch")), index);
+}
+
+void LibraryEditTest::unsureRomsWaitForAnAnswer()
+{
+    writeFile(m_data + QStringLiteral("/roms/switch/Megadimension DLC.nsp"), {});
+    writeFile(m_data + QStringLiteral("/roms/switch/Zelda + DLC.nsp"), {});
+    auto library = openLibrary();
+    QCOMPARE(library->unsureRoms().size(), 2);
+    QCOMPARE(library->rowOfGame(QStringLiteral("switch-zelda-dlc")), -1);
+
+    QSignalSpy added(&library->store(), &LibraryStore::gamesAdded);
+    QCOMPARE(library->answerUnsureRoms({"switch/Megadimension DLC.nsp", "switch/Zelda + DLC.nsp"},
+                                       {"switch/Megadimension DLC.nsp"}),
+             QString());
+    QVERIFY(library->unsureRoms().isEmpty());
+    QCOMPARE(added.size(), 1);
+    QVERIFY(library->rowOfGame(QStringLiteral("switch-zelda-dlc")) >= 0);
+    QVERIFY(readFile(romIndexPath("switch")).contains("dlc = [\n    \"Megadimension DLC.nsp\",\n]\n"));
+
+    // Neither is asked about again.
+    library->store().scanRoms();
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QVERIFY(library->unsureRoms().isEmpty());
 }
 
 void LibraryEditTest::addGameRefused()

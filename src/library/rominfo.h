@@ -34,4 +34,7 @@ RomInfo read(const QString &path, const QString &platform);
 
 // A folder game's dump (PS3, PS4): its PARAM.SFO or param.json.
 RomInfo readFolder(const QString &folder, const QString &platform);
+
+// Whether an uppercase Switch title ID is a base game's.
+bool isSwitchBaseId(const QString &titleId);
 }

@@ -251,7 +251,7 @@ rom_folders = ["roms/3ds"]
         const QString name = title(rng) + QStringLiteral(" %1").arg(i);
         if (i % 2 == 0) {
             // A few per folder, like a library sorted by series.
-            const QString titleId = QStringLiteral("0100%1000").arg(i, 9, 16, QChar(u'0')).toUpper();
+            const QString titleId = QStringLiteral("0100%1000").arg(i * 2, 9, 16, QChar(u'0')).toUpper();
             write(QStringLiteral("%1/roms/switch/%2/%3 [%4][v0].nsp").arg(dir).arg(i % 20).arg(name, titleId), {});
         } else {
             write(QStringLiteral("%1/roms/3ds/%2 (USA).3ds").arg(dir, name), {});

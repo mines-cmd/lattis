@@ -293,10 +293,13 @@ bool parseInto(LibrarySnapshot &s, const QString &path, const QByteArray &bytes,
             s.content.emulators = r.value;
         return r.ok;
     } else if (path.startsWith(kRomsPrefix)) {
-        const auto r = parseRomIndex(bytes, path);
+        QStringList dlc;
+        const auto r = parseRomIndex(bytes, path, &dlc);
         *warnings = r.warnings;
-        if (r.ok)
+        if (r.ok) {
             s.content.roms.insert(romPlatformOf(path), r.value);
+            s.content.romDlc.insert(romPlatformOf(path), dlc);
+        }
         else if (s.content.roms.contains(romPlatformOf(path)))
             warnings->append(QStringLiteral("%1: showing the last version that loaded").arg(path));
         return r.ok;
@@ -348,8 +351,10 @@ void forget(LibrarySnapshot &s, const QString &path)
         s.content.heroic.clear();
     else if (path == kEmulators)
         s.content.emulators.clear();
-    else if (path.startsWith(kRomsPrefix))
+    else if (path.startsWith(kRomsPrefix)) {
         s.content.roms.remove(romPlatformOf(path));
+        s.content.romDlc.remove(romPlatformOf(path));
+    }
     else if (path.startsWith(kModManagersPrefix))
         s.content.modManagers.remove(modManagerIdOf(path));
     else
@@ -843,7 +848,8 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
         if (romsDue) {
             RomScanResult roms = scanRomFolders(s.content.platforms, out.emulators, s.content.roms,
                                                 takenIds(s.content), dataDir, options.installs.home,
-                                                claimedRoms(s.romGameFiles), romDbOptions(dataDir, options.cacheDir, options.cancel));
+                                                claimedRoms(s.romGameFiles), romDbOptions(dataDir, options.cacheDir, options.cancel),
+                                                s.content.romDlc);
             for (auto it = roms.indexes.cbegin(); it != roms.indexes.cend(); ++it) {
                 s.content.roms.insert(it.key(), it.value());
                 const QString path = kRomsPrefix + it.key() + QStringLiteral(".toml");
@@ -854,8 +860,9 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
             }
             s.romsScanned = true;
             out.changed = out.changed || !roms.indexes.isEmpty() || roms.files != previous.romFiles
-                || roms.warnings != previous.romWarnings || roms.missingFolders != previous.romMissingFolders;
+                || roms.warnings != previous.romWarnings || roms.unsure != previous.romUnsure || roms.missingFolders != previous.romMissingFolders;
             s.romFiles = std::move(roms.files);
+            s.romUnsure = std::move(roms.unsure);
             s.romWarnings = std::move(roms.warnings);
             s.romMissingFolders = std::move(roms.missingFolders);
             out.romLog = std::move(roms.log);
@@ -1363,7 +1370,7 @@ QString LibraryStore::writeRomIndex(const QString &platform, const QList<RomEntr
     }
     const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
     const QString path = m_dataDir + u'/' + relative;
-    if (const QString error = writeAtomically(path, formatRomIndex(name, entries).toUtf8()); !error.isEmpty())
+    if (const QString error = writeAtomically(path, formatRomIndex(name, entries, m_snapshot.content.romDlc.value(platform)).toUtf8()); !error.isEmpty())
         return noted(path, tr("Could not save %1: %2").arg(relative, error));
     noted(path, {});
     // Record the new stamp, so the watcher's scan sees the file as already up to date.
@@ -2622,6 +2629,61 @@ QString LibraryStore::setRomEntries(const QString &platform, const QList<RomEntr
     m_snapshot.content.roms.insert(platform, entries);
     changedHere();
     return {};
+}
+
+QString LibraryStore::answerUnsureRoms(const QSet<QString> &asked, const QSet<QString> &dlc)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    QSet<QString> taken = takenIds(m_snapshot.content);
+    QStringList added;
+    QString error;
+    const QMap<QString, QList<RomEntry>> unsure = m_snapshot.romUnsure;
+    for (auto it = unsure.cbegin(); it != unsure.cend() && error.isEmpty(); ++it) {
+        const QString platform = it.key();
+        const QList<RomEntry> before = m_snapshot.content.roms.value(platform);
+        const QStringList dlcBefore = m_snapshot.content.romDlc.value(platform);
+        QList<RomEntry> entries = before;
+        QStringList listed = dlcBefore;
+        QList<RomEntry> left;
+        QStringList ids;
+        for (RomEntry entry : it.value()) {
+            const QString key = platform + u'/' + entry.path;
+            if (!asked.contains(key)) {
+                left.append(entry);
+            } else if (dlc.contains(key)) {
+                listed.append(entry.path);
+            } else {
+                entry.id = GameId::forTitle(platform, entry.title, taken);
+                taken.insert(entry.id);
+                ids.append(entry.id);
+                entries.append(entry);
+            }
+        }
+        if (left.size() == it.value().size())
+            continue;
+        const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
+        if (m_snapshot.files.contains(relative) && !m_snapshot.files.value(relative).ok) {
+            error = tr("%1 has an error, so the change wasn't saved").arg(relative);
+            break;
+        }
+        m_snapshot.content.romDlc.insert(platform, listed);
+        error = writeRomIndex(platform, entries);
+        if (!error.isEmpty()) {
+            m_snapshot.content.romDlc.insert(platform, dlcBefore);
+            break;
+        }
+        m_snapshot.content.roms.insert(platform, entries);
+        if (left.isEmpty())
+            m_snapshot.romUnsure.remove(platform);
+        else
+            m_snapshot.romUnsure.insert(platform, left);
+        added += ids;
+    }
+    changedHere();
+    if (!added.isEmpty())
+        emit gamesAdded(added);
+    return error;
 }
 
 QString LibraryStore::relocateRom(const QString &id, const QString &romPath)

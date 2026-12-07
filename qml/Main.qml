@@ -715,10 +715,50 @@ ApplicationWindow {
         function onActionMessage(text, action) { toast.show(text, window.toastAction(action)) }
         function onFailed(title, error) { toast.fail(title, error) }
         function onAddModManagerRequested(gameId) { addModManager(gameId) }
+        function onDlcUnsure(file, fileName) {
+            dlcPrompt.active = true
+            dlcPrompt.item.ask(file, fileName)
+        }
         function onShortcutFound(text) {
             toast.show(text, { text: qsTr("Add existing shortcuts"),
                                run: () => openSettingsAt("steam", "shortcuts") })
         }
+    }
+
+    Loader {
+        id: dlcPrompt
+        active: false
+        source: "views/DlcPrompt.qml"
+    }
+    Connections {
+        target: dlcPrompt.item
+        function onConfirmed(file) { editorLoader.item.openForFile(file, true) }
+        function onClosed() { browser.focusList() }
+    }
+
+    // Files put off with Not now aren't asked about again until the next start.
+    property var postponedUnsure: []
+    function askUnsureRoms() {
+        const files = Library.unsureRoms.filter(f => !postponedUnsure.includes(f.id))
+        if (files.length === 0 || setupGuide.active || (unsureDialog.item?.opened ?? false))
+            return
+        unsureDialog.active = true
+        unsureDialog.item.ask(files)
+    }
+    Loader {
+        id: unsureDialog
+        active: false
+        source: "views/UnsureDlcDialog.qml"
+    }
+    Connections {
+        target: unsureDialog.item
+        function onPostponed(ids) { window.postponedUnsure = window.postponedUnsure.concat(ids) }
+        function onFailed(title, error) { toast.fail(title, error) }
+        function onClosed() { browser.focusList() }
+    }
+    Connections {
+        target: Library
+        function onUnsureRomsChanged() { Qt.callLater(window.askUnsureRoms) }
     }
 
     Loader {

@@ -482,10 +482,14 @@ RomInfo readNsp(Reader &r)
         if (name.size() == 36 && name.endsWith(".tik")) {
             const QString id = QString::fromLatin1(name.left(16)).toUpper();
             static const QRegularExpression kHex(QStringLiteral("^[0-9A-F]{16}$"));
-            if (kHex.match(id).hasMatch()) {
+            if (!kHex.match(id).hasMatch())
+                continue;
+            // A file bundling a game with its DLC has a ticket for each, in any order.
+            const bool base = isSwitchBaseId(id);
+            if (base || out.titleId.isEmpty())
                 out.titleId = id;
+            if (base)
                 break;
-            }
         }
     }
     return out;
@@ -695,6 +699,13 @@ bool readsPlatform(const QString &platform)
 bool reads(const QString &platform, const QString &extension)
 {
     return formats().value(platform).contains(extension.toLower());
+}
+
+bool isSwitchBaseId(const QString &titleId)
+{
+    // A base game's ID is a multiple of 0x2000: its DLC's start 0x1000 above it, so one of those can end in 000 too.
+    return titleId.size() == 16 && titleId.startsWith(QLatin1String("01")) && titleId.endsWith(QLatin1String("000"))
+        && titleId.mid(12, 1).toInt(nullptr, 16) % 2 == 0;
 }
 
 RomInfo read(const QString &path, const QString &platform)

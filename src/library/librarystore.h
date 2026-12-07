@@ -210,6 +210,8 @@ public:
     QString gameWithRom(const QString &romPath) const;
     QString relocateRom(const QString &id, const QString &romPath);
     QString setRomEntries(const QString &platform, const QList<RomEntry> &entries);
+    // Both sets hold "<platform>/<path>" of the snapshot's romUnsure: those asked about, and those that are DLC.
+    QString answerUnsureRoms(const QSet<QString> &asked, const QSet<QString> &dlc);
     void reloadFiles(const QStringList &relatives);
     QString removeGameFile(const QString &id, bool withArt);
     struct AddedModManager

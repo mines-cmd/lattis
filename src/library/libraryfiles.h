@@ -121,8 +121,9 @@ QList<int> igdbPlatformIds(const Platform &platform);
 Parsed<QList<TagDef>> parseTags(const QByteArray &bytes, const QString &displayPath);
 Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString &displayPath);
 Parsed<QList<HeroicEntry>> parseHeroicIndex(const QByteArray &bytes, const QString &displayPath);
-Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath);
-QString formatRomIndex(const QString &platformName, QList<RomEntry> entries);
+// `dlc` holds the paths the user said are DLC, which the scan leaves out.
+Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath, QStringList *dlc = nullptr);
+QString formatRomIndex(const QString &platformName, QList<RomEntry> entries, const QStringList &dlc = {});
 
 QString resolveRomFolder(const QString &folder, const QString &dataDir, const QString &home);
 
@@ -207,6 +208,7 @@ struct LibraryContent
     QList<IndexEntry> steam;
     QList<HeroicEntry> heroic;
     QMap<QString, QList<RomEntry>> roms;
+    QMap<QString, QStringList> romDlc;
     QList<EmulatorEntry> emulators;
     QMap<QString, GameFile> games;
     QMap<QString, ModManager> modManagers;

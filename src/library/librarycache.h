@@ -35,6 +35,7 @@ struct LibrarySnapshot
     QHash<QString, ArtCheck> artChecks;
 
     RomFiles romFiles;
+    QMap<QString, QList<RomEntry>> romUnsure; // not cached: every start's scan finds them again
     QStringList romWarnings;
     QHash<QString, QStringList> romMissingFolders;
     QHash<QString, RomFile> romGameFiles;
@@ -60,7 +61,7 @@ struct LibrarySnapshot
 
 namespace LibraryCache {
 // Bump whenever what's stored (or how) changes.
-constexpr quint32 kFormatVersion = 50;
+constexpr quint32 kFormatVersion = 51;
 
 QString pathFor(const QString &cacheDir, const QString &dataDir);
 

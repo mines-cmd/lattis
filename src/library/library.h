@@ -110,6 +110,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList platformSettings READ platformSettings NOTIFY platformSettingsChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
     Q_PROPERTY(bool updatingNames READ updatingNames NOTIFY updatingNamesChanged)
+    Q_PROPERTY(QVariantList unsureRoms READ unsureRoms NOTIFY unsureRomsChanged)
     Q_PROPERTY(QVariantList tags READ tags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList collections READ collections NOTIFY collectionsChanged)
     Q_PROPERTY(QString collectionId READ collectionId NOTIFY collectionChanged)
@@ -375,6 +376,8 @@ public:
     bool updatingNames() const { return m_updatingNames; }
     Q_INVOKABLE bool readsNames(const QString &platform) const;
     Q_INVOKABLE void updateRomNames(const QString &platform);
+    QVariantList unsureRoms() const;
+    Q_INVOKABLE QString answerUnsureRoms(const QStringList &asked, const QStringList &dlc);
 
     Q_INVOKABLE void copyHeroesNear(int row);
 
@@ -570,6 +573,7 @@ signals:
     void platformSettingsChanged();
     void scanningChanged();
     void updatingNamesChanged();
+    void unsureRomsChanged();
     void setupPendingChanged();
     void tagsChanged();
     void hiddenGamesChanged();

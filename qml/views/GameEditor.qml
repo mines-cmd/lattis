@@ -220,6 +220,7 @@ Item {
     signal failed(string title, string error)
     signal selectRequested(string id)
     signal shortcutFound(string text)
+    signal dlcUnsure(string file, string fileName)
     signal removed(string next)
     signal addModManagerRequested(string gameId)
 
@@ -483,7 +484,7 @@ Item {
         }
     }
 
-    function openForFile(file) {
+    function openForFile(file, isGame) {
         const p = Library.inspectRom(file)
         if (p.existing !== "") {
             selectRequested(p.existing)
@@ -492,6 +493,10 @@ Item {
         }
         if (p.problem !== "") {
             failed(qsTr("Couldn't add %1").arg(p.fileName), p.problem)
+            return
+        }
+        if ((p.unsureDlc ?? false) && !isGame) {
+            dlcUnsure(file, p.fileName)
             return
         }
         if ((p.shortcut ?? 0) > 0) {

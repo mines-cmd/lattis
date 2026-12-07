@@ -277,6 +277,11 @@ void RomInfoTest::switchTitleIdFromTicket()
     QCOMPARE(read(write(QStringLiteral("a.nsp"), nsp({"abc.cnmt.nca", ticket})), QStringLiteral("switch")).titleId,
              QStringLiteral("0100152000022000"));
     QVERIFY(read(write(QStringLiteral("b.nsp"), nsp({"abc.cnmt.nca"})), QStringLiteral("switch")).titleId.isEmpty());
+    const QByteArray dlc = "0100152000023001" "0000000000000001.tik";
+    QCOMPARE(read(write(QStringLiteral("e.nsp"), nsp({dlc, ticket})), QStringLiteral("switch")).titleId,
+             QStringLiteral("0100152000022000"));
+    QCOMPARE(read(write(QStringLiteral("f.nsp"), nsp({dlc})), QStringLiteral("switch")).titleId,
+             QStringLiteral("0100152000023001"));
     // A hostile header: a huge file count, a string offset outside the table.
     QByteArray bad = nsp({ticket});
     put(bad, 4, 0xFFFFFFFF, 4);

@@ -510,6 +510,8 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `views/ForceClosePrompt.qml` | "Force close <game>?" from the running Launch button; lazy |
 | `views/RunWithField.qml` | **Run with** (Steam / umu-launcher, an `EditorField` with the information tooltip and a `SegmentedToggle`; a choice with `enabled: false` is dimmed) above the Proton version, on the Launch tab's Run card and in Add a game; the editor keeps the draft in `runWith` (`setRunWith()`), and the Settings → Steam row sets `[steam] default_run_with` |
 | `views/UmuSwitchPrompt.qml` | "Run <game> with umu-launcher?" when Save switches a game that is in Steam: its shortcut leaves Steam, which has to be closed (**Close Steam and switch**, or **Switch** with Steam closed); lazy |
+| `views/DlcPrompt.qml` | "Add <file>?" when Add game can't tell whether it is DLC; "Add game" goes on to the editor (`openForFile(file, true)`). |
+| `views/UnsureDlcDialog.qml` | "Are any of these DLC?" after a scan that found files it can't tell apart (`Library.unsureRoms`), a `CheckList` with the likely ones ticked. Main opens it, and not again this run for files put off with Not now. |
 | `views/StartingNote.qml` | The accent line under the game page's hero and above the Launch button (and the grid panel's) while `GameRunner.starting` holds the game: umu is downloading Proton and its runtime |
 | `views/QuitPrompt.qml` | "Quit Lattis?" dialog while a game runs or Legendary is updating one (`ask(titles, jobs, uninstalls)`; Quit stops the job, which resumes next time, and the dialog reads "Stopping downloads…" until Legendary's group is gone: `stopping`), from Quit and the window's close; lazy |
 | `views/SteamLaunchPrompt.qml` | "Restart Steam and launch?" dialog; lazy |

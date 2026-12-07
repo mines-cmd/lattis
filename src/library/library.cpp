@@ -396,6 +396,7 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
         Problems::setLoaded(QStringLiteral("library"), m_problems, serious, m_store.dataDir());
     });
     connect(&m_store, &LibraryStore::changed, this, &Library::reloadFromStore);
+    connect(&m_store, &LibraryStore::changed, this, &Library::unsureRomsChanged);
     connect(&m_store, &LibraryStore::artShrunk, this, &Library::makeNextHeroCopy);
     // changed() comes while the store still counts as loading or scanning, which holds a shrink back.
     connect(&m_store, &LibraryStore::loadingChanged, this, &Library::makeNextHeroCopy);
@@ -5991,6 +5992,7 @@ QVariantMap Library::inspectRom(const QString &file) const
         {QStringLiteral("fileName"), QFileInfo(path).fileName()},
         {QStringLiteral("title"), pick.info.title},
         {QStringLiteral("titleId"), pick.info.titleId},
+        {QStringLiteral("unsureDlc"), pick.info.kind == RomName::Kind::Unsure},
         {QStringLiteral("platforms"), pick.platforms},
         {QStringLiteral("problem"), pick.problem},
         {QStringLiteral("existing"), m_store.gameWithRom(path)},
@@ -6478,6 +6480,29 @@ void Library::updateRomNames(const QString &platformId)
     });
     // The button is the user's own request, so it may download a platform's name database.
     watcher->setFuture(QtConcurrent::run(readRomNames, platformId, jobs, RomDbFetch::options(m_cacheDir, true)));
+}
+
+QVariantList Library::unsureRoms() const
+{
+    QVariantList out;
+    if (m_store.versionStatus().readOnly)
+        return out;
+    const QMap<QString, QList<RomEntry>> &unsure = m_store.snapshot().romUnsure;
+    for (const Platform &platform : m_allPlatforms) {
+        for (const RomEntry &entry : unsure.value(platform.id)) {
+            const QString fileName = QFileInfo(entry.path).fileName();
+            out.append(QVariantMap{{QStringLiteral("id"), QString(platform.id + u'/' + entry.path)},
+                                   {QStringLiteral("fileName"), fileName},
+                                   {QStringLiteral("platformName"), platform.name},
+                                   {QStringLiteral("dlc"), RomName::looksLikeDlc(fileName)}});
+        }
+    }
+    return out;
+}
+
+QString Library::answerUnsureRoms(const QStringList &asked, const QStringList &dlc)
+{
+    return m_store.answerUnsureRoms({asked.cbegin(), asked.cend()}, {dlc.cbegin(), dlc.cend()});
 }
 
 QString Library::unhideGame(const QString &id)

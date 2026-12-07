@@ -800,6 +800,13 @@ void LibraryFormatTest::romIndex()
     QVERIFY(again.ok && again.warnings.isEmpty());
     QCOMPARE(again.value, r.value);
     QVERIFY(formatRomIndex("Switch", {}).startsWith("# Switch ROMs found by the folder scan"));
+
+    QStringList dlc;
+    const auto withDlc =
+        parseRomIndex(formatRomIndex("Switch", r.value, {"A \"b\" DLC.nsp"}).toUtf8(), "again", &dlc);
+    QVERIFY(withDlc.ok && withDlc.warnings.isEmpty());
+    QCOMPARE(withDlc.value, r.value);
+    QCOMPARE(dlc, QStringList{"A \"b\" DLC.nsp"});
 }
 
 void LibraryFormatTest::romIndexInvalidEntries()

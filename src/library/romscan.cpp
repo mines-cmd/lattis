@@ -74,6 +74,17 @@ QList<QStringView> words(QStringView text)
     }
     return out;
 }
+
+bool isVersion(QStringView word)
+{
+    return word.size() > 1 && word.at(0).toLower() == u'v'
+        && std::all_of(word.begin() + 1, word.end(), [](QChar c) { return c.isDigit(); });
+}
+
+bool isDlcWord(QStringView word)
+{
+    return word.compare(u"dlc", Qt::CaseInsensitive) == 0 || word.compare(u"dlcs", Qt::CaseInsensitive) == 0;
+}
 }
 
 QString titleId(const QString &fileName)
@@ -95,9 +106,7 @@ QString titleId(const QString &fileName)
 
 Kind kindOf(const QString &titleId)
 {
-    if (titleId.size() != 16 || !titleId.startsWith(QLatin1String("01")))
-        return Kind::Game;
-    if (titleId.endsWith(QLatin1String("000")))
+    if (titleId.size() != 16 || !titleId.startsWith(QLatin1String("01")) || RomInfoReader::isSwitchBaseId(titleId))
         return Kind::Game;
     if (titleId.endsWith(QLatin1String("800")))
         return Kind::Update;
@@ -234,6 +243,35 @@ Info parse(const QString &fileName, const QString &platform)
     return info;
 }
 
+void applyFileId(Info &info, const QString &fileName, const QString &fileId, const QString &platform)
+{
+    if (!info.titleId.isEmpty())
+        return;
+    info.titleId = fileId;
+    if (platform != QLatin1String("switch"))
+        return;
+    if (!fileId.isEmpty())
+        info.kind = kindOf(fileId);
+    else {
+        const QString base = withoutExtension(fileName);
+        const QList<QStringView> parts = words(base);
+        if (std::any_of(parts.cbegin(), parts.cend(), isDlcWord))
+            info.kind = Kind::Unsure;
+    }
+}
+
+bool looksLikeDlc(const QString &fileName)
+{
+    // `Game + DLC` is the game with its DLC included.
+    const QString base = withoutExtension(fileName);
+    if (base.contains(u'+'))
+        return false;
+    QList<QStringView> parts = words(base);
+    while (!parts.isEmpty() && isVersion(parts.last()))
+        parts.removeLast();
+    return !parts.isEmpty() && isDlcWord(parts.last());
+}
+
 Info parseFolder(const QString &folderName)
 {
     Info info;
@@ -341,6 +379,9 @@ RomPick inspectRomPick(const QString &path, const QList<Platform> &platforms, co
     }
 
     out.info = RomName::parse(file.fileName(), out.platforms.size() == 1 ? out.platforms.first() : QString());
+    const QString kSwitch = QStringLiteral("switch");
+    if (out.platforms.contains(kSwitch))
+        RomName::applyFileId(out.info, file.fileName(), RomInfoReader::read(path, kSwitch).titleId, kSwitch);
     if (out.info.kind == RomName::Kind::Update)
         out.problem = QStringLiteral("This is an update for %1; install it in the emulator").arg(out.info.title);
     else if (out.info.kind == RomName::Kind::Dlc)
@@ -350,7 +391,8 @@ RomPick inspectRomPick(const QString &path, const QList<Platform> &platforms, co
 
 RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &index, const QStringList &found,
                               QSet<QString> *taken, const QSet<QString> &folderGameFiles,
-                              const QHash<QString, qint64> &sizes, const QHash<QString, RomInfo> &fromFiles)
+                              const QHash<QString, qint64> &sizes, const QHash<QString, RomInfo> &fromFiles,
+                              const QSet<QString> &knownDlc)
 {
     RomIndexUpdate out;
     for (const RomEntry &e : index) {
@@ -389,14 +431,12 @@ RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &in
         if (indexed.contains(path))
             continue;
         NewFile file{path, infoOf(path, folderGameFiles, platform), sizes.value(path)};
-        if (const RomInfo inside = fromFiles.value(path); !inside.title.isEmpty()) {
+        const RomInfo inside = fromFiles.value(path);
+        if (!inside.title.isEmpty()) {
             file.info.title = RomName::fixCase(inside.title);
-            if (file.info.titleId.isEmpty())
-                file.info.titleId = inside.titleId;
             file.source = inside.fromDatabase ? QStringLiteral("database") : QStringLiteral("file");
-        } else if (file.info.titleId.isEmpty()) {
-            file.info.titleId = inside.titleId;
         }
+        RomName::applyFileId(file.info, QFileInfo(path).fileName(), inside.titleId, platform);
         newFiles.append(file);
     }
     std::sort(newFiles.begin(), newFiles.end(), [](const NewFile &a, const NewFile &b) { return a.path < b.path; });
@@ -405,7 +445,7 @@ RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &in
             ++out.updates;
             return true;
         }
-        if (f.info.kind == RomName::Kind::Dlc) {
+        if (f.info.kind == RomName::Kind::Dlc || knownDlc.contains(f.path)) {
             ++out.dlc;
             return true;
         }
@@ -471,6 +511,10 @@ RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &in
         entry.titleId = file.info.titleId;
         entry.titleSource = file.source.isEmpty() ? QStringLiteral("filename") : file.source;
         entry.size = file.size;
+        if (file.info.kind == RomName::Kind::Unsure) {
+            out.unsure.append(entry);
+            continue;
+        }
         out.named += file.source == QLatin1String("file") ? 1 : 0;
         out.namedFromDatabase += file.source == QLatin1String("database") ? 1 : 0;
         entry.id = GameId::forTitle(platform, file.info.title, *taken);
@@ -564,7 +608,7 @@ QString missingRomFolderText(const QString &folder)
 RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<EmulatorDef> &emulators,
                              const QMap<QString, QList<RomEntry>> &indexes, QSet<QString> taken,
                              const QString &dataDir, const QString &home, const QSet<QString> &claimed,
-                             const RomDbOptions &romDbOptions)
+                             const RomDbOptions &romDbOptions, const QMap<QString, QStringList> &dlc)
 {
     RomScanResult out;
     RomDb romDb(romDbOptions);
@@ -652,9 +696,11 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
         QSet<QString> indexed;
         for (const RomEntry &e : index)
             indexed.insert(e.path);
+        const QStringList listed = dlc.value(platform.id);
+        const QSet<QString> knownDlc(listed.cbegin(), listed.cend());
         QHash<QString, RomInfo> fromFiles;
         for (const QString &path : std::as_const(found)) {
-            if (indexed.contains(path) || isFolderUpdate(path, names))
+            if (indexed.contains(path) || knownDlc.contains(path) || isFolderUpdate(path, names))
                 continue;
             if (stopped())
                 return out;
@@ -667,12 +713,14 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
                 fromFiles.insert(path, inside);
         }
 
-        const RomIndexUpdate update = updateRomIndex(platform.id, index, found, &taken, names, sizes, fromFiles);
+        const RomIndexUpdate update = updateRomIndex(platform.id, index, found, &taken, names, sizes, fromFiles, knownDlc);
         if (update.changed)
             out.indexes.insert(platform.id, update.entries);
         if (!update.addedIds.isEmpty())
             out.added.insert(platform.id, update.addedIds);
         out.files.insert(platform.id, files);
+        if (!update.unsure.isEmpty())
+            out.unsure.insert(platform.id, update.unsure);
 
         int missing = 0;
         for (const RomEntry &e : update.entries)
@@ -686,6 +734,8 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
         if (update.updates > 0 || update.dlc > 0)
             line += QStringLiteral("; skipped %1 and %2")
                         .arg(plural(update.updates, "update", "updates"), plural(update.dlc, "DLC file", "DLC files"));
+        if (!update.unsure.isEmpty())
+            line += QStringLiteral("; asking about %1").arg(plural(int(update.unsure.size()), "file", "files"));
         out.log.append(line);
         if (notGames > 0)
             out.log.append(QStringLiteral("%1: left out %2 that are not games (BIOS or device sets)")

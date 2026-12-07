@@ -248,6 +248,8 @@ qt_add_qml_module(lattis
         qml/views/RunWithField.qml
         qml/views/StartingNote.qml
         qml/views/UmuSwitchPrompt.qml
+        qml/views/DlcPrompt.qml
+        qml/views/UnsureDlcDialog.qml
         qml/views/PlayHistoryPopup.qml
         qml/views/AddSessionDialog.qml
         qml/views/StatsPage.qml

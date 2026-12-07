@@ -29,7 +29,7 @@ A game is identified by an **id**, a lowercase ASCII slug like `switch-metroid-d
 
 A game can be known from two kinds of file, and is usually known from both:
 
-- **Source indexes** are written by the app as it discovers games. `library/roms/<platform>.toml` lists the ROMs a folder scan found, keyed by path. `library/steam.toml` lists the Steam games the import found, keyed by app ID. `library/heroic.toml` lists the games found in Heroic, keyed by game id. An index entry holds only what discovery knows: an id and a title (and for ROMs a Switch title ID and a size).
+- **Source indexes** are written by the app as it discovers games. `library/roms/<platform>.toml` lists the ROMs a folder scan found, keyed by path. `library/steam.toml` lists the Steam games the import found, keyed by app ID. `library/heroic.toml` lists the games found in Heroic, keyed by game id. An index entry holds only what discovery knows: an id and a title (and for ROMs a Switch title ID and a size). A ROM index may also have `dlc`, the paths the user said are DLC.
 - **Game files** (`library/games/<id>.toml`) hold everything the user or a lookup decided: description, tags, favorite, play time, launch options, art choices. For an indexed game the file holds only these changes, and deleting it simply forgets them. A game added by hand with "+" (a ROM outside the ROM folders, a Windows program, a Linux program) has no index entry, so its file also says what the game is: its `rom` or `exe`, title and platform.
 
 `buildLibrary()` merges the two by id, the file's values winning over the entry's. Either one alone is a game. The result is a list of `Game`s: what the UI shows, with platform names, tag colors and art URLs resolved, and with what no file says filled in from the system (whether it's installed, its size, Steam's play time).
@@ -168,7 +168,7 @@ The ROM scan (`romscan.*`) walks each platform's ROM folders, recursively. It sk
 | PS3, PS4 | folder | `PS3_GAME/PARAM.SFO` or `PARAM.SFO`; `sce_sys/param.sfo` or `sce_sys/param.json` |
 | PS1, PS2 | `.iso`, `.bin` | ISO 9660 (plain, or raw sectors of 2352 bytes with a 16 or 24 byte header) → `SYSTEM.CNF`, `BOOT`/`BOOT2`: the serial (`SLUS-20312`); no name |
 | GameCube, Wii | `.iso`, `.gcm`, `.rvz`, `.wia`, `.wbfs` | the disc header (at 0, after the RVZ/WIA header, or in the WBFS's first disc sector): game ID and the internal name at 0x20 |
-| Switch | `.nsp` | the PFS0 file list: the `.tik` file's name starts with the title ID; no name |
+| Switch | `.nsp` | the PFS0 file list: a `.tik` file's name starts with the title ID (a base game's ticket wins over the others); no name |
 | GBA, Nintendo 64 | `.gba`, `.z64`, `.v64`, `.n64` | no name: the CRC32 of the whole file (a Nintendo 64 ROM as its big-endian `.z64` form, whatever the dump's byte order) |
 | NES | `.nes`, `.fds` | no name: the CRC32 without a 16-byte header (`NES\x1a` on `.nes`, `FDS\x1a` on `.fds`), and with it as `crc32WithHeader` when there was one |
 | SNES | `.sfc`, `.smc` | no name: the CRC32 without a 512-byte copier header (when the size is 512 over a multiple of 1024), with it as `crc32WithHeader` when there was one |
@@ -192,7 +192,9 @@ The libretro NES list holds each game twice, as `.nes` (with the 16-byte iNES he
 
 **Update names** (`Library::updateRomNames(platform)`, the button above a platform's ROM folders, shown for platforms where `readsNames()`) renames games added before. `romNameJobs()` picks the index entries to read: every one with no `title` in its game file (the user's own), a file that was found, and a readable format; `readRomNames()` reads them on a worker thread (`updatingNames` is true meanwhile); `applyRomNames()` sets each readable entry's title, `title_source = "file"` and a missing title ID. If any title changed, the index is kept for Undo (`library/roms/<platform>.toml`, one entry) and rewritten through `LibraryStore::setRomEntries()`, and `undoOffered` carries "N games renamed from their files"; otherwise the toast says "No names changed" (entries whose title was already right are still marked `file`). Titles already from a file or a database are read again, so a better reader in a new version renames them too; a second press reads the same files and changes nothing. It doesn't re-clean file-name titles of games it can't read.
 
-**Switch title IDs** tell games from updates and DLC: one ending in `000` is a base game, `800` its update, anything else DLC. Updates and DLC are counted and skipped, not added as games.
+**Switch title IDs** tell games from updates and DLC: one ending in `000` whose fourth character from the end is even is a base game (`RomInfoReader::isSwitchBaseId`), `800` its update, anything else DLC. The ID in the file name counts first, then a ticket's (`RomName::applyFileId`). Updates and DLC are counted and skipped, not added as games, and Add game refuses them.
+
+**Files the user is asked about.** With no ID in either place, a Switch file whose name has the word `DLC` could be the DLC or the game (`Game + DLC`), so it is `RomName::Kind::Unsure`. A rename of a listed game is still matched; otherwise the scan puts the entry, without an id, in `LibrarySnapshot::romUnsure` (not cached) and not in the index. `Library::unsureRoms` lists them as `[{id: "<platform>/<path>", fileName, platformName, dlc}]`, `dlc` being the suggested answer (`RomName::looksLikeDlc`: `DLC` is the last word and there is no `+`), and `Library::answerUnsureRoms(asked, dlc)` adds the files not in `dlc` as games and writes the others to the index's `dlc = [...]` list, which the scan leaves out without reading.
 
 **Folder games** (PS3, PS4) are a whole folder rather than a file. They're titled after their folder, and their size is the folder's, added up once because it can be thousands of files. shadPS4 keeps a game's update in a `<game>-UPDATE` or `<game>-patch` folder next to it; those are skipped, and entries older scans made for them are dropped.
 
@@ -811,6 +813,7 @@ Steam and Proton games:
 path, fileName, title, titleId
 platforms   ids of the platforms that run it, in rail order
 problem     why it can't be added (an update or DLC), or ""
+unsureDlc   only the user can tell whether it is DLC (ROM files only)
 existing    the game that already has the file, or ""
 choices     [{id, name, icon, takes: ".nsp, .xci", runs}]: every platform with an emulator
 ```

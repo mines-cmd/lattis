@@ -26,6 +26,7 @@ private slots:
     void indexAddsNewFiles();
     void indexSkipsUpdatesAndDlc();
     void indexSkipsFolderUpdates();
+    void indexAsksAboutDlcWithoutId();
     void indexKeepsExistingEntries();
     void indexFixesCaseOfNewEntries();
     void indexMatchesRenamesByTitleId();
@@ -223,6 +224,7 @@ void RomScanTest::kindOf_data()
     QTest::newRow("update") << "0100152000022800" << Kind::Update;
     QTest::newRow("dlc") << "0100152000023001" << Kind::Dlc;
     QTest::newRow("dlc high index") << "010015200002307F" << Kind::Dlc;
+    QTest::newRow("dlc ending in 000") << "0100152000023000" << Kind::Dlc;
     QTest::newRow("3ds base") << "0004000000055D00" << Kind::Game;
     QTest::newRow("3ds update") << "0004000E00055D00" << Kind::Game; // only Switch ids are classified
     QTest::newRow("none") << "" << Kind::Game;
@@ -344,6 +346,32 @@ void RomScanTest::indexFixesCaseOfNewEntries()
     const RomIndexUpdate folders = updateRomIndex("ps4", {}, {"BLOODBORNE/eboot.bin"}, &taken, {"eboot.bin"});
     QCOMPARE(folders.entries.size(), 1);
     QCOMPARE(folders.entries.first().title, QStringLiteral("Bloodborne"));
+}
+
+void RomScanTest::indexAsksAboutDlcWithoutId()
+{
+    const QStringList unsure = {"DLC Quest.nsp", "Pokemon Legends ZA 1.0.1 Megadimension DLC.nsp",
+                                "Zelda + DLC.xci"};
+    const QStringList found = unsure + QStringList{"Bundle DLC.nsp", "Said Before DLC.nsp", "Ticket Only.nsp"};
+    const QHash<QString, RomInfo> fromFiles = {{"Ticket Only.nsp", {.titleId = "0100152000023001"}},
+                                               {"Bundle DLC.nsp", {.titleId = "0100152000022000"}}};
+    QSet<QString> taken;
+    const RomIndexUpdate u =
+        updateRomIndex("switch", {}, found, &taken, {}, {}, fromFiles, {"Said Before DLC.nsp"});
+    QCOMPARE(u.dlc, 2);
+    QCOMPARE(u.added, 1);
+    QCOMPARE(u.entries.first().path, QStringLiteral("Bundle DLC.nsp"));
+    QStringList asked;
+    for (const RomEntry &e : u.unsure)
+        asked << e.path;
+    QCOMPARE(asked, unsure);
+
+    QVERIFY(RomName::looksLikeDlc("Megadimension DLC [v0].nsp"));
+    QVERIFY(!RomName::looksLikeDlc("Zelda + DLC.xci"));
+    QVERIFY(!RomName::looksLikeDlc("DLC Quest.nsp"));
+
+    // Only Switch files are asked about.
+    QCOMPARE(updateRomIndex("3ds", {}, {"Some DLC.cia"}, &taken).added, 1);
 }
 
 void RomScanTest::indexKeepsExistingEntries()
@@ -573,6 +601,8 @@ void RomScanTest::inspectPick_data()
     QTest::newRow("dlc") << "/dl/Mario Kart 8 Deluxe - Booster Course Pass [0100152000023001][v0].nsp"
                          << QStringList{"switch"} << "Mario Kart 8 Deluxe: Booster Course Pass"
                          << "This is DLC for Mario Kart 8 Deluxe: Booster Course Pass; install it in the emulator";
+    QTest::newRow("maybe dlc") << "/dl/Megadimension DLC.nsp" << QStringList{"switch"} << "Megadimension DLC"
+                                 << "";
     // Folder games: named after the folder above the dump's layout and serials.
     QTest::newRow("ps4") << "/games/BLOODBORNE/CUSA00900/eboot.bin" << QStringList{"ps3", "ps4"} << "Bloodborne"
                          << "";

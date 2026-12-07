@@ -531,7 +531,7 @@ QString formatSteamIndex(const QString &prefix, QList<IndexEntry> entries)
     return out;
 }
 
-Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath)
+Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath, QStringList *dlc)
 {
     Parsed<QList<RomEntry>> out;
     toml::table root;
@@ -544,6 +544,18 @@ Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &di
     QSet<QString> ids;
     for (auto &&[k, node] : root) {
         const QString key = toQString(k.str());
+        if (key == QLatin1String("dlc")) {
+            const toml::array *paths = node.as_array();
+            if (!paths) {
+                out.warnings.append(QStringLiteral("%1: dlc must be a list of file paths").arg(tomlWhere(displayPath, node)));
+                continue;
+            }
+            for (const toml::node &path : *paths) {
+                if (const auto *s = path.as_string(); s && dlc)
+                    dlc->append(toQString(s->get()));
+            }
+            continue;
+        }
         const toml::table *games = node.as_table();
         if (key != QLatin1String("games") || !games) {
             out.warnings.append(QStringLiteral("%1: unknown key %2; games go in the [games] section%3")
@@ -602,15 +614,21 @@ Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &di
     return out;
 }
 
-QString formatRomIndex(const QString &platformName, QList<RomEntry> entries)
+QString formatRomIndex(const QString &platformName, QList<RomEntry> entries, const QStringList &dlc)
 {
     std::sort(entries.begin(), entries.end(), [](const RomEntry &a, const RomEntry &b) { return a.path < b.path; });
     QString out = QStringLiteral(
                       "# %1 ROMs found by the folder scan, as path = { id, title }. Paths are relative to a\n"
                       "# folder in rom_folders. Written by the scan; ids never change. You can fix a title here.\n"
-                      "# The size (in bytes) helps the scan recognize a renamed file.\n"
-                      "[games]\n")
+                      "# The size (in bytes) helps the scan recognize a renamed file.\n")
                       .arg(platformName);
+    if (!dlc.isEmpty()) {
+        out += QStringLiteral("# Files you said are DLC. Delete one to be asked about it again.\ndlc = [\n");
+        for (const QString &path : dlc)
+            out += QStringLiteral("    %1,\n").arg(tomlString(path));
+        out += QStringLiteral("]\n");
+    }
+    out += QStringLiteral("[games]\n");
     for (const RomEntry &e : std::as_const(entries)) {
         out += QStringLiteral("%1 = { id = %2, title = %3").arg(tomlString(e.path), tomlString(e.id), tomlString(e.title));
         if (!e.titleId.isEmpty())
