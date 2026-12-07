@@ -94,7 +94,7 @@ For a Steam game, Steam learns of the folder through its shortcut, so a change w
 
 ### A folder for new games
 
-Choose a **Default prefixes folder** on Settings → Proton, and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
+Choose a **Default prefixes folder** on Settings → Proton (**Change**, or click the box and type or paste a folder's full path, then press Enter or click elsewhere; Esc takes it back; a folder that isn't there yet is made), and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
 
 The default folder may hold other things, but it can't be a prefix itself. Changing it, or renaming a game, moves nothing: games already in the library, and shortcuts you bring in from Steam, keep their prefix until you [move it](#moving-existing-prefixes-there). If the default folder isn't there when you add a game (its drive isn't connected, say), the game is added with that path but can't launch until the folder is back.
 

@@ -603,7 +603,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SettingsSlider.qml` | Slider in settings style, which `SettingsMenuSlider` reuses |
 | `settings/SettingsSwitch.qml` | Toggle switch in settings style; after a save that failed it reads `checked` from its binding again (see `FailedSaves`) |
 | `settings/SettingsTextField.qml` | Text field in settings style. A field that saves as it's left sets `savedText`, the saved value's text: after a save that failed the field shows it again. `editingFinished` watches by itself; a field that saves at another moment (a timer) calls `watchSave()` before it does |
-| `settings/SettingsWindow.qml` | Settings window shell: sidebar and content area |
+| `settings/SettingsWindow.qml` | Settings window shell: sidebar and content area. A tap on empty space, on a page or around it, takes the focus from a field (`FocusRelease`) |
 | `settings/ShortcutPicker.qml` | "Add existing shortcuts…" dialog for Steam; lazy |
 | `settings/ShortcutRow.qml` | One action row in the Keyboard page |
 | `settings/SteamAccountBox.qml` | Steam account selector in Steam settings |

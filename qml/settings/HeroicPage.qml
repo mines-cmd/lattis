@@ -99,6 +99,8 @@ SettingsPage {
             PathField {
                 Layout.fillWidth: true
                 path: root.heroic.found ? root.heroic.root : root.heroic.path
+                editable: true
+                onCommitted: path => root.set("path", path)
                 onCopied: root.message(qsTr("Copied"), undefined)
                 missingText: root.heroic.enabled ? qsTr("Not found") : qsTr("Not looked for")
                 missingColor: root.heroic.problem ? Theme.controls.problemsText

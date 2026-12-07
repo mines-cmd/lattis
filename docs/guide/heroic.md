@@ -6,7 +6,7 @@ GOG and Amazon games in Heroic, and games you added to Heroic yourself, aren't s
 
 ## Finding Heroic
 
-Lattis looks for Heroic in `~/.config/heroic` (a native install or AppImage), then in the Flatpak's folder. Settings → Heroic shows what was found, with **Change** to pick another folder (the one with `store_cache` in it) and **Find automatically** to go back.
+Lattis looks for Heroic in `~/.config/heroic` (a native install or AppImage), then in the Flatpak's folder. Settings → Heroic shows what was found, with **Change** to pick another folder (the one with `store_cache` in it; or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and **Find automatically** to go back.
 
 To turn Heroic off in Lattis, switch off **Import Epic games** on Settings → Heroic. Epic games then show as not installed.
 

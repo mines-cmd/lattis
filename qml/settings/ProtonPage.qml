@@ -141,6 +141,9 @@ SettingsPage {
             PathField {
                 Layout.fillWidth: true
                 path: prefixField.shown.path
+                editable: true
+                mayBeMissing: true
+                onCommitted: path => root.setPrefixFolder(path)
                 missingText: qsTr("Steam's folder")
                 onCopied: root.message(qsTr("Copied"), null)
 

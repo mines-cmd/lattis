@@ -270,6 +270,14 @@ ApplicationWindow {
         direction: Theme.controls.gradientDirection
     }
 
+    component FocusRelease: TapHandler {
+        onTapped: eventPoint => {
+            const p = layout.mapFromItem(parent, eventPoint.position.x, eventPoint.position.y)
+            if (root.activeFocusItem !== layout && layout.isEmptySpace(p.x, p.y))
+                layout.forceActiveFocus()
+        }
+    }
+
     RowLayout {
         id: layout
         anchors.fill: parent
@@ -298,13 +306,9 @@ ApplicationWindow {
             }
         }
 
-        TapHandler {
-            onTapped: eventPoint => {
-                if (root.activeFocusItem !== layout
-                        && layout.isEmptySpace(eventPoint.position.x, eventPoint.position.y))
-                    layout.forceActiveFocus()
-            }
-        }
+        FocusRelease {}
+        // The page's Flickable accepts the press, so a handler behind it never hears of the tap.
+        FocusRelease { parent: root.currentPage?.flickable ?? null }
 
         Item {
             readonly property bool container: Theme.settingsWindow.sidebarContainer

@@ -135,6 +135,10 @@ def steam_path_is_home(result, dirs):
     return has("settings.toml", f'path = "{dirs.home}"')(result, dirs)
 
 
+def heroic_path_is_home(result, dirs):
+    return has("settings.toml", f'path = "{dirs.home}"')(result, dirs)
+
+
 def no_xdg_open(dirs):
     dirs.use_demo()
     # Tall enough for the page's last button: a click below the window's edge reaches nothing.
@@ -329,6 +333,14 @@ SCENARIOS = [
                + "key Escape\nwait 300\nexpect-not Type the full path, starting with / or ~\nexpect Import Steam games\n"
                + "click Not found\ntype ~\nkey Return\nwait 800\nexpect-not Not found\n", steam_path_is_home)],
              no_steam),
+    Scenario("Heroic: a typed folder is checked on a click elsewhere on the page, then kept",
+             [(OPEN + "click-first Heroic\nwait 800\nclick Not found\ntype nowhere\nclick Folder\n"
+               + "expect Type the full path, starting with / or ~\nclick nowhere\nkey Escape\nwait 300\n"
+               + "click Not found\ntype ~\nclick Folder\nwait 800\nexpect-not Not found\n", heroic_path_is_home)],
+             no_steam),
+    Scenario("Proton: a typed prefixes folder that isn't there yet is made and kept",
+             [(OPEN + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
+               + "expect Use Steam's folder\n", has("settings.toml", 'prefix_folder = "~/prefixes"'))], no_steam),
     Scenario("Steam: settings.toml that can't be opened says so",
              [(STEAM + "click Open settings.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
 ]
