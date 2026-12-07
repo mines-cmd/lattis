@@ -754,6 +754,7 @@ Rectangle {
                 required property bool installed
                 required property bool hidden
                 required property bool updating
+                required property bool favorite
                 required property real hue
                 required property url iconUrl
                 required property string sortValue
@@ -886,6 +887,7 @@ Rectangle {
                                 id: titleLabel
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.min(implicitWidth, Math.max(0, nameRow.width
+                                    - (nameStar.visible ? nameStar.width + nameRow.gap : 0)
                                     - (runningLabel.visible ? runningLabel.width + nameRow.gap : 0)))
                                 text: row.title
                                 elide: Theme.list.titleElide === "middle" ? Text.ElideMiddle
@@ -898,11 +900,21 @@ Rectangle {
                                 ToolTip.delay: Theme.tooltip.delay
                                 ToolTip.text: row.title
                             }
+                            Icon {
+                                id: nameStar
+                                visible: Theme.list.showFavoriteIcon && row.favorite
+                                         && Theme.list.favoriteIconPosition === "left"
+                                x: titleLabel.width + nameRow.gap
+                                anchors.verticalCenter: parent.verticalCenter
+                                path: Icons.star
+                                size: Theme.list.sortValueFontSize + 2
+                                color: Theme.list.favoriteIconColor
+                            }
                             RowLayout {
                                 id: runningLabel
                                 visible: row.running && Theme.list.runningLabel !== ""
                                 spacing: nameRow.gap
-                                x: titleLabel.width + nameRow.gap
+                                x: titleLabel.width + nameRow.gap + (nameStar.visible ? nameStar.width + nameRow.gap : 0)
                                 anchors.verticalCenter: parent.verticalCenter
                                 Label {
                                     text: "·"
@@ -921,6 +933,12 @@ Rectangle {
                             path: Icons.arrowDown
                             size: Theme.list.sortValueFontSize + 2
                             color: Theme.list.updateIconColor
+                        }
+                        Icon {
+                            visible: Theme.list.showFavoriteIcon && row.favorite && Theme.list.favoriteIconPosition === "right"
+                            path: Icons.star
+                            size: Theme.list.sortValueFontSize + 2
+                            color: Theme.list.favoriteIconColor
                         }
                         Icon {
                             visible: row.hidden

@@ -232,6 +232,7 @@ The list of games on the left in List view.
 - `title_elide`: where a title too long for the list is cut: at the end, in the middle or at the start. Hover a cut title to see it whole.
 - `uninstalled_opacity`: how faint games that aren't installed are.
 - `show_update_icon`, `update_icon_color`: the icon on games with an update waiting.
+- `show_favorite_icon`, `favorite_icon_color`, `favorite_icon_position`: the star on favorite games, after the name (`left`) or at the row's right end (`right`).
 - `running_label`, `running_color`, `running_title`: the "Running" label on a game that's running, its color, and whether the title takes that color too. Empty label = none.
 - `link_color`: the "Show" link on the line that says how many games are left out.
 
