@@ -75,6 +75,7 @@ set(LIBRARY_FILE_SOURCES
     ../src/library/gamefile.h ../src/library/gamefile.cpp
     ../src/library/gameprefix.h ../src/library/gameprefix.cpp
     ../src/library/collection.h ../src/library/collection.cpp
+    ../src/library/filtermatcher.h ../src/library/filtermatcher.cpp
     ../src/library/listsettings.h ../src/library/listsettings.cpp
     ../src/library/modmanagers.h ../src/library/modmanagers.cpp
     ../src/core/gameid.h ../src/core/gameid.cpp

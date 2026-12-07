@@ -135,11 +135,6 @@ QString tomlList(const QStringList &list)
         items.append(tomlString(s));
     return u'[' + items.join(QLatin1String(", ")) + u']';
 }
-
-QString statusOf(const Game &game)
-{
-    return game.status.isEmpty() ? QStringLiteral("none") : game.status;
-}
 }
 
 Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QString &displayPath)
@@ -327,36 +322,7 @@ bool CollectionMatcher::isMember(const Game &game) const
     if (!m_hasRules || m_tagsGone || listed(m_removed))
         return false;
 
-    const CollectionRules &r = m_rules;
-    if (!r.platform.isEmpty() && game.platform != r.platform)
-        return false;
-    if (r.installedOnly && !game.installed)
-        return false;
-    if (r.favoritesOnly && !game.favorite)
-        return false;
-    if (!r.statuses.isEmpty() && !r.statuses.contains(statusOf(game)))
-        return false;
-    if (!r.steamOwnership.isEmpty() && !r.steamOwnership.contains(game.steamOwnership))
-        return false;
-    if ((r.yearFrom > 0 || r.yearTo > 0)
-        && (game.year <= 0 || (r.yearFrom > 0 && game.year < r.yearFrom) || (r.yearTo > 0 && game.year > r.yearTo)))
-        return false;
-    if (r.minRating >= 0 && (game.rating < 0 || game.rating < r.minRating))
-        return false;
-    if (!r.playTimes.isEmpty() && !r.playTimes.contains(playTimeBucket(game.groupPlayMinutes)))
-        return false;
-    if (!r.lastPlayed.isEmpty() && !playedWithin(r.lastPlayed, game.groupLastPlayed, QDateTime::currentDateTimeUtc()))
-        return false;
-    if (!r.achievements.isEmpty()
-        && !r.achievements.contains(m_achievementState ? m_achievementState(game) : QStringLiteral("none")))
-        return false;
-    if (r.tags.isEmpty())
-        return true;
-    const auto has = [&](const QString &tag) {
-        return std::any_of(game.tags.cbegin(), game.tags.cend(), [&](const GameTag &t) { return t.name == tag; });
-    };
-    return r.matchAllTags ? std::all_of(r.tags.cbegin(), r.tags.cend(), has)
-                          : std::any_of(r.tags.cbegin(), r.tags.cend(), has);
+    return matchesFilters(game, m_rules, QDateTime::currentDateTimeUtc(), m_achievementState);
 }
 
 bool isMember(const Game &game, const Collection &collection)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "filtermatcher.h"
 #include "game.h"
 #include "parsed.h"
 
@@ -10,29 +11,11 @@
 #include <QString>
 #include <QStringList>
 
-#include <functional>
 #include <optional>
 #include <utility>
 
 // See docs/code/library.md.
-struct CollectionRules
-{
-    QString platform;
-    bool installedOnly = false;
-    bool favoritesOnly = false;
-    QStringList statuses;
-    QStringList tags;
-    bool matchAllTags = false;
-    QStringList steamOwnership;
-    int yearFrom = 0; // 0 = no bound
-    int yearTo = 0;
-    double minRating = -1; // 0-5 in half steps, -1 = off
-    QStringList playTimes;
-    QString lastPlayed; // "" = any
-    QStringList achievements;
-
-    bool operator==(const CollectionRules &) const = default;
-};
+using CollectionRules = FilterConditions;
 
 struct Collection
 {
@@ -71,7 +54,7 @@ CollectionValues collectionValues(const Collection &collection);
 class CollectionMatcher
 {
 public:
-    using AchievementState = std::function<QString(const Game &)>;
+    using AchievementState = AchievementStateOf;
     explicit CollectionMatcher(const Collection &collection, const QSet<QString> *knownTags = nullptr,
                                AchievementState achievementState = {});
     bool isMember(const Game &game) const;

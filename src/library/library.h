@@ -710,7 +710,8 @@ private:
     bool applyEpicJobs();
     void updateDownloadBar();
     QStringList effectiveTags() const;
-    bool passesFilters(const Game &game, const QStringList &tags) const;
+    FilterConditions activeFilters() const;
+    bool passesFilters(const Game &game, const FilterConditions &filters, const QDateTime &now) const;
     QString achievementStateOf(const Game &game) const;
     QHash<qint64, qint64> achievementStamps() const;
     void readAchievements();

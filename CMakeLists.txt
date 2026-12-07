@@ -481,6 +481,7 @@ qt_add_qml_module(lattis
         src/library/prefixbatch.h src/library/prefixbatch.cpp
         src/library/libraryprefix.cpp
         src/library/collection.h src/library/collection.cpp
+        src/library/filtermatcher.h src/library/filtermatcher.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp
         src/library/managericon.h src/library/managericon.cpp
         src/library/libraryfiles.h src/library/libraryfiles.cpp

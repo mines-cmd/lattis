@@ -211,11 +211,6 @@ QString shellQuoted(const QString &arg)
     return u'\'' + QString(arg).replace(u'\'', QLatin1String("'\\''")) + u'\'';
 }
 
-QString statusOf(const Game &game)
-{
-    return game.status.isEmpty() ? QStringLiteral("none") : game.status;
-}
-
 QString playTimeName(const QString &bucket)
 {
     if (bucket == QLatin1String("never"))
@@ -3080,37 +3075,29 @@ QStringList Library::effectiveTags() const
     return out;
 }
 
-bool Library::passesFilters(const Game &g, const QStringList &tags) const
+// The platform and Installed are left to computeRows(), which counts what Installed alone holds back.
+FilterConditions Library::activeFilters() const
+{
+    return {.favoritesOnly = m_favoritesOnly,
+            .statuses = m_statusFilter,
+            .tags = effectiveTags(),
+            .matchAllTags = m_tagMatchAll,
+            .steamOwnership = m_steamFilter,
+            .yearFrom = m_yearFrom,
+            .yearTo = m_yearTo,
+            .minRating = m_minRating,
+            .playTimes = m_playTimeFilter,
+            .lastPlayed = m_lastPlayedFilter,
+            .achievements = m_achievementFilter};
+}
+
+bool Library::passesFilters(const Game &g, const FilterConditions &filters, const QDateTime &now) const
 {
     if (g.hidden && !m_showHidden)
         return false;
     if (m_matcher && !m_matcher->isMember(g))
         return false;
-    if (m_favoritesOnly && !g.favorite)
-        return false;
-    if (!m_statusFilter.isEmpty() && !m_statusFilter.contains(statusOf(g)))
-        return false;
-    if (!m_steamFilter.isEmpty() && !m_steamFilter.contains(g.steamOwnership))
-        return false;
-    if ((m_yearFrom > 0 || m_yearTo > 0)
-        && (g.year <= 0 || (m_yearFrom > 0 && g.year < m_yearFrom) || (m_yearTo > 0 && g.year > m_yearTo)))
-        return false;
-    if (m_minRating >= 0 && (g.rating < 0 || g.rating < m_minRating))
-        return false;
-    if (!m_playTimeFilter.isEmpty() && !m_playTimeFilter.contains(playTimeBucket(g.groupPlayMinutes)))
-        return false;
-    if (!m_lastPlayedFilter.isEmpty()
-        && !playedWithin(m_lastPlayedFilter, g.groupLastPlayed, QDateTime::currentDateTimeUtc()))
-        return false;
-    if (!m_achievementFilter.isEmpty() && !m_achievementFilter.contains(achievementStateOf(g)))
-        return false;
-    if (tags.isEmpty())
-        return true;
-    const auto has = [&](const QString &tag) {
-        return std::any_of(g.tags.cbegin(), g.tags.cend(), [&](const GameTag &t) { return t.name == tag; });
-    };
-    return m_tagMatchAll ? std::all_of(tags.cbegin(), tags.cend(), has)
-                         : std::any_of(tags.cbegin(), tags.cend(), has);
+    return matchesFilters(g, filters, now, [this](const Game &game) { return achievementStateOf(game); });
 }
 
 bool Library::collectionsWantAchievements() const
@@ -5591,12 +5578,12 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
 {
     const bool byPlatform = m_groupBy == QLatin1String("platform");
     const bool grouped = !m_flat && m_groupBy != QLatin1String("none") && (!byPlatform || m_platformFilter.isEmpty());
-    const QStringList tags = effectiveTags();
+    const FilterConditions filters = activeFilters();
     const QDateTime now = QDateTime::currentDateTimeUtc();
     *notInstalled = 0;
     const auto listed = [&](int i) {
         const Game &g = m_games.at(i);
-        if (!passesFilters(g, tags)
+        if (!passesFilters(g, filters, now)
             || !(m_searchWords.isEmpty() || SearchText::matches(m_foldedTitles.at(i), m_searchWords)))
             return false;
         if (m_installedOnly && !g.installed && g.update == GameUpdate::None) {
