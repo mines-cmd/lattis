@@ -84,7 +84,7 @@ Changes in Settings are saved as you make them; there's no Save button.
 Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issues): say what you did, what you expected and what happened, and attach the log of the run where it happened.
 
 - **Lattis is still open:** click **Copy path** beside "Logs", under Troubleshooting on Settings → General. That is the path of the log this run is writing; paste it into the file picker when you attach it.
-- **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. Starting Lattis again makes a new file, and so does starting it while it is already open (a file of a few lines saying so), so the newest one is often not the one you want. Only the 10 newest are kept, so fetch it soon.
+- **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. If you haven't started Lattis since, that is the newest one; each later start makes a new file. (Opening Lattis while it is already open only shows its window and makes none.) Only the 10 newest are kept, so fetch it soon.
 - **A game didn't start:** also attach `launch/<game id>.log` from the same folder (`launch/steam.log` for a game Steam runs). Do it before launching that game again, which replaces its file.
 
 Read what you attach first, above all the files in `launch/`, which can contain sign-in values (see [Logs](data-folder.md#logs)).

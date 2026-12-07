@@ -65,6 +65,8 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
     if (!locked) {
         if (instance.activateRunning()) {
             qCInfo(lcStartup) << "already running on this data dir; showing its window";
+            // Its file would pass for the newest run, and push real ones out of those kept.
+            AppLog::discard();
             return 0;
         }
         qCCritical(lcStartup) << "another copy of Lattis holds this data dir but doesn't answer";

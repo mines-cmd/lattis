@@ -17,6 +17,7 @@ struct Options {
 void install(const Options &options = {});
 void setScale(qreal scale);
 void finish(int exitCode);
+void discard();
 void close();
 void prune();
 QString dir();

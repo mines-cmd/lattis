@@ -167,6 +167,20 @@ private slots:
         QCOMPARE(passedOn.size(), 101);
     }
 
+    void discard()
+    {
+        QTemporaryDir dir;
+        AppLog::install({dir.path()});
+        qCInfo(lcTest) << "before";
+        AppLog::discard();
+        QCOMPARE(AppLog::currentFile(), QString());
+        qCInfo(lcTest) << "after";
+        AppLog::finish(0);
+
+        QVERIFY(QDir(dir.path()).isEmpty());
+        QCOMPARE(passedOn, QStringList({"before", "after"}));
+    }
+
     void pruning()
     {
         QTemporaryDir dir;
@@ -231,6 +245,12 @@ private slots:
         QTest::newRow("stack overflow") << QStringLiteral("overflow") << int(SIGSEGV) << QString();
         QTest::newRow("qFatal") << QStringLiteral("fatal") << int(SIGABRT)
                                 << QStringLiteral("F default  the helper gave up");
+        QTest::newRow("after the size cut") << QStringLiteral("cut-segfault") << int(SIGSEGV)
+                                            << QStringLiteral("only a crash is written after this");
+        QTest::newRow("qFatal after the size cut") << QStringLiteral("cut-fatal") << int(SIGABRT)
+                                                   << QStringLiteral("F default  the helper gave up");
+        QTest::newRow("while exiting") << QStringLiteral("exit-segfault") << int(SIGSEGV)
+                                       << QStringLiteral("exited with 0");
     }
 
     void crash()

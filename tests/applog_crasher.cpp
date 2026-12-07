@@ -1,9 +1,11 @@
-// Installs AppLog and dies, for applog_test: applog_crasher <segfault|overflow|fatal> [log folder]
+// Installs AppLog and dies, for applog_test:
+// applog_crasher <segfault|overflow|fatal|cut-segfault|cut-fatal|exit-segfault> [log folder]
 #include "applog.h"
 
 #include <QCoreApplication>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <sys/prctl.h>
 
@@ -23,6 +25,12 @@ namespace {
         return recurse(depth + 1) + frame[0];
     return 0;
 }
+
+void crashWhileExiting()
+{
+    qWarning("said while exiting");
+    writeNowhere();
+}
 }
 
 int main(int argc, char *argv[])
@@ -33,10 +41,21 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("lattis"));
     const QCoreApplication app(argc, argv);
     const char *how = argc > 1 ? argv[1] : "";
-    AppLog::install({argc > 2 ? QString::fromLocal8Bit(argv[2]) : QString()});
+    const bool cut = std::strncmp(how, "cut-", 4) == 0;
+    AppLog::install({argc > 2 ? QString::fromLocal8Bit(argv[2]) : QString(), cut ? 2000 : AppLog::kMaxBytes});
     std::puts(qPrintable(AppLog::currentFile()));
     std::fflush(stdout);
 
+    if (cut) {
+        for (int i = 0; i < 100; ++i)
+            qWarning("a line that fills the file up %d", i);
+        how += 4;
+    }
+    if (std::strcmp(how, "exit-segfault") == 0) {
+        AppLog::finish(0);
+        std::atexit(crashWhileExiting);
+        return 0;
+    }
     if (std::strcmp(how, "segfault") == 0)
         writeNowhere();
     else if (std::strcmp(how, "overflow") == 0)

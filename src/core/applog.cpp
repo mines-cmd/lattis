@@ -38,6 +38,8 @@ struct State {
     qint64 written = 0;
     qint64 maxBytes = kMaxBytes;
     qint64 scaleAt = 0;
+    // No more ordinary messages. The file stays open, for a crash.
+    bool stopped = false;
 };
 
 State &state()
@@ -162,15 +164,17 @@ void handle(QtMsgType type, const QMessageLogContext &context, const QString &me
     State &s = state();
     {
         const QMutexLocker lock(&s.mutex);
-        if (s.file.isOpen()) {
+        // A qFatal is the start of a crash, which is written whatever came before.
+        const bool fatal = type == QtFatalMsg;
+        if (s.file.isOpen() && (fatal || !s.stopped)) {
             const QByteArray line = formatLine(type, context.category, message);
-            if (s.written + line.size() <= s.maxBytes) {
+            if (fatal || s.written + line.size() <= s.maxBytes) {
                 writeBytes(s, line);
             } else {
                 writeBytes(s, formatLine(QtWarningMsg, lcLog().categoryName(),
-                                         QStringLiteral("log cut: the file reached its size limit; nothing more is "
-                                                        "written to it until the next start")));
-                closeFile(s);
+                                         QStringLiteral("log cut: the file reached its size limit; only a crash is "
+                                                        "written after this")));
+                s.stopped = true;
             }
         }
     }
@@ -227,6 +231,7 @@ void install(const Options &options)
     s.dir = options.dir;
     s.maxBytes = options.maxBytes;
     s.written = 0;
+    s.stopped = false;
     const QDateTime started = options.started.isValid() ? options.started : QDateTime::currentDateTime();
 
     const QString folder = dir();
@@ -264,10 +269,21 @@ void finish(int exitCode)
 {
     State &s = state();
     const QMutexLocker lock(&s.mutex);
-    if (!s.file.isOpen())
+    if (!s.file.isOpen() || s.stopped)
         return;
     writeBytes(s, "exited with " + QByteArray::number(exitCode) + '\n');
+    s.stopped = true;
+}
+
+void discard()
+{
+    State &s = state();
+    const QMutexLocker lock(&s.mutex);
+    if (!s.file.isOpen())
+        return;
     closeFile(s);
+    s.file.remove();
+    s.path.clear();
 }
 
 void close()
