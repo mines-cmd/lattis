@@ -665,11 +665,12 @@ const QString kDiablo = QStringLiteral("proton-diablo-iv");
 void LaunchTest::openUmuGame(QByteArray *path)
 {
     writeFile(fakeDir() + "/umu-bin/umu-run", kFakeUmuRun, true);
+    writeFile(fakeDir() + "/umu-bin/mangohud", "#!/bin/sh\nexec \"$@\"\n", true);
     const QString exe = m_dir->filePath(QStringLiteral("home/Games/Diablo IV/Diablo IV Launcher.exe"));
     writeFile(exe, "MZ");
     *path = qgetenv("PATH");
-    qputenv("PATH", QFile::encodeName(fakeDir() + "/umu-bin"));
-    openLibrary("[launch]\nmin_session_seconds = 0\n");
+    qputenv("PATH", QFile::encodeName(fakeDir() + "/umu-bin") + ":/usr/bin");
+    openLibrary("[steam]\npath = \"steam\"\n[launch]\nmin_session_seconds = 0\n");
     QCOMPARE(m_library->saveGame(kDiablo, {{"proton", "UMU-Latest"}, {"run_with", "umu"}}), QString());
     QVERIFY(m_library->game(kDiablo)->umu);
     QCOMPARE(m_library->game(kDiablo)->shortcut, quint32(0));
