@@ -83,6 +83,8 @@ A file starts with a header: the version (and whether it is an AppImage), Qt, th
 
 The levels are `D`, `I`, `W`, `C` and `F`. Lines are written unbuffered, so a hang or a crash leaves everything said before it. A normal quit ends the file with `exited with <code>`; a file without that line is a run that was killed or died. A file stops at 10 MB with one line saying it was cut, so a warning in a loop can't fill the disk. If no file can be made, one warning says so and only stderr is used.
 
+**Crashes.** On `SIGSEGV`, `SIGBUS`, `SIGFPE`, `SIGILL` and `SIGABRT` a signal handler adds `crashed: <signal>` and a backtrace to the file, then puts back the action that was there before (the default, outside sanitizer builds) and raises the signal again, so the process still dies by it and dumps core as it would have. The handler may run with the heap or a lock in any state, so it only writes to the file's descriptor with async-signal-safe calls; `backtrace()` is called once at install, as its first call loads a library. It has a stack of its own for the main thread, so a stack overflow there is written too. The backtrace holds offsets into the binary, not function names: exporting every symbol (`-rdynamic`) would make the binary larger, and the offsets can be turned into lines from the build's debug info. `qFatal` needs nothing more: its message goes through the message handler like any other, and the abort that follows is caught. Nothing is written once the file is closed (after the size cut, or after `exited with`).
+
 **Categories.** Every line Lattis prints names a `lattis.<area>` logging category (`lattis.startup`, `lattis.launch`, `lattis.steam.web`), so a log says where it came from and `QT_LOGGING_RULES` can pick one out. A new message takes its area's category rather than `qWarning()` or `qInfo()`. `lattis.hooks` and `lattis.uitest` are the screenshot hooks and the UI test script, whose lines the tools and tests read.
 
 **No secrets.** A log is meant to be sent to someone, so no line may hold an API key, a client secret, a token, a password, a cookie or a URL's query. Two helpers cover text that Lattis didn't write itself:
@@ -346,10 +348,10 @@ Items are found in the main window and in any other visible window (Settings); t
 
 | Function | Does |
 |---|---|
-| `install(options)` | Opens a new log file, writes its header and installs the message handler. `Options` (all optional, for tests): `dir`, `maxBytes`, `started` |
+| `install(options)` | Opens a new log file, writes its header and installs the message handler and the crash handler. `Options` (all optional, for tests): `dir`, `maxBytes`, `started` |
 | `setScale(scale)` | Fills in the header's scale |
 | `finish(exitCode)` | Writes `exited with <code>` and closes the file |
-| `close()` | Closes the file and puts the previous message handler back |
+| `close()` | Closes the file and puts the previous message handler and signal actions back |
 | `prune()` | Deletes the log files older than the 10 newest, never the current one; other files and folders are left |
 | `dir()` | The logs folder, `<stateDir>/logs` |
 | `currentFile()` | This run's file; empty when none could be made |

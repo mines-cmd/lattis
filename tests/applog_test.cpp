@@ -5,10 +5,12 @@
 #include <QDir>
 #include <QLoggingCategory>
 #include <QMutex>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <csignal>
 #include <thread>
 #include <vector>
 
@@ -218,6 +220,54 @@ private slots:
         AppLog::setScale(2);
         AppLog::finish(0);
         QCOMPARE(passedOn.size(), 2);
+    }
+
+    void crash_data()
+    {
+        QTest::addColumn<QString>("how");
+        QTest::addColumn<int>("signal");
+        QTest::addColumn<QString>("lastMessage");
+        QTest::newRow("segfault") << QStringLiteral("segfault") << int(SIGSEGV) << QString();
+        QTest::newRow("stack overflow") << QStringLiteral("overflow") << int(SIGSEGV) << QString();
+        QTest::newRow("qFatal") << QStringLiteral("fatal") << int(SIGABRT)
+                                << QStringLiteral("F default  the helper gave up");
+    }
+
+    void crash()
+    {
+        QFETCH(QString, how);
+        QFETCH(int, signal);
+        QFETCH(QString, lastMessage);
+
+        QTemporaryDir dir;
+        QProcess helper;
+        // A sanitizer build would report the crash itself and exit instead of dying by the signal.
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("ASAN_OPTIONS"),
+                           QStringLiteral("handle_segv=0:handle_abort=0:detect_leaks=0"));
+        helper.setProcessEnvironment(environment);
+        helper.start(QStringLiteral(APPLOG_CRASHER), {how, dir.path()});
+        QVERIFY(helper.waitForFinished());
+        QCOMPARE(helper.exitStatus(), QProcess::CrashExit);
+        QCOMPARE(helper.exitCode(), signal);
+
+        const QStringList logs = QDir(dir.path()).entryList(QDir::Files);
+        QCOMPARE(logs.size(), 1);
+        const QStringList lines = linesOf(dir.filePath(logs.first()));
+        const qsizetype at = lines.indexOf(signal == SIGSEGV ? QStringLiteral("crashed: SIGSEGV")
+                                                             : QStringLiteral("crashed: SIGABRT"));
+        QVERIFY2(at >= kHeaderLines, qPrintable(lines.join(QLatin1Char('\n'))));
+        if (!lastMessage.isEmpty())
+            QVERIFY2(lines.at(at - 1).endsWith(lastMessage), qPrintable(lines.at(at - 1)));
+
+        // The rest is the backtrace, one frame a line, with offsets into the program.
+        const QStringList frames = lines.mid(at + 1);
+        QVERIFY(!frames.isEmpty());
+        const QRegularExpression frame(QStringLiteral("\\[0x[0-9a-f]+\\]$"));
+        for (const QString &line : frames)
+            QVERIFY2(frame.match(line).hasMatch(), qPrintable(line));
+        QVERIFY2(!frames.filter(QStringLiteral("applog_crasher(+0x")).isEmpty(),
+                 qPrintable(frames.join(QLatin1Char('\n'))));
     }
 
 private:

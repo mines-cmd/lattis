@@ -278,8 +278,18 @@ lattis_test(uidriver_test OFFSCREEN
 lattis_test(singleinstance_test
     SOURCES ../src/core/singleinstance.h ../src/core/singleinstance.cpp
     LIBS Qt6::Network)
+set(APPLOG_SOURCES ../src/core/applog.h ../src/core/applog.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
+# The program applog_test runs to see what a crash leaves in the log.
+lattis_test(applog_crasher BENCH SOURCES ${APPLOG_SOURCES})
+# Position independent, as the AppImage's binary is, so its backtrace holds offsets. Not every
+# compiler builds that way by default.
+include(CheckPIESupported)
+check_pie_supported()
+set_target_properties(applog_crasher PROPERTIES POSITION_INDEPENDENT_CODE ON)
 lattis_test(applog_test
-    SOURCES ../src/core/applog.h ../src/core/applog.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
+    SOURCES ${APPLOG_SOURCES}
+    DEFINES "APPLOG_CRASHER=\"$<TARGET_FILE:applog_crasher>\"")
+add_dependencies(applog_test applog_crasher)
 lattis_test(redact_test
     SOURCES ../src/core/redact.h)
 lattis_test(oldname_test

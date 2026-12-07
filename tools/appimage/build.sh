@@ -17,11 +17,19 @@ rm -rf "$appdir"
 trap 'rm -rf "$appdir"' EXIT
 
 # The static runtime keeps the binary independent of the target's libstdc++ and libgcc.
+# -g is for the debug file made below; it leaves the code itself as it is.
 cmake -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_CXX_FLAGS=-g \
     -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
     -DLATTIS_UPDATES="${LATTIS_UPDATES:-OFF}"
 cmake --build "$build" --target lattis
 DESTDIR="$appdir" cmake --install "$build"
+
+# A crash in the log gives offsets into this binary. What turns them into source lines is kept
+# beside the AppImage rather than in it; the symbol table stays in the binary.
+objcopy --only-keep-debug --compress-debug-sections=zlib "$appdir/usr/bin/lattis" \
+    "$out/Lattis-$LATTIS_VERSION-x86_64.debug"
+strip --strip-debug "$appdir/usr/bin/lattis"
 
 cd "$out"
 # QML_SOURCES_PATHS: the QML is scanned for imports (QtQuick, Controls, Effects) to bundle.

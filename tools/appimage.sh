@@ -18,7 +18,9 @@
 # the AppImage runs on that or anything newer. tools/appimage/build.sh is the part that runs
 # inside: it configures, builds and bundles with linuxdeploy, and puts the licence texts of
 # what it bundles in usr/share/licenses (the LGPL asks that Qt's source can be found).
-# Output: build/appimage/Lattis-<version>-x86_64.AppImage. --install then copies it over
+# Output: build/appimage/Lattis-<version>-x86_64.AppImage, and Lattis-<version>-x86_64.debug,
+# which turns the offsets of a crash in that build's log into source lines: keep it for as long
+# as the AppImage is in use. --install then copies the AppImage over
 # ~/AppImages/lattis.appimage, where Gear Lever keeps the copy it integrated; its menu entry
 # points there, so the next start runs the new build.
 set -e

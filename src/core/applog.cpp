@@ -11,6 +11,11 @@
 #include <QSysInfo>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <csignal>
+#include <cstring>
+#include <execinfo.h>
 #include <unistd.h>
 
 Q_LOGGING_CATEGORY(lcLog, "lattis.log")
@@ -40,6 +45,83 @@ State &state()
     // Never deleted: messages can still arrive while static objects are destroyed.
     static State *s = new State;
     return *s;
+}
+
+// The file's descriptor for the signal handler, which can't take the mutex or touch the QFile.
+std::atomic<int> crashFd{-1};
+
+constexpr std::array kCrashSignals{SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
+std::array<struct sigaction, kCrashSignals.size()> previousActions;
+bool catching = false;
+
+const char *crashLine(int signal)
+{
+    switch (signal) {
+    case SIGSEGV: return "crashed: SIGSEGV\n";
+    case SIGBUS: return "crashed: SIGBUS\n";
+    case SIGFPE: return "crashed: SIGFPE\n";
+    case SIGILL: return "crashed: SIGILL\n";
+    default: return "crashed: SIGABRT\n";
+    }
+}
+
+// Only async-signal-safe calls here: the crash may have happened inside malloc or under a lock.
+void crashed(int signal)
+{
+    const int fd = crashFd.load();
+    if (fd >= 0) {
+        const char *line = crashLine(signal);
+        [[maybe_unused]] const auto written = write(fd, line, std::strlen(line));
+        void *frames[64];
+        backtrace_symbols_fd(frames, backtrace(frames, std::size(frames)), fd);
+    }
+    // The default action again (or a sanitizer's own handler), so the core dump and the exit
+    // status are what they would have been.
+    for (size_t i = 0; i < kCrashSignals.size(); ++i) {
+        if (kCrashSignals[i] == signal)
+            sigaction(signal, &previousActions[i], nullptr);
+    }
+    raise(signal);
+}
+
+void catchCrashes()
+{
+    // A stack overflow leaves no stack to run the handler on. This covers the calling (main)
+    // thread; a sanitizer that already set one up keeps it.
+    static char handlerStack[64 * 1024];
+    stack_t current{};
+    if (sigaltstack(nullptr, &current) == 0 && (current.ss_flags & SS_DISABLE)) {
+        stack_t stack{};
+        stack.ss_sp = handlerStack;
+        stack.ss_size = sizeof handlerStack;
+        sigaltstack(&stack, nullptr);
+    }
+    // The first call loads libgcc, which a signal handler must not do.
+    void *frame = nullptr;
+    backtrace(&frame, 1);
+
+    struct sigaction action{};
+    action.sa_handler = crashed;
+    action.sa_flags = SA_ONSTACK;
+    sigemptyset(&action.sa_mask);
+    for (size_t i = 0; i < kCrashSignals.size(); ++i)
+        sigaction(kCrashSignals[i], &action, &previousActions[i]);
+    catching = true;
+}
+
+void releaseCrashes()
+{
+    if (!catching)
+        return;
+    for (size_t i = 0; i < kCrashSignals.size(); ++i)
+        sigaction(kCrashSignals[i], &previousActions[i], nullptr);
+    catching = false;
+}
+
+void closeFile(State &s)
+{
+    crashFd = -1;
+    s.file.close();
 }
 
 // Unbuffered, so a line is in the file even if the app hangs or dies right after it.
@@ -88,7 +170,7 @@ void handle(QtMsgType type, const QMessageLogContext &context, const QString &me
                 writeBytes(s, formatLine(QtWarningMsg, lcLog().categoryName(),
                                          QStringLiteral("log cut: the file reached its size limit; nothing more is "
                                                         "written to it until the next start")));
-                s.file.close();
+                closeFile(s);
             }
         }
     }
@@ -161,6 +243,8 @@ void install(const Options &options)
     }
     s.path = s.file.fileName();
     writeHeader(s, started);
+    crashFd = s.file.handle();
+    catchCrashes();
     s.previous = qInstallMessageHandler(handle);
     s.installed = true;
 }
@@ -183,7 +267,7 @@ void finish(int exitCode)
     if (!s.file.isOpen())
         return;
     writeBytes(s, "exited with " + QByteArray::number(exitCode) + '\n');
-    s.file.close();
+    closeFile(s);
 }
 
 void close()
@@ -192,8 +276,9 @@ void close()
     if (s.installed)
         qInstallMessageHandler(s.previous);
     s.installed = false;
+    releaseCrashes();
     const QMutexLocker lock(&s.mutex);
-    s.file.close();
+    closeFile(s);
     s.path.clear();
     s.dir.clear();
 }
