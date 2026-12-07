@@ -84,6 +84,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(bool favoritesOnly READ favoritesOnly WRITE setFavoritesOnly NOTIFY filtersChanged)
     Q_PROPERTY(int mediaFavoriteRevision READ mediaFavoriteRevision NOTIFY mediaFavoriteChanged)
     Q_PROPERTY(QStringList tagFilter READ tagFilter WRITE setTagFilter NOTIFY filtersChanged)
+    Q_PROPERTY(bool matchAny READ matchAny WRITE setMatchAny NOTIFY filtersChanged)
     Q_PROPERTY(bool tagMatchAll READ tagMatchAll WRITE setTagMatchAll NOTIFY filtersChanged)
     Q_PROPERTY(QStringList statusFilter READ statusFilter WRITE setStatusFilter NOTIFY filtersChanged)
     // "owned" and/or "family": only Steam games the account owns or borrows. Not saved: it lasts until the app quits.
@@ -201,7 +202,9 @@ public:
     void setFavoritesOnly(bool on);
     QStringList tagFilter() const { return m_tagFilter; }
     void setTagFilter(const QStringList &tags);
+    bool matchAny() const { return m_matchAny; }
     bool tagMatchAll() const { return m_tagMatchAll; }
+    void setMatchAny(bool any);
     void setTagMatchAll(bool all);
     QStringList statusFilter() const { return m_statusFilter; }
     void setStatusFilter(const QStringList &statuses);
@@ -826,6 +829,7 @@ private:
     bool m_installedOnly = true;
     bool m_favoritesOnly = false;
     QStringList m_tagFilter;
+    bool m_matchAny = false;
     bool m_tagMatchAll = false;
     QStringList m_statusFilter;
     QStringList m_steamFilter;

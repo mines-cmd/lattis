@@ -53,6 +53,8 @@ ColumnLayout {
 
     readonly property var activeFilters: {
         const out = []
+        if (Library.matchAny)
+            out.push({ key: "match-any", text: qsTr("Match any"), off: () => Library.matchAny = false })
         const platform = General.railHidden && Library.platformFilter !== ""
             ? Library.gameCounts.find(p => p.id === Library.platformFilter) : undefined
         if (platform !== undefined)

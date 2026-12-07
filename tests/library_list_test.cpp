@@ -37,6 +37,7 @@ private slots:
     void emptyDataDir();
     void newFilterSettings();
     void excludedFilters();
+    void matchAnyFilters();
     void newFiltersRestoredAtStartAndByHandEdit();
     void yearAndRatingFilters();
     void playTimeAndLastPlayedFilters();
@@ -1154,6 +1155,38 @@ void LibraryListTest::excludedFilters()
     library->clearFilters();
     QVERIFY(library->excludedStatuses().isEmpty());
     QVERIFY(!library->filtersActive());
+}
+
+void LibraryListTest::matchAnyFilters()
+{
+    const Parsed<ListSettings> parsed = parseListSettings("[list]\nmatch_any = true\n", QStringLiteral("settings.toml"));
+    QVERIFY(parsed.warnings.isEmpty());
+    QVERIFY(parsed.value.matchAny);
+    for (const auto &[key, value] : listSettingsChanges(parsed.value, ListSettings()))
+        QVERIFY2(value.isEmpty(), qPrintable(key));
+
+    auto library = openLibrary();
+    const QString file = m_data + QStringLiteral("/settings.toml");
+    const QStringList all = sorted(gameIds(*library));
+
+    library->setMatchAny(true);
+    QCOMPARE(sorted(gameIds(*library)), all);
+    QVERIFY(library->filtersActive());
+    QVERIFY(readFile(file).contains("match_any = true"));
+
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("Party"), Library::FilterIncluded);
+    const QStringList party = gameIds(*library);
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("Party"), Library::FilterOff);
+    library->setFilterState(QStringLiteral("playTime"), QStringLiteral("never"), Library::FilterIncluded);
+    const QStringList never = gameIds(*library);
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("Party"), Library::FilterIncluded);
+    QStringList either = party + never;
+    either.removeDuplicates();
+    QCOMPARE(sorted(gameIds(*library)), sorted(either));
+
+    library->clearFilters();
+    QVERIFY(!library->matchAny());
+    QVERIFY(!readFile(file).contains("match_any"));
 }
 
 void LibraryListTest::newFilterSettings()

@@ -128,12 +128,13 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
                                QStringLiteral("last_played"),    QStringLiteral("achievements"),
                                QStringLiteral("more_open"),      QStringLiteral("excluded_statuses"),
                                QStringLiteral("excluded_tags"),  QStringLiteral("excluded_play_times"),
-                               QStringLiteral("excluded_achievements")};
+                               QStringLiteral("excluded_achievements"), QStringLiteral("match_any")};
     const QHash<QString, bool *> bools = {
         {QStringLiteral("descending"), &out.value.descending},
         {QStringLiteral("installed_only"), &out.value.installedOnly},
         {QStringLiteral("favorites_only"), &out.value.favoritesOnly},
         {QStringLiteral("match_all_tags"), &out.value.matchAllTags},
+        {QStringLiteral("match_any"), &out.value.matchAny},
         {QStringLiteral("show_hidden"), &out.value.showHidden},
         {QStringLiteral("show_sort_value"), &out.value.showSortValue},
         {QStringLiteral("more_open"), &out.value.moreOpen},
@@ -251,6 +252,7 @@ QList<std::pair<QString, QString>> listSettingsChanges(const ListSettings &from,
     add("tags", from.tags != to.tags, to.tags.isEmpty(), u'[' + quotedList(to.tags) + u']');
     add("match_all_tags", from.matchAllTags != to.matchAllTags, to.matchAllTags == defaults.matchAllTags,
         boolText(to.matchAllTags));
+    add("match_any", from.matchAny != to.matchAny, to.matchAny == defaults.matchAny, boolText(to.matchAny));
     add("statuses", from.statuses != to.statuses, to.statuses.isEmpty(), u'[' + quotedList(to.statuses) + u']');
     add("show_hidden", from.showHidden != to.showHidden, to.showHidden == defaults.showHidden,
         boolText(to.showHidden));

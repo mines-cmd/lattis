@@ -9,6 +9,7 @@ Rectangle {
     property var choices: []
     property string current
     property string accessibleName
+    property bool tabStops: false
 
     signal picked(string id)
 
@@ -87,6 +88,15 @@ Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: root.segmentWidth
                 opacity: pickable ? 1 : Theme.segmented.disabledOpacity
+                // The mouse never focuses a segment, so focus is always the keyboard's.
+                activeFocusOnTab: root.tabStops && pickable
+                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Space
+                Keys.onSpacePressed: root.picked(modelData.id)
+
+                PopoverFocusRing {
+                    radius: Theme.segmented.checkedRadius + 3
+                    visible: segment.activeFocus
+                }
 
                 Label {
                     id: segmentLabel
@@ -107,7 +117,7 @@ Rectangle {
                     cursorShape: segment.pickable ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: if (segment.pickable) root.picked(segment.modelData.id)
                     readonly property string tip: segment.modelData.tip ?? ""
-                    ToolTip.visible: containsMouse && (tip !== "" || segmentLabel.truncated)
+                    ToolTip.visible: (containsMouse || segment.activeFocus) && (tip !== "" || segmentLabel.truncated)
                     ToolTip.delay: Theme.tooltip.delay
                     ToolTip.text: tip !== "" ? tip : segment.modelData.text
                 }

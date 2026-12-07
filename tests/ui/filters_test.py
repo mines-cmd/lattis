@@ -25,6 +25,9 @@ def demo(dirs):
 
 
 SCENARIOS = [
+    Scenario("Any filter shows a Match any chip, and Clear filters turns it off",
+             [(FIRST + OPEN_FILTERS + "click Any filter\nwait 500\nexpect Match any\n"
+               + "click Clear filters\nwait 500\nexpect-not Match any\n", None)], demo),
     Scenario("right-click excludes a status and a tag, a click clears one, and Clear filters clears the rest",
              [(FIRST + OPEN_FILTERS + "rightclick Dropped\nwait 500\nexpect Not Dropped\n"
                + "rightclick Dropped\nwait 500\nexpect-not Not Dropped\n"

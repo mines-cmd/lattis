@@ -29,6 +29,7 @@ struct FilterConditions
     QStringList excludedSteamOwnership;
     QStringList excludedPlayTimes;
     QStringList excludedAchievements;
+    bool matchAny = false;
 
     bool operator==(const FilterConditions &) const = default;
 };

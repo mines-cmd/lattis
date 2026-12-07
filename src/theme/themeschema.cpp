@@ -485,6 +485,7 @@ constexpr Setting kSettings[] = {
     color("filters", "excluded_mark", "#f0766d", "The minus before its name, and its count"),
     integer("filters", "excluded_mark_width", "10", 0, 40, "Width of the minus"),
     integer("filters", "excluded_mark_height", "2", 0, 20, "Thickness of the minus"),
+    integer("filters", "match_height", "36", 16, 100, "Height of the All filters | Any filter toggle"),
     heading("filters", "More filters"),
     integer("filters", "more_width", "860", 300, 2400, "Width of the filter panel while More filters is open"),
     integer("filters", "column_gap", "20", 0, 200, "Space between the panel's first column and the More filters column"),

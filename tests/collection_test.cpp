@@ -43,6 +43,7 @@ private slots:
     void filterRulesRoundTrip();
     void filterRulesMatch();
     void excludedRoundTripAndMatch();
+    void matchAnyRoundTripAndMatch();
     void deletedTagsIgnored();
     void linkedCopies();
     void missingIds();
@@ -385,6 +386,57 @@ void CollectionTest::excludedRoundTripAndMatch()
     Collection gone;
     gone.rules = rulesOf([](CollectionRules &r) { r.excludedTags = {"Co-op"}; });
     QVERIFY(CollectionMatcher(gone, &known).isMember(g));
+}
+
+void CollectionTest::matchAnyRoundTripAndMatch()
+{
+    Collection c;
+    c.id = QStringLiteral("x");
+    c.name = QStringLiteral("Either");
+    c.rules = rulesOf([](CollectionRules &r) { r.matchAny = true; });
+    QByteArray text = "[[collection]]\n";
+    for (const auto &[key, value] : collectionValues(c).set)
+        text += key.toUtf8() + " = " + value.toUtf8() + "\n";
+    const auto back = parseCollections(text, QStringLiteral("collections.toml"));
+    QVERIFY2(back.warnings.isEmpty(), qPrintable(back.warnings.join(u'\n')));
+    QCOMPARE(back.value, QList<Collection>{c});
+    Collection plain = c;
+    plain.rules = CollectionRules{};
+    QVERIFY(collectionValues(plain).remove.contains("match_any"));
+
+    const auto member = [](const Game &g, const std::function<void(CollectionRules &)> &fill) {
+        Collection rules;
+        rules.rules = rulesOf([&](CollectionRules &r) {
+            r.matchAny = true;
+            fill(r);
+        });
+        return CollectionMatcher(rules).isMember(g);
+    };
+    Game g = game("g");
+    g.status = QStringLiteral("playing");
+    g.year = 2000;
+    g.tags = {{"RPG", 0}};
+
+    // Nothing included: every game, less what is excluded.
+    QVERIFY(member(g, [](CollectionRules &) {}));
+    QVERIFY(member(g, [](CollectionRules &r) { r.excludedStatuses = {"dropped"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.excludedStatuses = {"playing"}; }));
+
+    // One section met is enough.
+    QVERIFY(member(g, [](CollectionRules &r) { r.statuses = {"dropped"}; r.yearFrom = 1999; }));
+    QVERIFY(member(g, [](CollectionRules &r) { r.yearFrom = 2050; r.tags = {"RPG"}; }));
+    QVERIFY(!member(g, [](CollectionRules &r) { r.statuses = {"dropped"}; r.yearFrom = 2050; }));
+    // An exclusion still narrows, whatever else is met.
+    QVERIFY(!member(g, [](CollectionRules &r) { r.statuses = {"playing"}; r.excludedTags = {"RPG"}; }));
+    // So does what isn't a section.
+    QVERIFY(!member(g, [](CollectionRules &r) { r.statuses = {"playing"}; r.favoritesOnly = true; }));
+
+    // Tags all deleted: that section is never met, and the others still count.
+    const QSet<QString> known{"RPG"};
+    c.rules->tags = {"Gone"};
+    QVERIFY(!CollectionMatcher(c, &known).isMember(g));
+    c.rules->statuses = {"playing"};
+    QVERIFY(CollectionMatcher(c, &known).isMember(g));
 }
 
 void CollectionTest::deletedTagsIgnored()

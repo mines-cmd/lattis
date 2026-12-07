@@ -374,6 +374,24 @@ MotionPopup {
             }
 
             ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing
+
+                PopoverHeading { title: qsTr("Match") }
+                SegmentedToggle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.filters.matchHeight
+                    tabStops: true
+                    accessibleName: qsTr("Match")
+                    choices: [{ id: "all", text: qsTr("All filters"), tip: qsTr("Games that meet every section below") },
+                              { id: "any", text: qsTr("Any filter"),
+                                tip: qsTr("Games that meet at least one section below") }]
+                    current: Library.matchAny ? "any" : "all"
+                    onPicked: id => Library.matchAny = id === "any"
+                }
+            }
+
+            ColumnLayout {
                 visible: Library.steam.familyGames > 0 || Library.steamFilter.length > 0 || Library.excludedSteam.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing

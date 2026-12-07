@@ -39,6 +39,8 @@ The filter button beside the search box (Ctrl+Shift+F) opens the filter panel:
 
 Hover a bar of a chart to see its count.
 
+**All or any.** The **Match** toggle under Show decides how the sections below it combine, More filters included. **All filters** (the usual) lists games that meet every section you've picked something in. **Any filter** lists games that meet at least one of them: say, the status Playing or the tag RPG. Installed, Favorites, Hidden, the search, the platform and everything you've excluded still narrow the list either way. The tags' own "Match all selected tags" is separate and covers the picked tags only. While Any filter is on, a **Match any** chip shows under the search box.
+
 **Leaving games out.** In Status, Steam, Tags, Play time and Achievements, click a choice a second time to exclude it: it gets a minus before its name and a color of its own, and games that have it are left out. A third click turns it off. Right-click excludes a choice at once, or clears an excluded one. With the keyboard, Space steps through the same three states.
 
 Filters add up: a game is listed only when it passes every one.

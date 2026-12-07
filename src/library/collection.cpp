@@ -195,6 +195,8 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     ruleKeySeen |= readBool(value, name, displayPath, &rules.installedOnly, &out.warnings);
                 else if (name == QLatin1String("favorites_only"))
                     ruleKeySeen |= readBool(value, name, displayPath, &rules.favoritesOnly, &out.warnings);
+                else if (name == QLatin1String("match_any"))
+                    ruleKeySeen |= readBool(value, name, displayPath, &rules.matchAny, &out.warnings);
                 else if (name == QLatin1String("match_all_tags"))
                     ruleKeySeen |= readBool(value, name, displayPath, &rules.matchAllTags, &out.warnings);
                 else if (name == QLatin1String("statuses"))
@@ -289,6 +291,7 @@ CollectionValues collectionValues(const Collection &collection)
                 collection.sortDescending ? QStringLiteral("true") : QStringLiteral("false"));
     setOrRemove(QStringLiteral("group_by"), !collection.groupBy.isEmpty(), tomlString(collection.groupBy));
     setOrRemove(QStringLiteral("rules"), has, QStringLiteral("true"));
+    setOrRemove(QStringLiteral("match_any"), has && rules.matchAny, QStringLiteral("true"));
     setOrRemove(QStringLiteral("platform"), has && !rules.platform.isEmpty(), tomlString(rules.platform));
     setOrRemove(QStringLiteral("installed_only"), has && rules.installedOnly, QStringLiteral("true"));
     setOrRemove(QStringLiteral("favorites_only"), has && rules.favoritesOnly, QStringLiteral("true"));
@@ -327,7 +330,9 @@ CollectionMatcher::CollectionMatcher(const Collection &collection, const QSet<QS
     if (m_hasRules && knownTags) {
         const bool hadTags = !m_rules.tags.isEmpty();
         m_rules.tags.removeIf([&](const QString &tag) { return !knownTags->contains(tag); });
-        m_tagsGone = hadTags && m_rules.tags.isEmpty();
+        // No game has the empty tag: tags that are all gone make a section never met, not one that isn't set.
+        if (hadTags && m_rules.tags.isEmpty())
+            m_rules.tags.append(QString());
         m_rules.excludedTags.removeIf([&](const QString &tag) { return !knownTags->contains(tag); });
     }
 }
@@ -343,7 +348,7 @@ bool CollectionMatcher::isMember(const Game &game) const
     };
     if (listed(m_added))
         return true;
-    if (!m_hasRules || m_tagsGone || listed(m_removed))
+    if (!m_hasRules || listed(m_removed))
         return false;
 
     return matchesFilters(game, m_rules, QDateTime::currentDateTimeUtc(), m_achievementState);

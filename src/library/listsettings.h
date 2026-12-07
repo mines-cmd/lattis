@@ -33,6 +33,7 @@ struct ListSettings
     QStringList excludedTags;
     QStringList excludedPlayTimes;
     QStringList excludedAchievements;
+    bool matchAny = false;
     bool moreOpen = false;
 
     bool operator==(const ListSettings &) const = default;

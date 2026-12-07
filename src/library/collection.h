@@ -62,7 +62,6 @@ public:
 private:
     CollectionRules m_rules;
     bool m_hasRules = false;
-    bool m_tagsGone = false;
     QSet<QString> m_added;
     QSet<QString> m_removed;
     AchievementState m_achievementState;

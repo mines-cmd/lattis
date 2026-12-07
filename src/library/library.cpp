@@ -442,6 +442,7 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     m_favoritesOnly = list.value.favoritesOnly;
     m_tagFilter = list.value.tags;
     m_tagMatchAll = list.value.matchAllTags;
+    m_matchAny = list.value.matchAny;
     m_statusFilter = list.value.statuses;
     m_yearFrom = list.value.yearFrom;
     m_yearTo = list.value.yearTo;
@@ -485,6 +486,7 @@ ListSettings Library::listSettings() const
         s.favoritesOnly = m_held->list.favoritesOnly;
         s.tags = m_held->list.tags;
         s.matchAllTags = m_held->list.matchAllTags;
+        s.matchAny = m_held->list.matchAny;
         s.statuses = m_held->list.statuses;
         s.yearFrom = m_held->list.yearFrom;
         s.yearTo = m_held->list.yearTo;
@@ -510,6 +512,7 @@ ListSettings Library::workingSettings() const
     s.favoritesOnly = m_favoritesOnly;
     s.tags = m_tagFilter;
     s.matchAllTags = m_tagMatchAll;
+    s.matchAny = m_matchAny;
     s.statuses = m_statusFilter;
     s.yearFrom = m_yearFrom;
     s.yearTo = m_yearTo;
@@ -584,6 +587,7 @@ void Library::applyListSettings(const ListSettings &incoming)
         m_held->list.favoritesOnly = s.favoritesOnly;
         m_held->list.tags = s.tags;
         m_held->list.matchAllTags = s.matchAllTags;
+        m_held->list.matchAny = s.matchAny;
         m_held->list.statuses = s.statuses;
         m_held->list.yearFrom = s.yearFrom;
         m_held->list.yearTo = s.yearTo;
@@ -600,6 +604,7 @@ void Library::applyListSettings(const ListSettings &incoming)
         s.favoritesOnly = now.favoritesOnly;
         s.tags = now.tags;
         s.matchAllTags = now.matchAllTags;
+        s.matchAny = now.matchAny;
         s.statuses = now.statuses;
         s.yearFrom = now.yearFrom;
         s.yearTo = now.yearTo;
@@ -625,6 +630,7 @@ void Library::applyListSettings(const ListSettings &incoming)
     m_favoritesOnly = s.favoritesOnly;
     m_tagFilter = s.tags;
     m_tagMatchAll = s.matchAllTags;
+    m_matchAny = s.matchAny;
     m_statusFilter = s.statuses;
     m_yearFrom = s.yearFrom;
     m_yearTo = s.yearTo;
@@ -1991,6 +1997,14 @@ void Library::setTagFilter(const QStringList &tags)
     filtersEdited();
 }
 
+void Library::setMatchAny(bool any)
+{
+    if (m_matchAny == any)
+        return;
+    m_matchAny = any;
+    filtersEdited();
+}
+
 void Library::setTagMatchAll(bool all)
 {
     if (m_tagMatchAll == all)
@@ -2254,7 +2268,7 @@ bool Library::filtersActive() const
 {
     // Installed off is how a collection starts, so there it's Installed on that counts as a filter.
     return m_installedOnly == bool(m_held) || m_favoritesOnly || m_showHidden || !effectiveTags().isEmpty()
-        || !m_statusFilter.isEmpty() || !m_steamFilter.isEmpty() || m_yearFrom > 0 || m_yearTo > 0 || m_minRating >= 0
+        || m_matchAny || !m_statusFilter.isEmpty() || !m_steamFilter.isEmpty() || m_yearFrom > 0 || m_yearTo > 0 || m_minRating >= 0
         || !m_playTimeFilter.isEmpty() || !m_lastPlayedFilter.isEmpty() || !m_achievementFilter.isEmpty()
         || exclusionsActive();
 }
@@ -2268,7 +2282,7 @@ bool Library::exclusionsActive() const
 void Library::clearFilters()
 {
     const bool baseInstalled = !m_held;
-    if (m_installedOnly == baseInstalled && !m_favoritesOnly && m_tagFilter.isEmpty() && !m_tagMatchAll
+    if (m_installedOnly == baseInstalled && !m_favoritesOnly && m_tagFilter.isEmpty() && !m_tagMatchAll && !m_matchAny
         && m_statusFilter.isEmpty() && m_steamFilter.isEmpty() && !m_showHidden && m_yearFrom == 0 && m_yearTo == 0
         && m_minRating < 0 && m_playTimeFilter.isEmpty() && m_lastPlayedFilter.isEmpty() && m_achievementFilter.isEmpty()
         && m_excludedStatuses.isEmpty() && m_excludedSteam.isEmpty() && m_excludedTags.isEmpty()
@@ -2279,6 +2293,7 @@ void Library::clearFilters()
     m_favoritesOnly = false;
     m_tagFilter.clear();
     m_tagMatchAll = false;
+    m_matchAny = false;
     m_statusFilter.clear();
     m_steamFilter.clear();
     m_yearFrom = 0;
@@ -2386,6 +2401,7 @@ bool Library::enterCollection(const QString &id, bool rebuildNow)
     m_favoritesOnly = false;
     m_tagFilter.clear();
     m_tagMatchAll = false;
+    m_matchAny = false;
     m_statusFilter.clear();
     m_steamFilter.clear();
     m_yearFrom = 0;
@@ -2469,6 +2485,7 @@ void Library::leaveCollection(bool rebuildNow)
     m_favoritesOnly = held.list.favoritesOnly;
     m_tagFilter = held.list.tags;
     m_tagMatchAll = held.list.matchAllTags;
+    m_matchAny = held.list.matchAny;
     m_statusFilter = held.list.statuses;
     m_steamFilter = held.steam;
     m_yearFrom = held.list.yearFrom;
@@ -3198,7 +3215,8 @@ FilterConditions Library::activeFilters() const
             .excludedTags = effectiveExcludedTags(),
             .excludedSteamOwnership = m_excludedSteam,
             .excludedPlayTimes = m_excludedPlayTimes,
-            .excludedAchievements = m_excludedAchievements};
+            .excludedAchievements = m_excludedAchievements,
+            .matchAny = m_matchAny};
 }
 
 bool Library::passesFilters(const Game &g, const FilterConditions &filters, const QDateTime &now) const
