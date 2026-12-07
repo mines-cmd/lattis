@@ -95,8 +95,9 @@ SettingsMenu {
         iconPath: Icons.download
         visible: Object.values(Installer.emulators).some(e => e.installedByApp && e.route === "appimage")
                  || (void Installer.games, Installer.checkableGames() > 0)
+                 || (AppUpdate.available && General.checkForUpdates)
         text: qsTr("Check for updates")
-        onTriggered: Qt.callLater(() => root.chosen("check_emulator_updates"))
+        onTriggered: Qt.callLater(() => root.chosen("check_updates"))
     }
     Entry {
         actionName: "sync_steam"

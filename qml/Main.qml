@@ -544,7 +544,73 @@ ApplicationWindow {
         whatsNewDialog.item.open()
     }
 
-    property bool emulatorCheckAsked: false
+    property bool updateCheckAsked: false
+    property bool itemCheckPending: false
+    property bool appCheckPending: false
+    property bool appChecked: false
+    property int itemsChecked: 0
+    property int itemsFailed: 0
+
+    function checkForUpdates() {
+        if (updateCheckAsked)
+            return
+        itemsChecked = 0
+        itemsFailed = 0
+        itemCheckPending = Installer.checkUpdatesAsked() > 0
+        appChecked = AppUpdate.available && General.checkForUpdates
+        if (appChecked)
+            AppUpdate.check()
+        appCheckPending = appChecked && AppUpdate.state === "checking"
+        if (!itemCheckPending && !appChecked) {
+            toast.show(qsTr("Nothing installed by Lattis to check"))
+            return
+        }
+        updateCheckAsked = true
+        if (itemCheckPending || appCheckPending)
+            toast.push({ id: "update-check", kind: "loading", text: qsTr("Checking for updates…") })
+        reportUpdateCheck()
+    }
+
+    function reportUpdateCheck() {
+        if (!updateCheckAsked || itemCheckPending || appCheckPending)
+            return
+        updateCheckAsked = false
+        const updates = Installer.updates
+        const appNew = appChecked && AppUpdate.hasUpdate
+        const checked = itemsChecked + (appChecked ? 1 : 0)
+        const failed = itemsFailed + (appChecked && AppUpdate.state === "failed" ? 1 : 0)
+        const appText = appNew ? qsTr("Update available for %1: %2").arg("Lattis").arg(AppUpdate.latestVersion) : ""
+        const appReview = { text: qsTr("Review"), run: () => window.run("update_app") }
+        const failure = failed === 0 ? ""
+            : failed === checked ? qsTr("Couldn't reach the releases")
+            : qsTr("couldn't check %n item(s)", "", failed)
+        const failedCheck = updates.length === 0 && !appNew && failed > 0
+        const text = updates.length === 0
+            ? (appNew ? appText : failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
+            : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
+            : qsTr("%n update(s) available", "", updates.length)
+        toast.push({
+            id: "update-check",
+            kind: failedCheck ? "error" : "success",
+            text: failedCheck ? qsTr("Couldn't check for updates") : text,
+            details: failedCheck ? text : "",
+            action: updates.length > 0 ? { text: qsTr("Review"), run: () => window.run("update_emulators") }
+                  : appNew ? appReview : null
+        })
+        if (appNew && updates.length > 0)
+            toast.push({ id: "update-check-app", kind: "success", text: appText, action: appReview })
+    }
+
+    Connections {
+        target: AppUpdate
+        enabled: window.appCheckPending
+        function onChanged() {
+            if (AppUpdate.state === "checking")
+                return
+            window.appCheckPending = false
+            window.reportUpdateCheck()
+        }
+    }
     Connections {
         target: Installer
         function onEmulatorUpdated(name, version, notes) { window.emulatorUpdated(name, version, notes) }
@@ -552,25 +618,12 @@ ApplicationWindow {
         function onMessage(text) { toast.fail(qsTr("Couldn't remove an old version"), text) }
         function onReviewRequested(gameId) { window.openUpdates(gameId) }
         function onUpdatesChecked(checked, failed) {
-            if (!window.emulatorCheckAsked)
+            if (!window.itemCheckPending)
                 return
-            window.emulatorCheckAsked = false
-            const updates = Installer.updates
-            const failure = failed === 0 ? ""
-                : failed === checked ? qsTr("Couldn't reach the releases")
-                : qsTr("couldn't check %n item(s)", "", failed)
-            const failedCheck = updates.length === 0 && failed > 0
-            const text = updates.length === 0
-                ? (failed === checked ? failure : failed > 0 ? qsTr("No updates found; %1").arg(failure) : qsTr("Everything is up to date"))
-                : updates.length === 1 ? qsTr("Update available for %1: %2").arg(updates[0].name).arg(updates[0].version)
-                : qsTr("%n update(s) available", "", updates.length)
-            toast.push({
-                id: "update-check",
-                kind: failedCheck ? "error" : "success",
-                text: failedCheck ? qsTr("Couldn't check for updates") : text,
-                details: failedCheck ? text : "",
-                action: updates.length > 0 ? { text: qsTr("Review"), run: () => window.run("update_emulators") } : null
-            })
+            window.itemCheckPending = false
+            window.itemsChecked = checked
+            window.itemsFailed = failed
+            window.reportUpdateCheck()
         }
     }
 
@@ -924,15 +977,7 @@ ApplicationWindow {
             aboutDialog.item.open()
             break
         case "update_app": openUpdate(); break
-        case "check_emulator_updates":
-            if (!emulatorCheckAsked) {
-                emulatorCheckAsked = Installer.checkUpdatesAsked() > 0
-                if (emulatorCheckAsked)
-                    toast.push({ id: "update-check", kind: "loading", text: qsTr("Checking for updates…") })
-                else
-                    toast.show(qsTr("Nothing installed by Lattis to check"))
-            }
-            break
+        case "check_updates": checkForUpdates(); break
         case "update_emulators":
             openUpdates()
             break
