@@ -236,8 +236,8 @@ QVariant readValue(const toml::node &node, const Field &field, const QString &di
             list.removeAll(QString());
         } else if (key == QLatin1String("files")) {
             for (QString &name : list) {
-                if (name.contains(u'/'))
-                    return fail(QStringLiteral("files are file names, without folders, like \"eboot.bin\""));
+                if (name.startsWith(u'/') || name.endsWith(u'/'))
+                    return fail(QStringLiteral("files are file names, like \"eboot.bin\" or \"code/*.rpx\""));
                 name = name.toLower();
             }
             list.removeAll(QString());
@@ -648,6 +648,42 @@ QList<EmulatorDef> merge(const QList<EmulatorEntry> &presets, const QList<Emulat
         out.append(def);
     }
     return out;
+}
+
+namespace {
+// How many path segments the matching pattern covers, 0 when none matches.
+qsizetype matchedDepth(const QStringList &patterns, const QString &path)
+{
+    const QStringList parts = path.toLower().split(u'/');
+    for (const QString &pattern : patterns) {
+        const QStringList wanted = pattern.split(u'/');
+        if (wanted.size() > parts.size())
+            continue;
+        bool matches = true;
+        for (qsizetype i = 0; matches && i < wanted.size(); ++i) {
+            const QString &part = parts.at(parts.size() - wanted.size() + i);
+            const QString &glob = wanted.at(i);
+            matches = glob.startsWith(u'*') ? part.endsWith(QStringView(glob).mid(1)) : part == glob;
+        }
+        if (matches)
+            return wanted.size();
+    }
+    return 0;
+}
+}
+
+bool matchesFile(const QStringList &patterns, const QString &path)
+{
+    return matchedDepth(patterns, path) > 0;
+}
+
+QString gameFolder(const QStringList &patterns, const QString &path)
+{
+    const qsizetype depth = matchedDepth(patterns, path);
+    if (depth < 2)
+        return path.section(u'/', 0, 0);
+    const QStringList parts = path.split(u'/');
+    return parts.mid(0, parts.size() - depth).join(u'/');
 }
 
 const EmulatorDef *find(const QList<EmulatorDef> &emulators, const QString &id)

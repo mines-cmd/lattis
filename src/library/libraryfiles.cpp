@@ -813,7 +813,7 @@ void checkRomType(const GameFile &f, const QString &file, const Platform &platfo
     if (takes.isEmpty())
         return;
     const QFileInfo rom(f.rom);
-    if (takes.contains(u'.' + rom.suffix().toLower()) || takes.contains(rom.fileName().toLower()))
+    if (takes.contains(u'.' + rom.suffix().toLower()) || Emulators::matchesFile(takes, f.rom))
         return;
     takes.removeDuplicates();
     warnings->append(QStringLiteral("%1:%2: %3 isn't a file %4's emulators run; they take %5")

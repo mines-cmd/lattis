@@ -6095,8 +6095,10 @@ QStringList Library::romNameFilters() const
             const EmulatorDef *e = Emulators::find(m_emulators, id);
             for (const QString &ext : e->extensions)
                 patterns << QStringLiteral("*.") + ext << QStringLiteral("*.") + ext.toUpper();
-            for (const QString &name : e->files)
-                patterns << name << name.toUpper();
+            for (const QString &name : e->files) {
+                const QString file = name.section(u'/', -1);
+                patterns << file << file.toUpper();
+            }
         }
     }
     // A Windows program runs with umu-launcher too, so Steam isn't needed to add one.

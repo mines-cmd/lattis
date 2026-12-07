@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
+#include <QXmlStreamReader>
 
 #include <algorithm>
 #include <array>
@@ -653,6 +654,34 @@ RomInfo readParamJson(const QString &path)
     return out;
 }
 
+// The text of the first element with each name.
+QHash<QString, QString> xmlTexts(const QString &path, const QStringList &names)
+{
+    Reader r(path);
+    QXmlStreamReader xml(r.read(0, qMin(r.size(), kBudget)));
+    QHash<QString, QString> out;
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement)
+            continue;
+        const QString name = xml.name().toString();
+        if (names.contains(name) && !out.contains(name))
+            out.insert(name, xml.readElementText(QXmlStreamReader::SkipChildElements));
+    }
+    return out;
+}
+
+RomInfo readWiiUMeta(const QString &path)
+{
+    const QHash<QString, QString> meta = xmlTexts(
+        path, {QStringLiteral("title_id"), QStringLiteral("longname_en"), QStringLiteral("shortname_en")});
+    RomInfo out;
+    out.title = splitAndJoin(meta.value(QStringLiteral("longname_en")));
+    if (out.title.isEmpty())
+        out.title = splitAndJoin(meta.value(QStringLiteral("shortname_en")));
+    out.titleId = meta.value(QStringLiteral("title_id")).trimmed().toUpper();
+    return out;
+}
+
 RomInfo readSfoFile(const QString &path)
 {
     Reader r(path);
@@ -693,12 +722,21 @@ const QHash<QString, QStringList> &formats()
 
 bool readsPlatform(const QString &platform)
 {
-    return formats().contains(platform) || platform == QLatin1String("ps3") || platform == QLatin1String("ps4");
+    return formats().contains(platform) || platform == QLatin1String("ps3") || platform == QLatin1String("ps4")
+        || platform == QLatin1String("wiiu");
 }
 
 bool reads(const QString &platform, const QString &extension)
 {
     return formats().value(platform).contains(extension.toLower());
+}
+
+QString wiiUProgram(const QString &codeFolder)
+{
+    const QString cos = findFile(codeFolder, {QStringLiteral("cos.xml")});
+    if (cos.isEmpty())
+        return {};
+    return xmlTexts(cos, {QStringLiteral("argstr")}).value(QStringLiteral("argstr")).simplified().section(u' ', 0, 0);
 }
 
 bool isSwitchBaseId(const QString &titleId)
@@ -768,6 +806,10 @@ RomInfo read(const QString &path, const QString &platform)
 
 RomInfo readFolder(const QString &folder, const QString &platform)
 {
+    if (platform == QLatin1String("wiiu")) {
+        const QString meta = findFile(folder, {QStringLiteral("meta"), QStringLiteral("meta.xml")});
+        return meta.isEmpty() ? RomInfo() : readWiiUMeta(meta);
+    }
     QString sfo;
     QString json;
     if (platform == QLatin1String("ps3")) {

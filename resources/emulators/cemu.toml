@@ -10,9 +10,10 @@ appimage = "Cemu*.AppImage"
 release = "github:cemu-project/Cemu"
 release_asset = "Cemu-*-x86_64.AppImage"
 command = ["{exe}", "{args}", "-g", "{rom}"]
-# Disc images and .wua archives. Unpacked games (a folder with code/*.rpx) aren't found:
-# their program's name varies, so boot them from Cemu.
+# Disc images and .wua archives. Unpacked games are folders: <game>/code/*.rpx, with
+# content and meta beside code.
 extensions = ["wud", "wux", "wua"]
+files = ["code/*.rpx"]
 # Its data is in ~/.local/share/Cemu, or in a `portable` folder next to the program or its
 # AppImage (src/gui/wxgui/CemuApp.cpp, 2026-09). Saves are mlc01/usr/save, unless
 # Settings moved the MLC folder (src/config/ActiveSettings.cpp); keys.txt, otp.bin and

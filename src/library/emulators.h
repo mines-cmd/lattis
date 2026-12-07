@@ -90,6 +90,12 @@ QList<EmulatorDef> merge(const QList<EmulatorEntry> &presets, const QList<Emulat
 
 const EmulatorDef *find(const QList<EmulatorDef> &emulators, const QString &id);
 
+// `files` entries are lower case; one with folders (`code/*.rpx`) matches the end of the path.
+bool matchesFile(const QStringList &patterns, const QString &path);
+
+// The folder that is the game, relative like `path`: the one above a pattern's folders, else the first.
+QString gameFolder(const QStringList &patterns, const QString &path);
+
 QString referenceText(const QList<EmulatorDef> &emulators);
 
 // Callers skip this while the library is read-only.

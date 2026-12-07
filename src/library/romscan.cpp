@@ -1,5 +1,6 @@
 #include "romscan.h"
 #include "gameid.h"
+#include "emulators.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -248,6 +249,14 @@ void applyFileId(Info &info, const QString &fileName, const QString &fileId, con
     if (!info.titleId.isEmpty())
         return;
     info.titleId = fileId;
+    // The high half of a Wii U title ID says what it is.
+    if (platform == QLatin1String("wiiu")) {
+        if (fileId.startsWith(QLatin1String("0005000E")))
+            info.kind = Kind::Update;
+        else if (fileId.startsWith(QLatin1String("0005000C")))
+            info.kind = Kind::Dlc;
+        return;
+    }
     if (platform != QLatin1String("switch"))
         return;
     if (!fileId.isEmpty())
@@ -293,11 +302,12 @@ QList<RomFile> listRoms(const QString &folder, const QSet<QString> &extensions, 
     // folders aren't entered. Hidden folders are checked by hand below.
     QDirIterator it(folder, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
     const qsizetype prefix = folder.size() + 1;
+    const QStringList patterns(names.cbegin(), names.cend());
     while (it.hasNext()) {
         const QFileInfo info = it.nextFileInfo();
-        if (!extensions.contains(info.suffix().toLower()) && !names.contains(info.fileName().toLower()))
-            continue;
         const QString relative = info.filePath().mid(prefix);
+        if (!extensions.contains(info.suffix().toLower()) && !Emulators::matchesFile(patterns, relative))
+            continue;
         if (relative.startsWith(u'.') || relative.contains(QLatin1String("/.")))
             continue;
         out.append({relative, info.size()});
@@ -305,27 +315,59 @@ QList<RomFile> listRoms(const QString &folder, const QSet<QString> &extensions, 
     return out;
 }
 
+bool isFolderGame(const QString &path, const QSet<QString> &folderGameFiles)
+{
+    return path.contains(u'/') && Emulators::matchesFile({folderGameFiles.cbegin(), folderGameFiles.cend()}, path);
+}
+
+QString gameFolderOf(const QString &path, const QSet<QString> &folderGameFiles)
+{
+    return Emulators::gameFolder({folderGameFiles.cbegin(), folderGameFiles.cend()}, path);
+}
+
 // A folder game's file in an update folder: shadPS4 looks for a game's update next to it,
 // in `<game>-UPDATE` or `<game>-patch`.
 bool isFolderUpdate(const QString &path, const QSet<QString> &folderGameFiles)
 {
-    const QFileInfo info(path);
-    if (!folderGameFiles.contains(info.fileName().toLower()) || !path.contains(u'/'))
+    if (!isFolderGame(path, folderGameFiles))
         return false;
-    const QString folder = info.dir().dirName();
+    const QString folder = QFileInfo(path).dir().dirName();
     return folder.endsWith(QLatin1String("-update"), Qt::CaseInsensitive)
         || folder.endsWith(QLatin1String("-patch"), Qt::CaseInsensitive);
 }
 
-bool isFolderGame(const QString &path, const QSet<QString> &folderGameFiles)
-{
-    return path.contains(u'/') && folderGameFiles.contains(QFileInfo(path).fileName().toLower());
-}
-
 RomName::Info infoOf(const QString &path, const QSet<QString> &folderGameFiles, const QString &platform)
 {
-    return isFolderGame(path, folderGameFiles) ? RomName::parseFolder(path.section(u'/', 0, 0))
-                                               : RomName::parse(QFileInfo(path).fileName(), platform);
+    return isFolderGame(path, folderGameFiles)
+        ? RomName::parseFolder(gameFolderOf(path, folderGameFiles).section(u'/', -1))
+        : RomName::parse(QFileInfo(path).fileName(), platform);
+}
+
+// A Wii U dump can hold several programs in `code`, and is still one game.
+void dropExtraPrograms(const QString &folder, QList<RomFile> *roms)
+{
+    QHash<QString, QStringList> byFolder;
+    for (const RomFile &rom : std::as_const(*roms)) {
+        if (Emulators::matchesFile({QStringLiteral("code/*.rpx")}, rom.path))
+            byFolder[rom.path.section(u'/', 0, -2)].append(rom.path);
+    }
+    QSet<QString> extra;
+    for (auto it = byFolder.begin(); it != byFolder.end(); ++it) {
+        if (it->size() < 2)
+            continue;
+        it->sort();
+        const QString named = RomInfoReader::wiiUProgram(folder + u'/' + it.key());
+        QString keep = it->first();
+        for (const QString &path : std::as_const(*it)) {
+            if (path.section(u'/', -1).compare(named, Qt::CaseInsensitive) == 0)
+                keep = path;
+        }
+        for (const QString &path : std::as_const(*it)) {
+            if (path != keep)
+                extra.insert(path);
+        }
+    }
+    roms->removeIf([&](const RomFile &rom) { return extra.contains(rom.path); });
 }
 }
 
@@ -342,28 +384,28 @@ RomPick inspectRomPick(const QString &path, const QList<Platform> &platforms, co
 {
     const QFileInfo file(path);
     const QString extension = file.suffix().toLower();
-    const QString name = file.fileName().toLower();
 
     RomPick out;
-    bool folderGame = false;
+    QSet<QString> folderFiles;
     for (const Platform &platform : platforms) {
         for (const QString &id : platform.emulators) {
             const EmulatorDef *e = Emulators::find(emulators, id);
             if (!e)
                 continue;
-            const bool byName = e->files.contains(name);
+            const bool byName = Emulators::matchesFile(e->files, path);
             if (byName || (!extension.isEmpty() && e->extensionsFor(platform.id).contains(extension))) {
                 out.platforms.append(platform.id);
-                folderGame = folderGame || byName;
+                if (byName)
+                    folderFiles.unite(QSet<QString>(e->files.cbegin(), e->files.cend()));
                 break;
             }
         }
     }
 
-    if (folderGame) {
+    if (!folderFiles.isEmpty()) {
         // The game is the folder, named after the first folder up that isn't part of the
         // dump's layout (PS3_GAME/USRDIR) or a disc serial (CUSA00900, BLUS30443).
-        static const QRegularExpression kLayout(QStringLiteral("^(USRDIR|PS3_GAME|[A-Z]{4}\\d{5}(-UPDATE|-patch)?)$"),
+        static const QRegularExpression kLayout(QStringLiteral("^(code|USRDIR|PS3_GAME|[A-Z]{4}\\d{5}(-UPDATE|-patch)?)$"),
                                                 QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression kUpdateSuffix(QStringLiteral("-(UPDATE|patch)$"),
                                                       QRegularExpression::CaseInsensitiveOption);
@@ -372,7 +414,16 @@ RomPick inspectRomPick(const QString &path, const QList<Platform> &platforms, co
         while (i > 0 && kLayout.match(folders.at(i)).hasMatch())
             --i;
         out.info = RomName::parseFolder(i >= 0 ? QString(folders.at(i)).remove(kUpdateSuffix) : QString());
-        if (isFolderUpdate(path, {name}))
+        const QString kWiiU = QStringLiteral("wiiu");
+        if (out.platforms.contains(kWiiU)) {
+            const RomInfo inside = RomInfoReader::readFolder(file.path() + QStringLiteral("/.."), kWiiU);
+            if (!inside.title.isEmpty())
+                out.info.title = RomName::fixCase(inside.title);
+            RomName::applyFileId(out.info, file.fileName(), inside.titleId, kWiiU);
+        }
+        if (out.info.kind == RomName::Kind::Dlc)
+            out.problem = QStringLiteral("This is DLC for %1; install it in the emulator").arg(out.info.title);
+        else if (out.info.kind == RomName::Kind::Update || isFolderUpdate(path, folderFiles))
             out.problem =
                 QStringLiteral("This is an update for %1; install it in the emulator").arg(out.info.title);
         return out;
@@ -543,7 +594,7 @@ QList<RomNameJob> romNameJobs(const Platform &platform, const QList<EmulatorDef>
         if (editedIds.contains(e.id) || folder.isEmpty() || isFolderUpdate(e.path, names))
             continue;
         if (isFolderGame(e.path, names))
-            out.append({e.path, folder + u'/' + e.path.section(u'/', 0, 0), true});
+            out.append({e.path, folder + u'/' + gameFolderOf(e.path, names), true});
         else if (RomInfoReader::reads(platform.id, QFileInfo(e.path).suffix()))
             out.append({e.path, folder + u'/' + e.path, false});
     }
@@ -662,7 +713,10 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
                 continue;
             }
             ++foldersScanned;
-            for (const auto &[path, size] : listRoms(folder, extensions, names)) {
+            QList<RomFile> roms = listRoms(folder, extensions, names);
+            if (platform.id == QLatin1String("wiiu"))
+                dropExtraPrograms(folder, &roms);
+            for (const auto &[path, size] : std::as_const(roms)) {
                 if (claimed.contains(folder + u'/' + path))
                     continue;
                 if (romDb.isNotAGame(platform.id, path)) {
@@ -689,7 +743,7 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
         for (const QString &path : std::as_const(found)) {
             if (isFolderGame(path, names) && !isFolderUpdate(path, names))
                 sizes[path] = known.value(path) > 0 ? known.value(path)
-                                                    : folderSize(files.value(path) + u'/' + path.section(u'/', 0, 0));
+                                                    : folderSize(files.value(path) + u'/' + gameFolderOf(path, names));
         }
 
         // Only files new to the index are opened: a rescan of a known library reads nothing.
@@ -707,7 +761,7 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
             const QString folder = files.value(path);
             const bool isFolder = isFolderGame(path, names);
             const RomInfo inside = readRom(romDb, platform.id,
-                                           isFolder ? folder + u'/' + path.section(u'/', 0, 0) : folder + u'/' + path,
+                                           isFolder ? folder + u'/' + gameFolderOf(path, names) : folder + u'/' + path,
                                            isFolder);
             if (!inside.title.isEmpty() || !inside.titleId.isEmpty())
                 fromFiles.insert(path, inside);

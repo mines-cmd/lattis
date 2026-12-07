@@ -36,6 +36,7 @@ private slots:
     void indexUpdatesSizes();
     void scanFolders();
     void scanFolderGames();
+    void scanWiiUFolders();
     void indexNamesNewFilesFromTheirContents();
     void updateNamesReadsOnlyTheScannersTitles();
     void scanNamesNewGamesFromFilesOnce();
@@ -654,6 +655,45 @@ void RomScanTest::scanFolderGames()
     QCOMPARE(written.at(0).title, QStringLiteral("Demon's Souls"));
     QCOMPARE(written.at(0).id, QStringLiteral("ps3-demon-s-souls"));
     QCOMPARE(written.at(1).title, QStringLiteral("God of War III"));
+}
+
+void RomScanTest::scanWiiUFolders()
+{
+    QTemporaryDir dir;
+    const auto write = [&](const QString &path, const QByteArray &bytes) {
+        if (!touch(dir.filePath(path)))
+            return false;
+        QFile file(dir.filePath(path));
+        return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
+    };
+    const auto meta = [](const char *id, const char *name) {
+        return QByteArray("<menu><title_id>") + id + "</title_id><longname_en>" + name + "</longname_en></menu>";
+    };
+    QVERIFY(touch(dir.filePath("wiiu/WW [BCZE01]/code/helper.rpx")));
+    QVERIFY(touch(dir.filePath("wiiu/WW [BCZE01]/code/cking.rpx")));
+    QVERIFY(write("wiiu/WW [BCZE01]/code/cos.xml", "<app><argstr>cking.rpx -x</argstr></app>"));
+    QVERIFY(write("wiiu/WW [BCZE01]/meta/meta.xml", meta("0005000010143500", "Zelda\nThe Wind Waker HD")));
+    QVERIFY(touch(dir.filePath("wiiu/WW update/code/cking.rpx")));
+    QVERIFY(write("wiiu/WW update/meta/meta.xml", meta("0005000E10143500", "The Wind Waker HD")));
+    QVERIFY(touch(dir.filePath("wiiu/Sorted/Pikmin 3/code/pikmin.rpx")));
+    QVERIFY(touch(dir.filePath("wiiu/homebrew.rpx")));
+
+    EmulatorDef cemu;
+    cemu.id = QStringLiteral("cemu");
+    cemu.files = {QStringLiteral("code/*.rpx")};
+    Platform wiiu;
+    wiiu.id = QStringLiteral("wiiu");
+    wiiu.name = QStringLiteral("Wii U");
+    wiiu.emulators = {QStringLiteral("cemu")};
+    wiiu.romFolders = {dir.filePath("wiiu")};
+
+    const QList<RomEntry> written = scanRomFolders({wiiu}, {cemu}, {}, {}, dir.path(), dir.path()).indexes.value("wiiu");
+    QCOMPARE(written.size(), 2);
+    QCOMPARE(written.at(0).path, QStringLiteral("Sorted/Pikmin 3/code/pikmin.rpx"));
+    QCOMPARE(written.at(0).title, QStringLiteral("Pikmin 3"));
+    QCOMPARE(written.at(1).path, QStringLiteral("WW [BCZE01]/code/cking.rpx"));
+    QCOMPARE(written.at(1).title, QStringLiteral("Zelda: The Wind Waker HD"));
+    QCOMPARE(written.at(1).titleId, QStringLiteral("0005000010143500"));
 }
 
 void RomScanTest::indexNamesNewFilesFromTheirContents()

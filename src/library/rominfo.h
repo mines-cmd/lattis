@@ -32,8 +32,11 @@ bool reads(const QString &platform, const QString &extension);
 // What a file says about itself. Empty fields where it says nothing or can't be read.
 RomInfo read(const QString &path, const QString &platform);
 
-// A folder game's dump (PS3, PS4): its PARAM.SFO or param.json.
+// A folder game's dump (PS3, PS4, Wii U): its PARAM.SFO, param.json or meta/meta.xml.
 RomInfo readFolder(const QString &folder, const QString &platform);
+
+// The program a Wii U dump starts, from `code/cos.xml`; empty when it doesn't say.
+QString wiiUProgram(const QString &codeFolder);
 
 // Whether an uppercase Switch title ID is a base game's.
 bool isSwitchBaseId(const QString &titleId);
