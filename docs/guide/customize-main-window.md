@@ -123,6 +123,7 @@ The panel the filter button opens (sort, group by, show, tags, More filters) and
 - `text`: the panel's ordinary text.
 - `hint_color`: hints, like the line shown when there are no tags.
 - `disabled_opacity`: how faint a section that doesn't apply is (Group by in Grid view).
+- `match_height`: the height of the All filters / Any filter toggle, here and in Edit collection.
 
 ### Tags
 
@@ -153,7 +154,7 @@ The chips under the search box, one per filter that's on.
 
 ### Excluded values
 
-A choice that leaves games out, in the panel and under the search box.
+A choice that leaves games out, in the panel, in Edit collection and under the search box.
 
 - `excluded_background`, `excluded_border`, `excluded_border_width`, `excluded_text`: its fill, outline and text. An excluded tag takes these instead of its own color, and keeps the tags' outline thickness.
 - `excluded_mark`, `excluded_mark_width`, `excluded_mark_height`: the minus before its name (the count takes the same color) and the minus's size.

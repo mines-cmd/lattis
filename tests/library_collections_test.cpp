@@ -38,6 +38,7 @@ private slots:
     void renameAndDelete();
     void removeFromTheOpenCollection();
     void savedFromTheFilters();
+    void savedAndEditedWithExclusionsAndMatchAny();
     void savedFiltersAreAFixedScope();
     void rulesIgnoreADeletedTag();
     void renamingATagUpdatesTheRules();
@@ -632,6 +633,43 @@ void LibraryCollectionsTest::removeFromTheOpenCollection()
     QTRY_COMPARE(sorted(gameIds(*library)), (QStringList{"steam-1145360", "switch-mario-tennis-aces"}));
     QCOMPARE(library->collection().value("count").toInt(), 2);
     QCOMPARE(library->collectionId(), QStringLiteral("mix"));
+}
+
+void LibraryCollectionsTest::savedAndEditedWithExclusionsAndMatchAny()
+{
+    auto library = openLibrary();
+    library->setInstalledOnly(false);
+    library->setFavoritesOnly(false);
+    library->setMatchAny(true);
+    QVERIFY(!library->addCollectionFromFilters(QStringLiteral("Any")).isEmpty()); // Any alone narrows nothing
+
+    library->setFilterState(QStringLiteral("status"), QStringLiteral("dropped"), Library::FilterExcluded);
+    library->setFilterState(QStringLiteral("tag"), QStringLiteral("RPG"), Library::FilterExcluded);
+    library->setFilterState(QStringLiteral("steam"), QStringLiteral("family"), Library::FilterExcluded);
+    library->setFilterState(QStringLiteral("playTime"), QStringLiteral("never"), Library::FilterExcluded);
+    library->setFilterState(QStringLiteral("achievements"), QStringLiteral("completed"), Library::FilterExcluded);
+    QCOMPARE(library->addCollectionFromFilters(QStringLiteral("Not those")), QString());
+
+    const CollectionRules rules = *library->store().collections().first().rules;
+    QVERIFY(rules.matchAny);
+    QCOMPARE(rules.excludedStatuses, QStringList{"dropped"});
+    QCOMPARE(rules.excludedTags, QStringList{"RPG"});
+    QCOMPARE(rules.excludedSteamOwnership, QStringList{"family"});
+    QCOMPARE(rules.excludedPlayTimes, QStringList{"never"});
+    QCOMPARE(rules.excludedAchievements, QStringList{"completed"});
+
+    const QString id = QStringLiteral("not-those");
+    QVariantMap details = library->collectionDetails(id);
+    QVERIFY(details.value("matchAny").toBool());
+    QCOMPARE(details.value("excludedTags").toStringList(), QStringList{"RPG"});
+    details.insert("excludedTags", QStringList{"RPG", "Gone"});
+    QCOMPARE(library->editCollection(id, details, {}, {}), QString());
+
+    const CollectionRules edited = *library->store().collections().first().rules;
+    CollectionRules expected = rules;
+    expected.excludedTags = {"RPG", "Gone"};
+    QCOMPARE(edited, expected);
+    QCOMPARE(library->collectionDetails(id).value("deletedTags").toStringList(), QStringList{"Gone"});
 }
 
 void LibraryCollectionsTest::savedFromTheFilters()

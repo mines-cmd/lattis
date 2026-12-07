@@ -2650,8 +2650,15 @@ QString Library::addCollectionFromFilters(const QString &name)
     rules.playTimes = m_playTimeFilter;
     rules.lastPlayed = m_lastPlayedFilter;
     rules.achievements = m_achievementFilter;
+    rules.excludedStatuses = m_excludedStatuses;
+    rules.excludedTags = effectiveExcludedTags();
+    rules.excludedSteamOwnership = m_excludedSteam;
+    rules.excludedPlayTimes = m_excludedPlayTimes;
+    rules.excludedAchievements = m_excludedAchievements;
+    // Any on its own narrows nothing, so it doesn't count as a filter to save.
     if (rules == CollectionRules{})
         return tr("There are no filters to save");
+    rules.matchAny = m_matchAny;
     return makeCollection(name, {}, rules);
 }
 
@@ -2675,6 +2682,12 @@ std::optional<CollectionRules> rulesFromVariant(const QVariantMap &rules)
     r.playTimes = rules.value(QStringLiteral("playTimes")).toStringList();
     r.lastPlayed = rules.value(QStringLiteral("lastPlayed")).toString();
     r.achievements = rules.value(QStringLiteral("achievements")).toStringList();
+    r.excludedStatuses = rules.value(QStringLiteral("excludedStatuses")).toStringList();
+    r.excludedTags = rules.value(QStringLiteral("excludedTags")).toStringList();
+    r.excludedSteamOwnership = rules.value(QStringLiteral("excludedSteam")).toStringList();
+    r.excludedPlayTimes = rules.value(QStringLiteral("excludedPlayTimes")).toStringList();
+    r.excludedAchievements = rules.value(QStringLiteral("excludedAchievements")).toStringList();
+    r.matchAny = rules.value(QStringLiteral("matchAny")).toBool();
     return r;
 }
 
@@ -2733,7 +2746,7 @@ QVariantMap Library::collectionDetails(const QString &id) const
     };
     const CollectionRules rules = found->rules.value_or(CollectionRules{});
     QStringList deletedTags;
-    for (const QString &tag : rules.tags) {
+    for (const QString &tag : rules.tags + rules.excludedTags) {
         if (!m_tagNames.contains(tag))
             deletedTags.append(tag);
     }
@@ -2753,6 +2766,12 @@ QVariantMap Library::collectionDetails(const QString &id) const
                        {QStringLiteral("playTimes"), rules.playTimes},
                        {QStringLiteral("lastPlayed"), rules.lastPlayed},
                        {QStringLiteral("achievements"), rules.achievements},
+                       {QStringLiteral("excludedStatuses"), rules.excludedStatuses},
+                       {QStringLiteral("excludedTags"), rules.excludedTags},
+                       {QStringLiteral("excludedSteam"), rules.excludedSteamOwnership},
+                       {QStringLiteral("excludedPlayTimes"), rules.excludedPlayTimes},
+                       {QStringLiteral("excludedAchievements"), rules.excludedAchievements},
+                       {QStringLiteral("matchAny"), rules.matchAny},
                        {QStringLiteral("sort"), found->sort},
                        {QStringLiteral("sortDescending"), found->sortDescending},
                        {QStringLiteral("groupBy"), found->groupBy},

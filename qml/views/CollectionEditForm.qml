@@ -32,6 +32,15 @@ ColumnLayout {
     property var playTimes: []
     property string lastPlayed: ""
     property var achievements: []
+    property var excludedStatuses: []
+    property var excludedTags: []
+    property var excludedSteam: []
+    property var excludedPlayTimes: []
+    property var excludedAchievements: []
+    property bool matchAny: false
+    // The tag chips in the order they were chosen: it only changes when one comes or goes, so a chip
+    // keeps its place and its keyboard focus while it changes state.
+    property var chosenTags: []
     property var added: []
     property var removed: []
     property var dropAdded: []
@@ -75,11 +84,15 @@ ColumnLayout {
         enabled: rulesOn, platform: platform, installedOnly: installedOnly, favoritesOnly: favoritesOnly,
         statuses: statuses, tags: tags, matchAllTags: matchAllTags && tags.length >= 2, steam: steam,
         yearFrom: yearFrom, yearTo: yearTo, minRating: minRating, playTimes: playTimes,
-        lastPlayed: lastPlayed, achievements: achievements
+        lastPlayed: lastPlayed, achievements: achievements, matchAny: matchAny,
+        excludedStatuses: excludedStatuses, excludedTags: excludedTags, excludedSteam: excludedSteam,
+        excludedPlayTimes: excludedPlayTimes, excludedAchievements: excludedAchievements
     })
     readonly property bool hasRules: platform !== "" || installedOnly || favoritesOnly || statuses.length > 0
         || tags.length > 0 || steam.length > 0 || yearFrom > 0 || yearTo > 0 || minRating >= 0
-        || playTimes.length > 0 || lastPlayed !== "" || achievements.length > 0
+        || playTimes.length > 0 || lastPlayed !== "" || achievements.length > 0 || matchAny
+        || excludedStatuses.length > 0 || excludedTags.length > 0 || excludedSteam.length > 0
+        || excludedPlayTimes.length > 0 || excludedAchievements.length > 0
 
     readonly property var platformChoices: {
         const choices = [{ id: "", name: qsTr("Any platform") }]
@@ -93,11 +106,13 @@ ColumnLayout {
     readonly property var onlyChoices: [
         { id: "installed", name: qsTr("Installed") },
         { id: "favorites", name: qsTr("Favorites") },
+    ]
+    readonly property var steamChoices: [
         { id: "owned", name: qsTr("Owned") },
         { id: "family", name: qsTr("Family") },
     ]
     readonly property var onlyPicked: {
-        const on = steam.filter(s => s === "owned" || s === "family")
+        const on = []
         if (installedOnly)
             on.push("installed")
         if (favoritesOnly)
@@ -137,7 +152,7 @@ ColumnLayout {
     // Chosen tags are chips above the field, so the matches only offer the others.
     property int tagHighlight: 0
     readonly property var tagMatches: TagSearch.matching(
-        Library.tags.filter(t => t.games > 0 && !tags.includes(t.name)), tagSearch.text, Library.matchesSearch, [])
+        Library.tags.filter(t => t.games > 0 && !chosenTags.includes(t.name)), tagSearch.text, Library.matchesSearch, [])
 
     function tagColor(name) {
         const palette = Theme.tags.palette
@@ -145,10 +160,11 @@ ColumnLayout {
         return palette.length > 0 && tag ? palette[tag.color % palette.length] : "transparent"
     }
 
-    function addTag(name) {
-        if (!name || tags.includes(name))
+    function addTag(name, state = Library.FilterIncluded) {
+        if (!name || chosenTags.includes(name))
             return
-        tags = tags.concat([name])
+        chosenTags = chosenTags.concat([name])
+        setState("tags", "excludedTags", name, state)
         tagHighlight = 0
         tagSearch.forceActiveFocus()
     }
@@ -163,13 +179,54 @@ ColumnLayout {
         return next
     }
 
+    function removeTag(name) {
+        setState("tags", "excludedTags", name, Library.FilterOff)
+        // The chip is about to go; without this the focus, and Escape with it, would go too.
+        form.forceActiveFocus()
+        chosenTags = chosenTags.filter(t => t !== name)
+    }
+
+    function stateOf(included, excluded, value) {
+        return root[excluded].includes(value) ? Library.FilterExcluded
+             : root[included].includes(value) ? Library.FilterIncluded : Library.FilterOff
+    }
+
+    // `included` and `excluded` name the two list properties of one rule.
+    function setState(included, excluded, value, state) {
+        const place = (list, on) => on === list.includes(value) ? list
+            : on ? list.concat([value]) : list.filter(v => v !== value)
+        root[included] = place(root[included], state === Library.FilterIncluded)
+        root[excluded] = place(root[excluded], state === Library.FilterExcluded)
+    }
+
+    function cycle(included, excluded, value) {
+        setState(included, excluded, value, (stateOf(included, excluded, value) + 1) % 3)
+    }
+
+    function exclude(included, excluded, value) {
+        setState(included, excluded, value, stateOf(included, excluded, value) === Library.FilterExcluded
+                 ? Library.FilterOff : Library.FilterExcluded)
+    }
+
+    function cycleTag(name) {
+        if (stateOf("tags", "excludedTags", name) === Library.FilterExcluded)
+            removeTag(name)
+        else
+            cycle("tags", "excludedTags", name)
+    }
+
+    function excludeTag(name) {
+        if (stateOf("tags", "excludedTags", name) === Library.FilterExcluded)
+            removeTag(name)
+        else
+            exclude("tags", "excludedTags", name)
+    }
+
     function pickOnly(id) {
         if (id === "installed")
             installedOnly = !installedOnly
-        else if (id === "favorites")
-            favoritesOnly = !favoritesOnly
         else
-            steam = toggled(steam, id)
+            favoritesOnly = !favoritesOnly
     }
 
     function load() {
@@ -195,6 +252,13 @@ ColumnLayout {
         playTimes = d.playTimes ?? []
         lastPlayed = d.lastPlayed ?? ""
         achievements = d.achievements ?? []
+        excludedStatuses = d.excludedStatuses ?? []
+        excludedTags = d.excludedTags ?? []
+        excludedSteam = d.excludedSteam ?? []
+        excludedPlayTimes = d.excludedPlayTimes ?? []
+        excludedAchievements = d.excludedAchievements ?? []
+        matchAny = d.matchAny ?? false
+        chosenTags = tags.concat(excludedTags.filter(t => !tags.includes(t)))
         added = d.added ?? []
         removed = d.removed ?? []
         dropAdded = []
@@ -220,6 +284,13 @@ ColumnLayout {
         playTimes = []
         lastPlayed = ""
         achievements = []
+        excludedStatuses = []
+        excludedTags = []
+        excludedSteam = []
+        excludedPlayTimes = []
+        excludedAchievements = []
+        matchAny = false
+        chosenTags = []
     }
 
     function recount() {
@@ -387,6 +458,7 @@ ColumnLayout {
         id: rule
         property string label
         property string tip
+        property real labelHeight: Theme.filters.sortHeight
         default property alias content: body.data
 
         Layout.fillWidth: true
@@ -397,7 +469,7 @@ ColumnLayout {
             Layout.preferredWidth: Theme.collections.editLabelWidth
             Layout.minimumWidth: Theme.collections.editLabelWidth
             Layout.maximumWidth: Theme.collections.editLabelWidth
-            Layout.preferredHeight: Theme.filters.sortHeight
+            Layout.preferredHeight: rule.labelHeight
             spacing: Theme.layout.spacing / 2
 
             Label {
@@ -560,6 +632,34 @@ ColumnLayout {
                                 onPicked: id => root.pickOnly(id)
                             }
                         }
+                        // Everything from here down is what Match covers; Platform and Only always narrow.
+                        Rule {
+                            label: qsTr("Match")
+                            labelHeight: Theme.filters.matchHeight
+                            SegmentedToggle {
+                                Layout.preferredHeight: Theme.filters.matchHeight
+                                tabStops: true
+                                accessibleName: qsTr("Match")
+                                choices: [{ id: "all", text: qsTr("All filters"), tip: qsTr("Games that meet every section below") },
+                                          { id: "any", text: qsTr("Any filter"),
+                                            tip: qsTr("Games that meet at least one section below") }]
+                                current: root.matchAny ? "any" : "all"
+                                onPicked: id => root.matchAny = id === "any"
+                            }
+                        }
+                        Rule {
+                            label: qsTr("Steam")
+                            ChoiceChips {
+                                Layout.fillWidth: true
+                                multiple: true
+                                triState: true
+                                model: root.steamChoices
+                                current: root.steam
+                                excluded: root.excludedSteam
+                                onPicked: id => root.cycle("steam", "excludedSteam", id)
+                                onRightPicked: id => root.exclude("steam", "excludedSteam", id)
+                            }
+                        }
                     }
                     Group {
                         title: qsTr("Progress")
@@ -570,8 +670,11 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 multiple: true
                                 model: Library.statuses
+                                triState: true
                                 current: root.statuses
-                                onPicked: id => root.statuses = root.toggled(root.statuses, id)
+                                excluded: root.excludedStatuses
+                                onPicked: id => root.cycle("statuses", "excludedStatuses", id)
+                                onRightPicked: id => root.exclude("statuses", "excludedStatuses", id)
                             }
                         }
                         Rule {
@@ -580,8 +683,11 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 multiple: true
                                 model: root.playTimeModel
+                                triState: true
                                 current: root.playTimes
-                                onPicked: id => root.playTimes = root.toggled(root.playTimes, id)
+                                excluded: root.excludedPlayTimes
+                                onPicked: id => root.cycle("playTimes", "excludedPlayTimes", id)
+                                onRightPicked: id => root.exclude("playTimes", "excludedPlayTimes", id)
                             }
                         }
                         Rule {
@@ -600,8 +706,11 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 multiple: true
                                 model: Library.achievementChoices
+                                triState: true
                                 current: root.achievements
-                                onPicked: id => root.achievements = root.toggled(root.achievements, id)
+                                excluded: root.excludedAchievements
+                                onPicked: id => root.cycle("achievements", "excludedAchievements", id)
+                                onRightPicked: id => root.exclude("achievements", "excludedAchievements", id)
                             }
                         }
                     }
@@ -649,22 +758,26 @@ ColumnLayout {
                         }
                         Rule {
                             label: qsTr("Tags")
-                            visible: Library.tags.length > 0 || root.tags.length > 0
+                            visible: Library.tags.length > 0 || root.chosenTags.length > 0
 
                             Flow {
-                                visible: root.tags.length > 0
+                                visible: root.chosenTags.length > 0
                                 Layout.fillWidth: true
                                 spacing: Theme.layout.spacing
 
                                 Repeater {
-                                    model: root.tags
+                                    model: root.chosenTags
 
                                     FilterChip {
                                         required property string modelData
                                         text: root.deletedTags.includes(modelData) ? qsTr("%1 · tag deleted").arg(modelData) : modelData
-                                        tagColor: root.tagColor(modelData)
-                                        onClicked: root.tags = root.toggled(root.tags, modelData)
-                                        onRemoved: root.tags = root.toggled(root.tags, modelData)
+                                        excluded: root.excludedTags.includes(modelData)
+                                        excludeMark: excluded
+                                        tagColor: excluded ? "transparent" : root.tagColor(modelData)
+                                        tabStop: true
+                                        onClicked: root.cycleTag(modelData)
+                                        onRightClicked: root.excludeTag(modelData)
+                                        onRemoved: root.removeTag(modelData)
                                     }
                                 }
                             }
@@ -716,6 +829,10 @@ ColumnLayout {
                                         ToolTip.delay: Theme.tooltip.delay
                                         ToolTip.text: modelData.name
                                         HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        TapHandler {
+                                            acceptedButtons: Qt.RightButton
+                                            onTapped: root.addTag(pick.modelData.name, Library.FilterExcluded)
+                                        }
 
                                         background: null
                                         contentItem: TagChip {

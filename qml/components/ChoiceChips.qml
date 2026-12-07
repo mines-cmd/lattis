@@ -12,8 +12,13 @@ Flow {
     // The picked id when one-of-n, the list of picked ids when `multiple`. The owner sets it
     // from picked(id) (the clicked chip's id, also when it was already on).
     property var current: multiple ? [] : ""
+    // For `multiple` rows: chips can also be excluded (an entry's own `triState` overrides). The owner
+    // cycles the state on picked(id) and excludes or clears on rightPicked(id).
+    property bool triState: false
+    property var excluded: []
 
     signal picked(var id)
+    signal rightPicked(var id)
 
     spacing: Theme.layout.spacing
     activeFocusOnTab: false
@@ -25,7 +30,7 @@ Flow {
     // One tab stop per row: the chip that is picked (else the first) takes Tab, arrows move among the rest.
     readonly property int tabStop: {
         for (let i = 0; i < model.length; i++) {
-            if (isOn(model[i].id))
+            if (isOn(model[i].id) || excluded.includes(model[i].id))
                 return i
         }
         return 0
@@ -47,7 +52,10 @@ Flow {
             required property int index
 
             text: modelData.name
-            selected: root.isOn(modelData.id)
+            triState: modelData.triState ?? root.triState
+            excluded: root.excluded.includes(modelData.id)
+            selected: !excluded && root.isOn(modelData.id)
+            onRightClicked: root.rightPicked(modelData.id)
             showCheck: true
             focusPolicy: index === root.tabStop ? Qt.StrongFocus : Qt.ClickFocus
             onClicked: root.picked(modelData.id)

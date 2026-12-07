@@ -202,17 +202,33 @@ def with_tagged(dirs):
 
 SCENARIOS += [
     Scenario("Edit collection's tag picker adds a tag from the search, ignoring case and accents, and Match shows with two",
-             [(FIRST + OPEN_COLL + EDIT + "expect Racing\nexpect-not Match\nclick Search tags to add\nwait 300\nexpect Platformer\ntype pLATFÖRMER\nwait 400\n"
-               + "expect Platformer\nexpect-not Roguelike\nclick Platformer\nwait 400\nexpect Match\nexpect All\n"
+             [(FIRST + OPEN_COLL + EDIT + "expect Racing\nexpect-not All\nclick Search tags to add\nwait 300\nexpect Platformer\ntype pLATFÖRMER\nwait 400\n"
+               + "expect Platformer\nexpect-not Roguelike\nclick Platformer\nwait 400\nexpect All\n"
                + "type zzz\nwait 300\nexpect-has No other tag called\nkey Escape\nwait 300\n"
                + "expect Edit collection\nclick All\nwait 300\nexpect-has <b>1</b></font> game matches\nclick Any\nwait 300\nexpect-not-has <b>1</b></font> game matches\nclick All\nwait 300\nclick Save\nwait 600\n", None),
               ("expect Leave the collection\n" + OPEN_COLL + "expect Faves\nkey Escape\nwait 400\n" + EDIT
-               + "expect Racing\nexpect Platformer\nexpect Match\nexpect-has <b>1</b></font> game matches\n", None)], with_tagged),
+               + "expect Racing\nexpect Platformer\nexpect All\nexpect-has <b>1</b></font> game matches\n", None)], with_tagged),
     Scenario("Edit collection's tag picker removes a tag with its x, hides Match under two and Return adds the first match",
-             [(FIRST + OPEN_COLL + EDIT + "click Search tags to add\ntype Plat\nkey Return\nwait 400\nexpect Match\n"
-               + "click Racing\nwait 400\nexpect-not Match\nclick Save\nwait 600\n", None),
+             [(FIRST + OPEN_COLL + EDIT + "click Search tags to add\ntype Plat\nkey Return\nwait 400\nexpect All\n"
+               + "click Racing\nwait 400\nclick Racing\nwait 400\nexpect-not All\nclick Save\nwait 600\n", None),
               ("expect Leave the collection\n" + OPEN_COLL + "key Escape\nwait 400\n" + EDIT
-               + "expect-not Match\nexpect Search tags to add\n", None)], with_tagged),
+               + "expect-not All\nexpect Search tags to add\n", None)], with_tagged),
+]
+
+TRI = ("click Dropped\nwait 300\nclick Dropped\nwait 300\nrightclick Backlog\nwait 300\nclick Any filter\nwait 300\n"
+       "click Save\nwait 600\n")
+
+
+def tri_saved(result, dirs):
+    with open(os.path.join(dirs.data, "library", "collections.toml")) as f:
+        text = f.read()
+    wanted = ('excluded_statuses = ["dropped", "backlog"]', "match_any = true")
+    return [f"collections.toml lacks {line}: {text}" for line in wanted if line not in text]
+
+
+SCENARIOS += [
+    Scenario("Edit collection excludes with a second click or a right click, and saves Match any",
+             [(FIRST + OPEN_COLL + EDIT + TRI, tri_saved)], with_ruled),
 ]
 
 TABS = "expect Rules\nexpect Added by hand\nexpect Left out\nexpect Library\n"

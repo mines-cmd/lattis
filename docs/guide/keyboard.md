@@ -93,6 +93,10 @@ Scan ROM folders now, Sync Steam library, Close Steam and apply, Close Heroic an
 
 Open the data folder, Back up the library, Back up saves and Import a backup have no keys at first.
 
+## Filter choices
+
+In the filter panel and in Edit collection, Tab reaches the choices and Space steps one through off, included and excluded (Sort, Group by, Show and the other two-state choices just turn on and off). On **Match**, Tab to **All filters** or **Any filter** and press Space.
+
 ## Menus
 
 In a menu, Up and Down move between the entries, Right opens a submenu and Left closes it, Enter or Space picks the entry, and Escape closes the menu. The entry the arrows are on is outlined.

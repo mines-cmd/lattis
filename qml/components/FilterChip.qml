@@ -10,15 +10,32 @@ Surface {
     property color tagColor: "transparent"
     readonly property bool isTag: tagColor.a > 0
     property bool excluded: false
+    // The minus before the name, for a chip that cycles its state instead of reading "Not …".
+    property bool excludeMark: false
+    property bool tabStop: false
     readonly property color base: excluded ? Theme.filters.excludedBackground : Theme.filters.chipBackground
     readonly property color baseEnd: excluded ? Theme.filters.excludedBackground : Theme.filters.chipBackgroundEnd
 
     signal clicked()
+    signal rightClicked()
     signal removed()
 
-    implicitWidth: label.implicitWidth + close.width + 4 + 2 * Theme.filters.chipPadding
+    readonly property real markSpace: excludeMark ? mark.implicitWidth + Theme.layout.spacing : 0
+
+    implicitWidth: markSpace + label.implicitWidth + close.width + 4 + 2 * Theme.filters.chipPadding
     implicitHeight: Theme.filters.chipHeight
     radius: Theme.filters.chipRadius
+    activeFocusOnTab: tabStop
+    Keys.onShortcutOverride: event => event.accepted = tabStop && event.key === Qt.Key_Space
+    Keys.onSpacePressed: event => {
+        event.accepted = tabStop
+        if (tabStop)
+            clicked()
+    }
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    Accessible.onPressAction: clicked()
+
     fill: isTag ? tagColor
                 : body.containsMouse ? Qt.lighter(base, Theme.filters.chipHoverBrightness) : base
     fillEnd: isTag ? tagColor
@@ -35,13 +52,26 @@ Surface {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: event => event.button === Qt.RightButton ? root.rightClicked() : root.clicked()
+    }
+
+    PopoverFocusRing {
+        radius: root.radius + 3
+        visible: root.activeFocus
+    }
+
+    ExcludeMark {
+        id: mark
+        visible: root.excludeMark
+        anchors.verticalCenter: parent.verticalCenter
+        x: Theme.filters.chipPadding
     }
 
     Label {
         id: label
         anchors.verticalCenter: parent.verticalCenter
-        x: Theme.filters.chipPadding
+        x: Theme.filters.chipPadding + root.markSpace
         text: root.text
         color: root.excluded ? Theme.filters.excludedText
              : !root.isTag ? Theme.filters.chipText
