@@ -50,13 +50,41 @@ ColumnLayout {
             label: qsTr("Description")
             marked: root.editor.fromLookup("description", descriptionArea.text)
 
-            ScrollView {
+            // Not a ScrollView: it keeps the wheel even with nothing to scroll, and the page stays put.
+            Flickable {
+                id: descriptionBox
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.gameEditor.descriptionHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: SettingsScrollBar {
+                    id: descriptionBar
+                    thickness: Theme.gameEditor.bulkScrollbarWidth
+                    trackless: true
+                    padding: Theme.layout.spacingSmall
+                }
 
-                TextArea {
+                // The Flickable's own wheel handling lets a mouse wheel scroll the page along with the text.
+                MouseArea {
+                    parent: descriptionBox
+                    anchors.fill: parent
+                    acceptedButtons: Qt.NoButton
+                    onWheel: wheel => {
+                        const end = descriptionBox.contentHeight - descriptionBox.height
+                        if (end <= 0) {
+                            wheel.accepted = false
+                            return
+                        }
+                        const step = wheel.pixelDelta.y || wheel.angleDelta.y / 120
+                            * Application.styleHints.wheelScrollLines * descriptionArea.cursorRectangle.height
+                        descriptionBox.contentY = Math.max(0, Math.min(end, descriptionBox.contentY - step))
+                    }
+                }
+
+                TextArea.flickable: TextArea {
                     id: descriptionArea
                     wrapMode: TextEdit.Wrap
+                    rightPadding: descriptionBar.visible ? descriptionBar.width : leftPadding
                     selectByMouse: true
                     color: Theme.controls.inputText
                     placeholderText: qsTr("A paragraph or two about the game")
