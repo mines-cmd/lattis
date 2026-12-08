@@ -36,7 +36,7 @@ MotionPopup {
                 required property string modelData
                 required property int index
 
-                cornerRadius: Theme.popover.radius
+                cornerRadius: Math.max(0, Theme.popover.radius - root.padding)
                 leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
                 rightPadding: leftPadding
                 iconPath: root.pathOf(modelData)
@@ -57,7 +57,7 @@ MotionPopup {
 
                 PopoverFocusRing {
                     control: button
-                    radius: button.cornerRadius - anchors.margins
+                    radius: Math.max(0, Theme.popover.radius - root.padding - anchors.margins)
                 }
             }
         }
