@@ -55,6 +55,10 @@ Item {
         }
     }
 
+    function collectionMenuForScreenshot(which) {
+        window.browser.collectionMenuForScreenshot(which)
+    }
+
     function collectionDialogForScreenshot(id) {
         window.browser.askCollection(id === "new" || id === "save" ? id : "edit", id, [])
     }

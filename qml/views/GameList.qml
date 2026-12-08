@@ -234,6 +234,7 @@ Rectangle {
     function focusList() { list.forceActiveFocus() }
 
     function askCollection(mode, id, ids) { searchRow.askCollection(mode, id, ids) }
+    function collectionMenuForScreenshot(which) { searchRow.collectionMenuForScreenshot(which) }
 
     function selectGame(id) {
         selectedId = id

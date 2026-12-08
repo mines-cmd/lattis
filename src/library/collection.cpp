@@ -12,6 +12,7 @@
 namespace {
 const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("name"),
                                 QStringLiteral("steam_id"),     QStringLiteral("rules"),
+                                QStringLiteral("icon"),
                                 QStringLiteral("platforms"),    QStringLiteral("installed_only"),
                                 QStringLiteral("favorites_only"), QStringLiteral("statuses"),
                                 QStringLiteral("tags"),         QStringLiteral("match_all_tags"),
@@ -177,6 +178,8 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     readString(value, name, displayPath, &collection.name, &out.warnings);
                 else if (name == QLatin1String("steam_id"))
                     readString(value, name, displayPath, &collection.steamId, &out.warnings);
+                else if (name == QLatin1String("icon"))
+                    readString(value, name, displayPath, &collection.icon, &out.warnings);
                 else if (name == QLatin1String("sort"))
                     readChoice(value, name, displayPath, listSorts(), &collection.sort, &out.warnings);
                 else if (name == QLatin1String("group_by"))
@@ -296,6 +299,7 @@ CollectionValues collectionValues(const Collection &collection)
     setOrRemove(QStringLiteral("steam_id"), !collection.steamId.isEmpty(), tomlString(collection.steamId));
     const CollectionRules rules = collection.rules.value_or(CollectionRules{});
     const bool has = collection.rules.has_value();
+    setOrRemove(QStringLiteral("icon"), !collection.icon.isEmpty(), tomlString(collection.icon));
     setOrRemove(QStringLiteral("sort"), !collection.sort.isEmpty(), tomlString(collection.sort));
     setOrRemove(QStringLiteral("sort_descending"), !collection.sort.isEmpty(),
                 collection.sortDescending ? QStringLiteral("true") : QStringLiteral("false"));

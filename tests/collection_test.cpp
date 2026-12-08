@@ -38,6 +38,7 @@ private slots:
     void parseProblems();
     void ruleKeysOfTheWrongKind();
     void valuesRoundTrip();
+    void iconRoundTrip();
     void handPicked();
     void rulesAndExceptions();
     void filterRulesRoundTrip();
@@ -140,6 +141,21 @@ void CollectionTest::valuesRoundTrip()
     QVERIFY(plainValues.remove.contains(QStringLiteral("rules")));
     QVERIFY(plainValues.remove.contains(QStringLiteral("tags")));
     QVERIFY(plainValues.remove.contains(QStringLiteral("added")));
+}
+
+void CollectionTest::iconRoundTrip()
+{
+    // A name the app doesn't know stays as written.
+    const auto parsed = parseCollections("[[collection]]\nid = \"a\"\nicon = \"rocket\"\n"
+                                         "[[collection]]\nid = \"b\"\nicon = \"nonsense\"\n"
+                                         "[[collection]]\nid = \"c\"\n",
+                                         QStringLiteral("collections.toml"));
+    QVERIFY(parsed.warnings.isEmpty());
+    QCOMPARE(parsed.value.at(0).icon, QStringLiteral("rocket"));
+    QCOMPARE(parsed.value.at(1).icon, QStringLiteral("nonsense"));
+    QCOMPARE(parsed.value.at(2).icon, QString());
+    QVERIFY(collectionValues(parsed.value.at(1)).set.contains({QStringLiteral("icon"), QStringLiteral("\"nonsense\"")}));
+    QVERIFY(collectionValues(parsed.value.at(2)).remove.contains(QStringLiteral("icon")));
 }
 
 void CollectionTest::handPicked()

@@ -54,7 +54,24 @@ def memberships(mix, nothing):
     return check
 
 
+def icon_is(value):
+    def check(result, dirs):
+        with open(os.path.join(dirs.data, "library", "collections.toml")) as f:
+            text = f.read()
+        found = f'icon = "{value}"' in text if value else "icon =" not in text
+        return [] if found else [f"collections.toml: expected icon {value or 'none'}:\n{text}"]
+    return check
+
+
+# The picker opens on the current icon: Right is the next one, Return picks it.
+PICK = "click Mix\nwait 500\nkey Menu\nwait 400\nclick Icon\nwait 600\nkey Right\nkey Return\nwait 600\n"
+
 SCENARIOS = [
+    Scenario("a collection's icon is picked from its menu",
+             [(FIRST + OPEN_COLL + PICK + "expect-has Icon of Mix changed\n", icon_is("star"))], with_collections),
+    Scenario("Undo takes a picked icon back",
+             [(FIRST + OPEN_COLL + PICK + "key Escape\nwait 400\nkey Ctrl+Z\nwait 600\n", icon_is(""))],
+             with_collections),
     Scenario("a collection in the filter panel opens with its games, uninstalled ones too, and a banner",
              [(FIRST + OPEN_COLL + "expect Mix\nexpect Nothing yet\nclick Mix\nwait 500\n" + MIX
                + "expect Leave the collection\n", None)], with_collections),

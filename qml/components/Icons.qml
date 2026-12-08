@@ -150,6 +150,76 @@ QtObject {
     readonly property string flagLine: "stroke:M5 5 C6.944 3.094 10.056 3.094 12 5 C13.944 6.906 17.056 6.906 19 5 L19 14 C17.056 15.906 13.944 15.906 12 14 C10.056 12.094 6.944 12.094 5 14 L5 5 Z M5 21 L5 14" // flag
     readonly property string hardDrive2Line: "stroke:M3 7 C3 5.343 4.343 4 6 4 L18 4 C19.657 4 21 5.343 21 7 L21 9 C21 10.657 19.657 12 18 12 L6 12 C4.343 12 3 10.657 3 9 L3 7 Z M3 15 C3 13.343 4.343 12 6 12 L18 12 C19.657 12 21 13.343 21 15 L21 17 C21 18.657 19.657 20 18 20 L6 20 C4.343 20 3 18.657 3 17 L3 15 Z M7 8 L7 8.01 M7 16 L7 16.01 M11 8 L17 8 M11 16 L17 16" // server-2
 
+    readonly property string heartLine: "stroke:M19.5 12.572 l-7.5 7.428 l-7.5 -7.428 a5 5 0 1 1 7.5 -6.566 a5 5 0 1 1 7.5 6.572 z" // heart
+    readonly property string crownLine: "stroke:M12 6 l4 6 l5 -4 l-2 10 h-14 l-2 -10 l5 4 z" // crown
+    readonly property string trophyLine: "stroke:M8 21 l8 0 M12 17 l0 4 M7 4 l10 0 M17 4 v8 a5 5 0 0 1 -10 0 v-8 M3 9 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M17 9 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0" // trophy
+    readonly property string giftLine: "stroke:M3 9 a1 1 0 0 1 1 -1 h16 a1 1 0 0 1 1 1 v2 a1 1 0 0 1 -1 1 h-16 a1 1 0 0 1 -1 -1 z M12 8 l0 13 M19 12 v7 a2 2 0 0 1 -2 2 h-10 a2 2 0 0 1 -2 -2 v-7 M7.5 8 a2.5 2.5 0 0 1 0 -5 a4.8 8 0 0 1 4.5 5 a4.8 8 0 0 1 4.5 -5 a2.5 2.5 0 0 1 0 5" // gift
+    readonly property string friendsLine: "stroke:M5 5 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M5 22 v-5 l-1 -1 v-4 a1 1 0 0 1 1 -1 h4 a1 1 0 0 1 1 1 v4 l-1 1 v5 M15 5 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M15 22 v-4 h-2 l2 -6 a1 1 0 0 1 1 -1 h2 a1 1 0 0 1 1 1 l2 6 h-2 v4" // friends
+    readonly property string swordLine: "stroke:M20 4 v5 l-9 7 l-4 4 l-3 -3 l4 -4 l7 -9 z M6.5 11.5 l6 6" // sword
+    readonly property string ghostLine: "stroke:M5 11 a7 7 0 0 1 14 0 v7 a1.78 1.78 0 0 1 -3.1 1.4 a1.65 1.65 0 0 0 -2.6 0 a1.65 1.65 0 0 1 -2.6 0 a1.65 1.65 0 0 0 -2.6 0 a1.78 1.78 0 0 1 -3.1 -1.4 z M10 10 l.01 0 M14 10 l.01 0 M10 14 a3.5 3.5 0 0 0 4 0" // ghost
+    readonly property string rocketLine: "stroke:M4 13 a8 8 0 0 1 7 7 a6 6 0 0 0 3 -5 a9 9 0 0 0 6 -8 a3 3 0 0 0 -3 -3 a9 9 0 0 0 -8 6 a6 6 0 0 0 -5 3 M7 14 a6 6 0 0 0 -3 6 a6 6 0 0 0 6 -3 M14 9 a1 1 0 1 0 2 0 a1 1 0 1 0 -2 0" // rocket
+    readonly property string carLine: "stroke:M5 17 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M15 17 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M5 17 h-2 v-6 l2 -5 h9 l4 5 h1 a2 2 0 0 1 2 2 v4 h-2 m-4 0 h-6 m-6 -6 h15 m-6 0 v-5" // car
+    readonly property string basketballLine: "stroke:M3 12 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 M5.65 5.65 l12.7 12.7 M5.65 18.35 l12.7 -12.7 M12 3 a9 9 0 0 0 9 9 M3 12 a9 9 0 0 1 9 9" // ball-basketball
+    readonly property string mapLine: "stroke:M3 7 l6 -3 l6 3 l6 -3 v13 l-6 3 l-6 -3 l-6 3 z M9 4 v13 M15 7 v13" // map
+    readonly property string buildingLine: "stroke:M3 21 l18 0 M5 21 v-14 l8 -4 v18 M19 21 v-10 l-6 -4 M9 9 l0 .01 M9 12 l0 .01 M9 15 l0 .01 M9 18 l0 .01" // building-skyscraper
+    readonly property string leafLine: "stroke:M5 21 c.5 -4.5 2.5 -8 7 -10 M9 18 c6.218 0 10.5 -3.288 11 -12 v-2 h-4.014 c-9 0 -11.986 4 -12 9 c0 1 0 3 2 5 h3 l.014 0" // leaf
+    readonly property string boltLine: "stroke:M13 3 l0 7 l6 0 l-8 11 l0 -7 l-6 0 z" // bolt
+    readonly property string flameLine: "stroke:M12 10.941 c2.333 -3.308 .167 -7.823 -1 -8.941 c0 3.395 -2.235 5.299 -3.667 6.706 c-1.43 1.408 -2.333 3.294 -2.333 5.588 c0 3.704 3.134 6.706 7 6.706 c3.866 0 7 -3.002 7 -6.706 c0 -1.712 -1.232 -4.403 -2.333 -5.588 c-2.084 3.353 -3.257 3.353 -4.667 2.235" // flame
+
+    // A collection's icon, by the `icon` name in library/collections.toml. "" is the default, bookmarks,
+    // which an unknown name gets too. The order is the picker's.
+    readonly property var collectionIconNames: ["", "star", "heart", "flag", "crown", "trophy", "gift", "friends", "gamepad", "sword", "ghost", "rocket", "car", "ball", "puzzle", "map", "buildings", "leaf", "bolt", "flame"]
+
+    function forCollection(icon: string): string {
+        switch (icon) {
+        case "star": return starLine
+        case "heart": return heartLine
+        case "flag": return flagLine
+        case "crown": return crownLine
+        case "trophy": return trophyLine
+        case "gift": return giftLine
+        case "friends": return friendsLine
+        case "gamepad": return gamepadLine
+        case "sword": return swordLine
+        case "ghost": return ghostLine
+        case "rocket": return rocketLine
+        case "car": return carLine
+        case "ball": return basketballLine
+        case "puzzle": return puzzle
+        case "map": return mapLine
+        case "buildings": return buildingLine
+        case "leaf": return leafLine
+        case "bolt": return boltLine
+        case "flame": return flameLine
+        }
+        return bookmarks
+    }
+
+    function collectionIconLabel(icon: string): string {
+        switch (icon) {
+        case "star": return qsTr("Star")
+        case "heart": return qsTr("Heart")
+        case "flag": return qsTr("Flag")
+        case "crown": return qsTr("Crown")
+        case "trophy": return qsTr("Trophy")
+        case "gift": return qsTr("Gift")
+        case "friends": return qsTr("Friends")
+        case "gamepad": return qsTr("Gamepad")
+        case "sword": return qsTr("Sword")
+        case "ghost": return qsTr("Ghost")
+        case "rocket": return qsTr("Rocket")
+        case "car": return qsTr("Car")
+        case "ball": return qsTr("Ball")
+        case "puzzle": return qsTr("Puzzle")
+        case "map": return qsTr("Map")
+        case "buildings": return qsTr("Buildings")
+        case "leaf": return qsTr("Leaf")
+        case "bolt": return qsTr("Bolt")
+        case "flame": return qsTr("Flame")
+        }
+        return qsTr("Bookmarks")
+    }
+
     // A platform's icon, by the `icon` name in library/platforms.toml (platformIconNames
     // below lists them). Unknown or empty names get the generic library icon.
     // The names forPlatform() knows, for the icon picker; "" is the generic icon.

@@ -11,7 +11,7 @@
 // The cache streams each struct's fields by hand. A struct that gains a field changes its size, and
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
 static_assert(sizeof(GameFile) == 824, "GameFile changed: stream the new field and set it in fullGame()");
-static_assert(sizeof(Collection) == 536, "Collection changed: stream the new field and set it in the test");
+static_assert(sizeof(Collection) == 560, "Collection changed: stream the new field and set it in the test");
 static_assert(sizeof(ModManager) == 200, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
 static_assert(sizeof(RomFile) == 32, "RomFile changed: stream the new field and set it in the test");
@@ -346,6 +346,7 @@ void LibraryCacheTest::everyFieldRoundTrips()
     c.sortDescending = true;
     c.groupBy = QStringLiteral("platform");
     c.steamId = QStringLiteral("uc-1");
+    c.icon = QStringLiteral("leaf");
     s.content.collections = {c};
 
     ModManager m;

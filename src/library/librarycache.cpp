@@ -86,7 +86,7 @@ static QDataStream &operator>>(QDataStream &s, TagDef &t)
 
 static QDataStream &operator<<(QDataStream &s, const Collection &c)
 {
-    s << c.id << c.name << c.added << c.removed << c.steamId << c.sort << c.sortDescending << c.groupBy
+    s << c.id << c.name << c.added << c.removed << c.steamId << c.sort << c.sortDescending << c.groupBy << c.icon
       << c.rules.has_value();
     if (c.rules) {
         s << c.rules->platforms << c.rules->excludedPlatforms << c.rules->installedOnly << c.rules->favoritesOnly << c.rules->statuses << c.rules->tags
@@ -101,7 +101,7 @@ static QDataStream &operator<<(QDataStream &s, const Collection &c)
 static QDataStream &operator>>(QDataStream &s, Collection &c)
 {
     bool hasRules = false;
-    s >> c.id >> c.name >> c.added >> c.removed >> c.steamId >> c.sort >> c.sortDescending >> c.groupBy >> hasRules;
+    s >> c.id >> c.name >> c.added >> c.removed >> c.steamId >> c.sort >> c.sortDescending >> c.groupBy >> c.icon >> hasRules;
     c.rules.reset();
     if (hasRules) {
         CollectionRules r;

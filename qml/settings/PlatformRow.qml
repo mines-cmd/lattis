@@ -364,38 +364,16 @@ ColumnLayout {
                             tip: qsTr("Icon: %1").arg(Icons.platformIconLabel(root.platform.icon))
                             onClicked: iconPopup.opened ? iconPopup.close() : iconPopup.open()
 
-                            MotionPopup {
+                            IconPicker {
                                 id: iconPopup
                                 y: iconButton.height + 4
                                 x: iconButton.width - width
-                                padding: Theme.layout.spacingSmall
                                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                                background: PopoverBackground {}
-
-                                Grid {
-                                    columns: 6
-                                    spacing: Theme.layout.spacingSmall
-
-                                    Repeater {
-                                        model: Icons.platformIconNames
-
-                                        SettingsButton {
-                                            required property string modelData
-
-                                            cornerRadius: Math.max(0, Theme.popover.radius - iconPopup.padding - Theme.popover.borderWidth)
-                                            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                                            rightPadding: leftPadding
-                                            iconPath: Icons.forPlatform(modelData)
-                                            primary: root.platform.icon === modelData
-                                            tip: Icons.platformIconLabel(modelData)
-                                            onClicked: {
-                                                iconPopup.close()
-                                                if (!primary)
-                                                    root.save("icon", modelData)
-                                            }
-                                        }
-                                    }
-                                }
+                                names: Icons.platformIconNames
+                                current: root.platform.icon
+                                pathOf: name => Icons.forPlatform(name)
+                                labelOf: name => Icons.platformIconLabel(name)
+                                onPicked: name => root.save("icon", name)
                             }
                         }
                     }

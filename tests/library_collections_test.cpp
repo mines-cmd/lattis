@@ -62,6 +62,7 @@ private slots:
     void linkedCopiesTogether();
     void namesAndIds();
     void renameAndDelete();
+    void icons();
     void removeFromTheOpenCollection();
     void savedFromTheFilters();
     void savedAndEditedWithExclusionsAndMatchAny();
@@ -109,6 +110,7 @@ void LibraryCollectionsTest::saveUpdateRemove()
     QVERIFY(!store.setCollection(Collection{}).isEmpty()); // no id
     QCOMPARE(store.setCollection(coop()), QString());
     const QByteArray first = readFile(path);
+    QVERIFY(!first.contains("icon"));
     QVERIFY(first.contains("[[collection]]\nid = \"co-op\"\nname = \"Co-op\"\nadded = [\"steam-1145360\"]\n"));
     QCOMPARE(store.collections(), QList<Collection>{coop()});
 
@@ -234,6 +236,27 @@ void LibraryCollectionsTest::undoCoversTheFile()
     QCOMPARE(readFile(path), before);
     store.reloadFiles({QStringLiteral("library/collections.toml")});
     QCOMPARE(store.collections(), QList<Collection>{coop()});
+}
+
+void LibraryCollectionsTest::icons()
+{
+    auto library = openLibrary();
+    const QString path = m_data + QStringLiteral("/library/collections.toml");
+    QCOMPARE(library->store().setCollection(coop()), QString());
+    const QByteArray before = readFile(path);
+    const auto icon = [&] { return library->collections().first().toMap().value(QStringLiteral("icon")).toString(); };
+
+    QCOMPARE(library->setCollectionIcon(QStringLiteral("co-op"), QStringLiteral("leaf")), QString());
+    QVERIFY(readFile(path).contains("icon = \"leaf\""));
+    QCOMPARE(icon(), QStringLiteral("leaf"));
+    QCOMPARE(renameCollection(*library, QStringLiteral("co-op"), QStringLiteral("Couch")), QString());
+    QCOMPARE(icon(), QStringLiteral("leaf"));
+
+    // The default has no key.
+    QCOMPARE(library->setCollectionIcon(QStringLiteral("co-op"), QString()), QString());
+    QVERIFY(!readFile(path).contains("icon"));
+    QCOMPARE(icon(), QString());
+    QVERIFY(!library->setCollectionIcon(QStringLiteral("nothing"), QStringLiteral("leaf")).isEmpty());
 }
 
 void LibraryCollectionsTest::missingGamesStay()

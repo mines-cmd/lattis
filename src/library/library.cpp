@@ -2375,7 +2375,7 @@ void Library::updateCollections()
         const int count = int(std::count_if(m_games.cbegin(), m_games.cend(),
                                             [&](const Game &g) { return !g.hidden && matcher.isMember(g); }));
         entries.append({c.name, QVariantMap{{QStringLiteral("id"), c.id}, {QStringLiteral("name"), c.name},
-                                            {QStringLiteral("count"), count}}});
+                                            {QStringLiteral("count"), count}, {QStringLiteral("icon"), c.icon}}});
     }
     const QCollator collator = titleCollator();
     std::stable_sort(entries.begin(), entries.end(),
@@ -2614,6 +2614,23 @@ QString Library::setCollectionMembers(const QStringList &ids, const QString &col
     m_undo.keepCopy(QStringLiteral("library/collections.toml"));
     const QString error = m_store.setCollection(c);
     commitUndo(text);
+    return error;
+}
+
+QString Library::setCollectionIcon(const QString &id, const QString &icon)
+{
+    const QList<Collection> &all = m_store.collections();
+    const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
+    if (found == all.cend())
+        return tr("That collection no longer exists");
+    if (found->icon == icon)
+        return {};
+    Collection c = *found;
+    c.icon = icon;
+    m_undo.start();
+    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
+    const QString error = m_store.setCollection(c);
+    commitUndo(tr("Icon of %1 changed").arg(c.name));
     return error;
 }
 

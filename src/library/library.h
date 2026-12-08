@@ -270,6 +270,7 @@ public:
                                            const QStringList &moreRemoved = {}) const;
     Q_INVOKABLE QVariantList findGames(const QString &search, int limit) const;
     Q_INVOKABLE QString deleteCollection(const QString &id);
+    Q_INVOKABLE QString setCollectionIcon(const QString &id, const QString &icon);
     Q_INVOKABLE QVariantList steamCollectionAccounts() const;
     Q_INVOKABLE QVariantMap readSteamCollections(const QString &accountId) const;
     Q_INVOKABLE QVariantMap importSteamCollections(const QString &accountId, const QStringList &steamIds);

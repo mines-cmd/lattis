@@ -262,6 +262,8 @@ const Hook kHooks[] = {
     {"LATTIS_SELECT_GAMES", {4}, "selectGamesForScreenshot"},
     // Opens a collection's Edit collection dialog.
     {"LATTIS_COLLECTION_DIALOG", {6}, "collectionDialogForScreenshot"},
+    // Opens the collections popup with a collection's menu, or its icon picker.
+    {"LATTIS_COLLECTION_MENU", {6}, "collectionMenuForScreenshot"},
     // Opens a game's play history.
     {"LATTIS_PLAY_HISTORY", {6}, "playHistoryForScreenshot"},
     // Opens Play statistics, the Library overview or the Gallery.

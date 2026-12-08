@@ -11,6 +11,7 @@ MotionPopup {
     signal collectionDialogRequested(string mode, string id)
     signal collectionDeleted(string id)
     signal steamImportRequested()
+    signal failed(string title, string error)
 
     width: Theme.collections.popupWidth
     padding: Theme.filters.padding
@@ -19,6 +20,22 @@ MotionPopup {
     closePolicy: Popup.CloseOnPressOutsideParent
 
     onOpened: root.forceActiveFocus(Qt.PopupFocusReason)
+
+    // LATTIS_COLLECTION_MENU's "<id>" or "<id>/icon".
+    property string screenshotMenu
+    onScreenshotMenuChanged: Qt.callLater(openMenuForScreenshot)
+
+    function openMenuForScreenshot() {
+        const [id, what] = screenshotMenu.split("/")
+        const row = collectionRepeater.itemAt(Library.collections.findIndex(c => c.id === id)) as CollectionRow
+        if (!row)
+            return
+        row.menuRequested(row.width / 2, row.height / 2)
+        if (what === "icon") {
+            collectionMenu.wantsIcon = true
+            collectionMenu.close()
+        }
+    }
 
     background: PopoverBackground {
         radius: Theme.filters.radius
@@ -87,6 +104,7 @@ MotionPopup {
     }
 
     contentItem: ColumnLayout {
+        id: content
         spacing: Theme.layout.spacing
 
         Keys.onEscapePressed: {
@@ -112,6 +130,7 @@ MotionPopup {
                 spacing: Theme.collections.rowSpacing
 
                 Repeater {
+                    id: collectionRepeater
                     model: Library.collections
 
                     CollectionRow {
@@ -123,6 +142,7 @@ MotionPopup {
                         onClicked: Library.openCollection(modelData.id)
                         onMenuRequested: (x, y) => {
                             collectionMenu.collection = modelData
+                            collectionMenu.at = mapToItem(content, x, y)
                             collectionMenu.popup(this, x, y)
                         }
                     }
@@ -153,7 +173,20 @@ MotionPopup {
         SettingsMenu {
             id: collectionMenu
             property var collection: ({})
+            property point at
+            property bool wantsIcon: false
             atPointer: true
+            // Once closed, not on the click: the menu hands the focus back as it goes, which would
+            // take it from the picker.
+            onClosed: {
+                if (!wantsIcon)
+                    return
+                wantsIcon = false
+                iconPicker.collection = collection
+                iconPicker.x = at.x
+                iconPicker.y = at.y
+                iconPicker.open()
+            }
 
             SettingsMenuItem {
                 iconPath: Icons.gear
@@ -161,11 +194,35 @@ MotionPopup {
                 onTriggered: root.collectionDialogRequested("edit", collectionMenu.collection.id)
             }
             SettingsMenuItem {
+                iconPath: Icons.forCollection(collectionMenu.collection.icon ?? "")
+                text: qsTr("Icon")
+                onTriggered: collectionMenu.wantsIcon = true
+            }
+            SettingsMenuSeparator {}
+            SettingsMenuItem {
                 iconPath: Icons.deleteBin6Line
                 text: qsTr("Delete")
                 danger: true
                 onTriggered: root.collectionDeleted(collectionMenu.collection.id)
             }
+        }
+
+        // Outside the rows, which are rebuilt when the icon changes.
+        IconPicker {
+            id: iconPicker
+            property var collection: ({})
+            margins: Theme.layout.spacing
+            columns: 5
+            names: Icons.collectionIconNames
+            current: Icons.collectionIconNames.includes(collection.icon) ? collection.icon : ""
+            pathOf: name => Icons.forCollection(name)
+            labelOf: name => Icons.collectionIconLabel(name)
+            onPicked: name => {
+                const error = Library.setCollectionIcon(collection.id, name)
+                if (error !== "")
+                    root.failed(qsTr("Couldn't change the icon"), error)
+            }
+            onClosed: if (root.visible) root.forceActiveFocus(Qt.PopupFocusReason)
         }
     }
 }

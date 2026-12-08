@@ -113,6 +113,7 @@ qt_add_qml_module(lattis
         qml/components/DateTimeField.qml
         qml/components/DurationField.qml
         qml/components/IconButton.qml
+        qml/components/IconPicker.qml
         qml/components/Args.js
         qml/components/TagSearch.js
         qml/components/Icons.qml

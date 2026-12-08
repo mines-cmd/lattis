@@ -51,6 +51,12 @@ ColumnLayout {
             collectionsPopup.item.open()
     }
 
+    property string screenshotCollectionMenu
+    function collectionMenuForScreenshot(which) {
+        openCollections()
+        screenshotCollectionMenu = which
+    }
+
     readonly property var activeFilters: {
         const out = []
         if (Library.matchAny)
@@ -324,6 +330,11 @@ ColumnLayout {
                 property: "x"
                 value: collectionsHost.width + root.buttonGap
             }
+            Binding {
+                target: collectionsPopup.item
+                property: "screenshotMenu"
+                value: root.screenshotCollectionMenu
+            }
             Connections {
                 target: collectionsPopup.item
                 function onClosedByKey() { root.focusList() }
@@ -336,6 +347,7 @@ ColumnLayout {
                     steamCollections.active = true
                     steamCollections.item.open()
                 }
+                function onFailed(title, error) { root.failed(title, error) }
                 function onCollectionDeleted(id) {
                     const error = Library.deleteCollection(id)
                     if (error !== "")

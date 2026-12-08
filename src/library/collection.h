@@ -30,6 +30,8 @@ struct Collection
     QString groupBy;
     // The id Steam gave it, for an imported collection.
     QString steamId;
+    // The name Icons.qml knows it by; empty = the default.
+    QString icon;
 
     bool operator==(const Collection &) const = default;
 };
