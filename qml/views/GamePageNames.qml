@@ -33,6 +33,7 @@ QtObject {
         settings: qsTr("Properties"),
         gallery: qsTr("Gallery"),
         mod_manager: qsTr("Mod manager"),
+        run_in_prefix: qsTr("Run a program"),
         menu: qsTr("Menu")
     })
 

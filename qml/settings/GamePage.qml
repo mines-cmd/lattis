@@ -94,6 +94,8 @@ SettingsPage {
                          hint: qsTr("Hidden for Linux games") },
         folder: { icon: Icons.folder, hint: qsTr("The game, ROM or program folder") },
         save_folder: { icon: Icons.folderUser, hint: qsTr("Hidden when the game has none") },
+        run_in_prefix: { icon: Icons.commandLine,
+                         hint: qsTr("A program file run in a Windows game's prefix. Hidden for other games") },
         backup: { icon: Icons.save2Line, hint: qsTr("Back up the game's saves at once") },
         settings: { icon: Icons.settings4Line, hint: qsTr("Edit the game") },
         gallery: { icon: Icons.image, hint: qsTr("Open the Gallery on this game") },

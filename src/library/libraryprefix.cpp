@@ -693,6 +693,8 @@ PrefixMove::Failure Library::useReason(const QString &id, bool recheck) const
         return {recheck ? tr("It's running now.") : tr("Running now"), tr("In use")};
     case PrefixUse::ModManager:
         return {recheck ? tr("Its mod manager is running.") : tr("Its mod manager is running"), tr("In use")};
+    case PrefixUse::Program:
+        return {recheck ? tr("A program is running in it.") : tr("A program is running in it"), tr("In use")};
     // Steam is closed by the move itself; one that starts during it stops the game it reaches.
     case PrefixUse::Steam:
         return recheck ? PrefixMove::Failure(tr("Steam was started."), tr("Steam started")) : PrefixMove::Failure();

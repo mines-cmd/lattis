@@ -137,10 +137,10 @@ struct ProcEntry
     qint64 session;
 };
 
-QList<ProcEntry> liveProcesses()
+QList<ProcEntry> liveProcesses(const QString &procDir = QStringLiteral("/proc"))
 {
     QList<ProcEntry> result;
-    QDirIterator it(QStringLiteral("/proc"), QDir::Dirs | QDir::NoDotAndDotDot);
+    QDirIterator it(procDir, QDir::Dirs | QDir::NoDotAndDotDot);
     while (it.hasNext()) {
         const QString name = it.next().section(u'/', -1);
         if (name.isEmpty() || !name.at(0).isDigit())
@@ -156,6 +156,34 @@ QList<ProcEntry> liveProcesses()
     }
     return result;
 }
+
+QList<qint64> treeOf(qint64 pid, const QList<ProcEntry> &processes)
+{
+    QList<qint64> tree = {pid};
+    for (qsizetype i = 0; i < tree.size(); ++i) {
+        for (const ProcEntry &p : processes) {
+            if (p.parent == tree.at(i) && !tree.contains(p.pid))
+                tree.append(p.pid);
+        }
+    }
+    return tree;
+}
+}
+
+bool DetachedProcess::treeRunsWindowsProgram(qint64 pid, const QString &procDir)
+{
+    const QList<qint64> tree = treeOf(pid, liveProcesses(procDir));
+    return std::any_of(tree.cbegin(), tree.cend(), [&](qint64 member) {
+        QFile file(QStringLiteral("%1/%2/cmdline").arg(procDir).arg(member));
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        // Wine gives its processes their Windows command line.
+        const QByteArray bytes = file.read(4096);
+        QByteArray program = bytes.left(bytes.indexOf('\0')).toLower();
+        program.replace('/', '\\');
+        // Xalia is Proton's own, started beside the game from outside C:\windows.
+        return program.endsWith(".exe") && !program.contains("\\windows\\") && !program.endsWith("\\xalia.exe");
+    });
 }
 
 bool DetachedProcess::sessionHasProcesses(qint64 sessionId)
@@ -175,14 +203,6 @@ void DetachedProcess::killSession(qint64 sessionId)
 
 void DetachedProcess::killTree(qint64 pid)
 {
-    const QList<ProcEntry> processes = liveProcesses();
-    QList<qint64> doomed = {pid};
-    for (qsizetype i = 0; i < doomed.size(); ++i) {
-        for (const ProcEntry &p : processes) {
-            if (p.parent == doomed.at(i) && !doomed.contains(p.pid))
-                doomed.append(p.pid);
-        }
-    }
-    for (const qint64 victim : doomed)
+    for (const qint64 victim : treeOf(pid, liveProcesses()))
         ::kill(pid_t(victim), SIGKILL);
 }

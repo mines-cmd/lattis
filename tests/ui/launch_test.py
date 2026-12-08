@@ -85,7 +85,50 @@ def leave_no_processes(result, dirs):
     return [f"a game's process was left running: {' '.join(stray)}"] if stray else []
 
 
+RAN = "echo \"Running '/proton' using runtime '/runtime'\" >&2\n"
+
+
+def umu_game(dirs, umu_body=RAN, made=True):
+    """The demo's Diablo IV run with umu-launcher, a fake umu-run, and a program the file dialog is stood in for."""
+    games(dirs)
+    path = os.path.join(dirs.data, "library", "games", "proton-diablo-iv.toml")
+    with open(path) as f:
+        text = f.read()
+    text = text.replace('proton = "proton_experimental"',
+                        'proton = "UMU-Latest"\nrun_with = "umu"\nprefix_dir = "~/Games/umu/Diablo IV"')
+    with open(path, "w") as f:
+        f.write(text)
+    folder = os.path.join(dirs.home, "Games", "umu", "Diablo IV")
+    os.makedirs(os.path.join(folder, "drive_c") if made else folder)
+    for relative in (os.path.join("Games", "Diablo IV", "Diablo IV Launcher.exe"), os.path.join("Tools", "tool.exe")):
+        program = os.path.join(dirs.home, relative)
+        os.makedirs(os.path.dirname(program), exist_ok=True)
+        with open(program, "w") as f:
+            f.write("MZ")
+    umu = os.path.join(dirs.bin, "umu-run")
+    with open(umu, "w") as f:
+        f.write("#!/bin/sh\n" + umu_body)
+    os.chmod(umu, 0o755)
+    dirs.env["LATTIS_PREFIX_PROGRAM"] = os.path.join(dirs.home, "Tools", "tool.exe")
+
+
+RUN_PROGRAM = select("Diablo IV") + "key Menu\nwait 500\nclick Run a program in the prefix\nwait 500\n"
+RUNNING = "Running tool.exe in Diablo IV's prefix"
+
+
 SCENARIOS = [
+    Scenario("a program run in a Windows game's prefix says when it finishes",
+             [(RUN_PROGRAM + "expect tool.exe finished\nexpect-not " + RUNNING + "\nexpect Launch\n", None)], umu_game),
+    Scenario("a program running in a prefix can be force closed from its toast",
+             [(RUN_PROGRAM + "expect " + RUNNING + "\nexpect Launch\nclick Force close\nwait 1500\n"
+               "expect-not " + RUNNING + "\nexpect-not-has tool.exe finished\n", leave_no_processes)],
+             lambda dirs: umu_game(dirs, RAN + "sleep 1234\n")),
+    Scenario("a game whose prefix isn't made yet says to run it first",
+             [(RUN_PROGRAM + "expect Couldn't run a program in Diablo IV's prefix\nclick Show\nwait 500\n"
+               "expect-has Run Diablo IV once first\n", None)],
+             lambda dirs: umu_game(dirs, made=False)),
+    Scenario("a Linux game's menu has no program to run in a prefix",
+             [(select("Sleeper Game") + "key Menu\nwait 500\nexpect-not Run a program in the prefix\n", None)], games),
     Scenario("Launch starts a program, the button reads Close, force close stops it",
              [(launch_and_close("Sleeper Game") + "expect Sleeper Game\n", leave_no_processes)], games),
     Scenario("a game that ran under min_session_seconds sets last played, but adds no minutes or history",

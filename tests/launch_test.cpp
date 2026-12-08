@@ -239,6 +239,8 @@ private slots:
     void umuOfflineSaysWhy();
     void umuForceCloseEndsTheTree();
     void umuMissing();
+    void programRunsInPrefix();
+    void umuGameEndsBeforeAProgramThatJoined();
     void switchingRunWithKeepsEverything();
     void linuxGameQuickFailure();
     void linuxGameOptionsAndStartDir();
@@ -789,6 +791,94 @@ void LaunchTest::umuMissing()
     QCOMPARE(messages.size(), 1);
     QCOMPARE(messages.at(0).at(1).toString(), QStringLiteral("Diablo IV didn't start: umu-launcher isn't installed"));
     QVERIFY(messages.at(0).at(0).toString().contains(QStringLiteral("umu-run isn't on your PATH")));
+}
+
+void LaunchTest::programRunsInPrefix()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString prefix = m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV"));
+    QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    QCOMPARE(m_library->saveGame(kDiablo, {{"prefix_dir", prefix}}), QString());
+    const QString tool = m_dir->filePath(QStringLiteral("home/Tools/tool.exe"));
+    writeFile(tool, "MZ");
+    QVERIFY(m_runner->offersPrefixRun(kDiablo));
+
+    const QString held = hold(QStringLiteral("program"));
+    qputenv("FAKE_HOLD", QFile::encodeName(held));
+    QSignalSpy sessionStarted(m_runner.get(), &GameRunner::sessionStarted);
+    QSignalSpy programEnded(m_runner.get(), &GameRunner::programEnded);
+    const QVariantMap result = m_runner->runInPrefix(kDiablo, tool);
+    QCOMPARE(result.value("error").toString(), QString());
+    const QString key = result.value("id").toString();
+    QVERIFY(key.startsWith(QStringLiteral("prefix-run:")));
+    QCOMPARE(m_runner->running(), QStringList{key});
+    QVERIFY(sessionStarted.isEmpty()); // not play: nothing minimizes for it
+    QCOMPARE(m_runner->uninstallProton(kDiablo, false, false, false, QStringLiteral("keep"), false).value("error").toString(),
+             QStringLiteral("tool.exe is running; close it first"));
+
+    qunsetenv("FAKE_HOLD");
+    QSignalSpy messages(m_runner.get(), &GameRunner::message);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QVERIFY(!messages.isEmpty());
+    QCOMPARE(messages.at(0).at(0).toString(), QStringLiteral("Diablo IV starts once tool.exe closes"));
+
+    QFile::remove(held);
+    QVERIFY(programEnded.wait(10000));
+    QCOMPARE(programEnded.at(0).at(1).toString(), QStringLiteral("tool.exe finished"));
+    QCOMPARE(programEnded.at(0).at(3).toString(), QStringLiteral("success"));
+    QTRY_VERIFY_WITH_TIMEOUT(m_runner->running().isEmpty(), 10000);
+
+    QCOMPARE(m_runner->runInPrefix(kDiablo, tool + QStringLiteral(".gone")).value("title").toString(),
+             QStringLiteral("Couldn't run tool.exe.gone"));
+}
+
+void LaunchTest::umuGameEndsBeforeAProgramThatJoined()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString prefix = m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV"));
+    QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    QCOMPARE(m_library->saveGame(kDiablo, {{"prefix_dir", prefix}}), QString());
+    const QString tool = m_dir->filePath(QStringLiteral("home/Tools/tool.exe"));
+    writeFile(tool, "MZ");
+    m_runner->setSessionPollInterval(50);
+    m_runner->setUmuGoneTimeout(200);
+
+    const QString gameHold = hold(QStringLiteral("game"));
+    const QString programHold = hold(QStringLiteral("program"));
+    qputenv("FAKE_HOLD", QFile::encodeName(gameHold));
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    const QString pidFile = fakeDir() + "/umu-bin/pid.txt";
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(pidFile).trimmed().isEmpty(), 10000);
+    const QByteArray umu = readFile(pidFile).trimmed();
+    // The game's umu-run and, under it, the game as Wine names it.
+    const QString game = procDir() + QStringLiteral("/999999999");
+    writeFile(procDir() + u'/' + QString::fromLatin1(umu) + "/stat", umu + " (umu-run) S 1 " + umu + ' ' + umu + '\n');
+    writeFile(game + "/stat", "999999999 (game.exe) S " + umu + ' ' + umu + ' ' + umu + '\n');
+    writeFile(game + "/cmdline", QByteArray("Z:\\games\\game.exe") + '\0');
+
+    qputenv("FAKE_HOLD", QFile::encodeName(programHold));
+    const QString key = m_runner->runInPrefix(kDiablo, tool).value("id").toString();
+    QVERIFY(!key.isEmpty());
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QTest::qWait(500);
+    QVERIFY(ended.isEmpty());
+
+    // The game closes; its umu-run stays for the program.
+    QVERIFY(QDir(game).removeRecursively());
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(m_runner->running(), QStringList{key});
+    QVERIFY(m_library->game(kDiablo)->lastPlayed > QDateTime::currentDateTime().addSecs(-60));
+
+    QSignalSpy programEnded(m_runner.get(), &GameRunner::programEnded);
+    QFile::remove(programHold);
+    QVERIFY(programEnded.wait(10000));
+    QFile::remove(gameHold);
+    QTest::qWait(200);
+    QCOMPARE(ended.size(), 1);
 }
 
 void LaunchTest::switchingRunWithKeepsEverything()

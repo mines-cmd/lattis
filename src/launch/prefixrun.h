@@ -11,6 +11,8 @@
 
 // See docs/code/launch.md.
 namespace PrefixRun {
+// A program's session is keyed with this and a number.
+inline const QString kKeyPrefix = QStringLiteral("prefix-run:");
 // Joins whatever already runs in the prefix. umu's default verb would first wait for it all to end.
 inline const QString kRunInPrefix = QStringLiteral("runinprefix");
 
@@ -40,6 +42,9 @@ struct Target
 
 // Whether the action is for this game at all, by its platform alone: cheap enough for a menu.
 bool offered(const Game &game);
+// Whether the game's menu has it: offered(), less the Steam games with no sign of Proton (native Linux builds look
+// like that). Looks for the prefix, so not for before the first frame.
+bool listed(const Game &game, const SteamState &steam);
 // `file` is the game's file (empty for a Steam game without one), `versions` Umu::versions()'s answer.
 Target target(const Game &game, const GameFile &file, const SteamState &steam, const QList<Umu::Version> &versions,
               const QString &home);

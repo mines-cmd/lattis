@@ -302,6 +302,13 @@ SettingsMenu {
         visible: !root.multi && GameRunner.saveFolder(root.game.id ?? "") !== ""
         text: qsTr("Open save folder")
     }
+    Entry {
+        id: runEntry
+        actionName: "run_in_prefix"
+        iconPath: Icons.commandLine
+        visible: !root.multi && GameRunner.offersPrefixRun(root.game.id ?? "")
+        text: qsTr("Run a program in the prefix")
+    }
     Instantiator {
         model: root.managers
         delegate: SettingsMenuItem {
@@ -313,7 +320,7 @@ SettingsMenu {
         }
         onObjectAdded: (index, object) => {
             for (let i = 0; i < root.count; ++i) {
-                if (root.itemAt(i) === saveFolderEntry) {
+                if (root.itemAt(i) === runEntry) {
                     root.insertItem(i + 1 + index, object)
                     break
                 }

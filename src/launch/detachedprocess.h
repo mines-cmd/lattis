@@ -29,6 +29,8 @@ public:
     static bool sessionHasProcesses(qint64 sessionId);
     static void killSession(qint64 sessionId);
     static void killTree(qint64 pid);
+    // Whether a Windows program that isn't one of Wine's own (under C:\windows) runs under `pid`.
+    static bool treeRunsWindowsProgram(qint64 pid, const QString &procDir);
 
     void kill() { killSession(m_pid); }
 

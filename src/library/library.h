@@ -570,7 +570,7 @@ public:
     // A move, a copy or a batch of moves is under way.
     bool movingPrefixes() const { return m_prefixMove.running() || m_prefixBatch.running(); }
     // What runs in a game's prefix, or could write to it.
-    enum class PrefixUse { Free, Game, ModManager, Steam };
+    enum class PrefixUse { Free, Game, ModManager, Program, Steam };
     void setPrefixUse(std::function<PrefixUse(const QString &id)> use) { m_prefixUse = std::move(use); }
     // A path as the last prefix move left it; unchanged when it wasn't in the moved folder.
     Q_INVOKABLE QString movedPath(const QString &path) const;

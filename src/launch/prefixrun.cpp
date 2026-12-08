@@ -5,6 +5,8 @@
 #include <QCoreApplication>
 #include <QFileInfo>
 
+#include <algorithm>
+
 namespace PrefixRun {
 namespace {
 QString tr(const char *text)
@@ -44,6 +46,19 @@ bool made(const QString &folder)
 bool offered(const Game &game)
 {
     return game.platform == kProtonPlatform || (game.platform == kSteamPlatform && GameId::steamAppId(game.id) > 0);
+}
+
+bool listed(const Game &game, const SteamState &steam)
+{
+    if (!offered(game))
+        return false;
+    if (game.platform != kSteamPlatform)
+        return true;
+    // Not Steam's default (app 0): it stands for native Linux games too.
+    if (steam.compatTools.contains(GameId::steamAppId(game.id)))
+        return true;
+    const QStringList folders = GamePrefix::folders({game.id, kSteamPlatform, 0}, steam.libraries);
+    return std::any_of(folders.cbegin(), folders.cend(), made);
 }
 
 Target target(const Game &game, const GameFile &file, const SteamState &steam, const QList<Umu::Version> &versions,

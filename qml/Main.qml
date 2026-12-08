@@ -40,9 +40,13 @@ ApplicationWindow {
                                                : qsTr("Couldn't install %1").arg(game.title), error, game.id)
     }
 
+    // Mod managers and programs run in a prefix are in `running` too, and aren't games.
+    function runningGameKeys() {
+        return GameRunner.running.filter(key => !key.startsWith("mod-manager:") && !key.startsWith("prefix-run:"))
+    }
+
     function runningGameTitles() {
-        return GameRunner.running.filter(key => !key.startsWith("mod-manager:"))
-                                 .map(id => GameRunner.runningTitle(id))
+        return runningGameKeys().map(id => GameRunner.runningTitle(id))
     }
 
     property bool quitConfirmed: false
@@ -71,18 +75,73 @@ ApplicationWindow {
         const failure = qsTr("Couldn't launch %1").arg(GameRunner.runningTitle("mod-manager:" + id))
         const missing = GameRunner.missingPrefixGame(id)
         if (missing !== "") {
-            toast.fail(failure, GameRunner.missingPrefixMessage(id),
-                       { text: qsTr("Launch"), run: () => {
-                           const row = Library.rowOfGame(missing)
-                           if (row >= 0) {
-                               launch(Library.gameAt(row))
-                               return
-                           }
-                           showError(qsTr("Couldn't launch %1").arg(Library.gameTitle(missing)), GameRunner.launch(missing))
-                       } })
+            toast.fail(failure, GameRunner.missingPrefixMessage(id), launchLink(missing))
             return
         }
         showError(failure, GameRunner.launchModManager(id))
+    }
+
+    // For a refusal that a first run of the game fixes.
+    function launchLink(gameId): var {
+        return { text: qsTr("Launch"), run: () => {
+            const row = Library.rowOfGame(gameId)
+            if (row >= 0) {
+                launch(Library.gameAt(row))
+                return
+            }
+            showError(qsTr("Couldn't launch %1").arg(Library.gameTitle(gameId)), GameRunner.launch(gameId))
+        } }
+    }
+
+    // What the toast of a program running in a prefix says, by its session key.
+    property var prefixRuns: ({})
+
+    function runInPrefix(game) {
+        if (!GameRunner.offersPrefixRun(game.id))
+            return
+        const plan = GameRunner.prefixRunPlan(game.id)
+        if (plan.error !== undefined) {
+            toast.fail(plan.title, plan.error, plan.launch !== "" ? launchLink(plan.launch) : null)
+            return
+        }
+        if (plan.program !== "") {
+            startInPrefix(game, plan.program)
+            return
+        }
+        prefixPicker.game = game
+        prefixPicker.setSource("settings/ProgramDialog.qml", {
+            title: qsTr("Run a program in %1's prefix").arg(game.title),
+            nameFilters: [qsTr("Windows programs (*.exe *.msi *.bat)"), qsTr("All files (*)")],
+            currentFolder: plan.folder
+        })
+        prefixPicker.active = true
+    }
+
+    function startInPrefix(game, program) {
+        const result = GameRunner.runInPrefix(game.id, program)
+        if (result.error !== undefined) {
+            toast.fail(result.title, result.error, result.launch !== "" ? launchLink(result.launch) : null)
+            return
+        }
+        if (result.id === undefined)
+            return
+        prefixRuns[result.id] = qsTr("Running %1 in %2's prefix").arg(result.program).arg(game.title)
+        toast.push({ id: result.id, kind: "loading", text: prefixRuns[result.id],
+                     action: { text: qsTr("Force close"), run: () => GameRunner.forceClose(result.id) } })
+    }
+
+    Loader {
+        id: prefixPicker
+        property var game: ({})
+        active: false
+    }
+    Connections {
+        target: prefixPicker.item
+        function onPicked(path) { window.startInPrefix(prefixPicker.game, path) }
+        function onClosed() {
+            prefixPicker.active = false
+            browser.focusList()
+        }
     }
 
     function addModManager(gameId) {
@@ -680,10 +739,24 @@ ApplicationWindow {
             }
         }
         function onSessionEnded() {
-            if (window.minimizedForGame && GameRunner.running.length === GameRunner.runningManagers.length) {
+            if (window.minimizedForGame && window.runningGameKeys().length === 0) {
                 window.minimizedForGame = false
                 window.showNormal()
             }
+        }
+        function onStartingChanged() {
+            for (const key in window.prefixRuns) {
+                toast.update(key, { text: GameRunner.starting.includes(key)
+                    ? qsTr("Starting: umu is downloading Proton and its runtime (first run only, can take minutes)…")
+                    : window.prefixRuns[key] })
+            }
+        }
+        function onProgramEnded(key, text, details, kind, action) {
+            delete window.prefixRuns[key]
+            if (text === "")
+                toast.dismissLoading(key)
+            else
+                toast.push({ id: key, text: text, details: details, kind: kind, action: window.toastAction(action) })
         }
     }
 
@@ -956,6 +1029,7 @@ ApplicationWindow {
         case "open_platform":
         case "open_folder":
         case "open_save_folder":
+        case "run_in_prefix":
         case "open_mod_manager":
         case "game_settings":
         case "play_history":
@@ -1058,6 +1132,7 @@ ApplicationWindow {
         case "open_platform": activateOn("open_platform", game); break
         case "open_folder": activateOn("folder", game); break
         case "open_save_folder": activateOn("save_folder", game); break
+        case "run_in_prefix": runInPrefix(game); break
         case "open_mod_manager": activateOn("mod_manager", game); break
         case "open_game_page": setGamePageOpen(true); break
         case "add_mod_manager": addModManager(game.id); break
@@ -1501,6 +1576,7 @@ ApplicationWindow {
             onCustomizeRequested: window.openSettingsAt("game_page")
             onGalleryRequested: id => window.setGalleryOpen(true, id)
             onModManagerRequested: id => window.openModManager(id)
+            onRunInPrefixRequested: game => window.runInPrefix(game)
         }
     }
 

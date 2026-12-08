@@ -178,7 +178,8 @@ QVariantList bulkChoices()
 //   the run itself, below: LATTIS_SCREENSHOT, _DELAY, _BULK and _SETTINGS, LATTIS_OPEN_SETTINGS,
 //     LATTIS_CLOSE_SETTINGS, LATTIS_DATE_FIELD and LATTIS_UI_SCRIPT (both from the first frame, screenshot or not)
 //   read where they take effect: LATTIS_DATA (core/apppaths.cpp), LATTIS_HEROIC_RUNNING, LATTIS_LEGENDARY and
-//     LATTIS_STEAM_WEB_FIXTURES (app/services.cpp), LATTIS_FREE_SPACE (launch/gamerunner.cpp), LATTIS_FLATPAK
+//     LATTIS_STEAM_WEB_FIXTURES (app/services.cpp), LATTIS_FREE_SPACE and LATTIS_PREFIX_PROGRAM
+//     (launch/gamerunner.cpp), LATTIS_FLATPAK
 //     (install/flatpakinstall.cpp), LATTIS_FFMPEG (install/ffmpegtool.cpp), LATTIS_INSTALL_FIXTURES (install/,
 //     app/services.cpp), LATTIS_UPDATE_RELEASE and LATTIS_UPDATE_APPIMAGE (install/appupdate.cpp),
 //     LATTIS_METADATA_FIXTURES (metadata/, library/romdbfetch.cpp), LATTIS_ROMDB_URL (library/romdbfetch.cpp),

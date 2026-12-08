@@ -68,6 +68,29 @@ QString missingProgram(const Game &game)
                             : GameRunner::tr("%1's program isn't found; locate it to play it").arg(game.title);
 }
 
+// umu says "Running '…" right before it hands over to Proton: before it, a failure is umu's; after, the program's.
+bool umuRanIt(const QString &logPath)
+{
+    QFile log(logPath);
+    return log.open(QIODevice::ReadOnly) && log.read(64 * 1024).contains("Running '");
+}
+
+// Offline with no runtime yet: umu stops at once and says why.
+bool umuHadNoInternet(const QString &logPath)
+{
+    return lastLines(logPath, 40).join(u'\n').contains(u"An internet connection is required");
+}
+
+QVariantMap openLogAction(const QString &path)
+{
+    return {{QStringLiteral("kind"), QStringLiteral("openLog")}, {QStringLiteral("path"), path}};
+}
+
+QVariantMap refusal(const QString &title, const QString &error, const QString &launch = {})
+{
+    return {{QStringLiteral("title"), title}, {QStringLiteral("error"), error}, {QStringLiteral("launch"), launch}};
+}
+
 // TOML has no default handler of its own; xdg-open falls back to text/plain's, and so does this.
 QString defaultDesktopFile(const QString &path, const QStringList &env)
 {
@@ -245,8 +268,8 @@ QString GameRunner::uninstall(const QString &gameId)
     const SteamRef steam = game ? steamRefOf(*game) : SteamRef();
     if (!steam || steam.shortcut)
         return {};
-    if (const QString manager = runningManagerFor(gameId); !manager.isEmpty())
-        return tr("%1 is running; close it first").arg(manager);
+    if (const QString inside = runningInside(gameId); !inside.isEmpty())
+        return tr("%1 is running; close it first").arg(inside);
     if (!game->installed && game->update != GameUpdate::Downloading && game->update != GameUpdate::Paused)
         return tr("%1 isn't installed").arg(game->title);
     return runSteam({QStringLiteral("steam://uninstall/%1").arg(steam.runId)});
@@ -481,8 +504,8 @@ QVariantMap GameRunner::uninstallProton(const QString &gameId, bool files, bool 
         const Game *game = m_library->game(gameId);
         return {{QStringLiteral("error"), tr("%1 is running; close it first").arg(game ? game->title : gameId)}};
     }
-    if (const QString manager = runningManagerFor(gameId); !manager.isEmpty())
-        return {{QStringLiteral("error"), tr("%1 is running; close it first").arg(manager)}};
+    if (const QString inside = runningInside(gameId); !inside.isEmpty())
+        return {{QStringLiteral("error"), tr("%1 is running; close it first").arg(inside)}};
     // Steam may have started it without us.
     if (const QString busy = prefix ? prefixBusy(gameId) : QString(); !busy.isEmpty())
         return {{QStringLiteral("error"), busy}};
@@ -563,7 +586,7 @@ QString GameRunner::prefixBusy(const QString &gameId) const
     return name.isEmpty() ? QString() : tr("%1 is running; close it first").arg(name);
 }
 
-std::pair<QString, bool> GameRunner::prefixRunner(const QString &gameId) const
+std::pair<QString, GameRunner::InPrefix> GameRunner::prefixRunner(const QString &gameId) const
 {
     const Game *game = m_library->gameIncludingHidden(gameId);
     if (!game)
@@ -573,12 +596,165 @@ std::pair<QString, bool> GameRunner::prefixRunner(const QString &gameId) const
         return running().contains(key) || (shortcut != 0 && SteamLocate::gamePid(shortcut, m_procDir) > 0);
     };
     if (runs(gameId, game->shortcut))
-        return {game->title, false};
+        return {game->title, InPrefix::Game};
     for (const ModManager &manager : m_library->prefixManagers(gameId)) {
         if (runs(ModManagers::kKeyPrefix + manager.id, manager.shortcut))
-            return {manager.name, true};
+            return {manager.name, InPrefix::ModManager};
+    }
+    if (const QString program = runningProgramFor(gameId, m_library->protonPrefix(gameId)); !program.isEmpty())
+        return {program, InPrefix::Program};
+    return {};
+}
+
+QString GameRunner::runningProgramFor(const QString &gameId, const QString &folder) const
+{
+    for (const Session &session : m_sessions) {
+        // Games can share a prefix folder.
+        if (!session.programIn.isEmpty()
+            && (session.programIn == gameId || (!folder.isEmpty() && session.prefixFolder == folder)))
+            return session.emulatorName;
     }
     return {};
+}
+
+QString GameRunner::runningInside(const QString &gameId) const
+{
+    const QString manager = runningManagerFor(gameId);
+    return manager.isEmpty() ? runningProgramFor(gameId, m_library->protonPrefix(gameId)) : manager;
+}
+
+void GameRunner::noteWaitingForProgram(const QString &gameId, const QString &folder)
+{
+    // Proton starts a game only once everything else in its prefix has closed.
+    if (const QString program = runningProgramFor(gameId, folder); !program.isEmpty())
+        emit message(tr("%1 starts once %2 closes").arg(runningTitle(gameId), program), {});
+}
+
+PrefixRun::Target GameRunner::prefixTarget(const Game &game) const
+{
+    const LibraryStore &store = m_library->store();
+    const LibrarySnapshot &snapshot = store.snapshot();
+    const QString home = store.installLocations().home;
+    return PrefixRun::target(game, snapshot.content.games.value(game.id), snapshot.steam,
+                             Umu::versions(snapshot.steam, home), home);
+}
+
+bool GameRunner::offersPrefixRun(const QString &gameId) const
+{
+    const Game *game = m_library->game(gameId);
+    return game && PrefixRun::listed(*game, m_library->store().snapshot().steam);
+}
+
+QVariantMap GameRunner::prefixRunPlan(const QString &gameId) const
+{
+    const Game *game = m_library->game(gameId);
+    if (!game || !offersPrefixRun(gameId))
+        return {};
+    const QString title = tr("Couldn't run a program in %1's prefix").arg(game->title);
+    if (m_library->movingPrefixes())
+        return refusal(title, tr("A prefix is being moved; try again once it's done"));
+    if (Umu::find(qEnvironmentVariable("PATH")).isEmpty())
+        return refusal(tr("Couldn't run a program: umu-launcher isn't installed"), Umu::missingText());
+    if (const PrefixRun::Target target = prefixTarget(*game); !target.ok()) {
+        return refusal(title, target.problemText,
+                       target.problem == PrefixRun::Problem::MissingPrefix ? gameId : QString());
+    }
+    QString folder = game->installDir.isEmpty() && !game->exe.isEmpty() ? QFileInfo(game->exe).absolutePath()
+                                                                        : game->installDir;
+    if (folder.isEmpty() || !QFileInfo(folder).isDir())
+        folder = m_library->store().installLocations().home;
+    return {{QStringLiteral("folder"), QUrl::fromLocalFile(folder)},
+            {QStringLiteral("program"), qEnvironmentVariable("LATTIS_PREFIX_PROGRAM")}};
+}
+
+QVariantMap GameRunner::runInPrefix(const QString &gameId, const QString &program)
+{
+    // Asked again: the file dialog was open for as long as the user liked.
+    if (const QVariantMap plan = prefixRunPlan(gameId); plan.isEmpty() || plan.contains(QStringLiteral("error")))
+        return plan;
+    const Game *game = m_library->game(gameId);
+    const QString path = Paths::expandHome(program, QDir::homePath());
+    const QFileInfo file(path);
+    const QString title = tr("Couldn't run %1").arg(file.fileName());
+    if (!file.isFile())
+        return refusal(title, tr("%1 isn't there").arg(program));
+    const PrefixRun::Target target = prefixTarget(*game);
+    const Umu::Command command =
+        PrefixRun::command(target, Umu::find(qEnvironmentVariable("PATH")), file.absoluteFilePath());
+    if (!command.ok())
+        return refusal(title, command.problem);
+
+    const QString key = PrefixRun::kKeyPrefix + QString::number(++m_programCount);
+    Session session;
+    session.emulatorName = file.fileName();
+    session.logPath = QStringLiteral("%1/%2.log").arg(launchLogDir(), key);
+    session.umu = true;
+    session.programIn = gameId;
+    session.prefixFolder = target.prefixFolder;
+    session.process = new DetachedProcess(this);
+    qCInfo(lcLaunch).noquote() << QStringLiteral("running %1 in %2's prefix: %3")
+                                      .arg(session.emulatorName, gameId, Redact::text(command.command.toString()));
+    if (const QString error = startLogged(session.process, command.command, command.startDir, session.logPath);
+        !error.isEmpty()) {
+        delete session.process;
+        return refusal(title, error);
+    }
+    session.timer.start();
+    connect(session.process, &DetachedProcess::finished, this,
+            [this, key](int exitCode, bool crashed) { onProgramFinished(key, exitCode, crashed); });
+    for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
+        if (it->umu && it->programIn.isEmpty() && (it.key() == gameId || it->prefixFolder == target.prefixFolder))
+            it->joined = true;
+    }
+    m_sessions.insert(key, session);
+    m_umuPoll.start();
+    emit runningChanged();
+    return {{QStringLiteral("id"), key}, {QStringLiteral("program"), session.emulatorName}};
+}
+
+void GameRunner::onProgramFinished(const QString &key, int exitCode, bool crashed)
+{
+    const Session session = m_sessions.take(key);
+    session.process->deleteLater();
+    if (session.starting)
+        emit startingChanged();
+    const QString &name = session.emulatorName;
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("%1 (%2) %3 %4 after %5 s")
+               .arg(name, key, crashed ? QStringLiteral("was ended by signal") : QStringLiteral("exited with code"))
+               .arg(exitCode)
+               .arg(session.timer.elapsed() / 1000);
+
+    const bool failed = crashed || exitCode != 0;
+    QString text, details, kind;
+    QVariantMap action;
+    if (session.forceClosed) {
+        // The user asked for it: the toast just goes.
+    } else if (failed && !umuRanIt(session.logPath)) {
+        kind = QStringLiteral("error");
+        if (umuHadNoInternet(session.logPath)) {
+            text = tr("Couldn't run %1: umu has no internet").arg(name);
+            details = tr("umu-launcher has to download Proton and its runtime the first time it runs, and it can't "
+                         "reach the internet. Connect, then run the program again. Once they are downloaded it also "
+                         "works offline.");
+        } else {
+            for (const QString &line : lastLines(session.logPath, 20))
+                qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(name, Redact::text(line));
+            text = tr("Couldn't run %1").arg(name);
+            details = tr("umu-launcher closed before running it");
+            action = openLogAction(session.logPath);
+        }
+    } else if (failed) {
+        // The program's own code, which says little: msiexec's 1603 arrives as 67.
+        text = crashed ? tr("%1 was ended by signal %2").arg(name).arg(exitCode)
+                       : tr("%1 finished with code %2").arg(name).arg(exitCode);
+        action = openLogAction(session.logPath);
+    } else {
+        text = tr("%1 finished").arg(name);
+        kind = QStringLiteral("success");
+    }
+    emit runningChanged();
+    emit programEnded(key, text, details, kind, action);
 }
 
 QString GameRunner::prefixUnavailable(const QString &gameId) const
@@ -751,6 +927,7 @@ void GameRunner::onSteamClosed(bool closed)
     } else if (session != m_steamSessions.end()) {
         session->since.start();
         m_steamPoll.start();
+        noteWaitingForProgram(launchId, m_library->protonPrefix(launchId));
     }
     if (!error.isEmpty())
         emit message(error, tr("Couldn't apply the Steam changes"));
@@ -1107,8 +1284,11 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
         return steamRunning() ? tr("Steam is running; close it first") : QString();
     });
     m_library->setPrefixUse([this](const QString &gameId) {
-        if (const auto [name, manager] = prefixRunner(gameId); !name.isEmpty())
-            return manager ? Library::PrefixUse::ModManager : Library::PrefixUse::Game;
+        if (const auto [name, what] = prefixRunner(gameId); !name.isEmpty()) {
+            return what == InPrefix::ModManager ? Library::PrefixUse::ModManager
+                 : what == InPrefix::Program    ? Library::PrefixUse::Program
+                                                : Library::PrefixUse::Game;
+        }
         return steamRunning() ? Library::PrefixUse::Steam : Library::PrefixUse::Free;
     });
     connect(&m_legendaryJobs, &LegendaryJobs::finished, this, &GameRunner::onLegendaryFinished);
@@ -1360,6 +1540,7 @@ QString GameRunner::launch(const QString &gameId)
         const QString applied = game->pendingEdits == PendingLauncher::Steam && !running ? m_library->store().applySteamQueue() : QString();
         if (const QString error = startSteamGame(gameId, steam); !error.isEmpty())
             return error;
+        noteWaitingForProgram(gameId, m_library->protonPrefix(gameId));
         return applied;
     }
     if (game->platform == kProtonPlatform)
@@ -1558,6 +1739,12 @@ QString GameRunner::launchUmu(const Game &game)
         return error;
     Session &session = m_sessions[game.id];
     session.umu = true;
+    session.prefixFolder = prefix.folder;
+    if (!runningProgramFor(game.id, prefix.folder).isEmpty()) {
+        session.joined = true;
+        session.held = true;
+        noteWaitingForProgram(game.id, prefix.folder);
+    }
     if (!m_umuPoll.isActive())
         m_umuPoll.start();
     return {};
@@ -1577,10 +1764,29 @@ void GameRunner::pollUmuStart()
 {
     bool waiting = false;
     bool changed = false;
+    QStringList ended;
     for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
         Session &session = *it;
         if (!session.umu)
             continue;
+        if (session.joined) {
+            waiting = true;
+            const bool present = DetachedProcess::treeRunsWindowsProgram(session.process->pid(), m_procDir);
+            // A held game is counted from here: its own process, or the program it waited for gone.
+            if (session.held && (present || runningProgramFor(it.key(), session.prefixFolder).isEmpty())) {
+                session.held = false;
+                session.timer.start();
+            }
+            if (present) {
+                session.gameSeen = true;
+                session.gone.invalidate();
+            } else if (session.gameSeen) {
+                if (!session.gone.isValid())
+                    session.gone.start();
+                else if (session.gone.elapsed() >= m_umuGoneMs)
+                    ended.append(it.key());
+            }
+        }
         // The progress is at the top of the log; the game's own output follows it.
         QFile log(session.logPath);
         QStringList lines;
@@ -1617,6 +1823,20 @@ void GameRunner::pollUmuStart()
         m_umuPoll.stop();
     if (changed)
         emit startingChanged();
+    for (const QString &id : std::as_const(ended))
+        endUmuGame(id);
+}
+
+void GameRunner::endUmuGame(const QString &gameId)
+{
+    // Its umu-run lives on until the program closes; onFinished() then finds the session isn't its own.
+    const Session session = m_sessions.take(gameId);
+    const qint64 elapsedMs = qMax<qint64>(0, session.timer.elapsed() - session.gone.elapsed());
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("%1 exited after %2 s; a program is still in its prefix").arg(gameId).arg(elapsedMs / 1000);
+    recordSession(gameId, elapsedMs);
+    emit runningChanged();
+    emit sessionEnded(gameId);
 }
 
 QStringList GameRunner::runningManagers() const
@@ -1631,6 +1851,8 @@ QStringList GameRunner::runningManagers() const
 
 QString GameRunner::runningTitle(const QString &id) const
 {
+    if (id.startsWith(PrefixRun::kKeyPrefix))
+        return m_sessions.contains(id) ? m_sessions.value(id).emulatorName : id;
     if (id.startsWith(ModManagers::kKeyPrefix)) {
         const auto managers = m_library->store().snapshot().content.modManagers;
         const auto it = managers.constFind(id.mid(ModManagers::kKeyPrefix.size()));
@@ -1818,17 +2040,22 @@ QString GameRunner::startSession(const QString &gameId, const QString &name, con
     }
     session.timer.start();
     connect(session.process, &DetachedProcess::finished, this,
-            [this, gameId](int exitCode, bool crashed) { onFinished(gameId, exitCode, crashed); });
+            [this, gameId, process = session.process](int exitCode, bool crashed) {
+                onFinished(gameId, process, exitCode, crashed);
+            });
     m_sessions.insert(gameId, session);
     emit runningChanged();
     emit sessionStarted(gameId);
     return {};
 }
 
-void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
+void GameRunner::onFinished(const QString &gameId, DetachedProcess *process, int exitCode, bool crashed)
 {
+    process->deleteLater();
+    // A umu game whose session ended before its umu-run did.
+    if (m_sessions.value(gameId).process != process)
+        return;
     const Session session = m_sessions.take(gameId);
-    session.process->deleteLater();
     if (session.starting)
         emit startingChanged();
     const qint64 elapsedMs = session.timer.elapsed();
@@ -1837,9 +2064,9 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
                                 : QStringLiteral("exited with code %1").arg(exitCode);
     qCInfo(lcLaunch).noquote() << QStringLiteral("%1 (%2) %3 after %4 s").arg(session.emulatorName, gameId, how).arg(seconds);
 
-    // Offline with no runtime yet: umu stops at once and says why. Its own words aren't ours to show.
-    const bool noInternet = session.umu && !session.forceClosed && (crashed || exitCode != 0)
-        && lastLines(session.logPath, 40).join(u'\n').contains(u"An internet connection is required");
+    // umu's own words about it aren't ours to show.
+    const bool noInternet =
+        session.umu && !session.forceClosed && (crashed || exitCode != 0) && umuHadNoInternet(session.logPath);
     if (noInternet) {
         umuFailed(runningTitle(gameId), tr("umu has no internet"),
                   tr("umu-launcher has to download Proton and its runtime the first time it runs, and it can't reach "
@@ -1850,22 +2077,30 @@ void GameRunner::onFinished(const QString &gameId, int exitCode, bool crashed)
             qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, Redact::text(line));
         qCWarning(lcLaunch).noquote() << "full output in" << session.logPath;
         emit message(tr("%1 closed right away").arg(session.emulatorName),
-                     tr("Couldn't launch %1").arg(runningTitle(gameId)),
-                     {{QStringLiteral("kind"), QStringLiteral("openLog")}, {QStringLiteral("path"), session.logPath}});
+                     tr("Couldn't launch %1").arg(runningTitle(gameId)), openLogAction(session.logPath));
     } else if (session.starting) {
         qCInfo(lcLaunch).noquote() << QStringLiteral("ended while umu was still downloading; not counted");
+    } else if (session.held) {
+        qCInfo(lcLaunch).noquote() << QStringLiteral("ended while waiting for the prefix; not counted");
     } else if (gameId.startsWith(ModManagers::kKeyPrefix)) {
         // A manager keeps no play time, last played or history.
-    } else if (seconds < m_settings.minSessionSeconds) {
-        qCInfo(lcLaunch).noquote() << QStringLiteral("shorter than min_session_seconds (%1); not counted")
-                                          .arg(m_settings.minSessionSeconds);
     } else {
-        const QString error = m_library->recordPlaySession(gameId, sessionMinutes(elapsedMs), QDateTime::currentDateTime());
-        if (!error.isEmpty())
-            emit message(error, tr("Couldn't save the play session"));
+        recordSession(gameId, elapsedMs);
     }
     emit runningChanged();
     emit sessionEnded(gameId);
+}
+
+void GameRunner::recordSession(const QString &gameId, qint64 elapsedMs)
+{
+    if (elapsedMs / 1000 < m_settings.minSessionSeconds) {
+        qCInfo(lcLaunch).noquote() << QStringLiteral("shorter than min_session_seconds (%1); not counted")
+                                          .arg(m_settings.minSessionSeconds);
+        return;
+    }
+    const QString error = m_library->recordPlaySession(gameId, sessionMinutes(elapsedMs), QDateTime::currentDateTime());
+    if (!error.isEmpty())
+        emit message(error, tr("Couldn't save the play session"));
 }
 
 QString GameRunner::openEmulator(const QString &gameId)

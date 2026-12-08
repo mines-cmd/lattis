@@ -66,9 +66,17 @@ Change **Run with** on the Launch tab and save. Either way the game keeps its pr
 
 ## Playing
 
-**Launch** starts the game, through Steam for a Steam game. Its play time and last played are Steam's, as for [Steam games](steam.md#launching-and-play-time). A umu-launcher game is run by Lattis, whose play time and last played they are, and **Stop** and **Force close** end it as for a [Linux game](linux-games.md). It counts as running until every program in its prefix has ended, so a launcher that starts the game keeps the session going while the game plays. When it can't start, the message says why: umu-launcher missing, a prefix folder Lattis can't use, or no internet on the first run.
+**Launch** starts the game, through Steam for a Steam game. Its play time and last played are Steam's, as for [Steam games](steam.md#launching-and-play-time). A umu-launcher game is run by Lattis, whose play time and last played they are, and **Stop** and **Force close** end it as for a [Linux game](linux-games.md). It counts as running until every program in its prefix has ended, so a launcher that starts the game keeps the session going while the game plays. [A program you ran in the prefix](#running-a-program-in-a-games-prefix) doesn't count: the game's session ends when the game closes. When it can't start, the message says why: umu-launcher missing, a prefix folder Lattis can't use, or no internet on the first run.
 
 If the `.exe` is moved or deleted, the game shows "Game not found" with **Locate** in place of Launch: point it at the program's new place. Its saves, art and play time stay.
+
+## Running a program in a game's prefix
+
+A trainer, a patch, a DLC or redistributable installer, a mod's installer or a settings tool often has to run in the same prefix as the game. **Run a program in the prefix**, in the game's menu, asks for an `.exe`, `.msi` or `.bat` and runs it once with the game's prefix and Proton. Nothing is added to your library or to Steam. It is there for Windows games in Lattis and for Steam games that run with Proton (a Steam game shows it once it has a Proton version of its own or has run once). It can also be a button on the game's page (**Run a program**, in Settings → Game page) and have a key (Settings → Keyboard).
+
+It needs [umu-launcher](#installing-umu-launcher), also for games that Steam runs, and it needs the prefix to exist: run the game once first. A message shows while the program runs, with **Force close**, and another when it finishes; **Open log** there shows its output if it ended with an error code. Time spent in it is not play time.
+
+The program can run while the game does. The other way round it can't: a game launched while the program is still open starts only once you close the program. A game or its prefix can't be uninstalled or moved meanwhile.
 
 ## Properties
 

@@ -57,6 +57,7 @@ Item {
     signal customizeRequested()
     signal galleryRequested(string id)
     signal modManagerRequested(string id)
+    signal runInPrefixRequested(var game)
 
     function logoForScreenshot(mode) {
         if (mode === "adjust")
@@ -451,6 +452,8 @@ Item {
     // Only for the shown game: it looks at the disk, so it isn't in gameAt() for every row.
     readonly property string saveFolder: General.gamePageButtons.includes("save_folder") && game.id !== undefined
                                          ? GameRunner.saveFolder(game.id) : ""
+    readonly property bool offersPrefixRun: General.gamePageButtons.includes("run_in_prefix") && game.id !== undefined
+                                            && GameRunner.offersPrefixRun(game.id)
 
     // The game whose backup this page's button started: the toast is for it, not for the editor's Back up now.
     property string backupGameId: ""
@@ -498,6 +501,12 @@ Item {
             color: Theme.iconButton.icon,
             tip: Actions.tip(qsTr("Open save folder"),
                              Actions.keys.open_save_folder),
+            badge: false
+        },
+        run_in_prefix: {
+            icon: Icons.commandLine,
+            color: Theme.iconButton.icon,
+            tip: Actions.tip(qsTr("Run a program in the prefix"), Actions.keys.run_in_prefix),
             badge: false
         },
         backup: {
@@ -677,6 +686,10 @@ Item {
         }
         if (button === "gallery") {
             galleryRequested(g.id)
+            return
+        }
+        if (button === "run_in_prefix") {
+            runInPrefixRequested(g)
             return
         }
         if (button === "backup") {
@@ -1015,6 +1028,7 @@ Item {
                         model: General.gamePageButtons.filter(b => root.actions[b] !== undefined
                                                               && (b !== "open_platform" || (root.game.platform !== "linux" && !(root.game.umu ?? false)))
                                                               && (b !== "save_folder" || root.saveFolder !== "")
+                                                              && (b !== "run_in_prefix" || root.offersPrefixRun)
                                                               && (b !== "mod_manager" || root.managers.length > 0))
 
                         IconButton {

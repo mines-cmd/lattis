@@ -35,6 +35,7 @@ private slots:
     void steamGame();
     void steamGameWithNoMapping();
     void steamRunProtonGame();
+    void listed();
     void umuGame();
     void chosenPrefix();
     void prefixNamedByTheOptions();
@@ -177,6 +178,19 @@ void PrefixRunTest::steamRunProtonGame()
     QCOMPARE(target(game(kProtonPlatform), file).protonPath, u"/tools/Default"_s);
     m_steam.compatTools.clear();
     QCOMPARE(target(game(kProtonPlatform), file).problem, Problem::NoProton);
+}
+
+void PrefixRunTest::listed()
+{
+    // A Steam game with a Proton of its own, or with a prefix: a native one has neither.
+    QVERIFY(PrefixRun::listed(steam(), m_steam));
+    m_steam.compatTools.remove(kApp);
+    QVERIFY(!PrefixRun::listed(steam(), m_steam));
+    make(compatdata(kApp, u"second"_s));
+    QVERIFY(PrefixRun::listed(steam(), m_steam));
+
+    QVERIFY(PrefixRun::listed(game(kProtonPlatform), {}));
+    QVERIFY(!PrefixRun::listed(game(kLinuxPlatform), m_steam));
 }
 
 void PrefixRunTest::umuGame()

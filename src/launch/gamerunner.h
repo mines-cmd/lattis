@@ -5,6 +5,7 @@
 #include "heroicprefix.h"
 #include "legendaryjobs.h"
 #include "launchsettings.h"
+#include "prefixrun.h"
 #include "steamlocate.h"
 
 #include <QElapsedTimer>
@@ -99,7 +100,14 @@ public:
     // The "Run <game> once first" message for that case, or empty.
     Q_INVOKABLE QString missingPrefixMessage(const QString &managerId) const;
     QStringList runningManagers() const;
-    // What a running id is called: a game's title or a manager's name.
+    // Whether the game's menu and page offer Run a program in the prefix.
+    Q_INVOKABLE bool offersPrefixRun(const QString &gameId) const;
+    // Asked before the file dialog: {folder} to start it in, or the refusal {title, error, launch (the game
+    // whose first run makes the prefix)}. {program}: LATTIS_PREFIX_PROGRAM's, which stands for the dialog.
+    Q_INVOKABLE QVariantMap prefixRunPlan(const QString &gameId) const;
+    // {id (the session's key), program} once it runs, else the refusal; programEnded follows.
+    Q_INVOKABLE QVariantMap runInPrefix(const QString &gameId, const QString &program);
+    // What a running id is called: a game's title, or a manager's or program's name.
     Q_INVOKABLE QString runningTitle(const QString &id) const;
     Q_INVOKABLE QString missingEmulator(const QString &gameId) const;
     Q_INVOKABLE QString closeSteamAndApply();
@@ -192,6 +200,7 @@ public:
     static constexpr int kHeroicCloseSeconds = 15;
     void setSteamCloseTimeout(int ms) { m_steamCloseTimer.setInterval(ms); }
     void setSteamGoneTimeout(int ms) { m_steamGoneMs = ms; }
+    void setUmuGoneTimeout(int ms) { m_umuGoneMs = ms; }
     void setHeroicCloseTimeout(int ms) { m_heroicCloseMs = ms; }
     // Where Steam's and Heroic's games and Heroic itself are looked for (`/proc`).
     void setProcDir(const QString &dir) { m_procDir = dir; }
@@ -209,6 +218,10 @@ signals:
     void settingsChanged();
     void sessionStarted(const QString &gameId);
     void sessionEnded(const QString &gameId);
+    // A program run in a prefix closed. `text` is what its toast turns into (empty: it was force closed, nothing
+    // to say), `details` an error's, `kind` the toast's, `action` as in message().
+    void programEnded(const QString &key, const QString &text, const QString &details, const QString &kind,
+                      const QVariantMap &action);
     // `title` names what failed where `text` is an error; empty otherwise. `action` is what the toast
     // offers next: `kind` ("openPath", "openLog": `path`; "play": `gameId`; "editGame": `gameId`, `tab`; "openHeroic";
     // "settings": `category`, `item`), which QML turns into a call; none: empty.
@@ -229,6 +242,15 @@ private:
         bool umu = false;
         bool starting = false;
         bool progressSeen = false;
+        // The prefix a umu game or a program runs in; `programIn` is set for a program: the game it was run for.
+        QString prefixFolder;
+        QString programIn;
+        // A umu game with a program in its prefix. umu-run then lasts until that closes too, so the game's own
+        // processes say when it ends. `held`: it starts only once the program closes, so nothing counts yet.
+        bool joined = false;
+        bool held = false;
+        bool gameSeen = false;
+        QElapsedTimer gone;
     };
 
     QString chooseEmulator(const QString &gameId, QString *emulatorId) const;
@@ -248,17 +270,28 @@ private:
     // A manager in an Epic game's prefix: run directly, the way Heroic runs the game.
     QString launchEpicManager(const ModManager &manager, const QString &key, const QString &exe,
                               const QString &startDir, const HeroicPrefix &prefix, const QString &gameId);
-    // The name of what runs in a game's prefix (empty: nothing), and whether it's a mod manager.
-    std::pair<QString, bool> prefixRunner(const QString &gameId) const;
+    enum class InPrefix { Game, ModManager, Program };
+    // The name of what runs in a game's prefix (empty: nothing), and what it is.
+    std::pair<QString, InPrefix> prefixRunner(const QString &gameId) const;
     // The name of a manager of the game that is running, or empty.
     QString runningManagerFor(const QString &gameId) const;
+    // The file name of a program running in the game's prefix, or in `folder`; empty when there's none.
+    QString runningProgramFor(const QString &gameId, const QString &folder) const;
+    // The manager or program that keeps a game from being uninstalled, or empty.
+    QString runningInside(const QString &gameId) const;
+    // "<game> starts once <program> closes", when a program runs in the prefix it is being started in.
+    void noteWaitingForProgram(const QString &gameId, const QString &folder);
+    PrefixRun::Target prefixTarget(const Game &game) const;
+    void onProgramFinished(const QString &key, int exitCode, bool crashed);
+    void endUmuGame(const QString &gameId);
+    void recordSession(const QString &gameId, qint64 elapsedMs);
     // Starts it with its output in <logs>/launch/<file>, which is scrubbed when it exits.
     QString startLogged(DetachedProcess *process, const LaunchCommand &command, const QString &workingDir,
                         const QString &logPath);
     QString launchLogDir() const { return m_logDir + QStringLiteral("/launch"); }
     QString startSession(const QString &gameId, const QString &name, const LaunchCommand &command,
                          const QString &workingDir, bool followSession);
-    void onFinished(const QString &gameId, int exitCode, bool crashed);
+    void onFinished(const QString &gameId, DetachedProcess *process, int exitCode, bool crashed);
     QString runSteam(const QStringList &args, bool raiseWindow = false);
     void pollSteamGames();
     void endSteamSession(const QString &gameId);
@@ -364,6 +397,8 @@ private:
     QTimer m_reloadTimer;
     int m_sessionPollMs = 2000;
     int m_steamGoneMs = kSteamGoneSeconds * 1000;
+    int m_umuGoneMs = kSteamGoneSeconds * 1000;
+    int m_programCount = 0;
     int m_heroicCloseMs = kHeroicCloseSeconds * 1000;
     QString m_procDir = QStringLiteral("/proc");
 };
