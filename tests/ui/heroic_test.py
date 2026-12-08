@@ -142,7 +142,7 @@ SCENARIOS = [
                lambda r, d: (called_with()(r, d) or []) + (asked_for_the_size(r, d) or []))], demo_with_heroic),
     Scenario("a typed Epic install folder gets the game's folder added, and Install takes one still being typed",
              [(select_hidden("Fez") + "click Install\nwait 800\nclick ~/Games/Heroic/Fez\nkey Ctrl+A\ntype ~/a\n"
-               "click Wine version\nwait 300\nexpect ~/a/Fez\nclick ~/a/Fez\nkey Ctrl+A\ntype ~/b\nclick-first Install\n"
+               "click Wine version\nwait 300\nexpect ~/a/Fez\nclick ~/a/Fez\nkey Ctrl+A\ntype ~/b\nclick Install\n"
                "wait 800\nexpect-not Install Fez\n",
                lambda r, d: None if f'epic_install_folder = "{d.home}/b"' in open(os.path.join(d.data, "settings.toml")).read()
                else ["the typed install folder wasn't used"])], demo_with_heroic),

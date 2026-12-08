@@ -62,8 +62,8 @@ SCENARIOS = [
              with_list("\n[list]\nyear_from = 2013\nyear_to = 2013\n")),
     Scenario("Save as collection copies a year range, the collection opens as a fixed scope and Edit shows the year",
              [("expect The Legend of Zelda: A Link Between Worlds\nexpect-not Pikmin 4\n" + OPEN_FILTERS
-               + "click Save as collection\nwait 500\nexpect Save the filters as a collection\n"
-               + "type Year 2013\nkey Return\nwait 600\nexpect-has Collection Year 2013 saved from the filters\n"
+               + "click Save as collection\nwait 500\nexpect New collection\n"
+               + "type Year 2013\nclick Create\nwait 600\nexpect-has Collection Year 2013 made\n"
                + OPEN_FILTERS + "click Clear filters\nwait 500\nexpect Pikmin 4\n"
                + "key Escape\nwait 400\n" + OPEN_COLL + "click Year 2013\nwait 500\n"
                + "expect The Legend of Zelda: A Link Between Worlds\nexpect-not Pikmin 4\nexpect-not Hades\n", None),

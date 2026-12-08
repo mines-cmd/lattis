@@ -12,6 +12,7 @@ FIRST = "expect Mario Kart 8 Deluxe\nexpect Pikmin 4\nexpect Hades\n"
 OPEN = FIRST + "key Ctrl+Comma\nwait 800\nexpect General\n"
 CLOSE = "key Ctrl+W\nwait 400\nexpect-not General\n"
 KEYBOARD = OPEN + "click Keyboard\nwait 600\nclick Search shortcuts\ntype favorite\nwait 600\n"
+OPEN_NO_STEAM = OPEN.replace("expect Hades\n", "")
 LIBRARY = OPEN + "click-first Library\nwait 600\n"
 MARIO_KART = "switch-mario-kart-8-deluxe.toml"
 # The page is taller than the window: a search brings a tag's row, and its tooltip-only buttons, to the top.
@@ -334,17 +335,17 @@ SCENARIOS = [
     Scenario("Steam: copying the folder's path says so",
              [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
     Scenario("Steam: a folder typed into its box is checked, then kept",
-             [(STEAM + "click Not found\ntype nowhere\nkey Return\nexpect Type the full path, starting with / or ~\n"
+             [(OPEN_NO_STEAM + "click-first Steam\nwait 800\nexpect Import Steam games\nclick Not found\ntype nowhere\nkey Return\nexpect Type the full path, starting with / or ~\n"
                + "key Escape\nwait 300\nexpect-not Type the full path, starting with / or ~\nexpect Import Steam games\n"
                + "click Not found\ntype ~\nkey Return\nwait 800\nexpect-not Not found\n", steam_path_is_home)],
              no_steam),
     Scenario("Heroic: a typed folder is checked on a click elsewhere on the page, then kept",
-             [(OPEN + "click-first Heroic\nwait 800\nclick Not found\ntype nowhere\nclick Folder\n"
+             [(OPEN_NO_STEAM + "click-first Heroic\nwait 800\nclick Not found\ntype nowhere\nclick Folder\n"
                + "expect Type the full path, starting with / or ~\nclick nowhere\nkey Escape\nwait 300\n"
                + "click Not found\ntype ~\nclick Folder\nwait 800\nexpect-not Not found\n", heroic_path_is_home)],
              no_steam),
     Scenario("Proton: a typed prefixes folder that isn't there yet is made and kept",
-             [(OPEN + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
+             [(OPEN_NO_STEAM + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
                + "expect Use Steam's folder\n", has("settings.toml", 'prefix_folder = "~/prefixes"'))], no_steam),
     Scenario("Steam: settings.toml that can't be opened says so",
              [(STEAM + "click Open settings.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),

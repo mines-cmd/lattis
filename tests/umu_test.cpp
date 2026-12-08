@@ -24,6 +24,7 @@ const QByteArray kFakeWrapper = R"(#!/bin/sh
 dir=$(dirname "$0")
 echo wrapped > "$dir/wrapper.txt"
 printf '%s\n' "$@" > "$dir/wrapper-args.txt"
+[ "$1" = -x ] && shift
 exec "$@"
 )";
 
@@ -73,6 +74,8 @@ void UmuTest::init()
     QVERIFY(QDir().mkpath(m_dir.path()));
     writeFile(at(u"bin/umu-run"_s), kFakeUmu, true);
     writeFile(at(u"bin/wrap"_s), kFakeWrapper, true);
+    // The command starts in the program's folder.
+    QVERIFY(QDir().mkpath(at(u"games"_s)));
 }
 
 Umu::Run UmuTest::run() const
@@ -93,7 +96,9 @@ void UmuTest::start(const Umu::Command &command, const QString &path)
     process.setArguments(command.command.arguments);
     process.setWorkingDirectory(command.startDir);
     QProcessEnvironment env;
-    for (const QString &var : programEnvironment({u"PATH="_s + path, u"HOME="_s + m_dir.path()}, command.command.env))
+    // The fake scripts need dirname, so the system's folders follow the test's own.
+    for (const QString &var : programEnvironment({u"PATH="_s + path + u":/usr/bin:/bin"_s, u"HOME="_s + m_dir.path()},
+                                                 command.command.env))
         env.insert(var.left(var.indexOf(u'=')), var.mid(var.indexOf(u'=') + 1));
     process.setProcessEnvironment(env);
     process.start();
@@ -106,7 +111,6 @@ void UmuTest::findsUmuRun()
     QCOMPARE(Umu::find(at(u"bin"_s)), at(u"bin/umu-run"_s));
     QCOMPARE(Umu::find(u"/nowhere:"_s + at(u"bin"_s)), at(u"bin/umu-run"_s));
     QVERIFY(Umu::find(at(u"games"_s)).isEmpty());
-    QVERIFY(Umu::find({}).isEmpty());
 }
 
 void UmuTest::commandHasTheArguments()

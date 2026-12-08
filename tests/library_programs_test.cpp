@@ -665,11 +665,11 @@ void LibraryProgramsTest::addProgramRefused()
     QVERIFY(!library->addGame(copy + "x", QStringLiteral("proton"), QStringLiteral("X"), {}, {}).value("error").toString().isEmpty());
     library.reset();
 
-    // Without Steam: a problem, and no .exe in the picker's filter.
+    // Without Steam: an .exe is still offered, for umu-launcher, but not added as a Steam shortcut.
     writeFile(m_data + QStringLiteral("/settings.toml"), "[steam]\nenabled = false\n");
     library = openLibrary();
-    QVERIFY(!library->inspectRom(copy).value("problem").toString().isEmpty());
-    QVERIFY(!library->romNameFilters().join(u' ').contains(QStringLiteral("exe")));
+    QVERIFY(library->inspectRom(copy).value("problem").toString().isEmpty());
+    QVERIFY(library->romNameFilters().join(u' ').contains(QStringLiteral("exe")));
     const QVariantMap added = library->addGame(copy, QStringLiteral("proton"), QStringLiteral("Cave Story"), {}, {});
     QVERIFY(!added.value("error").toString().isEmpty());
     QVERIFY(!QFileInfo::exists(gamePath("proton-cave-story")));

@@ -1758,7 +1758,7 @@ void LaunchTest::epicModManager()
     writeFile(m_data + "/wine/bin/wine", kFakeWine, true);
     writeFile(m_data + "/library/mod-managers/mo2.toml",
               "name = \"Mod Organizer 2\"\nexe = \"" + QFile::encodeName(exe) + "\"\n"
-              "games = [\"" + id.toUtf8() + "\"]\nprefix = \"game\"\nlaunch_options = \"FOO=mine\"\n");
+              "games = [\"" + id.toUtf8() + "\"]\nprefix = \"game\"\nlaunch_options = \"FOO=mine %command%\"\n");
     writeFile(heroicRoot() + "/GamesConfig/HikeApp.json",
               "{\"HikeApp\":{\"winePrefix\":\"" + QFile::encodeName(prefix) + "\","
               "\"wineVersion\":{\"name\":\"fake\",\"type\":\"wine\",\"bin\":\"" + QFile::encodeName(m_data) + "/wine/bin/wine\"},"

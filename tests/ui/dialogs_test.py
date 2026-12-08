@@ -135,9 +135,10 @@ SCENARIOS = [
     Scenario("the waiting-changes prompt: Cancel changes nothing",
              [(HADES_WAITS + "click Cancel\nwait 600\nexpect-not Undo the changes waiting for Steam?\n",
                stop_steam(both(undone([DIABLO, FFXIV], {}), still_waits)))], steam_waiting),
+    # The dialog's Undo is pressed from the keyboard: saving Hades left a message with its own Undo drawn above it.
     Scenario("the waiting-changes prompt undoes only the ticked games",
              [(HADES_WAITS + "click Diablo IV\nclick Final Fantasy XIV Online\nwait 300\nexpect 1 of 3 selected\n"
-               + "click Undo\nwait 800\nexpect-not Undo the changes waiting for Steam?\n",
+               + "key Tab\nkey Tab\nkey Space\nwait 800\nexpect-not Undo the changes waiting for Steam?\n",
                stop_steam(undone([DIABLO, FFXIV], {HADES: 'launch_options = "-novid"'})))], steam_waiting),
 ]
 
@@ -154,6 +155,11 @@ def prefixes_outside(dirs):
     """The demo with a default prefixes folder: its two Proton games, never launched, have no prefix in it."""
     dirs.use_demo()
     os.makedirs(os.path.join(dirs.home, "Games", "prefixes"))
+    # Diablo IV has to be installed: an uninstalled game with no prefix of its own isn't offered.
+    diablo = os.path.join(dirs.home, "Games", "Diablo IV")
+    os.makedirs(diablo)
+    with open(os.path.join(diablo, "Diablo IV Launcher.exe"), "w") as f:
+        f.write("MZ")
     settings = os.path.join(dirs.data, "settings.toml")
     with open(settings) as f:
         text = f.read()
@@ -162,7 +168,7 @@ def prefixes_outside(dirs):
 
 SCENARIOS += [
     Scenario("Move them here lists the games, moves the ticked ones, says how many and takes the row away",
-             [(FIRST + "key Ctrl+Comma\nwait 800\nclick Steam\nwait 600\n"
+             [(FIRST + "key Ctrl+Comma\nwait 800\nclick Proton\nwait 600\n"
                + "expect 2 games keep their prefix outside this folder.\nclick Move them here\nwait 600\n"
                + "expect Move prefixes\nexpect 2 of 2 selected\nexpect-not-has games ·\nexpect No prefix yet\n"
                + "click Diablo IV\nwait 300\nexpect Move 1 prefix\nclick Diablo IV\nwait 300\n"
