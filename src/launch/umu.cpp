@@ -3,6 +3,7 @@
 
 #include <QCollator>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QSet>
@@ -16,6 +17,12 @@ QString tr(const char *text)
 {
     return QCoreApplication::translate("Umu", text);
 }
+}
+
+QString gameIdFor(const QString &id)
+{
+    const QByteArray hash = QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Md5).toHex();
+    return QStringLiteral("umu-lattis") + QString::fromLatin1(hash.left(8));
 }
 
 QString find(const QString &path)
@@ -131,7 +138,7 @@ Command build(const Run &run)
 
     out.command.env = {{QStringLiteral("WINEPREFIX"), run.prefixFolder},
                        {QStringLiteral("PROTONPATH"), run.protonPath},
-                       {QStringLiteral("GAMEID"), kGameId}};
+                       {QStringLiteral("GAMEID"), gameIdFor(run.gameId)}};
     for (const auto &variable : run.options.env) {
         const bool ours = std::any_of(out.command.env.cbegin(), out.command.env.cend(),
                                       [&](const auto &e) { return e.first == variable.first; });

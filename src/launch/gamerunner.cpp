@@ -1481,7 +1481,7 @@ QString GameRunner::launchUmu(const Game &game)
         if (!QFileInfo(startDir).isDir())
             return tr("%1's start folder isn't found: %2").arg(game.title, startDir);
     }
-    const Umu::Command command = Umu::build({umuRun, game.exe, startDir, prefix.folder, protonPath, options});
+    const Umu::Command command = Umu::build({umuRun, game.exe, startDir, prefix.folder, protonPath, options, game.id});
     if (!command.ok()) {
         umuFailed(game.title, tr("umu-launcher can't run it"), command.problem);
         return {};

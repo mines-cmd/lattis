@@ -119,7 +119,8 @@ void UmuTest::commandHasTheArguments()
     QCOMPARE(c.command.arguments, (QStringList{at(u"games/game.exe"_s), u"-windowed"_s, u"-w"_s, u"1280"_s}));
     QCOMPARE(c.command.env.value(0), (std::pair<QString, QString>{u"WINEPREFIX"_s, at(u"prefix"_s)}));
     QCOMPARE(c.command.env.value(1), (std::pair<QString, QString>{u"PROTONPATH"_s, u"/proton"_s}));
-    QCOMPARE(c.command.env.value(2), (std::pair<QString, QString>{u"GAMEID"_s, u"umu-0"_s}));
+    QCOMPARE(c.command.env.value(2), (std::pair<QString, QString>{u"GAMEID"_s, Umu::gameIdFor(r.gameId)}));
+    QVERIFY(Umu::gameIdFor(u"one"_s) != Umu::gameIdFor(u"two"_s));
 
     start(c, at(u"bin"_s));
     QCOMPARE(readFile(at(u"bin/args.txt"_s)),
@@ -127,7 +128,7 @@ void UmuTest::commandHasTheArguments()
     const QByteArray env = readFile(at(u"bin/env.txt"_s));
     QVERIFY(env.contains(("WINEPREFIX=" + at(u"prefix"_s).toUtf8() + "\n")));
     QVERIFY(env.contains("PROTONPATH=/proton\n"));
-    QVERIFY(env.contains("GAMEID=umu-0\n"));
+    QVERIFY(env.contains("GAMEID=umu-lattis"));
     // umu ignores it and Steam isn't there to read it.
     QVERIFY(env.contains("STEAM_COMPAT_DATA_PATH=\n"));
 }
@@ -176,7 +177,7 @@ void UmuTest::launchOptionsVariables()
     QCOMPARE(c.command.env.size(), 4);
     start(c, at(u"bin"_s));
     const QByteArray env = readFile(at(u"bin/env.txt"_s));
-    QVERIFY(env.contains("GAMEID=umu-0\n"));
+    QVERIFY(env.contains("GAMEID=umu-lattis"));
     QVERIFY(env.contains("MY_VAR=1\n"));
     QVERIFY(env.contains(("WINEPREFIX=" + at(u"prefix"_s).toUtf8() + "\n")));
     QVERIFY(env.contains("PROTONPATH=/proton\n"));

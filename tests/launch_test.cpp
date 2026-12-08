@@ -696,7 +696,7 @@ void LaunchTest::umuGameRunsWithoutSteam()
     const QList<QByteArray> args = readFile(dir + "/args.txt").trimmed().split('\n');
     QCOMPARE(args, QList<QByteArray>{QFile::encodeName(m_dir->filePath("home/Games/Diablo IV/Diablo IV Launcher.exe"))});
     const QByteArray env = readFile(dir + "/env.txt");
-    QVERIFY2(env.contains("GAMEID=umu-0\n"), env.constData());
+    QVERIFY2(env.contains("GAMEID=umu-lattis"), env.constData());
     QVERIFY2(env.contains("PROTONPATH=UMU-Latest\n"), env.constData());
     QVERIFY2(env.contains("WINEPREFIX=" + QFile::encodeName(m_dir->filePath("home/Games/umu/Diablo IV")) + "\n"),
              env.constData());

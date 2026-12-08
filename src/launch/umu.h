@@ -12,8 +12,10 @@
 namespace Umu {
 inline const QString kRunWith = QStringLiteral("umu");
 inline const QString kLatest = QStringLiteral("UMU-Latest");
-inline const QString kGameId = QStringLiteral("umu-0");
 
+// A GAMEID per game: Proton names its windows `steam_app_<what follows "umu-">`, so a shared one groups all games in
+// the dock. Not a bare number, which could be a real Steam app's and get its protonfixes.
+QString gameIdFor(const QString &id);
 // `umu-run` in the folders of a PATH value; empty when it isn't there.
 QString find(const QString &path);
 // What to say when it isn't.
@@ -57,6 +59,7 @@ struct Run
     QString prefixFolder; // WINEPREFIX, in every layout
     QString protonPath;   // protonPath()'s answer
     LaunchOptions::Parts options;
+    QString gameId;       // the library's id
 };
 
 struct Command
