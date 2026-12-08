@@ -39,7 +39,7 @@ The filter button beside the search box (Ctrl+Shift+F) opens the filter panel:
 
 Hover a bar of a chart to see its count.
 
-**All or any.** The **Match** toggle under Show decides how the sections below it combine, More filters included. **All filters** (the usual) lists games that meet every section you've picked something in. **Any filter** lists games that meet at least one of them: say, the status Playing or the tag RPG. Installed, Favorites, Hidden, the search, the platform and everything you've excluded still narrow the list either way. The tags' own "Match all selected tags" is separate and covers the picked tags only. While Any filter is on, a **Match any** chip shows under the search box.
+**All or any.** The **Match** toggle under Show decides how the sections below it combine, More filters included. **All filters** (the usual) lists games that meet every section you've picked something in. **Any filter** lists games that meet at least one of them: say, the status Playing or the tag RPG. Installed, Favorites, Hidden, the search, the platforms and everything you've excluded still narrow the list either way. The tags' own "Match all selected tags" is separate and covers the picked tags only. While Any filter is on, a **Match any** chip shows under the search box.
 
 **Leaving games out.** In Status, Steam, Tags, Play time and Achievements, hover a choice and click the minus button that appears to exclude it: it gets a minus before its name and a color of its own, and games that have it are left out. Right-click does the same. One click on an included or excluded choice turns it off. With the keyboard, Space turns a choice on or off and the minus key excludes it.
 
@@ -49,7 +49,7 @@ Each filter you've turned on shows as a chip under the search box; an excluded o
 
 ## Collections
 
-A collection is a named group of games: ones you pick by hand, ones that match saved filters, or both. The bookmarks button beside the filter button (Ctrl+Shift+C) opens a popup that lists them A to Z, each with its game count; click one to open it. The list then shows only its games, uninstalled ones too, with a bar above it giving the name and count and an × to leave. Search, sort, grouping and the other filters work inside it, and **Clear filters** goes back to the collection's full list. The × puts back the filters and platform from before. One collection is open at a time, and Lattis reopens it after a restart.
+A collection is a named group of games: ones you pick by hand, ones that match saved filters, or both. The bookmarks button beside the filter button (Ctrl+Shift+C) opens a popup that lists them A to Z, each with its game count; click one to open it. The list then shows only its games, uninstalled ones too, with a bar above it giving the name and count and an × to leave. Search, sort, grouping and the other filters work inside it, and **Clear filters** goes back to the collection's full list. The × puts back the filters and platforms from before. One collection is open at a time, and Lattis reopens it after a restart.
 
 - **New collection** (a row of the popup) opens the same dialog as **Edit** (below), empty. Type a name, set it up and press **Create**.
 - Right-click the selected game or games, then **Collections**: each collection has a check, on when every selected game is in it, a dash when some are. Click to add them all, or to take them all out. **New collection** there opens the dialog with the selection already in it. This works on one game too.
@@ -71,12 +71,12 @@ Each change is one step with **Undo** in the message that follows. Collections a
 Also in the filter panel:
 
 - **Sort** by title, last played, play time, rating, release year, date added, achievements, size or platform, either way; the direction button names the way each order goes ("Highest first", "Newest first", "Most complete first", "Largest first"). Ctrl+Shift+S goes to the next of title, last played and play time. Sorted by anything but title or platform, each row shows the value ("3 days ago", "12 h", "4.5", "2017", "4/50", the date added, the size). Turn off **Last played on rows** (or **Play time on rows**, **Rating on rows** and so on) under Show in the filter panel to hide it. Games with no value (never played, no rating, no year, no achievements) go last. Sorting by platform follows the rail's order, with games by title inside each.
-- **Group by** platform (the default), status (Playing first), year (newest first), rating (5, 4 – 4.5, 3 – 3.5, Under 3, Unrated), last played (This week, This month, This year, Older, Never), or None, which gives one list across every platform. With None and "last played", your most recently played game is at the top whatever its platform. Grouped by the field the list is also sorted by, the sort's direction orders the groups too (oldest year first, say); games with no value stay last. Grid view has no groups, so there the section is grayed out and marked **In list view only**.
+- **Group by** platform (the default), status (Playing first), year (newest first), rating (5, 4 – 4.5, 3 – 3.5, Under 3, Unrated), last played (This week, This month, This year, Older, Never), or None, which gives one list across every platform. Grouped by platform, a list with several platforms picked has a header for each; with only one picked there are none. With None and "last played", your most recently played game is at the top whatever its platform. Grouped by the field the list is also sorted by, the sort's direction orders the groups too (oldest year first, say); games with no value stay last. Grid view has no groups, so there the section is grayed out and marked **In list view only**.
 - Achievements are read from Steam. Sorting by them reads every Steam game's progress once, so the order fills in a moment after you choose it; Steam games not read yet, and every other game, go last.
 
 Click a group's header to collapse it (or press Left; Right expands). While you search or filter, every group opens, so nothing that matches is out of sight.
 
-Lattis remembers the sort, the grouping and the filters, the platform you were on and which groups you had collapsed, and opens the way you left it.
+Lattis remembers the sort, the grouping and the filters, the platforms you had picked and which groups you had collapsed, and opens the way you left it.
 
 ## Grid view
 
@@ -92,7 +92,7 @@ Grid view shows your games as a wall of covers, for browsing a large library by 
 ## Selecting several games
 
 - **Ctrl+click** adds a game to the selection or takes it out. **Shift+click** selects every game from the last one you clicked to this one (headers and collapsed groups are skipped); Ctrl+Shift+click adds that range. **Shift+Up** and **Shift+Down** grow or shrink the range from the keyboard, and **Ctrl+A** selects every listed game.
-- A bar under the list says "4 selected", with an × that clears it. Esc clears the selection too (a second Esc clears the search). A plain click, or any change to the search, the filters or the rail's platform, also clears it, so you never act on games you can't see.
+- A bar under the list says "4 selected", with an × that clears it. Esc clears the selection too (a second Esc clears the search). A plain click, or any change to the search, the filters or the picked platforms, also clears it, so you never act on games you can't see.
 - The details show the game you clicked last. Right-click one of the selected games for a menu that acts on all of them (right-clicking another game acts on that game alone). The Menu key and Shift+F10 open it under the current row.
 
 The selection's menu has:
