@@ -187,6 +187,8 @@ The popup the collections button opens, the banner above the list while a collec
 - `row_background`, `row_hover`: a collection at rest and under the mouse.
 - `row_selected`, `row_selected_text`: the collection that's open.
 - `row_text`, `row_count_color`: collection names and the number of games beside them.
+- `footer_height`, `footer_padding`, `footer_font_size`, `footer_icon_size`: New collection and Import from Steam, the links under the line: their height, the space at their sides and under the line, and their text and icon size.
+- `footer_text`, `footer_hover_text`: those links at rest and under the mouse, where they take the `row_hover` fill.
 
 ### Edit collection dialog
 

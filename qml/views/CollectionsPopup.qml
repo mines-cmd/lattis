@@ -51,12 +51,16 @@ MotionPopup {
         property bool selected: false
         property string detail
         property string iconPath
+        // A link in the footer: smaller, with no fill until the mouse is over it.
+        property bool quiet: false
+        readonly property color foreground: quiet ? (hovered ? Theme.collections.footerHoverText : Theme.collections.footerText)
+                                            : selected ? Theme.collections.rowSelectedText : Theme.collections.rowText
         signal menuRequested(real x, real y)
 
         width: parent?.width ?? 0
-        implicitHeight: Theme.collections.rowHeight
-        leftPadding: Theme.layout.spacing
-        rightPadding: Theme.layout.spacing
+        implicitHeight: quiet ? Theme.collections.footerHeight : Theme.collections.rowHeight
+        leftPadding: quiet ? Theme.collections.footerPadding : Theme.layout.spacing
+        rightPadding: leftPadding
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
 
@@ -72,18 +76,21 @@ MotionPopup {
         ToolTip.text: row.text
 
         background: Rectangle {
-            radius: Theme.collections.rowRadius
+            // A link's corners follow the card's, but don't turn square when the card's padding is the larger.
+            radius: row.quiet ? Math.max(Theme.radius.small, Theme.filters.radius - Theme.filters.padding)
+                              : Theme.collections.rowRadius
             color: row.selected ? Theme.collections.rowSelected
-                 : row.hovered ? Theme.collections.rowHover : Theme.collections.rowBackground
+                 : row.hovered ? Theme.collections.rowHover
+                 : row.quiet ? "transparent" : Theme.collections.rowBackground
         }
         contentItem: RowLayout {
-            spacing: Theme.layout.spacing
+            spacing: row.quiet ? Theme.collections.footerPadding : Theme.layout.spacing
 
             Icon {
                 visible: row.iconPath !== ""
                 path: row.iconPath
-                size: Theme.controls.iconSize
-                color: row.selected ? Theme.collections.rowSelectedText : Theme.collections.rowText
+                size: row.quiet ? Theme.collections.footerIconSize : Theme.controls.iconSize
+                color: row.foreground
             }
             Label {
                 id: nameLabel
@@ -91,16 +98,18 @@ MotionPopup {
                 text: row.text
                 elide: Text.ElideRight
                 font.weight: row.selected ? Theme.font.onAccentWeight : Font.Normal
-                color: row.selected ? Theme.collections.rowSelectedText : Theme.collections.rowText
+                font.pixelSize: row.quiet ? Theme.collections.footerFontSize : Theme.font.size
+                color: row.foreground
             }
             Label {
+                visible: row.detail !== ""
                 text: row.detail
                 font.weight: Theme.font.emphasisWeight
                 color: row.selected ? Theme.collections.rowSelectedText : Theme.collections.rowCountColor
                 opacity: row.selected ? 0.75 : 1
             }
         }
-        PopoverFocusRing {}
+        PopoverFocusRing { radius: (row.background as Rectangle).radius - anchors.margins }
     }
 
     contentItem: ColumnLayout {
@@ -150,24 +159,37 @@ MotionPopup {
                 }
             }
         }
-        RowLayout {
+        ColumnLayout {
             Layout.fillWidth: true
-            spacing: Theme.collections.rowSpacing
+            spacing: Theme.collections.footerPadding
 
-            CollectionRow {
+            Rectangle {
+                visible: Library.collections.length > 0
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                iconPath: Icons.add
-                text: qsTr("New collection")
-                onClicked: root.collectionDialogRequested("new", "")
+                implicitHeight: Theme.layout.hairlineWidth
+                color: Theme.palette.border
             }
-            CollectionRow {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                visible: Library.steam.found
-                iconPath: Icons.steamLine
-                text: qsTr("Import from Steam")
-                onClicked: root.steamImportRequested()
+            RowLayout {
+                spacing: Theme.layout.spacing
+
+                CollectionRow {
+                    quiet: true
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    iconPath: Icons.add
+                    text: qsTr("New collection")
+                    onClicked: root.collectionDialogRequested("new", "")
+                }
+                Item { Layout.fillWidth: true }
+                CollectionRow {
+                    quiet: true
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    visible: Library.steam.found
+                    iconPath: Icons.steamLine
+                    text: qsTr("Import from Steam")
+                    onClicked: root.steamImportRequested()
+                }
             }
         }
 
