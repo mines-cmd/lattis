@@ -39,7 +39,7 @@ Typing in the main window starts a search, so the main window's shortcuts all us
 |---|---|
 | Ctrl+1 | All games |
 | Ctrl+2 … Ctrl+9 | The 1st to 8th platform in the rail |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous entry in the rail |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous of All games and the platforms in the rail |
 
 ## Search
 
