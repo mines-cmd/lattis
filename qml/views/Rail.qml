@@ -680,6 +680,8 @@ Item {
                 }
 
                 Rectangle {
+                    // The column's entrance pops whatever appears in it, this line included.
+                    property real popScale: 1
                     visible: platformRepeater.count > 0 && pinRepeater.count > 0 && height > 0
                     x: (platformColumn.width - width) / 2
                     width: Theme.rail.pinDividerWidth
