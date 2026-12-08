@@ -65,8 +65,6 @@ private slots:
     void icons();
     void railPins();
     void railPinsAndPlatforms();
-    void toolbarPins();
-    void toolbarPinsAndPlatforms();
     void removeFromTheOpenCollection();
     void savedFromTheFilters();
     void savedAndEditedWithExclusionsAndMatchAny();
@@ -997,61 +995,6 @@ void LibraryCollectionsTest::railPinsAndPlatforms()
     library->showPlatform(QString());
     QVERIFY(library->collectionId().isEmpty());
     QVERIFY(library->platformFilter().isEmpty());
-}
-
-void LibraryCollectionsTest::toolbarPins()
-{
-    auto library = openLibrary();
-    QSignalSpy offered(library.get(), &Library::undoOffered);
-    const QString path = m_data + QStringLiteral("/library/collections.toml");
-    QCOMPARE(library->store().setCollection(named(QStringLiteral("a"), QStringLiteral("A"))), QString());
-    const auto pinned = [&] {
-        for (const QVariant &c : library->collections()) {
-            if (c.toMap().value(QStringLiteral("id")) == QStringLiteral("a"))
-                return c.toMap().value(QStringLiteral("pinToolbar")).toBool();
-        }
-        return false;
-    };
-
-    // Both places at once.
-    QCOMPARE(library->setCollectionRailPin(QStringLiteral("a"), true), QString());
-    QCOMPARE(library->setCollectionToolbarPin(QStringLiteral("a"), true), QString());
-    QVERIFY(pinned());
-    QCOMPARE(library->railPins().size(), 1);
-    QVERIFY(!library->setCollectionToolbarPin(QStringLiteral("nothing"), true).isEmpty());
-
-    const QByteArray before = readFile(path);
-    QCOMPARE(library->deleteCollection(QStringLiteral("a")), QString());
-    QVERIFY(!pinned());
-    QCOMPARE(library->undo(offered.last().at(0).value<quint64>()), QString());
-    QTRY_VERIFY(pinned());
-    QCOMPARE(readFile(path), before);
-
-    QCOMPARE(library->setCollectionToolbarPin(QStringLiteral("a"), false), QString());
-    QVERIFY(!pinned());
-    QCOMPARE(library->railPins().size(), 1);
-    QVERIFY(!readFile(path).contains("pin_toolbar"));
-}
-
-void LibraryCollectionsTest::toolbarPinsAndPlatforms()
-{
-    auto library = openLibrary();
-    Collection c = named(QStringLiteral("a"), QStringLiteral("A"));
-    c.added = {"steam-1145360", "switch-pikmin-4"};
-    c.pinToolbar = true;
-    QCOMPARE(library->store().setCollection(c), QString());
-
-    // With the toolbar off the pin isn't showing: a platform narrows the collection.
-    library->openCollection(QStringLiteral("a"));
-    library->showPlatform(QStringLiteral("switch"));
-    QCOMPARE(library->collectionId(), QStringLiteral("a"));
-
-    // Showing the pin drops the platform.
-    library->setToolbarShown(true);
-    QVERIFY(library->platformFilter().isEmpty());
-    library->showPlatform(QStringLiteral("switch"));
-    QVERIFY(library->collectionId().isEmpty());
-    QCOMPARE(library->platformFilter(), QStringList{"switch"});
 }
 
 void LibraryCollectionsTest::openCollectionViewFollowsUndo()

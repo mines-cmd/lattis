@@ -38,8 +38,6 @@ const QStringList &railButtons();
 
 QStringList orderedRailButtons(const QStringList &order);
 
-// "collection:<id>", a pinned collection's place among the toolbar's buttons.
-bool isToolbarPin(const QString &name);
 const QStringList &toolbarButtons();
 
 QStringList orderedToolbarButtons(const QStringList &order);

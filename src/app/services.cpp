@@ -86,9 +86,6 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
     library.setRailHidden(general.railHidden());
     QObject::connect(&general, &General::railHiddenChanged, &library,
                      [&library, &general] { library.setRailHidden(general.railHidden()); });
-    library.setToolbarShown(general.toolbar());
-    QObject::connect(&general, &General::toolbarChanged, &library,
-                     [&library, &general] { library.setToolbarShown(general.toolbar()); });
     library.setViewStateFile(AppPaths::stateDir() + QStringLiteral("/view-") + AppPaths::dataDirKey(dataDir)
                              + QStringLiteral(".json"));
     GameRunner &runner = m_runner.emplace(&library, dataDir, AppLog::dir());

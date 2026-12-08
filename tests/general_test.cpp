@@ -543,6 +543,12 @@ void GeneralTest::toolbarSettings()
     QCOMPARE(orderedToolbarButtons(bad.value.toolbarButtonOrder),
              (QStringList{"open_settings", "steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view"}));
 
+    // What a toolbar pin left behind is dropped without a warning.
+    const auto left = parseGeneralSettings("[general]\ntoolbar_button_order = [\"collection:a\", \"add_game\"]\n",
+                                           QStringLiteral("settings.toml"));
+    QVERIFY(left.warnings.isEmpty());
+    QCOMPARE(left.value.toolbarButtonOrder, QStringList{"add_game"});
+
     const auto wrongType = parseGeneralSettings("[general]\ntoolbar = \"yes\"\ntoolbar_button_order = 3\n",
                                                 QStringLiteral("settings.toml"));
     QCOMPARE(wrongType.warnings.size(), 2);
@@ -574,25 +580,6 @@ void GeneralTest::toolbarSettings()
     general.setToolbarButtonOrder({"add_game"});
     QCOMPARE(general.toolbarButtonOrder(), moved);
     QCOMPARE(changed.size(), 0);
-
-    // A pin goes last, also one that had a place before; a drag puts it anywhere.
-    QCOMPARE(general.moveToolbarPinLast(QStringLiteral("a")), QString());
-    QCOMPARE(general.moveToolbarPinLast(QStringLiteral("b")), QString());
-    QCOMPARE(general.toolbarButtonOrder(), moved + QStringList({"collection:a", "collection:b"}));
-    QCOMPARE(general.moveToolbarPinLast(QStringLiteral("a")), QString());
-    QCOMPARE(general.toolbarButtonOrder(), moved + QStringList({"collection:b", "collection:a"}));
-    const QStringList dragged = QStringList{"collection:a"} + moved + QStringList{"collection:b"};
-    QCOMPARE(general.setToolbarButtonOrder(dragged), QString());
-    QCOMPARE(general.toolbarButtonOrder(), dragged);
-
-    // An id no collection has is kept, without a warning.
-    const auto pins = parseGeneralSettings("[general]\ntoolbar_button_order = [\"collection:gone\", \"add_game\"]\n",
-                                           QStringLiteral("settings.toml"));
-    QVERIFY(pins.warnings.isEmpty());
-    QCOMPARE(pins.value.toolbarButtonOrder, (QStringList{"collection:gone", "add_game"}));
-    const auto hidden = parseGeneralSettings("[general]\ntoolbar_hidden_buttons = [\"collection:a\"]\n",
-                                             QStringLiteral("settings.toml"));
-    QCOMPARE(hidden.warnings.size(), 1);
 
     QCOMPARE(general.setToolbarButtonShown(QStringLiteral("add_game"), true), QString());
     QCOMPARE(general.setToolbarButtonShown(QStringLiteral("open_settings"), true), QString());

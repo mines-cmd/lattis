@@ -13,7 +13,9 @@ namespace {
 const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("name"),
                                 QStringLiteral("steam_id"),     QStringLiteral("rules"),
                                 QStringLiteral("icon"),
-                                QStringLiteral("pin_rail"),     QStringLiteral("pin_toolbar"),
+                                QStringLiteral("pin_rail"),
+                                // No longer read; files that have it aren't warned about.
+                                QStringLiteral("pin_toolbar"),
                                 QStringLiteral("platforms"),    QStringLiteral("installed_only"),
                                 QStringLiteral("favorites_only"), QStringLiteral("statuses"),
                                 QStringLiteral("tags"),         QStringLiteral("match_all_tags"),
@@ -196,8 +198,6 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     readString(value, name, displayPath, &collection.icon, &out.warnings);
                 else if (name == QLatin1String("pin_rail"))
                     readPosition(value, name, displayPath, &collection.pinRail, &out.warnings);
-                else if (name == QLatin1String("pin_toolbar"))
-                    readBool(value, name, displayPath, &collection.pinToolbar, &out.warnings);
                 else if (name == QLatin1String("sort"))
                     readChoice(value, name, displayPath, listSorts(), &collection.sort, &out.warnings);
                 else if (name == QLatin1String("group_by"))
@@ -319,7 +319,6 @@ CollectionValues collectionValues(const Collection &collection)
     const bool has = collection.rules.has_value();
     setOrRemove(QStringLiteral("icon"), !collection.icon.isEmpty(), tomlString(collection.icon));
     setOrRemove(QStringLiteral("pin_rail"), collection.pinRail > 0, QString::number(collection.pinRail));
-    setOrRemove(QStringLiteral("pin_toolbar"), collection.pinToolbar, QStringLiteral("true"));
     setOrRemove(QStringLiteral("sort"), !collection.sort.isEmpty(), tomlString(collection.sort));
     setOrRemove(QStringLiteral("sort_descending"), !collection.sort.isEmpty(),
                 collection.sortDescending ? QStringLiteral("true") : QStringLiteral("false"));

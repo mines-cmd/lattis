@@ -27,8 +27,6 @@ Item {
         : ""
     readonly property var pins: Library.railPins
     readonly property bool pinOpen: pins.some(p => p.id === Library.collectionId)
-    readonly property bool toolbarPinOpen: General.toolbar
-        && Library.collections.some(c => c.id === Library.collectionId && c.pinToolbar)
 
     property bool dragPins: false
     property string dragId: ""
@@ -572,7 +570,7 @@ Item {
             enabled: !General.railHidden
             icon: Icons.library
             tip: Actions.tip(qsTr("All games"), Actions.keys.show_all)
-            selected: Library.platformFilter.length === 0 && !root.pinOpen && !root.toolbarPinOpen
+            selected: Library.platformFilter.length === 0 && !root.pinOpen
             onClicked: Library.showPlatform("")
         }
         // The platforms leave the layout when they've faded, while the button above (which fades a little behind them)

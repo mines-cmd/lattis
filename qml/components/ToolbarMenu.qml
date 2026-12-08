@@ -29,7 +29,7 @@ SettingsMenu {
                 const shown = General.toolbarButtonOrder.filter(name => root.known[name] !== undefined
                                                                         && !General.toolbarHiddenButtons.includes(name))
                 // The ticks stay as they were, so turning the toolbar on again brings the last button back.
-                if (checked && shown.length === 1 && !Library.collections.some(c => c.pinToolbar))
+                if (checked && shown.length === 1)
                     root.report(General.setToolbar(false))
                 else
                     root.report(General.setToolbarButtonShown(modelData, !checked))

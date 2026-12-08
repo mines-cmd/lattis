@@ -248,7 +248,6 @@ QString General::setToolbarButtonShown(const QString &name, bool shown)
 QString General::setToolbarButtonOrder(const QStringList &order)
 {
     QStringList sorted = order;
-    sorted.removeIf(isToolbarPin);
     QStringList known = toolbarButtons();
     sorted.sort();
     known.sort();
@@ -260,20 +259,11 @@ QString General::setToolbarButtonOrder(const QStringList &order)
     } else {
         QStringList quoted;
         for (const QString &button : order)
-            quoted.append(tomlQuote(button));
+            quoted.append(u'"' + button + u'"');
         TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("toolbar_button_order"),
                                   u'[' + quoted.join(QLatin1String(", ")) + u']', &error);
     }
     return finishSave(error);
-}
-
-QString General::moveToolbarPinLast(const QString &collectionId)
-{
-    const QString name = QStringLiteral("collection:") + collectionId;
-    QStringList order = toolbarButtonOrder();
-    order.removeAll(name);
-    order.append(name);
-    return setToolbarButtonOrder(order);
 }
 
 QStringList General::gamePageOrder(const QString &place) const

@@ -6,7 +6,6 @@ Item {
     id: root
 
     required property Item host
-    property string popDirection: "right"
 
     readonly property var iconPopup: picker.item
     readonly property string openId: (menu.popup?.visible ?? false) ? menu.popup.pin.id
@@ -37,7 +36,6 @@ Item {
         // from the picker.
         property var iconFor: null
         source: "PinMenu.qml"
-        onLoaded: item.popDirection = root.popDirection
     }
     Connections {
         target: menu.item

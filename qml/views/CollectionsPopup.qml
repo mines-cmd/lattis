@@ -204,19 +204,6 @@ MotionPopup {
                 }
             }
             SettingsMenuItem {
-                readonly property bool pinned: collectionMenu.collection.pinToolbar ?? false
-                iconPath: pinned ? Icons.pinOffLine : Icons.pinLine
-                text: pinned ? qsTr("Unpin from toolbar") : qsTr("Pin to toolbar")
-                onTriggered: {
-                    const id = collectionMenu.collection.id
-                    let error = pinned ? "" : General.moveToolbarPinLast(id)
-                    if (error === "")
-                        error = Library.setCollectionToolbarPin(id, !pinned)
-                    if (error !== "")
-                        root.failed(pinned ? qsTr("Couldn't unpin the collection") : qsTr("Couldn't pin the collection"), error)
-                }
-            }
-            SettingsMenuItem {
                 iconPath: Icons.forCollection(collectionMenu.collection.icon ?? "")
                 text: qsTr("Icon")
                 onTriggered: collectionMenu.wantsIcon = true

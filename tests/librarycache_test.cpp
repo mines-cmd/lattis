@@ -348,7 +348,6 @@ void LibraryCacheTest::everyFieldRoundTrips()
     c.steamId = QStringLiteral("uc-1");
     c.icon = QStringLiteral("leaf");
     c.pinRail = 3;
-    c.pinToolbar = true;
     s.content.collections = {c};
 
     ModManager m;
