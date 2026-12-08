@@ -14,8 +14,6 @@ const QStringList kKnownKeys = {QStringLiteral("id"),           QStringLiteral("
                                 QStringLiteral("steam_id"),     QStringLiteral("rules"),
                                 QStringLiteral("icon"),
                                 QStringLiteral("pin_rail"),
-                                // No longer read; files that have it aren't warned about.
-                                QStringLiteral("pin_toolbar"),
                                 QStringLiteral("platforms"),    QStringLiteral("installed_only"),
                                 QStringLiteral("favorites_only"), QStringLiteral("statuses"),
                                 QStringLiteral("tags"),         QStringLiteral("match_all_tags"),
@@ -198,6 +196,8 @@ Parsed<QList<Collection>> parseCollections(const QByteArray &bytes, const QStrin
                     readString(value, name, displayPath, &collection.icon, &out.warnings);
                 else if (name == QLatin1String("pin_rail"))
                     readPosition(value, name, displayPath, &collection.pinRail, &out.warnings);
+                else if (name == QLatin1String("pin_toolbar"))
+                    continue; // no longer read, but files that have it aren't warned about
                 else if (name == QLatin1String("sort"))
                     readChoice(value, name, displayPath, listSorts(), &collection.sort, &out.warnings);
                 else if (name == QLatin1String("group_by"))
