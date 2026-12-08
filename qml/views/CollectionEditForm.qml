@@ -572,7 +572,8 @@ ColumnLayout {
                 spacing: Theme.layout.spacing / 2
 
                 Label {
-                    Layout.maximumWidth: implicitWidth
+                    // Layouts round to whole pixels, and a fraction under the text's width elides it.
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: root.name
