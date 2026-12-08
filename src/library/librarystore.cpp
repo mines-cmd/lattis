@@ -4098,6 +4098,23 @@ QString LibraryStore::removeCollection(const QString &id)
     return error;
 }
 
+QString LibraryStore::setRailPinOrder(const QStringList &ids)
+{
+    const QString error = patchAndLoad(kCollections, kCollectionsHeader, [&](QString text) {
+        for (int i = 0; i < ids.size(); ++i) {
+            const TomlPatch::Result r = TomlPatch::setBlockValue(text, {QStringLiteral("collection"), ids.at(i)},
+                                                                 QStringLiteral("pin_rail"), QString::number(i + 1));
+            if (!r.ok)
+                return r;
+            text = r.text;
+        }
+        return TomlPatch::Result{true, text, {}};
+    });
+    if (error.isEmpty())
+        changedHere();
+    return error;
+}
+
 const QList<TagDef> &LibraryStore::defaultTags()
 {
     static const QList<TagDef> tags = parseTags(defaultTagsFile().toUtf8(), QStringLiteral("resources/tags.toml")).value;

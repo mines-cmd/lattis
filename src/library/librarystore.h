@@ -253,6 +253,8 @@ public:
     const QList<Collection> &collections() const { return m_snapshot.content.collections; }
     QString setCollection(const Collection &collection);
     QString removeCollection(const QString &id);
+    // Writes pin_rail = 1, 2, ... to these collections, in this order.
+    QString setRailPinOrder(const QStringList &ids);
 
     QString setEmulatorValue(const QString &id, const QString &key, const QVariant &value);
     QString addEmulator(const QString &id, const QString &name, const QString &startFrom);

@@ -123,6 +123,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList tags READ tags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList collections READ collections NOTIFY collectionsChanged)
     Q_PROPERTY(QString collectionId READ collectionId NOTIFY collectionChanged)
+    Q_PROPERTY(QVariantList railPins READ railPins NOTIFY collectionsChanged)
     Q_PROPERTY(QVariantMap collection READ collection NOTIFY collectionChanged)
     Q_PROPERTY(bool tagsOpen READ tagsOpen WRITE setTagsOpen NOTIFY tagsOpenChanged)
     Q_PROPERTY(QStringList missingDefaultTags READ missingDefaultTags NOTIFY tagsChanged)
@@ -254,6 +255,9 @@ public:
     Q_INVOKABLE void clearFilters();
     QVariantList collections() const { return m_collections; }
     QString collectionId() const { return m_collectionId; }
+    QVariantList railPins() const;
+    // A platform picked as a place ("" = All games): it leaves a collection that is open from the rail.
+    Q_INVOKABLE void showPlatform(const QString &id);
     QVariantMap collection() const;
     Q_INVOKABLE void openCollection(const QString &id);
     Q_INVOKABLE void closeCollection();
@@ -271,6 +275,9 @@ public:
     Q_INVOKABLE QVariantList findGames(const QString &search, int limit) const;
     Q_INVOKABLE QString deleteCollection(const QString &id);
     Q_INVOKABLE QString setCollectionIcon(const QString &id, const QString &icon);
+    Q_INVOKABLE QString setCollectionRailPin(const QString &id, bool pinned);
+    // "" as beforeId puts it last.
+    Q_INVOKABLE QString moveRailPinBefore(const QString &id, const QString &beforeId);
     Q_INVOKABLE QVariantList steamCollectionAccounts() const;
     Q_INVOKABLE QVariantMap readSteamCollections(const QString &accountId) const;
     Q_INVOKABLE QVariantMap importSteamCollections(const QString &accountId, const QStringList &steamIds);
@@ -715,6 +722,7 @@ private:
     QString renameTagInCollections(const QString &from, const QString &to);
     bool enterCollection(const QString &id, bool rebuildNow);
     void leaveCollection(bool rebuildNow);
+    bool openFromRail() const;
     void applyListSettings(const ListSettings &settings);
     void loadListSettings();
     void saveListSettings();

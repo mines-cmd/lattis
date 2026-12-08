@@ -57,6 +57,10 @@ The app icon (Settings → General → App icon) is the same dog in a color them
 - `selected_background`, `selected_background_end`, `selected_icon`: the selected platform or page's square and its icon. Accent colored by default.
 - `status_avatar_size`, `status_avatar_hover`: the Steam friends button's profile picture when it's on the rail, and the ring around it under the mouse.
 
+### Pinned collections
+
+- `pin_divider`, `pin_divider_width`, `pin_divider_thickness`: the short line between the platforms and the pinned collections: its color, length and thickness (0 = no line).
+
 ### Dragging
 
 - `drag_hold`: how long you hold a platform button still before you can drag it to a new place. 0 drags at once.

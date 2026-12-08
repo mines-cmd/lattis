@@ -39,6 +39,7 @@ private slots:
     void ruleKeysOfTheWrongKind();
     void valuesRoundTrip();
     void iconRoundTrip();
+    void pinRailRoundTrip();
     void handPicked();
     void rulesAndExceptions();
     void filterRulesRoundTrip();
@@ -156,6 +157,20 @@ void CollectionTest::iconRoundTrip()
     QCOMPARE(parsed.value.at(2).icon, QString());
     QVERIFY(collectionValues(parsed.value.at(1)).set.contains({QStringLiteral("icon"), QStringLiteral("\"nonsense\"")}));
     QVERIFY(collectionValues(parsed.value.at(2)).remove.contains(QStringLiteral("icon")));
+}
+
+void CollectionTest::pinRailRoundTrip()
+{
+    const auto parsed = parseCollections("[[collection]]\nid = \"a\"\npin_rail = 2\n"
+                                         "[[collection]]\nid = \"b\"\npin_rail = 0\n"
+                                         "[[collection]]\nid = \"c\"\n",
+                                         QStringLiteral("collections.toml"));
+    QCOMPARE(parsed.warnings.size(), 1);
+    QCOMPARE(parsed.value.at(0).pinRail, 2);
+    QCOMPARE(parsed.value.at(1).pinRail, 0);
+    QCOMPARE(parsed.value.at(2).pinRail, 0);
+    QVERIFY(collectionValues(parsed.value.at(0)).set.contains({QStringLiteral("pin_rail"), QStringLiteral("2")}));
+    QVERIFY(collectionValues(parsed.value.at(2)).remove.contains(QStringLiteral("pin_rail")));
 }
 
 void CollectionTest::handPicked()

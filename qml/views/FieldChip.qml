@@ -57,7 +57,7 @@ StatChip {
         else if (startsEpicUpdate)
             GameRunner.update(fields.game.id)
         else
-            Library.platformFilter = [field.filterPlatform]
+            Library.showPlatform(field.filterPlatform)
     }
 
     HoverHandler { id: chipHover }

@@ -15,6 +15,7 @@ Item {
     signal failed(string title, string error)
     signal undoable(string text, var link)
     signal editPlatform(string id)
+    signal editCollection(string id)
 
     // AppUpdate and Installer are only touched after the first frame.
     property bool startedUp: false
@@ -24,6 +25,10 @@ Item {
         : emulatorUpdates.length === 1 ? qsTr("%1 update available").arg(emulatorUpdates[0].name)
         : emulatorUpdates.length > 1 ? qsTr("%1 updates available").arg(emulatorUpdates.length)
         : ""
+    readonly property var pins: Library.railPins
+    readonly property bool pinOpen: pins.some(p => p.id === Library.collectionId)
+
+    property bool dragPins: false
     property string dragId: ""
     property int dragFrom: -1
     property int dragTo: -1
@@ -34,13 +39,14 @@ Item {
     // The rail's order when the drag began: once the rail reloads in the new order the drag is over, so the
     // rebuilt buttons start in place instead of animating from where the drag had put them.
     property string dragOrder: ""
-    readonly property bool dragging: dragId !== "" && Library.platforms.map(p => p.id).join(",") === dragOrder
-    property Item firstButton: null
-    readonly property real dragStep: firstButton ? firstButton.height + platformColumn.spacing : 0
+    readonly property var dragList: dragPins ? pins : Library.platforms
+    readonly property bool dragging: dragId !== "" && dragList.map(p => p.id).join(",") === dragOrder
+    readonly property Repeater dragRepeater: dragPins ? pinRepeater : platformRepeater
+    readonly property real dragStep: Theme.rail.buttonSize + platformColumn.spacing
     property real dragPointerY: 0
 
-    function shiftOf(index) {
-        if (!dragging || index === dragFrom)
+    function shiftOf(pin, index) {
+        if (!dragging || pin !== dragPins || index === dragFrom)
             return 0
         if (dragTo > dragFrom && index > dragFrom && index <= dragTo)
             return -dragStep
@@ -49,9 +55,11 @@ Item {
         return 0
     }
 
-    function startDrag(button, index, x, y) {
-        dragId = Library.platforms[index].id
-        dragOrder = Library.platforms.map(p => p.id).join(",")
+    function startDrag(button, pin, index, x, y) {
+        resetDrag()
+        dragPins = pin
+        dragId = dragList[index].id
+        dragOrder = dragList.map(p => p.id).join(",")
         dragFrom = index
         dragTo = index
         dragPressY = button.mapToItem(platformColumn, x, y).y
@@ -72,7 +80,7 @@ Item {
     }
 
     function updateDragTo() {
-        const last = platformRepeater.count - 1
+        const last = dragRepeater.count - 1
         dragDy = Math.max(-dragFrom * dragStep, Math.min((last - dragFrom) * dragStep, dragDy))
         dragTo = dragOutside ? dragFrom : Math.max(0, Math.min(last, dragFrom + Math.round(dragDy / dragStep)))
     }
@@ -88,10 +96,11 @@ Item {
     }
 
     function showSelected() {
-        const i = Library.platforms.findIndex(p => p.id === Library.onlyPlatform)
-        const button = platformRepeater.itemAt(i)
-        if (!button)
+        const button = pinOpen ? pinRepeater.itemAt(pins.findIndex(p => p.id === Library.collectionId))
+                               : platformRepeater.itemAt(Library.platforms.findIndex(p => p.id === Library.onlyPlatform))
+        if (!button || scroller.height <= 0)
             return
+        platformColumn.forceLayout()
         const top = button.y
         const bottom = top + button.height
         if (top < scroller.contentY)
@@ -109,30 +118,32 @@ Item {
         }
         // Before the platform that follows it in its new place; the file also holds platforms
         // without games, which the rail doesn't show, so a step count wouldn't mean the same there.
-        const others = Library.platforms.filter((p, i) => i !== dragFrom)
-        const error = Library.movePlatformBefore(dragId, others[dragTo]?.id ?? "")
+        const others = dragList.filter((p, i) => i !== dragFrom)
+        const before = others[dragTo]?.id ?? ""
+        const error = dragPins ? Library.moveRailPinBefore(dragId, before) : Library.movePlatformBefore(dragId, before)
         if (error !== "") {
+            const title = dragPins ? qsTr("Couldn't move the pin") : qsTr("Couldn't move the platform")
             resetDrag()
-            failed(qsTr("Couldn't move the platform"), error)
+            failed(title, error)
             return
         }
         dragSettling = true
         settleTimer.restart()
     }
 
-    function dragForScreenshot(id, offset) {
-        const from = Library.platforms.findIndex(p => p.id === id)
+    function dragForScreenshot(pin, id, offset) {
+        const from = (pin ? pins : Library.platforms).findIndex(p => p.id === id)
         if (from < 0)
             return
-        startDrag(platformRepeater.itemAt(from), from, 0, 0)
-        const mid = platformRepeater.itemAt(from).height / 2
-        const button = platformRepeater.itemAt(from)
+        const button = (pin ? pinRepeater : platformRepeater).itemAt(from)
+        startDrag(button, pin, from, 0, 0)
+        const mid = button.height / 2
         dragPressY = button.mapToItem(platformColumn, 0, mid).y
         moveDrag(button, button.width / 2, mid + offset)
     }
 
     function cancelDrag() {
-        platformRepeater.itemAt(dragFrom)?.cancelDrag()
+        dragRepeater.itemAt(dragFrom)?.cancelDrag()
         resetDrag()
     }
 
@@ -154,7 +165,15 @@ Item {
 
     Connections {
         target: Library
-        function onPlatformsChanged() { root.resetDrag() }
+        function onPlatformsChanged() {
+            if (!root.dragPins)
+                root.resetDrag()
+        }
+        // Counts change the collections too; only another set or order of pins ends a drag.
+        function onCollectionsChanged() {
+            if (root.dragPins && root.dragId !== "" && !root.dragging)
+                root.resetDrag()
+        }
     }
 
     Timer {
@@ -297,20 +316,72 @@ Item {
             menu.popup(panel, Theme.layout.spacing, Theme.layout.margin)
     }
 
-    function openPlatformMenu(button, platform) {
-        platformMenu.active = true
-        const menu = platformMenu.item
+    // `key` is the menu's property that holds what it is about.
+    function openBesideMenu(loader, key, button, entry) {
+        loader.active = true
+        const menu = loader.item
         if (menu.visible) {
             // The right press outside the menu has already started closing it by the time it reaches
             // the button, and popup() during the exit transition only moves the closing menu.
-            platformMenu.next = platform.id === menu.platform.id ? null : { button, platform }
+            loader.next = entry.id === menu[key].id ? null : { button, entry }
             menu.close()
             return
         }
-        if (platform.id === menu.platform.id && Date.now() - platformMenu.closedAt < 200)
+        if (entry.id === menu[key].id && Date.now() - loader.closedAt < 200)
             return
-        menu.platform = platform
+        menu[key] = entry
         menu.popup(panel, panel.width + Theme.layout.spacing / 2, button.mapToItem(panel, 0, 0).y)
+    }
+
+    function reopenNext(loader, key) {
+        loader.closedAt = Date.now()
+        const next = loader.next
+        loader.next = null
+        // Later: right after closed(), Popup restores the opacity and scale the exit transition
+        // changed, which would show the reopened menu whole for a frame before it springs in.
+        if (next)
+            Qt.callLater(root.openBesideMenu, loader, key, next.button, next.entry)
+    }
+
+    function openPlatformMenu(button, platform) {
+        openBesideMenu(platformMenu, "platform", button, platform)
+    }
+
+    function openPinMenu(button, pin) {
+        iconPicker.item?.close()
+        openBesideMenu(pinMenu, "pin", button, pin)
+    }
+
+    function openPinIconPicker(button, pin) {
+        iconPicker.active = true
+        const picker = iconPicker.item
+        picker.collection = pin
+        picker.x = panel.width + Theme.layout.spacing / 2
+        picker.y = button.mapToItem(panel, 0, 0).y
+        picker.open()
+    }
+
+    function pinButton(id) {
+        return pinRepeater.itemAt(pins.findIndex(p => p.id === id))
+    }
+
+    // LATTIS_PIN_MENU's "<id>" or "<id>/icon".
+    function openPinMenuForScreenshot(spec) {
+        const [id, what] = spec.split("/")
+        const button = pinButton(id)
+        const pin = pins.find(p => p.id === id)
+        if (!button)
+            return
+        if (what === "icon")
+            openPinIconPicker(button, pin)
+        else
+            openPinMenu(button, pin)
+    }
+
+    function unpin(id) {
+        const error = Library.setCollectionRailPin(id, false)
+        if (error !== "")
+            root.failed(qsTr("Couldn't unpin the collection"), error)
     }
 
     function openPlatformMenuForScreenshot(id) {
@@ -349,17 +420,45 @@ Item {
     }
     Connections {
         target: platformMenu.item
-        function onClosed() {
-            platformMenu.closedAt = Date.now()
-            const next = platformMenu.next
-            platformMenu.next = null
-            // Later: right after closed(), Popup restores the opacity and scale the exit transition
-            // changed, which would show the reopened menu whole for a frame before it springs in.
-            if (next)
-                Qt.callLater(root.openPlatformMenu, next.button, next.platform)
-        }
+        function onClosed() { root.reopenNext(platformMenu, "platform") }
         function onEditRequested(id) { root.editPlatform(id) }
         function onHideRequested(id) { root.hidePlatform(id) }
+    }
+
+    Loader {
+        id: pinMenu
+        property double closedAt: 0
+        property var next: null
+        // Opened once the menu is gone: the menu hands the focus back as it goes, which would take it
+        // from the picker.
+        property string iconFor: ""
+        active: false
+        source: "PinMenu.qml"
+    }
+    Connections {
+        target: pinMenu.item
+        function onClosed() {
+            const id = pinMenu.iconFor
+            pinMenu.iconFor = ""
+            root.reopenNext(pinMenu, "pin")
+            const button = id ? root.pinButton(id) : null
+            if (button)
+                root.openPinIconPicker(button, root.pins.find(p => p.id === id))
+        }
+        function onEditRequested(id) { root.editCollection(id) }
+        function onIconRequested(id) { pinMenu.iconFor = id }
+        function onUnpinRequested(id) { root.unpin(id) }
+    }
+
+    Loader {
+        id: iconPicker
+        active: false
+        source: "../components/CollectionIconPicker.qml"
+        onLoaded: item.parent = panel
+    }
+    Connections {
+        target: iconPicker.item
+        function onFailed(title, error) { root.failed(title, error) }
     }
 
     function openRailMenu(y) {
@@ -534,8 +633,8 @@ Item {
             enabled: !General.railHidden
             icon: Icons.library
             tip: Actions.tip(qsTr("All games"), Actions.keys.show_all)
-            selected: Library.platformFilter.length === 0
-            onClicked: Library.platformFilter = []
+            selected: Library.platformFilter.length === 0 && !root.pinOpen
+            onClicked: Library.showPlatform("")
         }
         // The platforms leave the layout when they've faded, while the button above (which fades a little behind them)
         // is still showing: without this the layout would spread it down the rail for those frames.
@@ -558,7 +657,15 @@ Item {
             interactive: false
             boundsBehavior: Flickable.StopAtBounds
 
-            onHeightChanged: contentY = Math.max(0, Math.min(contentHeight - height, contentY))
+            onHeightChanged: {
+                contentY = Math.max(0, Math.min(contentHeight - height, contentY))
+                // The collection reopened at startup, once there is a height to scroll in.
+                if (!shownAtStart && height > 0 && root.pinOpen) {
+                    shownAtStart = true
+                    Qt.callLater(root.showSelected)
+                }
+            }
+            property bool shownAtStart: false
 
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -580,33 +687,36 @@ Item {
                 leaveSpeed: "fast"
                 source: Library.platforms.map(p => ({ key: p.id, name: p.name, icon: p.icon }))
             }
+            KeyedListModel {
+                id: pinModel
+                leaveSpeed: "fast"
+                source: root.pins.map(p => ({ key: p.id, name: p.name, icon: p.icon }))
+            }
             Column {
                 id: platformColumn
                 width: scroller.width
                 spacing: Theme.layout.spacing
 
                 add: Transition {
-                    enabled: Motion.on && root.ready && !platformModel.rebuilt
+                    enabled: Motion.on && root.ready && !platformModel.rebuilt && !pinModel.rebuilt
                     MotionNumber { property: "opacity"; from: 0; to: 1 }
                     MotionPop { property: "popScale"; from: Theme.motion.chipScale; to: 1; speed: "normal" }
                 }
                 move: Transition {
-                    enabled: Motion.on && root.ready && !platformModel.rebuilt
+                    enabled: Motion.on && root.ready && !platformModel.rebuilt && !pinModel.rebuilt
                     MotionNumber { property: "y"; speed: "normal" }
                 }
 
                 Repeater {
                     id: platformRepeater
                     model: platformModel
-                    onItemAdded: (index, item) => { if (index === 0) root.firstButton = item }
-                    onItemRemoved: (index, item) => { if (root.firstButton === item) root.firstButton = null }
 
                     RailButton {
                         id: button
                         required property var model
                         required property int index
                         readonly property var modelData: ({ id: model.key, name: model.name, icon: model.icon })
-                        readonly property bool dragged: root.dragging && root.dragId === modelData.id
+                        readonly property bool dragged: root.dragging && !root.dragPins && root.dragId === modelData.id
                         x: (platformColumn.width - width) / 2
                         // Positions in `Library.platforms` and in the model agree only while nothing is leaving.
                         draggable: !platformModel.leaving
@@ -615,18 +725,59 @@ Item {
                         readonly property bool leaving: model.leaving
                         PopLeave { target: button; scaleProperty: "popScale"; leaving: button.leaving; animated: Motion.on && root.ready }
                         following: dragged && !root.dragSettling
-                        offsetY: !dragged ? root.shiftOf(index)
+                        offsetY: !dragged ? root.shiftOf(false, index)
                                  : root.dragSettling ? (root.dragTo - root.dragFrom) * root.dragStep : root.dragDy
-                        onDragStarted: (x, y) => root.startDrag(button, index, x, y)
+                        onDragStarted: (x, y) => root.startDrag(button, false, index, x, y)
                         onDragMoved: (x, y) => root.moveDrag(button, x, y)
                         onDragEnded: dropped => root.endDrag(dropped)
                         icon: Icons.forPlatform(modelData.icon)
                         tip: Actions.tip(modelData.name, Actions.keys["show_platform_" + (index + 1)] ?? [])
                         selected: Library.onlyPlatform === modelData.id
-                        onClicked: Library.platformFilter = [modelData.id]
+                        onClicked: Library.showPlatform(modelData.id)
                         hasMenu: true
                         menuOpen: (platformMenu.item?.visible ?? false) && platformMenu.item.platform.id === modelData.id
                         onMenuRequested: root.openPlatformMenu(button, modelData)
+                    }
+                }
+
+                Rectangle {
+                    visible: platformRepeater.count > 0 && pinRepeater.count > 0 && height > 0
+                    x: (platformColumn.width - width) / 2
+                    width: Theme.rail.pinDividerWidth
+                    height: Theme.rail.pinDividerThickness
+                    color: Theme.rail.pinDivider
+                }
+
+                Repeater {
+                    id: pinRepeater
+                    model: pinModel
+
+                    RailButton {
+                        id: pinned
+                        required property var model
+                        required property int index
+                        readonly property var modelData: ({ id: model.key, name: model.name, icon: model.icon })
+                        readonly property bool dragged: root.dragging && root.dragPins && root.dragId === modelData.id
+                        x: (platformColumn.width - width) / 2
+                        draggable: !pinModel.leaving
+                        enabled: !model.leaving
+                        opacity: (dragged && !root.dragSettling) || lifted ? Theme.rail.dragOpacity : 1
+                        readonly property bool leaving: model.leaving
+                        PopLeave { target: pinned; scaleProperty: "popScale"; leaving: pinned.leaving; animated: Motion.on && root.ready }
+                        following: dragged && !root.dragSettling
+                        offsetY: !dragged ? root.shiftOf(true, index)
+                                 : root.dragSettling ? (root.dragTo - root.dragFrom) * root.dragStep : root.dragDy
+                        onDragStarted: (x, y) => root.startDrag(pinned, true, index, x, y)
+                        onDragMoved: (x, y) => root.moveDrag(pinned, x, y)
+                        onDragEnded: dropped => root.endDrag(dropped)
+                        icon: Icons.forCollection(modelData.icon)
+                        tip: modelData.name
+                        selected: Library.collectionId === modelData.id
+                        onClicked: selected ? Library.closeCollection() : Library.openCollection(modelData.id)
+                        hasMenu: true
+                        menuOpen: ((pinMenu.item?.visible ?? false) && pinMenu.item.pin.id === modelData.id)
+                                  || ((iconPicker.item?.visible ?? false) && iconPicker.item.collection.id === modelData.id)
+                        onMenuRequested: root.openPinMenu(pinned, modelData)
                     }
                 }
             }
@@ -635,6 +786,8 @@ Item {
         Connections {
             target: Library
             function onPlatformFilterChanged() { root.showSelected() }
+            // Later: a pin made for the collection just opened isn't in the column yet.
+            function onCollectionChanged() { Qt.callLater(root.showSelected) }
         }
 
         Column {

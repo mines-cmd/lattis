@@ -114,6 +114,7 @@ qt_add_qml_module(lattis
         qml/components/DurationField.qml
         qml/components/IconButton.qml
         qml/components/IconPicker.qml
+        qml/components/CollectionIconPicker.qml
         qml/components/Args.js
         qml/components/TagSearch.js
         qml/components/Icons.qml
@@ -322,6 +323,7 @@ qt_add_qml_module(lattis
         qml/views/WhatsNewDialog.qml
         qml/views/AppMenu.qml
         qml/views/PlatformMenu.qml
+        qml/views/PinMenu.qml
         qml/views/RailMenu.qml
         qml/views/GamePageMenu.qml
         qml/views/GamePageNames.qml

@@ -316,4 +316,27 @@ SCENARIOS += [
                + "click Cancel\nwait 400\n" + FIRST, None)], with_nothing_in_steam),
 ]
 
+PINNED = COLLECTIONS.replace('name = "Mix"\n', 'name = "Mix"\npin_rail = 1\n')
+
+
+def with_pin(dirs):
+    dirs.use_demo()
+    dirs.write("library/collections.toml", PINNED)
+
+
+SCENARIOS += [
+    # The banner shows the name too: click-first takes the rail's pin.
+    Scenario("a pin on the rail opens its collection and closes it again",
+             [(FIRST + "click Mix\nwait 500\n" + MIX + "expect Leave the collection\n"
+               + "click-first Mix\nwait 500\nexpect-not 3 games\n" + FIRST, None)], with_pin),
+    Scenario("All games on the rail leaves a pinned collection",
+             [(FIRST + "click Mix\nwait 500\n" + MIX + "key Ctrl+1\nwait 500\nexpect-not 3 games\n" + FIRST, None)],
+             with_pin),
+    Scenario("a collection is pinned from its menu and unpinned from the pin's",
+             [(FIRST + OPEN_COLL + "click Mix\nwait 500\nkey Menu\nwait 400\nclick Pin to rail\nwait 600\n"
+               + "expect-has Mix pinned to the rail\nkey Escape\nwait 400\nclick Leave the collection\nwait 500\nrightclick Mix\nwait 500\n"
+               + "expect Edit\nexpect Icon\nclick Unpin\nwait 600\nexpect-has Mix unpinned from the rail\n", None)],
+             with_collections),
+]
+
 sys.exit(run_scenarios(SCENARIOS))

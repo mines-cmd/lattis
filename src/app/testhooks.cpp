@@ -213,6 +213,7 @@ const Hook kHooks[] = {
     // Holds the rail button, or the toolbar button, dragged that far.
     {"LATTIS_DRAG_PLATFORM", {6}, "dragPlatformForScreenshot"},
     {"LATTIS_DRAG_TOOLBAR", {6}, "dragToolbarForScreenshot"},
+    {"LATTIS_DRAG_PIN", {6}, "dragPinForScreenshot"},
     // Starts emulator installs.
     {"LATTIS_INSTALL", {6}, "install", Argument::Text, installEmulators},
     // Starts updates of emulators and games.
@@ -273,6 +274,7 @@ const Hook kHooks[] = {
     // Opens the app menu, a platform button's menu, the rail's or the toolbar's.
     {"LATTIS_APP_MENU", {6}, "appMenuForScreenshot"},
     {"LATTIS_PLATFORM_MENU", {6}, "platformMenuForScreenshot"},
+    {"LATTIS_PIN_MENU", {6}, "pinMenuForScreenshot"},
     {"LATTIS_RAIL_MENU", {6}, "railMenuForScreenshot"},
     {"LATTIS_TOOLBAR_MENU", {6}, "toolbarMenuForScreenshot", Argument::One},
     // Runs an action.

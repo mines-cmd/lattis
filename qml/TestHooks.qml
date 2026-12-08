@@ -23,7 +23,12 @@ Item {
 
     function dragPlatformForScreenshot(spec) {
         const [id, offset] = spec.split(":")
-        rail.dragForScreenshot(id, parseInt(offset))
+        rail.dragForScreenshot(false, id, parseInt(offset))
+    }
+
+    function dragPinForScreenshot(spec) {
+        const [id, offset] = spec.split(":")
+        rail.dragForScreenshot(true, id, parseInt(offset))
     }
 
     function dragToolbarForScreenshot(spec) {
@@ -393,6 +398,10 @@ Item {
 
     function platformMenuForScreenshot(id) {
         rail.openPlatformMenuForScreenshot(id)
+    }
+
+    function pinMenuForScreenshot(spec) {
+        rail.openPinMenuForScreenshot(spec)
     }
 
     function railMenuForScreenshot(which) {

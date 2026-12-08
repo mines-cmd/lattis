@@ -1865,12 +1865,32 @@ void Library::setRailHidden(bool hidden)
     m_railHidden = hidden;
     if (hidden)
         return;
+    if (openFromRail())
+        setPlatformFilter({});
     if (m_held && m_held->platforms.size() > 1) {
         m_held->platforms.clear();
         m_viewStateTimer.start();
     }
     if (m_platformFilter.size() > 1)
         setPlatformFilter({});
+}
+
+bool Library::openFromRail() const
+{
+    return !m_railHidden && std::any_of(m_store.collections().cbegin(), m_store.collections().cend(), [&](const Collection &c) {
+        return c.id == m_collectionId && c.pinRail > 0;
+    });
+}
+
+void Library::showPlatform(const QString &id)
+{
+    const QStringList picked = id.isEmpty() ? QStringList() : QStringList{id};
+    if (openFromRail() && m_held) {
+        m_held->platforms = picked;
+        leaveCollection(true);
+        return;
+    }
+    setPlatformFilter(picked);
 }
 
 QStringList Library::existingPlatforms(const QStringList &platforms) const
@@ -2375,7 +2395,8 @@ void Library::updateCollections()
         const int count = int(std::count_if(m_games.cbegin(), m_games.cend(),
                                             [&](const Game &g) { return !g.hidden && matcher.isMember(g); }));
         entries.append({c.name, QVariantMap{{QStringLiteral("id"), c.id}, {QStringLiteral("name"), c.name},
-                                            {QStringLiteral("count"), count}, {QStringLiteral("icon"), c.icon}}});
+                                            {QStringLiteral("count"), count}, {QStringLiteral("icon"), c.icon},
+                                            {QStringLiteral("pinRail"), c.pinRail}}});
     }
     const QCollator collator = titleCollator();
     std::stable_sort(entries.begin(), entries.end(),
@@ -2631,6 +2652,66 @@ QString Library::setCollectionIcon(const QString &id, const QString &icon)
     m_undo.keepCopy(QStringLiteral("library/collections.toml"));
     const QString error = m_store.setCollection(c);
     commitUndo(tr("Icon of %1 changed").arg(c.name));
+    return error;
+}
+
+QVariantList Library::railPins() const
+{
+    QVariantList pins;
+    for (const QVariant &c : m_collections) {
+        if (c.toMap().value(QStringLiteral("pinRail")).toInt() > 0)
+            pins.append(c);
+    }
+    std::stable_sort(pins.begin(), pins.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("pinRail")).toInt() < b.toMap().value(QStringLiteral("pinRail")).toInt();
+    });
+    return pins;
+}
+
+QString Library::setCollectionRailPin(const QString &id, bool pinned)
+{
+    const QList<Collection> &all = m_store.collections();
+    const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
+    if (found == all.cend())
+        return tr("That collection no longer exists");
+    if ((found->pinRail > 0) == pinned)
+        return {};
+    Collection c = *found;
+    c.pinRail = 0;
+    if (pinned) {
+        for (const Collection &other : all)
+            c.pinRail = std::max(c.pinRail, other.pinRail);
+        ++c.pinRail;
+    }
+    m_undo.start();
+    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
+    const QString error = m_store.setCollection(c);
+    commitUndo(pinned ? tr("%1 pinned to the rail").arg(c.name) : tr("%1 unpinned from the rail").arg(c.name));
+    // The rail shows one place at a time.
+    if (error.isEmpty() && openFromRail())
+        setPlatformFilter({});
+    return error;
+}
+
+QString Library::moveRailPinBefore(const QString &id, const QString &beforeId)
+{
+    QStringList order;
+    QString name;
+    for (const QVariant &pin : railPins()) {
+        const QVariantMap map = pin.toMap();
+        const QString pinId = map.value(QStringLiteral("id")).toString();
+        if (pinId == id)
+            name = map.value(QStringLiteral("name")).toString();
+        order.append(pinId);
+    }
+    if (!order.removeOne(id))
+        return tr("That collection no longer exists");
+    const qsizetype at = order.indexOf(beforeId);
+    order.insert(at < 0 ? order.size() : at, id);
+    m_undo.start();
+    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
+    const QString error = m_store.setRailPinOrder(order);
+    commitUndo(tr("%1 moved").arg(name));
     return error;
 }
 

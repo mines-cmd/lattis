@@ -32,6 +32,8 @@ struct Collection
     QString steamId;
     // The name Icons.qml knows it by; empty = the default.
     QString icon;
+    // Its place among the rail's pins, from 1; 0 = not pinned.
+    int pinRail = 0;
 
     bool operator==(const Collection &) const = default;
 };

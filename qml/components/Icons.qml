@@ -150,6 +150,8 @@ QtObject {
     readonly property string flagLine: "stroke:M5 5 C6.944 3.094 10.056 3.094 12 5 C13.944 6.906 17.056 6.906 19 5 L19 14 C17.056 15.906 13.944 15.906 12 14 C10.056 12.094 6.944 12.094 5 14 L5 5 Z M5 21 L5 14" // flag
     readonly property string hardDrive2Line: "stroke:M3 7 C3 5.343 4.343 4 6 4 L18 4 C19.657 4 21 5.343 21 7 L21 9 C21 10.657 19.657 12 18 12 L6 12 C4.343 12 3 10.657 3 9 L3 7 Z M3 15 C3 13.343 4.343 12 6 12 L18 12 C19.657 12 21 13.343 21 15 L21 17 C21 18.657 19.657 20 18 20 L6 20 C4.343 20 3 18.657 3 17 L3 15 Z M7 8 L7 8.01 M7 16 L7 16.01 M11 8 L17 8 M11 16 L17 16" // server-2
 
+    readonly property string pinLine: "stroke:M15 4.5 l-4 4 l-4 1.5 l-1.5 1.5 l7 7 l1.5 -1.5 l1.5 -4 l4 -4 M9 15 l-4.5 4.5 M14.5 4 l5.5 5.5" // pin
+    readonly property string pinOffLine: "stroke:M3 3 l18 18 M15 4.5 l-3.249 3.249 m-2.57 1.433 l-2.181 .818 l-1.5 1.5 l7 7 l1.5 -1.5 l.82 -2.186 m1.43 -2.563 l3.25 -3.251 M9 15 l-4.5 4.5 M14.5 4 l5.5 5.5" // pinned-off
     readonly property string heartLine: "stroke:M19.5 12.572 l-7.5 7.428 l-7.5 -7.428 a5 5 0 1 1 7.5 -6.566 a5 5 0 1 1 7.5 6.572 z" // heart
     readonly property string crownLine: "stroke:M12 6 l4 6 l5 -4 l-2 10 h-14 l-2 -10 l5 4 z" // crown
     readonly property string trophyLine: "stroke:M8 21 l8 0 M12 17 l0 4 M7 4 l10 0 M17 4 v8 a5 5 0 0 1 -10 0 v-8 M3 9 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 M17 9 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0" // trophy

@@ -63,6 +63,8 @@ private slots:
     void namesAndIds();
     void renameAndDelete();
     void icons();
+    void railPins();
+    void railPinsAndPlatforms();
     void removeFromTheOpenCollection();
     void savedFromTheFilters();
     void savedAndEditedWithExclusionsAndMatchAny();
@@ -928,6 +930,71 @@ void LibraryCollectionsTest::renamingATagKeepsItsGames()
     QCOMPARE(readFile(path), QByteArray("[[collection]\n"));
     library->openCollection(QStringLiteral("race"));
     QVERIFY(gameIds(*library).isEmpty());
+}
+
+void LibraryCollectionsTest::railPins()
+{
+    auto library = openLibrary();
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+    const QString path = m_data + QStringLiteral("/library/collections.toml");
+    for (const QString &id : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")})
+        QCOMPARE(library->store().setCollection(named(id, id.toUpper())), QString());
+    const auto pins = [&] {
+        QStringList ids;
+        for (const QVariant &pin : library->railPins())
+            ids.append(pin.toMap().value(QStringLiteral("id")).toString());
+        return ids;
+    };
+
+    // A new pin goes last, whatever its name.
+    QCOMPARE(library->setCollectionRailPin(QStringLiteral("c"), true), QString());
+    QCOMPARE(library->setCollectionRailPin(QStringLiteral("a"), true), QString());
+    QCOMPARE(library->setCollectionRailPin(QStringLiteral("b"), true), QString());
+    QCOMPARE(pins(), (QStringList{"c", "a", "b"}));
+
+    QCOMPARE(library->moveRailPinBefore(QStringLiteral("b"), QStringLiteral("c")), QString());
+    QCOMPARE(pins(), (QStringList{"b", "c", "a"}));
+    QCOMPARE(library->moveRailPinBefore(QStringLiteral("b"), QString()), QString());
+    QCOMPARE(pins(), (QStringList{"c", "a", "b"}));
+
+    QCOMPARE(library->setCollectionRailPin(QStringLiteral("a"), false), QString());
+    QCOMPARE(pins(), (QStringList{"c", "b"}));
+    QVERIFY(!library->setCollectionRailPin(QStringLiteral("nothing"), true).isEmpty());
+    QVERIFY(!library->moveRailPinBefore(QStringLiteral("a"), QStringLiteral("c")).isEmpty());
+
+    const QByteArray before = readFile(path);
+    QCOMPARE(library->deleteCollection(QStringLiteral("c")), QString());
+    QCOMPARE(pins(), QStringList{"b"});
+    QCOMPARE(library->undo(offered.last().at(0).value<quint64>()), QString());
+    QTRY_COMPARE(pins(), (QStringList{"c", "b"}));
+    QCOMPARE(readFile(path), before);
+}
+
+void LibraryCollectionsTest::railPinsAndPlatforms()
+{
+    auto library = openLibrary();
+    Collection c = named(QStringLiteral("a"), QStringLiteral("A"));
+    c.added = {"steam-1145360", "switch-pikmin-4"};
+    QCOMPARE(library->store().setCollection(c), QString());
+
+    // Not pinned: a platform narrows the collection.
+    library->openCollection(QStringLiteral("a"));
+    library->showPlatform(QStringLiteral("switch"));
+    QCOMPARE(library->collectionId(), QStringLiteral("a"));
+    QCOMPARE(library->platformFilter(), QStringList{"switch"});
+
+    // Pinning the open collection drops the platform: the rail shows one place at a time.
+    QCOMPARE(library->setCollectionRailPin(QStringLiteral("a"), true), QString());
+    QVERIFY(library->platformFilter().isEmpty());
+
+    library->showPlatform(QStringLiteral("switch"));
+    QVERIFY(library->collectionId().isEmpty());
+    QCOMPARE(library->platformFilter(), QStringList{"switch"});
+
+    library->openCollection(QStringLiteral("a"));
+    library->showPlatform(QString());
+    QVERIFY(library->collectionId().isEmpty());
+    QVERIFY(library->platformFilter().isEmpty());
 }
 
 void LibraryCollectionsTest::openCollectionViewFollowsUndo()

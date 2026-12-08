@@ -194,6 +194,16 @@ MotionPopup {
                 onTriggered: root.collectionDialogRequested("edit", collectionMenu.collection.id)
             }
             SettingsMenuItem {
+                readonly property bool pinned: (collectionMenu.collection.pinRail ?? 0) > 0
+                iconPath: pinned ? Icons.pinOffLine : Icons.pinLine
+                text: pinned ? qsTr("Unpin from rail") : qsTr("Pin to rail")
+                onTriggered: {
+                    const error = Library.setCollectionRailPin(collectionMenu.collection.id, !pinned)
+                    if (error !== "")
+                        root.failed(pinned ? qsTr("Couldn't unpin the collection") : qsTr("Couldn't pin the collection"), error)
+                }
+            }
+            SettingsMenuItem {
                 iconPath: Icons.forCollection(collectionMenu.collection.icon ?? "")
                 text: qsTr("Icon")
                 onTriggered: collectionMenu.wantsIcon = true
@@ -208,20 +218,9 @@ MotionPopup {
         }
 
         // Outside the rows, which are rebuilt when the icon changes.
-        IconPicker {
+        CollectionIconPicker {
             id: iconPicker
-            property var collection: ({})
-            margins: Theme.layout.spacing
-            columns: 5
-            names: Icons.collectionIconNames
-            current: Icons.collectionIconNames.includes(collection.icon) ? collection.icon : ""
-            pathOf: name => Icons.forCollection(name)
-            labelOf: name => Icons.collectionIconLabel(name)
-            onPicked: name => {
-                const error = Library.setCollectionIcon(collection.id, name)
-                if (error !== "")
-                    root.failed(qsTr("Couldn't change the icon"), error)
-            }
+            onFailed: (title, error) => root.failed(title, error)
             onClosed: if (root.visible) root.forceActiveFocus(Qt.PopupFocusReason)
         }
     }
