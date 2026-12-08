@@ -22,7 +22,7 @@ Label {
         }
         const item = { id: link, kind: "screenshot", image: link.slice(prefix.length) }
         viewer.active = true
-        viewer.item.show(item, [item])
+        (viewer.item as MediaViewer).show(item, [item])
     }
 
     HoverHandler {

@@ -91,14 +91,14 @@ ColumnLayout {
     // By index: committing one rewrites the list, which rebuilds the boxes.
     function keepPaths() {
         for (let i = 0; i < ownPaths.count; ++i) {
-            if (!(ownPaths.itemAt(i)?.keep() ?? true))
+            if (!((ownPaths.itemAt(i) as PathField)?.keep() ?? true))
                 return false
         }
         return true
     }
     function revertPaths() {
         for (let i = 0; i < ownPaths.count; ++i)
-            ownPaths.itemAt(i)?.revert()
+            (ownPaths.itemAt(i) as PathField)?.revert()
     }
 
     Layout.fillWidth: true

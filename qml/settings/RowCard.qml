@@ -3,6 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 
 Surface {
+    id: card
+
     default property alias rows: column.data
     property bool panel: false
     property int padding: Theme.settingsWindow.cardPadding
@@ -19,7 +21,7 @@ Surface {
     ColumnLayout {
         id: column
         anchors.fill: parent
-        anchors.margins: parent.padding
+        anchors.margins: card.padding
         spacing: 0
     }
 }

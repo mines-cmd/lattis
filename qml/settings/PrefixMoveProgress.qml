@@ -30,10 +30,10 @@ ColumnLayout {
     property string file
 
     readonly property var sizes: Library.prefixBatch.sizes
-    readonly property var states: items.map((item, i) => skipped[item.id] !== undefined ? "skipped"
+    readonly property var gameStates: items.map((item, i) => skipped[item.id] !== undefined ? "skipped"
                                             : i < at - 1 ? "moved" : i === at - 1 ? "current" : "waiting")
     readonly property double doneBytes: items.reduce((total, item, i) =>
-        states[i] === "moved" ? total + sizeOf(item.id) : total, currentBytes())
+        gameStates[i] === "moved" ? total + sizeOf(item.id) : total, currentBytes())
     readonly property string bytes: sized && totalBytes > 0
         ? qsTr("%1 of %2").arg(sizeText(doneBytes)).arg(sizeText(totalBytes)) : ""
     readonly property string stageText: {
@@ -47,7 +47,7 @@ ColumnLayout {
         return stageTotal > 0 ? name + " · " + amount(stageBytes, stageTotal) : name
     }
     readonly property string stoppingText: {
-        const moved = states.filter(s => s === "moved").length
+        const moved = gameStates.filter(s => s === "moved").length
         const parts = []
         if (copied)
             parts.push(qsTr("Taking back %1's copy.").arg(current))
@@ -298,6 +298,7 @@ ColumnLayout {
                     text: root.file
                 }
                 Row {
+                    id: trail
                     visible: block.trail
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gameEditor.labelSpacing
@@ -312,7 +313,7 @@ ColumnLayout {
                             // Placing is over before it could be drawn.
                             readonly property int now: root.stage === "trashing" ? 3 : 1
 
-                            spacing: parent.spacing
+                            spacing: trail.spacing
 
                             RowText {
                                 visible: step.index > 0
@@ -370,11 +371,11 @@ ColumnLayout {
                         id: entry
                         required property int index
                         required property var modelData
-                        readonly property string what: root.states[index] ?? "waiting"
+                        readonly property string what: root.gameStates[index] ?? "waiting"
                         readonly property bool now: what === "current"
 
                         Layout.fillWidth: true
-                        implicitHeight: now ? (current.item?.implicitHeight ?? 0)
+                        implicitHeight: now ? current.implicitHeight
                                               + 2 * Theme.gameEditor.prefixProgressBlockMargin
                                             : Theme.gameEditor.prefixResultRowHeight
 

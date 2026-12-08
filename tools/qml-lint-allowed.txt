@@ -63,7 +63,7 @@ missing-property qml/views/AppMenu.qml 2
 missing-property qml/views/Backdrop.qml 5
 missing-property qml/views/GalleryPage.qml 4
 missing-property qml/views/GameDetails.qml 35
-missing-property qml/views/GameEditor.qml 13
+missing-property qml/views/GameEditor.qml 12
 missing-property qml/views/GameGrid.qml 17
 missing-property qml/views/GameLaunchButton.qml 4
 missing-property qml/views/GameList.qml 17

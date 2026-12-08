@@ -436,7 +436,7 @@ Item {
                 anchors.fill: parent
                 gradient: Gradient {
                     orientation: Gradient.Vertical
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 1 - column.fade) }
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 1 - column.fade) } // ui-lint: allow mask alpha, not a color
                     GradientStop {
                         position: Math.min(1, (root.overhang + column.fadeHeight) / Math.max(1, column.height))
                         color: "white"

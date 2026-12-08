@@ -187,8 +187,9 @@ FocusScope {
 
     function openPicker() {
         pickerLoader.active = true
-        if (pickerLoader.item.opened) {
-            pickerLoader.item.close()
+        const picker = pickerLoader.item as StatsPeriodPicker
+        if (picker.opened) {
+            picker.close()
             return
         }
         const p = pickerLoader.item

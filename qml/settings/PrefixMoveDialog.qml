@@ -359,8 +359,8 @@ AppDialog {
                 Layout.fillWidth: true
                 selecting: root.screen === "list"
                 animated: root.opened && selecting
-                states: selecting ? root.ticked.map(() => root.noRoom ? "short" : "ticked")
-                      : done ? root.outcomeStates : progress.states
+                gameStates: selecting ? root.ticked.map(() => root.noRoom ? "short" : "ticked")
+                      : done ? root.outcomeStates : progress.gameStates
                 fraction: progress.fraction
                 stopping: root.stopping
                 at: selecting || done || root.stopping ? 0 : progress.at

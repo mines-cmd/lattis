@@ -265,7 +265,7 @@ Item {
         id: savesPicker
         active: false
         source: "SavesGamePicker.qml"
-        onLoaded: item.failed.connect((title, error) => root.failed(title, error))
+        onLoaded: (item as SavesGamePicker).failed.connect((title, error) => root.failed(title, error))
     }
 
     function chooseCopy() {
@@ -1087,7 +1087,7 @@ Item {
             return
         if (!adding && protonGame && runWith === "umu" && !game.umu && umuInfo.steamFound && !umuConfirmed) {
             umuPrompt.active = true
-            umuPrompt.item.ask(game, GameRunner.steamRunning())
+            (umuPrompt.item as UmuSwitchPrompt).ask(game, GameRunner.steamRunning())
             return
         }
         if (titleField.text.trim() === "") {
@@ -1215,7 +1215,7 @@ Item {
 
     // LATTIS_UNINSTALL_STEPS's steps (TestHooks.qml), on the Proton game's dialog.
     function uninstallStep(step) {
-        protonUninstall.item?.stepForScreenshot(step)
+        (protonUninstall.item as ProtonUninstall)?.stepForScreenshot(step)
     }
 
     function remove(wipe) {

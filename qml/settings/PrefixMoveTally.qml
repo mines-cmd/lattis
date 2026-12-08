@@ -9,7 +9,7 @@ ColumnLayout {
 
     // One per game, in the order they run: "moved", "skipped", "current" or "waiting"; before the move,
     // one per ticked game: "ticked", or "short" when there's no room for them.
-    property var states: []
+    property var gameStates: []
     property real fraction: 0 // of the current one
     property bool stopping: false
     property int at // the current one, from 1; 0 = none to tell
@@ -22,8 +22,8 @@ ColumnLayout {
     property string note
     property bool animated: false
 
-    readonly property int movedCount: states.filter(s => s === "moved").length
-    readonly property int skippedCount: states.filter(s => s === "skipped").length
+    readonly property int movedCount: gameStates.filter(s => s === "moved").length
+    readonly property int skippedCount: gameStates.filter(s => s === "skipped").length
 
     spacing: Theme.layout.spacing
 
@@ -60,7 +60,7 @@ ColumnLayout {
     // One piece per game. A piece added or dropped grows or shrinks while the others make room.
     Row {
         id: bar
-        property real count: root.states.length
+        property real count: root.gameStates.length
         readonly property int pieces: Math.ceil(count - 0.001)
         readonly property real unit: count > 0 ? (width - Math.max(0, pieces - 1) * spacing) / count : 0
 
@@ -80,7 +80,7 @@ ColumnLayout {
             Rectangle {
                 id: piece
                 required property int index
-                readonly property string what: root.states[index] ?? root.states[root.states.length - 1] ?? "ticked"
+                readonly property string what: root.gameStates[index] ?? root.gameStates[root.gameStates.length - 1] ?? "ticked"
                 readonly property real part: Math.max(0, Math.min(1, bar.count - index))
                 readonly property real strength: what === "ticked" ? Theme.gameEditor.prefixSelectPieceOpacity
                     : what === "short" ? Theme.gameEditor.prefixSelectShortOpacity
@@ -117,8 +117,8 @@ ColumnLayout {
 
         Legend {
             visible: root.selecting
-            count: root.states.length
-            text: root.states.length === 1 ? qsTr("game") : qsTr("games")
+            count: root.gameStates.length
+            text: root.gameStates.length === 1 ? qsTr("game") : qsTr("games")
         }
         LegendText {
             visible: root.selecting && text !== ""
@@ -146,7 +146,7 @@ ColumnLayout {
             visible: root.at > 0
             dot: Theme.gameEditor.prefixProgressFill
             count: root.at
-            text: qsTr("of %1").arg(root.states.length)
+            text: qsTr("of %1").arg(root.gameStates.length)
         }
         Item { Layout.fillWidth: true }
         LegendText {
