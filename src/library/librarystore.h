@@ -204,6 +204,10 @@ public:
     AddedGame addLinuxGame(const QString &exePath, const QString &title,
                            const QList<std::pair<QString, QVariant>> &values = {}, bool makeExecutable = false);
     static QString makeExecutable(const QString &path);
+    AddedGame addFlatpakGame(const QString &appId, const QString &title,
+                             const QList<std::pair<QString, QVariant>> &values = {});
+    // The game that already runs the app: by its `flatpak` key, or by its exported launcher as the program.
+    QString gameWithFlatpak(const QString &appId) const;
     QString gameWithProgram(const QString &exePath) const;
     quint32 shortcutWithProgram(const QString &exePath) const;
     QString writtenPath(const QString &path) const;

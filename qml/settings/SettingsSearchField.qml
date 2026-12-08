@@ -5,6 +5,7 @@ SettingsTextField {
     id: root
 
     property color iconColor: Theme.controls.iconColor
+    property color clearHoverBackground: "transparent"
 
     implicitHeight: Theme.settingsWindow.toolbarHeight
     leftPadding: Theme.controls.iconSize + 22
@@ -17,6 +18,15 @@ SettingsTextField {
         path: Icons.search
         size: Theme.controls.iconSize
         color: root.iconColor
+    }
+
+    Rectangle {
+        anchors.centerIn: clearIcon
+        width: Theme.controls.iconSize + 6
+        height: width
+        radius: Theme.radius.tiny
+        visible: clearIcon.visible && clearMouse.containsMouse
+        color: root.clearHoverBackground
     }
 
     Icon {

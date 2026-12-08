@@ -132,6 +132,15 @@ void ManagerIconTest::parsesExecLines()
     QCOMPARE(e.icon, QStringLiteral("myapp"));
     QCOMPARE(e.exec, (QStringList{QStringLiteral("/opt/My App/run"), QStringLiteral("--flag"),
                                   QStringLiteral("/opt/My App/run")}));
+
+    const ManagerIcon::Entry listed = ManagerIcon::parseDesktop(
+        "[Desktop Entry]\nName[de]=Rennen\nName=Racer\nCategories=Game;ArcadeGame;\n"
+        "[Desktop Action Hide]\nName=Other\nNoDisplay=true\n");
+    QCOMPARE(listed.name, QStringLiteral("Racer"));
+    QCOMPARE(listed.categories, (QStringList{QStringLiteral("Game"), QStringLiteral("ArcadeGame")}));
+    QVERIFY(!listed.noDisplay);
+    QVERIFY(ManagerIcon::parseDesktop("[Desktop Entry]\nNoDisplay=true\n").noDisplay);
+    QVERIFY(ManagerIcon::parseDesktop("[Desktop Entry]\nHidden=true\n").noDisplay);
 }
 
 void ManagerIconTest::matchesPathsCommandsAndFlatpaks()

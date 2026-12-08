@@ -139,14 +139,6 @@ QByteArray readResources(const QString &exe, quint32 *rootRva)
     return {};
 }
 
-QImage loadFile(const QString &path)
-{
-    QImageReader reader(path);
-    if (reader.format() == "svg" || reader.format() == "svgz")
-        reader.setScaledSize(QSize(kIconSize, kIconSize));
-    return reader.read();
-}
-
 QStringList defaultAppDirs()
 {
     QStringList dirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
@@ -166,6 +158,16 @@ QStringList defaultIconDirs()
          << QStringLiteral("/var/lib/flatpak/exports/share/icons");
     dirs.removeDuplicates();
     return dirs;
+}
+
+}
+
+QImage loadIcon(const QString &path)
+{
+    QImageReader reader(path);
+    if (reader.format() == "svg" || reader.format() == "svgz")
+        reader.setScaledSize(QSize(kIconSize, kIconSize));
+    return reader.read();
 }
 
 QString resolveIcon(const QString &name, const QStringList &iconDirs)
@@ -206,8 +208,6 @@ QString resolveIcon(const QString &name, const QStringList &iconDirs)
     if (!scalable.isEmpty())
         return scalable;
     return !bestPng.isEmpty() ? bestPng : flat;
-}
-
 }
 
 QImage fromExe(const QString &exe)
@@ -294,6 +294,12 @@ Entry parseDesktop(const QByteArray &text)
             continue;
         if (line.startsWith(QLatin1String("Icon=")))
             entry.icon = line.mid(5).trimmed();
+        else if (line.startsWith(QLatin1String("Name=")))
+            entry.name = line.mid(5).trimmed();
+        else if (line.startsWith(QLatin1String("Categories=")))
+            entry.categories = line.mid(11).trimmed().split(u';', Qt::SkipEmptyParts);
+        else if (line == QLatin1String("NoDisplay=true") || line == QLatin1String("Hidden=true"))
+            entry.noDisplay = true;
         else if (line.startsWith(QLatin1String("TryExec=")))
             tryExec = line.mid(8).trimmed();
         else if (line.startsWith(QLatin1String("Exec="))) {
@@ -361,7 +367,7 @@ QImage fromDesktop(const QString &program, const QStringList &appDirs, const QSt
             const Entry entry = parseDesktop(file.read(1 << 16));
             if (entry.icon.isEmpty() || !launches(entry, program))
                 continue;
-            const QImage image = loadFile(resolveIcon(entry.icon, icons));
+            const QImage image = loadIcon(resolveIcon(entry.icon, icons));
             if (!image.isNull())
                 return image;
         }

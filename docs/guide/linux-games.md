@@ -6,7 +6,7 @@ A Steam game that runs natively on Linux stays a Steam game; this page is for ga
 
 ## Adding a game
 
-Click **+** and pick the game's program. The picker's "Linux programs" shows the usual kinds (`.sh`, `.x86_64`, `.AppImage`…); many programs have no extension, so use "All files" to find those. Lattis tells a program by what's inside it, not by its name.
+Click **+**. A Flatpak game or an AppImage can be picked from the [list of installed apps](adding-games.md#installed-apps); an AppImage picked there is added like one picked as a file, under its menu entry's name and with its icon when it has one. For anything else, press **Choose a file…** (the picker opens at once when there is no list) and pick the game's program. The picker's "Linux programs" shows the usual kinds (`.sh`, `.x86_64`, `.AppImage`…); many programs have no extension, so use "All files" to find those. Lattis tells a program by what's inside it, not by its name.
 
 The dialog fills in:
 
@@ -20,7 +20,7 @@ New Linux games aren't looked up by themselves. Use the dialog's **Look up in IG
 
 ## Flatpak games
 
-A game installed with Flatpak is a Linux game that names its app instead of a program: in its [game file](data-folder.md), `flatpak = "net.sourceforge.ExtremeTuxRacer"` takes the place of `exe` (`flatpak list --app` shows the ids). Lattis runs it with `flatpak run`; Close and play time work as for other Linux games. Variables in the launch options reach the app. A wrapper before `%command%` runs outside the app's sandbox, so some, like `mangohud`, have no effect.
+A game installed with Flatpak is a Linux game that names its app instead of a program. Add it from the [list of installed apps](adding-games.md#installed-apps); picking its launcher script (in Flatpak's `exports/bin` folder) with **Choose a file…** adds the same game. In its [game file](data-folder.md), `flatpak = "net.sourceforge.ExtremeTuxRacer"` takes the place of `exe`. Lattis runs it with `flatpak run`; Close and play time work as for other Linux games. Variables in the launch options reach the app. A wrapper before `%command%` runs outside the app's sandbox, so some, like `mangohud`, have no effect.
 
 When the app isn't installed, the game reads "Not installed"; it comes back by itself once you install the app again.
 

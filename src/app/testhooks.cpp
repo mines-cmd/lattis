@@ -203,6 +203,8 @@ const Hook kHooks[] = {
     {"LATTIS_EDIT_GAME", {4}, "selectAndEdit"},
     // Opens the "+" editor for the file.
     {"LATTIS_ADD_GAME", {4}, "addGameFile", Argument::Text, onWindow},
+    // Opens "+"'s list of installed apps, then types in it, switches it or moves through it.
+    {"LATTIS_ADD_DIALOG", {4}, "addDialogForScreenshot"},
     // Hands the games to the new-games lookup.
     {"LATTIS_SCAN_LOOKUP", {4}, "scanLookup", Argument::Text, scanLookup},
     // Makes a change that can be undone, for its toast.

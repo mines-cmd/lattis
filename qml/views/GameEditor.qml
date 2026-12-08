@@ -503,7 +503,18 @@ Item {
     }
 
     function openForFile(file, isGame) {
-        const p = Library.inspectRom(file)
+        openForPick(Library.inspectRom(file), file, isGame)
+    }
+
+    // A row of the installed apps list: the form opens with the row's name and icon.
+    function openForApp(app) {
+        if (app.kind === "flatpak")
+            openForPick(Library.inspectFlatpak(app.id), "", true)
+        else
+            openForPick(Object.assign(Library.inspectRom(app.id), { title: app.title, icon: app.icon }), app.id, true)
+    }
+
+    function openForPick(p, file, isGame) {
         if (p.existing !== "") {
             selectRequested(p.existing)
             message(qsTr("%1 is already in your library").arg(p.fileName))
@@ -539,6 +550,9 @@ Item {
                 steamPresets: p.steamPresets })
         makeExecutableBox.checked = true
         show(blank)
+        const icon = (p.icon ?? "") !== "" ? Library.appIconArt(p.icon) : ""
+        if (icon !== "")
+            artEditor.set("icon", icon)
     }
 
     function show(g) {
@@ -1126,6 +1140,8 @@ Item {
                 values.proton = protonChoices[protonBox.currentIndex]?.name ?? ""
             } else if (addingLinux) {
                 values.launch_options = launchOptionsField.text.trim()
+                if (pick.flatpak)
+                    values.flatpak = pick.flatpak
                 if (!pick.executable)
                     values.makeExecutable = makeExecutableBox.checked
             }

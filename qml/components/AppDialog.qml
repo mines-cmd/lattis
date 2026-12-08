@@ -29,6 +29,7 @@ MotionPopup {
     // False while the dialog does something its Escape would not interrupt: the ✕ goes too.
     property bool closable: true
     property bool footerVisible: true
+    property bool closeDips: false
     // A dialog that must be asked about before it closes (unsaved edits) sets guarded and answers
     // closeRequested; its ✕ and Escape then ask instead of closing. Its caller sets closePolicy
     // to NoAutoClose, or Popup would close on Escape itself.
@@ -121,6 +122,7 @@ MotionPopup {
                 // A dialog with wider sides (About) still keeps its ✕ as far from the right edge as from the top.
                 Layout.rightMargin: root.topPadding - root.rightPadding
                 dialog: root
+                dips: root.closeDips
             }
         }
 

@@ -101,6 +101,7 @@ qt_add_qml_module(lattis
         qml/components/IconWall.qml
         qml/components/GameIcon.qml
         qml/components/CheckList.qml
+        qml/components/PickList.qml
         qml/components/CollapseHeading.qml
         qml/components/Icon.qml
         qml/components/BusyIcon.qml
@@ -210,6 +211,7 @@ qt_add_qml_module(lattis
         qml/views/MediaRow.qml
         qml/views/SavesPanel.qml
         qml/views/SavesGamePicker.qml
+        qml/views/AddGameDialog.qml
         qml/views/CopyGamePicker.qml
         qml/views/MediaViewer.qml
         qml/views/ClipMenu.qml
@@ -492,6 +494,7 @@ qt_add_qml_module(lattis
         src/library/filtermatcher.h src/library/filtermatcher.cpp
         src/library/modmanagers.h src/library/modmanagers.cpp
         src/library/managericon.h src/library/managericon.cpp
+        src/library/installedapps.h src/library/installedapps.cpp
         src/library/libraryfiles.h src/library/libraryfiles.cpp
         src/library/librarycache.h src/library/librarycache.cpp
         src/library/librarystore.h src/library/librarystore.cpp

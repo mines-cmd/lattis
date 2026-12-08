@@ -1,4 +1,5 @@
 #include "flatpakid.h"
+#include "installedapps.h"
 #include "librarytestbase.h"
 
 // The library tests on Proton and Linux games: shortcuts, adding programs, their install folders.
@@ -17,6 +18,11 @@ private slots:
     void flatpakGameKeys();
     void flatpakAppIds_data();
     void flatpakAppIds();
+    void installedApps();
+    void appImageTitles_data();
+    void appImageTitles();
+    void pickedFlatpakLauncher();
+    void oneGamePerFlatpak();
     void protonGamesNeedSteam();
     void addExistingShortcuts();
     void steamAndShortcutsReportNewGames();
@@ -362,6 +368,129 @@ void LibraryProgramsTest::flatpakAppIds()
     QFETCH(QString, id);
     QFETCH(bool, valid);
     QCOMPARE(Flatpak::validAppId(id), valid);
+}
+
+// A Flatpak as an installation holds it; `apps` is the installation's `app` folder.
+static void installFlatpak(const QString &apps, const QString &id, const QByteArray &entry)
+{
+    QDir().mkpath(apps + u'/' + id + QStringLiteral("/current/active"));
+    writeFile(apps + QStringLiteral("/../exports/share/applications/") + id + QStringLiteral(".desktop"),
+              "[Desktop Entry]\n" + entry);
+}
+
+void LibraryProgramsTest::installedApps()
+{
+    const QString user = m_installs.flatpakDirs.first();
+    const QString system = m_dir->filePath(QStringLiteral("flatpak-system/app"));
+    m_installs.flatpakDirs << system;
+    m_installs.menuDirs = {m_installs.home + QStringLiteral("/.local/share/applications")};
+    m_installs.applicationsDirs = {m_installs.home + QStringLiteral("/Applications")};
+
+    installFlatpak(system, "net.sourceforge.ExtremeTuxRacer", "Name=Extreme Tux Racer\nCategories=Game;ArcadeGame;\n");
+    installFlatpak(system, "org.DolphinEmu.dolphin-emu", "Name=Dolphin\nCategories=Game;Emulator;\n");
+    installFlatpak(system, "org.videolan.VLC", "Name=VLC\nCategories=AudioVideo;\n");
+    writeFile(system + QStringLiteral("/../exports/share/applications/org.videolan.VLC-opencda.desktop"),
+              "[Desktop Entry]\nName=VLC CD\n");
+    installFlatpak(system, "org.example.Hidden", "Name=Hidden\nNoDisplay=true\n");
+    installFlatpak(system, "org.example.Lattis", "Name=Lattis\nCategories=Game;\n");
+    installFlatpak(system, "org.example.Twice", "Name=Twice, system\n");
+    installFlatpak(user, "org.example.Twice", "Name=Twice\n");
+
+    // Not executable, so none of them could have been run to read it.
+    QByteArray appImage = elf(2, 62);
+    appImage.replace(8, 3, "AI\x02");
+    const QString folder = m_installs.applicationsDirs.first();
+    for (const QString &name : {QStringLiteral("SuperTuxKart-1.4-x86_64.AppImage"),
+                                QStringLiteral("veloren-nightly.AppImage"), QStringLiteral("Obsidian-1.7.7.AppImage"),
+                                QStringLiteral("pcsx2-v2.0.AppImage"), QStringLiteral("Lattis-0.1.0-x86_64.AppImage")})
+        writeFile(folder + u'/' + name, appImage);
+    writeFile(folder + QStringLiteral("/notes.AppImage"), "#!/bin/sh\n");
+    const auto entry = [&](const QString &file, const QString &name, const QString &program, const QString &category) {
+        writeFile(m_installs.menuDirs.first() + u'/' + file,
+                  QStringLiteral("[Desktop Entry]\nName=%1\nExec=env A=1 \"%2\" %U\nCategories=%3;\n")
+                      .arg(name, program, category).toUtf8());
+    };
+    entry("stk.desktop", "SuperTuxKart", folder + QStringLiteral("/SuperTuxKart-1.4-x86_64.AppImage"), "Game");
+    entry("obsidian.desktop", "Obsidian", folder + QStringLiteral("/Obsidian-1.7.7.AppImage"), "Office");
+    entry("gone.desktop", "Gone", folder + QStringLiteral("/Gone.AppImage"), "Game");
+
+    auto library = openLibrary();
+    QStringList titles;
+    QStringList games;
+    const QVariantList apps = library->installedApps();
+    for (const QVariant &value : apps) {
+        const QVariantMap app = value.toMap();
+        titles << app.value("title").toString();
+        if (app.value("game").toBool())
+            games << titles.last();
+    }
+    QCOMPARE(titles, (QStringList{"Dolphin", "Extreme Tux Racer", "Obsidian", "Pcsx2", "SuperTuxKart", "Twice",
+                                  "Veloren", "VLC"}));
+    QCOMPARE(games, (QStringList{"Extreme Tux Racer", "SuperTuxKart", "Veloren"}));
+    QCOMPARE(apps.at(1).toMap().value("kind").toString(), QStringLiteral("flatpak"));
+    QCOMPARE(apps.at(1).toMap().value("detail").toString(), QStringLiteral("net.sourceforge.ExtremeTuxRacer"));
+    QCOMPARE(apps.at(4).toMap().value("kind").toString(), QStringLiteral("appimage"));
+    QCOMPARE(apps.at(4).toMap().value("detail").toString(),
+             QStringLiteral("~/Applications/SuperTuxKart-1.4-x86_64.AppImage"));
+}
+
+void LibraryProgramsTest::appImageTitles_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("title");
+    QTest::newRow("version and arch") << "SuperTuxKart-1.4-x86_64.AppImage" << "SuperTuxKart";
+    QTest::newRow("nightly") << "veloren-nightly.AppImage" << "Veloren";
+    QTest::newRow("words") << "Prism_Launcher-Linux-x86_64.AppImage" << "Prism Launcher";
+    QTest::newRow("plain") << "OpenRCT2.AppImage" << "OpenRCT2";
+}
+
+void LibraryProgramsTest::appImageTitles()
+{
+    QFETCH(QString, file);
+    QFETCH(QString, title);
+    QCOMPARE(InstalledApps::appImageTitle(file), title);
+}
+
+void LibraryProgramsTest::pickedFlatpakLauncher()
+{
+    const QString apps = m_installs.flatpakDirs.first();
+    const QString id = QStringLiteral("net.sourceforge.ExtremeTuxRacer");
+    installFlatpak(apps, id, "Name=Extreme Tux Racer\nCategories=Game;\n");
+    const QString target = apps + u'/' + id + QStringLiteral("/current/active/export/bin/") + id;
+    writeFile(target, "#!/bin/sh\n");
+    const QString exported = apps + QStringLiteral("/../exports/bin/") + id;
+    QVERIFY(QDir().mkpath(QFileInfo(exported).path()));
+    QVERIFY(QFile::link(target, exported));
+
+    auto library = openLibrary();
+    for (const QString &file : {exported, target}) {
+        const QVariantMap pick = library->inspectRom(file);
+        QCOMPARE(pick.value("flatpak").toString(), id);
+        QCOMPARE(pick.value("title").toString(), QStringLiteral("Extreme Tux Racer"));
+        QCOMPARE(pick.value("platforms").toStringList(), QStringList{"linux"});
+        QCOMPARE(pick.value("installDir").toString(), QString());
+    }
+}
+
+void LibraryProgramsTest::oneGamePerFlatpak()
+{
+    const QString apps = m_installs.flatpakDirs.first();
+    installFlatpak(apps, "org.example.Game", "Name=Game\nCategories=Game;\n");
+    auto library = openLibrary();
+    const QVariantMap values{{"flatpak", "org.example.Game"}, {"exe", "/bin/true"}};
+    const QString id = library->addGame(QString(), "linux", "Game", values, {}).value("id").toString();
+    QCOMPARE(id, QStringLiteral("linux-game"));
+    QCOMPARE(library->game(id)->flatpak, QStringLiteral("org.example.Game"));
+    QCOMPARE(library->game(id)->exe, QString());
+    QCOMPARE(library->installedApps().first().toMap().value("existing").toString(), id);
+    QCOMPARE(library->addGame(QString(), "linux", "Another", values, {}).value("id").toString(), id);
+    QVERIFY(!QFile::exists(gamePath("linux-another")));
+
+    // Added by its launcher script before Flatpak games: the same app.
+    writeFile(gamePath("linux-old"), "title = \"Old\"\nplatform = \"linux\"\nexe = \""
+                                         + QDir::cleanPath(apps + QStringLiteral("/../exports/bin/org.example.Old")).toUtf8() + "\"\n");
+    library = openLibrary();
+    QCOMPARE(library->store().gameWithFlatpak("org.example.Old"), QStringLiteral("linux-old"));
 }
 
 void LibraryProgramsTest::protonGamesNeedSteam()

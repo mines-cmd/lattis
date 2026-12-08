@@ -15,6 +15,15 @@ Item {
     required property var galleryPage
     required property var setupGuide
     required property var toast
+    required property var addDialog
+
+    // "1" opens the dialog as "+" does; ";"-joined steps then act on it: "search=<text>", "view=<games|all>",
+    // "down=<rows>", "focus".
+    function addDialogForScreenshot(spec) {
+        window.addGame()
+        for (const step of spec.split(";"))
+            addDialog.item?.stepForScreenshot(step)
+    }
 
     function epicInstallDialog(spec) {
         const [id, ...view] = spec.split("/")

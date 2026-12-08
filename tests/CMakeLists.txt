@@ -86,6 +86,7 @@ set(LIBRARY_SOURCES
     ${HTTP_SOURCES}
     ../src/library/library.h ../src/library/library.cpp
     ../src/library/managericon.h ../src/library/managericon.cpp
+    ../src/library/installedapps.h ../src/library/installedapps.cpp
     ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp
     ../src/metadata/metadatasettings.h ../src/metadata/metadatasettings.cpp
     ../src/steam/steamdownloads.h ../src/steam/steamdownloads.cpp

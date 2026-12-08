@@ -11,7 +11,7 @@ Changed a folder or a text setting by mistake? Click **Undo** on the message at 
 
 ## Adding a game
 
-Click **+** and pick the game's `.exe`. The dialog fills in:
+Click **+** and pick the game's `.exe` (with a [list of installed apps](adding-games.md#installed-apps) open, press **Choose a file…** first). The dialog fills in:
 
 - **Run with:** Steam, or umu-launcher if you've set that as the [default for new games](#the-default-for-new-games). Without Steam installed, only umu-launcher is offered, and it's chosen for you.
 - **The install folder:** the program's folder, skipping generic ones like `Binaries/Win64`, so `Hollow Knight Silksong/Binaries/Win64/Silksong.exe` gets `Hollow Knight Silksong`.
@@ -162,7 +162,7 @@ A `STEAM_COMPAT_DATA_PATH` you put in the launch options yourself, in a game wit
 A game you play in Lutris, or another launcher, can run from Lattis in the prefix it already has, so its saves come along. Lattis doesn't read the other launcher's library or settings, so you add each game yourself.
 
 1. Close the game, and find its Wine prefix folder in its configuration in Lutris.
-2. In Lattis, click **+** and pick the game's `.exe`. For a game installed in its prefix, it's under `drive_c`.
+2. In Lattis, click **+** (then **Choose a file…**, if it lists your apps) and pick the game's `.exe`. For a game installed in its prefix, it's under `drive_c`.
 3. Choose a Proton version, then pick the prefix folder with the pencil in the **Prefix** row.
 4. A prefix that already has a `pfx` folder or link is used as it is. A plain Wine prefix, as Lutris' Wine games have, [asks first](#plain-wine-prefixes).
 5. Add the environment variables and wrappers the game needs to the launch options, then Add.

@@ -2,6 +2,7 @@
 #include "atomicwrite.h"
 #include "apppaths.h"
 #include "artimage.h"
+#include "flatpakid.h"
 #include "gameid.h"
 #include "gameprefix.h"
 #include "metadatasettings.h"
@@ -3447,6 +3448,74 @@ LibraryStore::AddedGame LibraryStore::addLinuxGame(const QString &exePath, const
         return out;
     }
     qCInfo(lcLibrary).noquote() << QStringLiteral("added %1 from %2").arg(id, writtenPath(path));
+    m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
+                                              m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
+    addBuiltInPlatforms();
+    changedHere();
+    refresh();
+    out.id = id;
+    return out;
+}
+
+QString LibraryStore::gameWithFlatpak(const QString &appId) const
+{
+    for (auto it = m_snapshot.content.games.cbegin(); it != m_snapshot.content.games.cend(); ++it) {
+        if (it->flatpak == appId)
+            return it.key();
+    }
+    for (const QString &apps : m_installLocations.flatpakDirs) {
+        const QString launcher = QFileInfo(apps).path() + QStringLiteral("/exports/bin/") + appId;
+        if (const QString id = gameWithProgram(launcher); !id.isEmpty())
+            return id;
+    }
+    return {};
+}
+
+LibraryStore::AddedGame LibraryStore::addFlatpakGame(const QString &appId, const QString &title,
+                                                     const QList<std::pair<QString, QVariant>> &values)
+{
+    AddedGame out;
+    if (m_versionStatus.readOnly) {
+        out.error = tr("Not added: %1").arg(m_versionStatus.reason);
+        return out;
+    }
+    if (!Flatpak::validAppId(appId)) {
+        out.error = tr("%1 isn't a Flatpak app id").arg(appId);
+        return out;
+    }
+    if (const QString id = gameWithFlatpak(appId); !id.isEmpty()) {
+        out.id = id;
+        out.existing = true;
+        return out;
+    }
+    if (title.trimmed().isEmpty()) {
+        out.error = tr("The game needs a title");
+        return out;
+    }
+
+    QSet<QString> taken = takenIdsForNewGame();
+    const QString id = GameId::forTitle(kLinuxPlatform, title.trimmed(), taken);
+    QList<std::pair<QString, QVariant>> all = {
+        {QStringLiteral("title"), title.trimmed()},
+        {QStringLiteral("platform"), kLinuxPlatform},
+        {QStringLiteral("flatpak"), appId},
+        {QStringLiteral("added"), QDate::currentDate()},
+    };
+    // A Flatpak game has no program or folders of its own: loading would ignore them.
+    static const QStringList ignored = {QStringLiteral("exe"), QStringLiteral("start_dir"),
+                                        QStringLiteral("install_dir"), QStringLiteral("flatpak")};
+    for (const auto &[key, value] : values) {
+        if (ignored.contains(key))
+            continue;
+        const auto same = [&](const auto &pair) { return pair.first == key; };
+        all.erase(std::remove_if(all.begin(), all.end(), same), all.end());
+        all.append({key, value});
+    }
+    if (const QString problem = writeNewGameFile(id, all); !problem.isEmpty()) {
+        out.error = problem;
+        return out;
+    }
+    qCInfo(lcLibrary).noquote() << QStringLiteral("added %1 from the Flatpak %2").arg(id, appId);
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
                                               m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     addBuiltInPlatforms();

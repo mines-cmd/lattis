@@ -126,6 +126,9 @@ struct InstallLocations
     QStringList flatpakDirs;
     QHash<QString, QString> xdgDirs;
     QStringList applicationsDirs;
+    // Where menu entries (.desktop files) and their icons are, the user's first.
+    QStringList menuDirs;
+    QStringList iconDirs;
 
     static InstallLocations system();
 };

@@ -756,11 +756,39 @@ ApplicationWindow {
     }
 
     function addGame() {
-        romPicker.active = true
+        const apps = Library.installedApps()
+        if (apps.length === 0) {
+            romPicker.active = true
+            return
+        }
+        addDialog.active = true
+        addDialog.item.openWith(apps)
     }
     function addGameFile(file) {
         editorLoader.active = true
         editorLoader.item.openForFile(file)
+    }
+
+    Loader {
+        id: addDialog
+        active: false
+        source: "views/AddGameDialog.qml"
+    }
+    Connections {
+        target: addDialog.item
+        function onAppPicked(app) {
+            if (app.existing !== "") {
+                browser.selectGame(app.existing)
+                return
+            }
+            editorLoader.active = true
+            editorLoader.item.openForApp(app)
+        }
+        function onFileRequested() { romPicker.active = true }
+        function onClosed() {
+            addDialog.active = false
+            browser.focusList()
+        }
     }
 
     Loader {
@@ -1805,7 +1833,7 @@ ApplicationWindow {
     function testHooks() {
         if (testHooksLoader.status === Loader.Null)
             testHooksLoader.setSource("TestHooks.qml", { window, rail, toolbar, editorLoader, statsPage, overviewPage,
-                                                         galleryPage, setupGuide, toast })
+                                                         galleryPage, setupGuide, toast, addDialog })
         return testHooksLoader.item
     }
 

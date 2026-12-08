@@ -15,9 +15,16 @@ struct Entry
 {
     QStringList exec;
     QString icon;
+    QString name;
+    QStringList categories;
+    bool noDisplay = false;
 };
 
 Entry parseDesktop(const QByteArray &text);
+// The file an entry's Icon names, looked up in `iconDirs`; empty when there is none.
+QString resolveIcon(const QString &name, const QStringList &iconDirs);
+// An icon file as an image, an SVG rendered at the largest size the app uses.
+QImage loadIcon(const QString &path);
 // Whether the entry starts `program`: a path, a bare command, or a Flatpak app id.
 bool launches(const Entry &entry, const QString &program);
 

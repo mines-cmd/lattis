@@ -4,7 +4,20 @@ Most games come in by themselves: ROMs from your [ROM folders](emulators.md#rom-
 
 ## Adding a game with +
 
-Click **+** at the bottom of the rail (Ctrl+N), or "Add a game" in an empty library, and pick a file. What it becomes depends on the file:
+Click **+** at the bottom of the rail (Ctrl+N), or "Add a game" in an empty library. With Flatpak apps or AppImages on the computer, a list of them opens first; with none, **+** goes straight to the file picker.
+
+### Installed apps
+
+- **Games** lists the apps that your system counts as games (emulators aside), and AppImages that have no menu entry, since nothing says what they are. **All apps** lists everything found; the number at the right says how many each holds. When no app counts as a game, the list opens on All apps.
+- Each row has the app's name and, under it, its Flatpak id or the AppImage's file. The search matches both.
+- Click an app, or press Enter on it, and the Add a game form opens with its title and icon filled in. An app marked **In your library** isn't added twice: its game is selected.
+- Without the mouse: type to search, Up and Down move, Enter picks the highlighted row, Ctrl+Tab switches between Games and All apps, and Escape clears the search, then closes.
+
+AppImages are found through their menu entries and in `~/Applications` and `~/AppImages`. None of them is run to make the list. Games installed from your distribution's packages aren't listed.
+
+### Choosing a file
+
+**Choose a file…** (Ctrl+O) opens the file picker. What the file becomes depends on what it is:
 
 - **A ROM** becomes a game on the platform whose emulators run it. When several could (an `.iso` can be PS2, GameCube or PSP), the first in rail order is picked, and you can choose another. The older systems (NES, SNES, Game Boy, Game Boy Color, Genesis, Master System, Game Gear, Dreamcast) work the same way, and so does Arcade, where a game is MAME's zip named as MAME knows it (`sf2.zip`); BIOS zips like `neogeo.zip` are skipped. See [ROM folders](emulators.md#rom-folders). The file stays where it is; nothing is copied or moved.
 - **A Windows program** (`.exe`) becomes a Proton game, run through Steam or, without it, through umu-launcher. See [Windows games](windows-games.md).

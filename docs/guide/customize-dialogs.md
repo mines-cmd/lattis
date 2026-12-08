@@ -177,6 +177,17 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `checker_light`, `checker_dark`, `checker_size`: the checkerboard behind logos and icons.
 - `selected_color`, `selected_width`: the outline of the picked image.
 
+### Installed apps
+
+Add a game's list of installed Flatpaks and AppImages.
+
+- `app_search_height`: the search field.
+- `app_row_height`, `app_icon_size`, `app_icon_radius`: each app's row and its icon.
+- `app_no_icon_background`: the square behind the box drawn for an app with no icon.
+- `app_row_highlight`, `app_row_pressed`: the row under the pointer or the arrow keys, and while it is clicked.
+- `app_title_weight`: how bold the app names and the dialog's buttons are.
+- `app_label_opacity`: how strong the text is on an app already in your library, and on an empty list.
+
 ### Small dialogs
 
 - `confirm_width`: questions before removing a game or restarting Steam.

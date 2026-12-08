@@ -51,35 +51,12 @@ AppDialog {
         }
     }
 
-    ListView {
-        id: list
+    PickList {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(contentHeight, 8 * rowHeight)
-        readonly property real rowHeight: Theme.controls.buttonHeight
         visible: root.results.length > 0
-        clip: true
         model: root.results
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: SettingsScrollBar {}
-
-        delegate: Rectangle {
-            id: row
-            required property string modelData
-            width: ListView.view.width
-            height: list.rowHeight
-            radius: Theme.gameEditor.cardRadius
-            color: hover.hovered ? Theme.gameEditor.cardBackground : "transparent"
-
-            Label {
-                anchors { fill: parent; leftMargin: Theme.layout.spacing; rightMargin: Theme.layout.spacing }
-                verticalAlignment: Text.AlignVCenter
-                text: row.modelData
-                color: row.modelData === root.chosen ? Theme.gameEditor.headingColor : Theme.gameEditor.labelColor
-                elide: Text.ElideRight
-            }
-            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.pick(row.modelData) }
-        }
+        titleColorOf: name => name === root.chosen ? Theme.gameEditor.headingColor : Theme.gameEditor.labelColor
+        onPicked: index => root.pick(root.results[index])
     }
     Label {
         visible: input.text.trim() !== "" && root.results.length === 0

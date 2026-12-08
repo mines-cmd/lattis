@@ -11,6 +11,7 @@
 #include "heroicsaves.h"
 #include "heroicwines.h"
 #include "igdb.h"
+#include "installedapps.h"
 #include "launchcommand.h"
 #include "umu.h"
 #include "libraryoverview.h"
@@ -30,6 +31,7 @@
 #include "tomlsection.h"
 #include "videothumbnails.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QImageReader>
@@ -6268,9 +6270,81 @@ QString Library::setSteamPreset(const QString &launchOptions, const QString &pre
     return on ? LaunchOptions::turnOn(launchOptions, *p) : LaunchOptions::turnOff(launchOptions, *p);
 }
 
+QVariantList Library::installedApps() const
+{
+    const InstallLocations &where = m_store.installLocations();
+    QVariantList out;
+    for (const InstalledApps::App &app : InstalledApps::list(where, m_emulators, qEnvironmentVariable("APPIMAGE"))) {
+        const bool flatpak = app.kind == InstalledApps::App::Kind::Flatpak;
+        QString existing = flatpak ? m_store.gameWithFlatpak(app.id) : m_store.gameWithProgram(app.id);
+        if (existing.isEmpty() && !flatpak)
+            existing = m_store.gameWithProgram(QFileInfo(app.id).canonicalFilePath());
+        out.append(QVariantMap{
+            {QStringLiteral("kind"), flatpak ? QStringLiteral("flatpak") : QStringLiteral("appimage")},
+            {QStringLiteral("id"), app.id},
+            {QStringLiteral("title"), app.title},
+            {QStringLiteral("detail"), flatpak ? app.id : Paths::tilde(app.id, where.home)},
+            {QStringLiteral("icon"), app.icon},
+            {QStringLiteral("iconUrl"), app.icon.isEmpty() ? QString() : QUrl::fromLocalFile(app.icon).toString()},
+            {QStringLiteral("game"), app.game},
+            {QStringLiteral("existing"), existing},
+        });
+    }
+    return out;
+}
+
+QVariantMap Library::inspectFlatpak(const QString &appId) const
+{
+    const InstalledApps::App app = InstalledApps::flatpak(appId, m_store.installLocations());
+    const QString title = app.title.isEmpty() ? appId.section(u'.', -1) : app.title;
+    const auto platform = std::find_if(m_allPlatforms.cbegin(), m_allPlatforms.cend(),
+                                       [](const Platform &p) { return p.id == kLinuxPlatform; });
+    const QString name = platform != m_allPlatforms.cend() ? platform->name : QStringLiteral("Linux");
+    const QString icon = platform != m_allPlatforms.cend() ? platform->icon : kLinuxPlatform;
+    return {
+        {QStringLiteral("path"), QString()},
+        {QStringLiteral("fileName"), title},
+        {QStringLiteral("title"), title},
+        {QStringLiteral("titleId"), QString()},
+        {QStringLiteral("platforms"), QStringList{kLinuxPlatform}},
+        {QStringLiteral("problem"), app.id.isEmpty() ? tr("The Flatpak %1 isn't installed").arg(appId) : QString()},
+        {QStringLiteral("existing"), m_store.gameWithFlatpak(appId)},
+        {QStringLiteral("choices"), QVariantList{QVariantMap{{QStringLiteral("id"), kLinuxPlatform},
+                                                             {QStringLiteral("name"), name},
+                                                             {QStringLiteral("icon"), icon},
+                                                             {QStringLiteral("takes"), QString()},
+                                                             {QStringLiteral("runs"), true}}}},
+        {QStringLiteral("linux"), true},
+        {QStringLiteral("flatpak"), appId},
+        {QStringLiteral("icon"), app.icon},
+        {QStringLiteral("executable"), true},
+        {QStringLiteral("installDir"), QString()},
+        {QStringLiteral("launchOptions"), QString()},
+        {QStringLiteral("steamPresets"), QVariantList()},
+    };
+}
+
+QString Library::appIconArt(const QString &file) const
+{
+    const QString suffix = QFileInfo(file).suffix().toLower();
+    if (suffix == QLatin1String("png") || suffix == QLatin1String("jpg") || suffix == QLatin1String("webp"))
+        return QUrl::fromLocalFile(file).toString();
+    const QImage image = ManagerIcon::loadIcon(file);
+    if (image.isNull())
+        return {};
+    const QString key = QString::fromLatin1(
+        QCryptographicHash::hash(file.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    const QString png = m_cacheDir + QStringLiteral("/app-icons/") + key + QStringLiteral(".png");
+    QDir().mkpath(QFileInfo(png).path());
+    return image.save(png, "PNG") ? QUrl::fromLocalFile(png).toString() : QString();
+}
+
 QVariantMap Library::inspectRom(const QString &file) const
 {
     const QString path = localPath(file);
+    if (const QString appId = InstalledApps::exportedLauncherId(path, m_store.installLocations().flatpakDirs);
+        !appId.isEmpty())
+        return inspectFlatpak(appId);
     const RomPick pick = inspectRomPick(path, m_allPlatforms, m_emulators);
     const bool program = QFileInfo(path).suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) == 0;
     if (program && (m_store.snapshot().steam.install.found() || pick.platforms.isEmpty()))
@@ -6450,7 +6524,10 @@ QVariantMap Library::addGame(const QString &file, const QString &platform, const
 {
     QVariantMap keys = values;
     const bool makeExecutable = keys.take(QStringLiteral("makeExecutable")).toBool();
-    const LibraryStore::AddedGame added = platform == kProtonPlatform
+    const QString flatpak = keys.take(QStringLiteral("flatpak")).toString();
+    const LibraryStore::AddedGame added = platform == kLinuxPlatform && !flatpak.isEmpty()
+        ? m_store.addFlatpakGame(flatpak, title, gameValues(keys))
+        : platform == kProtonPlatform
         ? m_store.addProtonGame(localPath(file), title, gameValues(keys))
         : platform == kLinuxPlatform ? m_store.addLinuxGame(localPath(file), title, gameValues(keys), makeExecutable)
                                      : m_store.addGame(localPath(file), platform, title, gameValues(keys));

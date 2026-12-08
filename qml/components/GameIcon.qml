@@ -11,6 +11,9 @@ Item {
     property string title
     property real hue: 0
     property real size: Theme.list.iconSize
+    property real radius: Theme.list.iconRadius
+    // An icon drawn on a plain square in place of the title's letter, for what has no picture.
+    property string glyph
 
     implicitWidth: size
     implicitHeight: size
@@ -28,11 +31,21 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: icon.status === Image.Null || icon.status === Image.Error || (root.slowLoad && icon.opacity < 1)
-        radius: Theme.list.iconRadius
-        color: Qt.hsla(root.hue, Theme.list.iconPlaceholderSaturation, Theme.list.iconPlaceholderLightness, 1)
+        radius: root.radius
+        color: root.glyph !== "" ? Theme.gameEditor.appNoIconBackground
+               : Qt.hsla(root.hue, Theme.list.iconPlaceholderSaturation, Theme.list.iconPlaceholderLightness, 1)
+
+        Icon {
+            anchors.centerIn: parent
+            visible: root.glyph !== ""
+            path: root.glyph
+            size: root.size / 2
+            color: Theme.gameEditor.hintColor
+        }
 
         Label {
             anchors.centerIn: parent
+            visible: root.glyph === ""
             text: root.title.charAt(0)
             color: Theme.list.iconPlaceholderText
             font.pixelSize: root.size * 0.6
@@ -53,7 +66,7 @@ Item {
             anchors.centerIn: parent
             width: icon.paintedWidth
             height: icon.paintedHeight
-            radius: Theme.list.iconRadius
+            radius: root.radius
         }
     }
 
@@ -66,7 +79,7 @@ Item {
         smooth: true
 
         // Masked only once loaded: a layer made before the picture arrived could stay blank until redrawn.
-        layer.enabled: status === Image.Ready && Theme.list.iconRadius > 0
+        layer.enabled: status === Image.Ready && root.radius > 0
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: iconMask

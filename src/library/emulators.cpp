@@ -800,6 +800,10 @@ InstallLocations InstallLocations::system()
         {QStringLiteral("cache"), location(QStandardPaths::GenericCacheLocation)},
     };
     where.applicationsDirs = {where.home + QStringLiteral("/Applications"), where.home + QStringLiteral("/AppImages")};
+    where.menuDirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
+    for (const QString &data : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+        where.iconDirs << data + QStringLiteral("/icons") << data + QStringLiteral("/pixmaps");
+    where.iconDirs << where.home + QStringLiteral("/.icons");
     return where;
 }
 

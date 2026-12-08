@@ -438,6 +438,10 @@ public:
     Q_INVOKABLE QVariantMap emulatorChoices(const QString &platform) const;
     Q_INVOKABLE QVariantList igdbPlatformIds(const QString &platform) const;
     Q_INVOKABLE QVariantMap inspectRom(const QString &file) const;
+    Q_INVOKABLE QVariantList installedApps() const;
+    Q_INVOKABLE QVariantMap inspectFlatpak(const QString &appId) const;
+    // An app's icon as a file URL the art editor takes, an SVG or XPM drawn into a PNG in the cache.
+    Q_INVOKABLE QString appIconArt(const QString &file) const;
     Q_INVOKABLE QStringList romNameFilters() const;
     Q_INVOKABLE QVariantMap addGame(const QString &file, const QString &platform, const QString &title,
                                     const QVariantMap &values, const QVariantMap &art);

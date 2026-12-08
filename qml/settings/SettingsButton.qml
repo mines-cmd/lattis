@@ -16,6 +16,8 @@ AbstractButton {
     property bool danger: false
     property color fillOverride: "transparent"
     property string tip
+    // The button's key, shown in a small key cap after its text.
+    property string shortcut
     // Looks disabled and doesn't press, but still shows its tip; the caller ignores the click.
     property bool unavailable: false
     property int cornerRadius: Theme.controls.inputRadius
@@ -71,6 +73,24 @@ AbstractButton {
                 font.family: root.font.family
                 font.pixelSize: root.font.pixelSize
                 font.weight: root.primary ? Theme.font.onAccentWeight : root.font.weight
+            }
+            Rectangle {
+                visible: root.shortcut !== ""
+                implicitWidth: keyLabel.implicitWidth + 2 * Theme.layout.spacingSmall
+                implicitHeight: keyLabel.implicitHeight + 2
+                radius: Theme.radius.tiny
+                color: Qt.alpha(root.foreground, 0.05)
+                border.color: Theme.palette.border
+                border.width: Theme.layout.hairlineWidth
+
+                Label {
+                    id: keyLabel
+                    anchors.centerIn: parent
+                    text: root.shortcut
+                    color: Theme.controls.descriptionColor
+                    font.family: Theme.font.monoFamily
+                    font.pixelSize: Theme.font.smallSize
+                }
             }
         }
     }

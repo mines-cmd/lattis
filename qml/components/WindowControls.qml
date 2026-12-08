@@ -8,6 +8,8 @@ Rectangle {
 
     property bool panel: false
     property var dialog: null
+    // The buttons shrink while pressed, as a dialog's other buttons do.
+    property bool dips: false
 
     readonly property var window: Window.window
     readonly property bool maximized: window !== null && window.visibility === Window.Maximized
@@ -42,6 +44,8 @@ Rectangle {
                 color: mouse.containsMouse ? hoverColor : Qt.alpha(hoverColor, 0)
 
                 Behavior on color { enabled: Motion.fades; MotionColor {} }
+                scale: root.dips && mouse.pressed ? Theme.motion.pressScale : 1
+                Behavior on scale { enabled: Motion.on; MotionNumber {} }
 
                 Icon {
                     anchors.centerIn: parent

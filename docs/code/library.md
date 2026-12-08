@@ -255,7 +255,16 @@ These three kinds of game share a lot of the library's code. Their file formats 
 - **Epic games** come from Heroic's files during each scan; see [below](#games-from-heroic).
 - **Proton games** are Windows programs run through a non-Steam shortcut in Steam. Each has a game file with its `exe`, `install_dir` and `shortcut` app ID; `protonPrefix(gameId)` is its [prefix folder](#prefix-folders), Steam's or the one [chosen for it](#a-chosen-prefix-folder), or empty while it doesn't exist (the other overload does the same for a mod manager's own). "+" with an `.exe` creates one and queues its shortcut to be added to Steam. "Add existing shortcuts" brings in Steam's own shortcuts as Proton games. Play time comes from Steam's shortcut.
 - **Linux games** are native programs (an ELF, an AppImage or a script) the launcher runs directly. Each has a game file with its `exe`, and its play time is recorded like a ROM game's. Whether a file is a Linux program is decided by its content, not its name (`linuxProgramKind()`): an ELF for this computer's processor, an AppImage (marked in its ELF header), or a script starting with `#!`. A PS3 ELF, say, is not one. A program picked that isn't executable yet is made executable.
-- **Flatpak games** are Linux games whose game file has `flatpak = "<app id>"` in place of `exe`. `parseGameFile()` clears `exe`, `start_dir` and `install_dir` beside it, and `flatpak` on another platform, each with a warning, so nothing downstream sees them; an id that fails `Flatpak::validAppId()` is kept (the game is still a Flatpak one), warned about, never installed and never launched. `findProgramFiles()` sets `ProgramFiles::flatpakFound` when a Flatpak folder (user or system) has `app/<id>/current`, and `Game::installed` is that alone: `installed = false` doesn't count, `uninstalled` stays false, and the row's `gameNotFound` is false, so Launch reads **Not installed** with no Locate. While a game has `flatpak`, the store watches Flatpak's folders, so it comes back by itself. The list row and the game's map have `flatpak` (empty for other games).
+- **Flatpak games** are Linux games whose game file has `flatpak = "<app id>"` in place of `exe`. `parseGameFile()` clears `exe`, `start_dir` and `install_dir` beside it, and `flatpak` on another platform, each with a warning, so nothing downstream sees them; an id that fails `Flatpak::validAppId()` is kept (the game is still a Flatpak one), warned about, never installed and never launched. `findProgramFiles()` sets `ProgramFiles::flatpakFound` when a Flatpak folder (user or system) has `app/<id>/current`, and `Game::installed` is that alone: `installed = false` doesn't count, `uninstalled` stays false, and the row's `gameNotFound` is false, so Launch reads **Not installed** with no Locate. While a game has `flatpak`, the store watches Flatpak's folders, so it comes back by itself. The list row and the game's map have `flatpak` (empty for other games). One game per app: `LibraryStore::addFlatpakGame()` returns the game `gameWithFlatpak()` finds (by its `flatpak` key, or an `exe` that is the app's exported launcher) instead of writing another.
+
+**Installed apps.** `InstalledApps::list()` is what "+" offers: the Flatpaks and AppImages on the computer, sorted by title, read each time it is asked (never at startup) from the `InstallLocations`' folders (`flatpakDirs`, `menuDirs`, `iconDirs`, `applicationsDirs`, `pathDirs`).
+
+- A Flatpak is an installed app with `exports/share/applications/<app id>.desktop`; the user's installation wins over the system's. Extra entries an app exports (`org.videolan.VLC-opencda`) and entries with `NoDisplay` or `Hidden` are left out.
+- An AppImage comes from a menu entry whose `Exec` runs a file that is one by its content (`linuxProgramKind()`), which gives its name, icon and categories, or from a file in `applicationsDirs`, titled by `appImageTitle()`. Both are merged by the file behind them. No AppImage is ever run, `--appimage-extract` included.
+- `game` is `Categories` holding `Game` and not `Emulator`, or an AppImage with no menu entry; an AppImage an emulator definition claims is never one.
+- Lattis itself is left out.
+
+`exportedLauncherId()` tells a Flatpak's exported launcher script (in `exports/bin`, or the file it links to), so `inspectRom()` makes the same Flatpak game of it as picking the app does.
 
 <a id="linux-games-update-source"></a>**Update source of an AppImage game.** Three game-file keys give where the AppImage's releases are, in the emulators' formats: `update_source` (`github:<owner>/<repo>` or `gitlab:<host>/<group>/<project>`, checked with `ReleaseSources::parse()`), `update_asset` (a file name pattern, no `/`; a trailing `.zsync` is dropped on reading and writing) and `update_prereleases` (`true`; false is the default and removes the key; GitHub only, so a `gitlab:` source with it warns and ignores it). A value that doesn't parse is a warning and is ignored. They are written through `setGameValues()` (so `saveGame()`, one Undo) like any key. `findProgramFiles()` fills `ProgramFiles::updateSource` for a Linux game whose program is an AppImage: the game's own keys when `update_source` is set (`fromAppImage` false), else the AppImage's `.upd_info` read through `AppImageUpdateInfo` (`fromAppImage` true). The AppImage's reading stays in `ProgramFiles::embedded` (for "Use the AppImage's" while own keys are set) and is reused while the file's size and modified time (`exeSize`, `exeModified`) match the previous scan's, so the file is read once per change, on the scan's thread. Both are in the library cache (format 44). A Proton game, a script and an AppImage with no usable info have none.
 
@@ -631,7 +640,8 @@ It runs when the dialog opens, when Uninstall is pressed, and again with nothing
 | `prefixbatch.*` | `PrefixBatch`: measuring and moving several games' prefixes, one after another |
 | `libraryprefix.cpp` | `Library`'s methods for choosing, moving and copying a prefix |
 | `modmanagers.*` | `ModManager`: parsing and formatting `mod-managers/<id>.toml`, and which linked games are missing |
-| `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none |
+| `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none. Its `.desktop` parser (`parseDesktop()`: `Name`, `Icon`, `Exec`, `TryExec`, `Categories`, `NoDisplay`/`Hidden`), `resolveIcon()` and `loadIcon()` are also what the installed apps are read with |
+| `installedapps.*` | `InstalledApps`: the Flatpaks and AppImages on the computer, a Flatpak's exported launcher, a title from an AppImage's file name |
 | `game.h` | `Game`: a game as the UI shows it |
 | `emulators.*` | Emulator presets, `emulators.toml`, the merge, detection, Flatpak permissions |
 | `emulatorscreenshots.*` | An emulator's screenshots of a game, or of all its games in one pass; ROM info kept for the session |
@@ -726,7 +736,10 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `setGameValue(id, key, value)` | Saves one key |
 | `inspectRom(file)` | What "+" makes of a picked file (below) |
 | `romNameFilters()` | The "+" file picker's filters |
-| `addGame(file, platform, title, values, art)` | Adds a game; returns `{id, error, existing}` |
+| `addGame(file, platform, title, values, art)` | Adds a game; returns `{id, error, existing}`. `values.flatpak` makes a Flatpak game (no file) |
+| `installedApps()` | The [installed apps](#steam-proton-and-linux-games) as `{kind: "flatpak"/"appimage", id (app id or file), title, detail, icon, iconUrl, game, existing}` |
+| `inspectFlatpak(appId)` | `inspectRom()`'s map for a Flatpak app, with `linux`, `flatpak` and `icon` |
+| `appIconArt(file)` | An app's icon as an art source: the file itself, or a PNG rendered from it under `<cache>/app-icons/` |
 | `locateProgram(id, file)` | Points a Proton game at its program again |
 | `setArt(id, kind, file)`, `removeArt(id, kind)` | Removing a kind Steam has also stops the import copying it back |
 | `removeGame(id, wipe)` | Hides a game. With `wipe`, an indexed game also forgets everything but where its ROM is, and any other game is deleted; a wipe offers an Undo |
@@ -833,6 +846,8 @@ unsureDlc   only the user can tell whether it is DLC (ROM files only)
 existing    the game that already has the file, or ""
 choices     [{id, name, icon, takes: ".nsp, .xci", runs}]: every platform with an emulator
 ```
+
+A Flatpak's exported launcher gives `inspectFlatpak()`'s map instead: `path` empty, `flatpak` the app id, `linux` true.
 
 `uninstallChoices(id)`; the sizes arrive later with the `uninstallSizes(id, installDir, prefix)` signal:
 
