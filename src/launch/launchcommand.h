@@ -34,10 +34,10 @@ LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts
 // A mod manager's program run in an Epic game's prefix the way Heroic runs the game: `umu-run` (when `umu` names it)
 // or `proton run` for a Proton build, the Wine build's own binary otherwise. The game's environment and Esync/Fsync
 // come first and the manager's launch options override them; wrappers and launch arguments of the game are left out.
-// `steamRoot` is what `proton run` takes as STEAM_COMPAT_CLIENT_INSTALL_PATH.
+// `steamRoot` is what `proton run` takes as STEAM_COMPAT_CLIENT_INSTALL_PATH, `umuGameId` umu-run's GAMEID.
 LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString &exe,
                                       const LaunchOptions::Parts &options, const QString &umu,
-                                      const QString &steamRoot);
+                                      const QString &steamRoot, const QString &umuGameId);
 
 QStringList programEnvironment(const QStringList &environment, const QList<std::pair<QString, QString>> &env = {});
 

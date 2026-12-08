@@ -1698,20 +1698,20 @@ void LaunchTest::epicManagerCommand()
     prefix.wine = {QStringLiteral("/steam/compatibilitytools.d/GE Latest/proton"), QStringLiteral("GE Latest"),
                    QStringLiteral("proton"), {}};
     const LaunchCommand umu = buildEpicManagerCommand(prefix, exe, options, QStringLiteral("/usr/bin/umu-run"),
-                                                      QStringLiteral("/steam"));
+                                                      QStringLiteral("/steam"), QStringLiteral("umu-lattis1"));
     QCOMPARE(umu.program, QStringLiteral("mangohud"));
     QCOMPARE(umu.arguments, (QStringList{"/usr/bin/umu-run", exe, "--flag"}));
     QCOMPARE(umu.env, (QList<std::pair<QString, QString>>{{"DXVK_HUD", "fps"},
                                                           {"WINEESYNC", "1"},
                                                           {"WINEPREFIX", "/games/Prefixes/Hike"},
                                                           {"PROTONPATH", "/steam/compatibilitytools.d/GE Latest"},
-                                                          {"GAMEID", "umu-0"},
+                                                          {"GAMEID", "umu-lattis1"},
                                                           {"STORE", "egs"},
                                                           {"FOO", "mine"}}));
 
     // Without umu-run: `proton run`, the Steam variables, no Wine ones.
     prefix.fsync = true;
-    const LaunchCommand run = buildEpicManagerCommand(prefix, exe, {}, QString(), QStringLiteral("/steam"));
+    const LaunchCommand run = buildEpicManagerCommand(prefix, exe, {}, QString(), QStringLiteral("/steam"), {});
     QCOMPARE(run.program, QStringLiteral("/steam/compatibilitytools.d/GE Latest/proton"));
     QCOMPARE(run.arguments, (QStringList{"run", exe}));
     QCOMPARE(run.env, (QList<std::pair<QString, QString>>{{"DXVK_HUD", "fps"},
@@ -1730,7 +1730,7 @@ void LaunchTest::epicManagerCommand()
     prefix.environment.clear();
     prefix.wine = {QStringLiteral("/usr/bin/wine"), QStringLiteral("wine-11"), QStringLiteral("wine"), {}};
     const LaunchCommand wine = buildEpicManagerCommand(prefix, exe, {}, QStringLiteral("/usr/bin/umu-run"),
-                                                       QStringLiteral("/steam"));
+                                                       QStringLiteral("/steam"), {});
     QCOMPARE(wine.program, QStringLiteral("/usr/bin/wine"));
     QCOMPARE(wine.arguments, QStringList{exe});
     QCOMPARE(wine.env, (QList<std::pair<QString, QString>>{{"WINEPREFIX", "/games/Prefixes/Hike"}}));

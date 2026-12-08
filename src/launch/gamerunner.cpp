@@ -1692,7 +1692,7 @@ QString GameRunner::launchEpicManager(const ModManager &manager, const QString &
     QString steamRoot = m_library->store().snapshot().steam.install.root;
     if (steamRoot.isEmpty())
         steamRoot = m_library->store().installLocations().home + QStringLiteral("/.steam/steam");
-    const LaunchCommand command = buildEpicManagerCommand(prefix, exe, options, umu, steamRoot);
+    const LaunchCommand command = buildEpicManagerCommand(prefix, exe, options, umu, steamRoot, Umu::gameIdFor(key));
     return startSession(key, manager.name, command, startDir.isEmpty() ? QFileInfo(exe).absolutePath() : startDir, true);
 }
 

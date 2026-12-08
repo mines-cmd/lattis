@@ -42,7 +42,7 @@ LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts
 
 LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString &exe,
                                       const LaunchOptions::Parts &options, const QString &umu,
-                                      const QString &steamRoot)
+                                      const QString &steamRoot, const QString &umuGameId)
 {
     QList<std::pair<QString, QString>> env = prefix.environment;
     if (prefix.esync)
@@ -56,7 +56,7 @@ LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString 
         if (!umu.isEmpty()) {
             env.append({{QStringLiteral("WINEPREFIX"), prefix.path},
                         {QStringLiteral("PROTONPATH"), protonPath},
-                        {QStringLiteral("GAMEID"), QStringLiteral("umu-0")},
+                        {QStringLiteral("GAMEID"), umuGameId},
                         {QStringLiteral("STORE"), QStringLiteral("egs")}});
             launcher = {umu};
         } else {
