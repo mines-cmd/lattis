@@ -41,7 +41,7 @@ Picking an `.exe` with + that's already a shortcut in Steam is refused, so Steam
 
 ### Installing umu-launcher
 
-umu-launcher is a separate program. Install its package from your distribution, or follow the instructions at github.com/Open-Wine-Components/umu-launcher, and check that `umu-run` runs in a terminal. Lattis doesn't bundle or download it, and looks for it only when you launch a umu-launcher game. If it isn't there, the game doesn't start and the message says "umu-launcher isn't installed" and how to get it; Run with shows the same under the buttons while umu-launcher is chosen.
+umu-launcher is a separate program. Install its package from your distribution, or follow the instructions at github.com/Open-Wine-Components/umu-launcher, and check that `umu-run` runs in a terminal. Lattis doesn't bundle or download it. It also runs [programs in a game's prefix](#running-a-program-in-a-games-prefix) and [Windows mod managers](mod-managers.md#windows-managers). If it isn't there when you launch a umu-launcher game, the game doesn't start and the message says "umu-launcher isn't installed" and how to get it; Run with shows the same under the buttons while umu-launcher is chosen.
 
 ### The first run
 
@@ -72,11 +72,13 @@ If the `.exe` is moved or deleted, the game shows "Game not found" with **Locate
 
 ## Running a program in a game's prefix
 
-A trainer, a patch, a DLC or redistributable installer, a mod's installer or a settings tool often has to run in the same prefix as the game. **Run a program in the prefix**, in the game's menu, asks for an `.exe`, `.msi` or `.bat` and runs it once with the game's prefix and Proton. Nothing is added to your library or to Steam. It is there for Windows games in Lattis and for Steam games that run with Proton (a Steam game shows it once it has a Proton version of its own or has run once). It can also be a button on the game's page (**Run a program**, in Settings → Game page) and have a key (Settings → Keyboard).
+A trainer, a patch, a DLC or redistributable installer, a mod's installer or a settings tool often has to run in the same prefix as the game. **Run a program in the prefix**, in the game's menu, asks for an `.exe`, `.msi` or `.bat` and runs it once, in the program's own folder, with the game's prefix, its Proton version and the variables in its launch options (not their wrappers or arguments). Nothing is added to your library or to Steam. The entry can also be a button on the game's page (**Run a program**, in Settings → Game page) and have a key (Settings → Keyboard).
 
-It needs [umu-launcher](#installing-umu-launcher), also for games that Steam runs, and it needs the prefix to exist: run the game once first. A message shows while the program runs, with **Force close**, and another when it finishes; **Open log** there shows its output if it ended with an error code. Time spent in it is not play time.
+It is there for Windows games in Lattis and for Steam games that run with Proton. A Windows game from Steam that has no Proton version of its own set in Steam, and has never run, has no prefix yet and nothing to tell it apart from a Linux game: it gets the entry after its first run.
 
-The program can run while the game does. The other way round it can't: a game launched while the program is still open starts only once you close the program. A game or its prefix can't be uninstalled or moved meanwhile.
+It needs [umu-launcher](#installing-umu-launcher), also for games that Steam runs, and it needs the prefix to exist: run the game once first. A message shows while the program runs, with **Force close**, and another when it finishes; **Open log** there shows its output if it ended with an error code. As on [a first run](#the-first-run), umu-launcher may have to download Proton or its runtime before the program starts.
+
+The program can run while the game does. The other way round it can't: a game launched while the program is still open starts only once you close the program. A game or its prefix can't be uninstalled or moved meanwhile. Lattis records no play time for the program, but for a game Steam runs, Steam goes on showing the game as running until the program is closed too.
 
 ## Properties
 
@@ -99,7 +101,7 @@ The **Prefix** row is under the Proton version, in Add a game and in Properties,
 
 A umu-launcher game has no Steam folder, so with no folder chosen its first launch picks one and keeps it in the row, which then reads "umu's own folder": the prefix it already has in Steam's `compatdata` if it was in Steam, else a new folder in your [default prefixes folder](#a-folder-for-new-games), else `~/Games/umu/<game's name>`. Switching between Steam and umu-launcher keeps the folder, so the saves stay. umu may add entries of its own to a prefix (`gstreamer-1.0`, `shadercache`, and a `pfx` link to the prefix itself); backups and deleting know them. Lattis won't run a folder whose `pfx` link points elsewhere, since umu would replace the link.
 
-The change takes effect when you save. When the game already has a prefix, Lattis asks [what to do with it](#changing-a-games-prefix). The prefix can't be changed while the game, or a [mod manager](mod-managers.md) in its prefix, is running.
+The change takes effect when you save. When the game already has a prefix, Lattis asks [what to do with it](#changing-a-games-prefix). The prefix can't be changed while the game, a [mod manager](mod-managers.md) in its prefix or a [program run in it](#running-a-program-in-a-games-prefix) is running.
 
 For a Steam game, Steam learns of the folder through its shortcut, so a change waits for Steam to close, like other changes; until then, **Old options** on the restart question starts the game with the folder Steam still has. Lattis does this with a `STEAM_COMPAT_DATA_PATH` entry in the shortcut's launch options. You don't see it in the launch options in Lattis, and if you change or remove it in Steam, Lattis puts it back.
 

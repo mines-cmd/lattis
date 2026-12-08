@@ -28,6 +28,7 @@ Lattis writes down what happens, so that a problem can be looked into afterwards
 |---|---|
 | `lattis-<date>-<time>.log` | What Lattis printed, one file for each time it started (opening it while it is already open makes none). The 10 newest are kept, and one file stops growing at 10 MB |
 | `launch/<game id>.log` | What the program Lattis started for a game printed (its emulator, a Linux program, umu-launcher or Heroic), from the last launch |
+| `launch/mod-manager:<id>.log`, `launch/prefix-run:<n>.log` | The same for a mod manager Lattis runs itself, and for a program run in a game's prefix (numbered from 1 each time Lattis starts) |
 | `launch/<emulator id>.log`, `launch/heroic.log` | The same for an emulator or Heroic opened on its own |
 | `launch/steam.log` | What the `steam` command, and a Steam started by it, printed. It is added to each time, and past 10 MB only the newest 5 MB are kept, once nothing is writing it |
 

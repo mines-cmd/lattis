@@ -419,7 +419,22 @@ A game's map has `steamOwnership` (`"owned"`, `"family"` or `""`) and `sharedBy`
 
 ## Mod managers
 
-A mod manager is not a game: `ModManager` (`modmanagers.*`) is its own struct, read from `library/mod-managers/<id>.toml` into `LibraryContent::modManagers` by the same scan, cache (format version 33) and watcher as game files, and never reaches the game list. `ModManagers::parse()` returns the manager and its warnings (unknown keys with a suggestion, wrong types, a `prefix` other than `game` or `own`); the store sets the id from the file name and uses it as the name when the file has none. `isProton()` is true for an `.exe`, which is what tells a Proton manager ([run with umu-launcher or as a Steam shortcut](#mod-managers), or the way Heroic runs an Epic game) from a native one.
+A mod manager is not a game: `ModManager` (`modmanagers.*`) is its own struct, read from `library/mod-managers/<id>.toml` into `LibraryContent::modManagers` by the same scan, cache and watcher as game files, and never reaches the game list. `ModManagers::parse()` returns the manager and its warnings (unknown keys with a suggestion, wrong types, a `prefix` other than `game` or `own`); the store sets the id from the file name and uses it as the name when the file has none. `isProton()` is true for an `.exe`, which is what tells a Proton manager ([run with umu-launcher or as a Steam shortcut](#mod-managers), or the way Heroic runs an Epic game) from a native one.
+
+The file's keys:
+
+| Key | What it is |
+|---|---|
+| `name` | The manager's name; the file's name when missing |
+| `exe` | The program: a path, or a Flatpak app id. An `.exe` makes a Proton manager |
+| `start_dir` | Where it starts; absent = the program's folder |
+| `launch_options` | Steam's syntax: variables, a wrapper, `%command%`, arguments |
+| `games` | The ids of the games it serves |
+| `prefix` | Proton only: `game` or `own`. Absent: the game's prefix when it is linked to exactly one game that has one, else its own |
+| `prefix_dir` | Proton only: its own prefix folder with umu-launcher, a full path or `~/…`. Written at the first open that has to pick a new folder; Steam's shortcut never uses it |
+| `proton` | Proton only: its own Proton version, for its own prefix |
+| `shortcut` | Proton only: the app ID of its Steam shortcut. Kept while umu-launcher runs it, since it also names its `compatdata` folder; a manager sharing an Epic game's prefix has none |
+| `in_steam` | `false` once its shortcut was deleted in Steam, so the sync doesn't add it back |
 
 `LibraryStore::addModManager()` writes a new file with `formatNew()` (a native manager gets no Proton keys) and picks an id from the name; `setModManagerValues()` validates and patches only the keys given, so comments and order stay, and refuses a file with a syntax error; an empty list is written, an empty text removes the key. `removeModManager(id, fromSteam)` deletes the file; the shortcut is recorded as removed (it goes from Steam with Steam closed, or at the next close) or forgotten (it stays in Steam as it is). `Library::uninstallModManager()` is what Remove calls: it moves the program's folder and the manager's own Wine prefix to the trash first when asked (`modManagerUninstallChoices()` says which are offered; a prefix shared with a game never is, and is refused if asked for), then removes the manager. `removeGameFile()` drops the removed game's id from every manager's `games`.
 
