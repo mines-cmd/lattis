@@ -23,21 +23,47 @@ AppDialog {
     readonly property string exe: exeField.text.trim()
     readonly property bool proton: exe.toLowerCase().endsWith(".exe")
     readonly property var linked: linkable.filter(g => checked[g.id])
-    readonly property var prefixGames: linked.filter(g => g.platform === "steam" || g.platform === "proton")
+    readonly property var prefixGames: linked.filter(g => g.platform === "steam" || g.platform === "proton"
+                                                          || (g.platform === "epic" && epicInfo[g.id]?.shareable === true))
     readonly property bool canChoosePrefix: proton && !adopting && prefixGames.length === 1
     readonly property bool sharesPrefix: canChoosePrefix && prefixChoice.currentIndex === 0
+    readonly property bool sharesEpicPrefix: sharesPrefix && prefixGames[0].platform === "epic"
+    readonly property bool sharesDefaultPrefix: sharesEpicPrefix && epicInfo[prefixGames[0].id]?.sharedDefault === true
+    // A Flatpak Heroic's Wine builds run inside its sandbox, so an Epic game under it lends nothing.
+    readonly property bool flatpakEpicLinked: proton && !adopting && !canChoosePrefix
+                                              && linked.some(g => g.platform === "epic" && epicInfo[g.id]?.flatpak === true)
     readonly property bool canSave: nameField.text.trim() !== "" && exe !== ""
 
     // `gameId`: the first game it is linked to; empty with none.
     signal saved(string name, string gameId)
 
+    // Heroic's files are read for the Epic games ticked, when they are ticked.
+    property var epicInfo: ({})
+
+    function readEpicInfo(ids) {
+        const info = Object.assign({}, epicInfo)
+        let added = false
+        for (const id of ids) {
+            if (info[id] === undefined && linkable.some(g => g.id === id && g.platform === "epic")) {
+                info[id] = Library.epicPrefixInfo(id)
+                added = true
+            }
+        }
+        if (added)
+            epicInfo = info
+    }
+
     function setLinked(id, on) {
+        if (on)
+            readEpicInfo([id])
         const c = Object.assign({}, checked)
         c[id] = on
         checked = c
     }
 
     function setLinkedMany(ids, on) {
+        if (on)
+            readEpicInfo(ids)
         const c = Object.assign({}, checked)
         for (const id of ids)
             c[id] = on
@@ -63,6 +89,8 @@ AppDialog {
         const c = {}
         for (const g of manager ? manager.games : (gameIds ?? []))
             c[typeof g === "string" ? g : g.id] = true
+        epicInfo = ({})
+        readEpicInfo(Object.keys(c))
         checked = c
         prefixChoice.currentIndex = manager && manager.prefix === "own" ? 1 : 0
         const i = tools.findIndex(t => t.name === (manager?.protonTool ?? ""))
@@ -194,6 +222,7 @@ AppDialog {
             Hint {
                 visible: root.exe !== ""
                 text: root.adopting ? qsTr("It keeps its Steam shortcut: launch options, Proton version and Wine prefix stay as they are.")
+                      : root.sharesEpicPrefix ? qsTr("A Windows program: it runs the way Heroic runs the game, with no Steam shortcut.")
                       : root.proton ? qsTr("A Windows program: it runs through Proton as a Steam shortcut.")
                                     : qsTr("It runs directly, like a Linux game.")
             }
@@ -204,14 +233,18 @@ AppDialog {
                 label: qsTr("Games it mods")
                 noun: qsTr("%n game(s)", "", root.linkable.length)
                 withSelectAll: true
-                emptyText: qsTr("No Steam, Proton or Linux games yet")
+                emptyText: qsTr("No Steam, Epic, Proton or Linux games yet")
                 maxListHeight: 5 * Theme.collections.checklistRowHeight
                 model: root.linkable.map(g => ({ id: g.id, title: g.title, info: g.platformName }))
                 ticked: root.linkable.filter(g => root.checked[g.id]).map(g => g.id)
                 onToggled: id => root.setLinked(id, !root.checked[id])
                 onToggledMany: (ids, on) => root.setLinkedMany(ids, on)
             }
-            Hint { text: qsTr("Steam, Proton and Linux games can be linked. ROM and emulator games can't.") }
+            Hint { text: qsTr("Steam, Epic, Proton and Linux games can be linked. ROM and emulator games can't.") }
+            Hint {
+                visible: root.flatpakEpicLinked
+                text: qsTr("With Heroic's Flatpak, a manager gets a prefix of its own.")
+            }
 
             DialogFieldLabel { visible: root.canChoosePrefix; text: qsTr("Prefix") }
             SettingsComboBox {
@@ -222,10 +255,17 @@ AppDialog {
             }
             Hint {
                 visible: root.canChoosePrefix
-                text: root.sharesPrefix
+                text: root.sharesEpicPrefix
+                      ? qsTr("It runs in %1's Wine prefix, so it sees the game's registry and saves. Its Wine version follows the game's in Heroic.")
+                            .arg(root.prefixGames[0].title)
+                      : root.sharesPrefix
                       ? qsTr("It runs in %1's Wine prefix, so it sees the game's registry and saves. Its Proton version follows the game's.")
                             .arg(root.prefixGames[0].title)
                       : qsTr("It gets a Wine prefix of its own.")
+            }
+            Hint {
+                visible: root.sharesDefaultPrefix
+                text: qsTr("This prefix is shared by the games in Heroic that have no prefix of their own.")
             }
 
             DialogFieldLabel { visible: root.proton && !root.adopting && !root.sharesPrefix; text: qsTr("Proton version") }

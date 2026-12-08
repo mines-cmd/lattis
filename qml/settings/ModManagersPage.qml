@@ -8,7 +8,7 @@ import QtQuick.Window
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("Mod managers (Mod Organizer 2, Vortex, …) you open from the games they mod. A Windows program runs through Proton as a Steam shortcut; anything else runs directly. They never count as games.")
+    readonly property string description: qsTr("Mod managers you open from the games they mod. A Windows one runs through Proton as a Steam shortcut, anything else directly. They never count as games.")
 
     readonly property var managers: Library.modManagers
 
@@ -26,8 +26,7 @@ SettingsPage {
     function open(manager) {
         const missing = GameRunner.missingPrefixGame(manager.id)
         if (missing !== "") {
-            failed(qsTr("Couldn't open the mod manager"),
-                   qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)))
+            failed(qsTr("Couldn't open the mod manager"), GameRunner.missingPrefixMessage(manager.id))
             return
         }
         const err = GameRunner.launchModManager(manager.id)
@@ -82,7 +81,7 @@ SettingsPage {
                 readonly property string kind: modelData.proton
                     ? qsTr("Proton · %1").arg(modelData.protonName) : qsTr("Native")
                 readonly property string status: running ? qsTr("Running")
-                    : !modelData.inSteam ? qsTr("Not in Steam")
+                    : !modelData.inSteam && !modelData.sharedEpic ? qsTr("Not in Steam")
                     : modelData.pendingEdits ? qsTr("Waiting for Steam to close") : ""
 
                 last: index === root.managers.length - 1
@@ -168,7 +167,7 @@ SettingsPage {
                 }
 
                 SettingsButton {
-                    visible: row.modelData.proton && !row.modelData.inSteam
+                    visible: row.modelData.proton && !row.modelData.inSteam && !row.modelData.sharedEpic
                     text: qsTr("Locate")
                     tip: qsTr("Add its shortcut back to Steam")
                     onClicked: {

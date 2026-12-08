@@ -281,6 +281,8 @@ bool read(const QString &root, const QString &appName, HeroicGameSettings &out, 
     settings.useGameMode = value("useGameMode").toBool();
     settings.environment = value("enviromentOptions").toArray();
     settings.wrappers = value("wrapperOptions").toArray();
+    settings.esync = value("enableEsync").toBool();
+    settings.fsync = value("enableFsync").toBool();
     const QJsonObject wine = value("wineVersion").toObject();
     settings.wine = {wine.value(QStringLiteral("bin")).toString(), wine.value(QStringLiteral("name")).toString(),
                      wine.value(QStringLiteral("type")).toString(), wine.value(QStringLiteral("wineserver")).toString()};

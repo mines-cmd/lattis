@@ -49,6 +49,10 @@ Heroic holds a game's config in memory and writes all of it back on its next cha
 
 `Library::gameForEditing()` adds `heroic` for an Epic game, read when Properties opens: `settings` (the keys above), `wines` (`label` and `wine`, the current one listed first with "(not installed)" when it is gone), `presets` and `error`. `heroicPresetOn()` and `setHeroicPreset()` work on that settings map, and `saveHeroicSettings(id, settings)` works out the keys that differ from what Properties showed (the file plus anything already waiting) and passes them to `applyHeroicEdits()`, the one place that writes to Heroic.
 
+## A game prefix for a mod manager
+
+`HeroicPrefixes::read(root, appName, flatpak)` (`heroicprefix.*`) answers what a mod manager needs to run in an Epic game's Wine prefix, from Heroic's files alone (nothing is written and nothing waits for Heroic): the `HeroicPrefix` has `path` (the game's own `winePrefix`, else Heroic's default, absolute and cleaned; empty when neither names one), `exists` (the folder is there; Heroic makes it on the game's first launch), `sharedDefault` (the path is `defaultSettings.winePrefix`, the prefix the games without their own share), `wine` (`bin`, `name`, `type` of the game's `wineVersion`, so a Proton build outside Heroic's tools folder has the `proton` script as `bin`), `proton` (`type` is `proton`), `native` (`installed.json` says a Linux build), `flatpak` (what the caller says of Heroic), `environment` (`enviromentOptions` as key and value pairs, in order) and `esync`/`fsync` (`enableEsync`, `enableFsync`; `HeroicGameSettings` carries them too). Wrappers, MangoHud and launch arguments aren't carried over. `shareable()` is false for a native build, a Flatpak Heroic (its builds run inside its sandbox, so a manager there keeps its own prefix) and a game with no prefix named. The command to run is built from this elsewhere.
+
 ## Waiting for Heroic to close
 
 `HeroicLocate::running()` says whether Heroic itself runs, native or Flatpak: a process under `/proc` whose program is named `heroic`, leaving out its helper processes (those with a `--type=` argument). A Heroic that has only its tray icon is still running, and counts. The `/proc` directory is a parameter for tests. `HeroicLocate::mainPids()` returns those processes' pids, which `GameRunner::closeHeroicAndApply()` sends SIGTERM (a Flatpak's pids are visible from outside too).
@@ -84,6 +88,7 @@ A game's row has `pendingEdits` (`"heroic"` while the app name has an entry, `"s
 | `heroicgameconfig.*` | `HeroicWine`, `HeroicGameSettings`, `HeroicGameEdits` (also `winePrefix`, only set by the Install dialog); `HeroicGameConfig::read()`, `write()`, `path()`, `defaultPrefixDir()` |
 | `heroicpresets.*` | `HeroicPresets::isOn()`, `turnOn()`, `turnOff()`: a launch option preset in a game's Heroic settings |
 | `heroicwines.*` | `HeroicWineChoice`; `HeroicWines::find()` |
+| `heroicprefix.*` | `HeroicPrefix`; `HeroicPrefixes::read()`: an Epic game's prefix, Wine build and environment for a mod manager |
 | `heroicsaves.*` | `HeroicSavesInfo`; `HeroicSaves::read()`, `prefix()` (the prefix a game runs in), `ownPrefix()`, `expandCloudSaveFolder()` |
 | `heroicsettings.*` | `HeroicSettings` and its parser: `[heroic]` in `settings.toml` (`enabled`, `path`, `whole_library`, `check_updates`, `epic_install_folder`, `epic_install_wine`) |
 | `legendaryjobs.*` | `LegendaryJobs`, `LegendaryOutput::progress()`, `failureLine()`: the Legendary job runner |

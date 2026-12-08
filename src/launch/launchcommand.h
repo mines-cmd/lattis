@@ -1,6 +1,7 @@
 #pragma once
 
 #include "emulators.h"
+#include "heroicprefix.h"
 #include "launchoptions.h"
 
 #include <QList>
@@ -29,6 +30,14 @@ LaunchCommand buildLaunchCommand(const EmulatorDef &emulator, const EmulatorInst
                                  const QStringList &gameArgs = {});
 
 LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts &options);
+
+// A mod manager's program run in an Epic game's prefix the way Heroic runs the game: `umu-run` (when `umu` names it)
+// or `proton run` for a Proton build, the Wine build's own binary otherwise. The game's environment and Esync/Fsync
+// come first and the manager's launch options override them; wrappers and launch arguments of the game are left out.
+// `steamRoot` is what `proton run` takes as STEAM_COMPAT_CLIENT_INSTALL_PATH.
+LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString &exe,
+                                      const LaunchOptions::Parts &options, const QString &umu,
+                                      const QString &steamRoot);
 
 QStringList programEnvironment(const QStringList &environment, const QList<std::pair<QString, QString>> &env = {});
 

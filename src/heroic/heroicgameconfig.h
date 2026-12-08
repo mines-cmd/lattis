@@ -28,6 +28,9 @@ struct HeroicGameSettings
     QJsonArray environment;
     QJsonArray wrappers;
     HeroicWine wine;
+    // Heroic's enableEsync and enableFsync; false when neither the game nor the defaults set them.
+    bool esync = false;
+    bool fsync = false;
 };
 
 // The keys to change; the ones left unset are not touched.

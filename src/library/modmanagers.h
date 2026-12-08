@@ -48,7 +48,7 @@ Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath);
 // A new manager's file: a comment on top, then the keys it has.
 QString formatNew(const ModManager &manager);
 
-// Only these platforms can be linked: the launcher knows their prefix or runs them itself.
+// Only these platforms can be linked: the launcher knows their prefix (Steam, Epic) or runs them itself.
 bool linkable(const QString &platform);
 
 struct LinkedGame

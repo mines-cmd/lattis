@@ -282,6 +282,8 @@ private slots:
     void locateProgram();
     void nativeModManager();
     void modManagerRefused();
+    void epicManagerCommand();
+    void epicModManager();
     void protonModManager();
     void flatpakModManager();
     void openFiles();
@@ -1679,6 +1681,124 @@ void LaunchTest::modManagerRefused()
     QCOMPARE(m_runner->launchModManager(QStringLiteral("folder")),
              QStringLiteral("Folder's start folder isn't found: /nowhere"));
     QVERIFY(m_runner->running().isEmpty());
+}
+
+void LaunchTest::epicManagerCommand()
+{
+    HeroicPrefix prefix;
+    prefix.path = QStringLiteral("/games/Prefixes/Hike");
+    prefix.exists = true;
+    prefix.environment = {{QStringLiteral("DXVK_HUD"), QStringLiteral("fps")}, {QStringLiteral("FOO"), QStringLiteral("game")}};
+    prefix.esync = true;
+    const QString exe = QStringLiteral("/mods/MO2/ModOrganizer.exe");
+    const LaunchOptions::Parts options = LaunchOptions::parse(QStringLiteral("FOO=mine mangohud %command% --flag"));
+
+    // A Proton build outside Heroic's tools folder: its `proton` script is the bin, its folder PROTONPATH.
+    prefix.proton = true;
+    prefix.wine = {QStringLiteral("/steam/compatibilitytools.d/GE Latest/proton"), QStringLiteral("GE Latest"),
+                   QStringLiteral("proton"), {}};
+    const LaunchCommand umu = buildEpicManagerCommand(prefix, exe, options, QStringLiteral("/usr/bin/umu-run"),
+                                                      QStringLiteral("/steam"));
+    QCOMPARE(umu.program, QStringLiteral("mangohud"));
+    QCOMPARE(umu.arguments, (QStringList{"/usr/bin/umu-run", exe, "--flag"}));
+    QCOMPARE(umu.env, (QList<std::pair<QString, QString>>{{"DXVK_HUD", "fps"},
+                                                          {"WINEESYNC", "1"},
+                                                          {"WINEPREFIX", "/games/Prefixes/Hike"},
+                                                          {"PROTONPATH", "/steam/compatibilitytools.d/GE Latest"},
+                                                          {"GAMEID", "umu-0"},
+                                                          {"STORE", "egs"},
+                                                          {"FOO", "mine"}}));
+
+    // Without umu-run: `proton run`, the Steam variables, no Wine ones.
+    prefix.fsync = true;
+    const LaunchCommand run = buildEpicManagerCommand(prefix, exe, {}, QString(), QStringLiteral("/steam"));
+    QCOMPARE(run.program, QStringLiteral("/steam/compatibilitytools.d/GE Latest/proton"));
+    QCOMPARE(run.arguments, (QStringList{"run", exe}));
+    QCOMPARE(run.env, (QList<std::pair<QString, QString>>{{"DXVK_HUD", "fps"},
+                                                          {"FOO", "game"},
+                                                          {"WINEESYNC", "1"},
+                                                          {"WINEFSYNC", "1"},
+                                                          {"STEAM_COMPAT_DATA_PATH", "/games/Prefixes/Hike"},
+                                                          {"STEAM_COMPAT_CLIENT_INSTALL_PATH", "/steam"},
+                                                          {"SteamGameId", "0"},
+                                                          {"SteamAppId", "0"}}));
+
+    // A Wine build: its own binary with WINEPREFIX, the program as the only argument.
+    prefix.proton = false;
+    prefix.esync = false;
+    prefix.fsync = false;
+    prefix.environment.clear();
+    prefix.wine = {QStringLiteral("/usr/bin/wine"), QStringLiteral("wine-11"), QStringLiteral("wine"), {}};
+    const LaunchCommand wine = buildEpicManagerCommand(prefix, exe, {}, QStringLiteral("/usr/bin/umu-run"),
+                                                       QStringLiteral("/steam"));
+    QCOMPARE(wine.program, QStringLiteral("/usr/bin/wine"));
+    QCOMPARE(wine.arguments, QStringList{exe});
+    QCOMPARE(wine.env, (QList<std::pair<QString, QString>>{{"WINEPREFIX", "/games/Prefixes/Hike"}}));
+}
+
+namespace {
+
+// Stands in for a Wine build: records what it was given.
+const QByteArray kFakeWine = R"(#!/bin/sh
+dir=$(dirname "$0")
+printf '%s\n' "$@" > "$dir/args.txt"
+pwd > "$dir/cwd.txt"
+printf 'WINEPREFIX=%s\nWINEESYNC=%s\nWINEFSYNC=%s\nDXVK_HUD=%s\nFOO=%s\n' "$WINEPREFIX" "${WINEESYNC-unset}" "${WINEFSYNC-unset}" "$DXVK_HUD" "$FOO" > "$dir/env.txt"
+sleep "${FAKE_SECONDS:-0}"
+)";
+
+} // namespace
+
+void LaunchTest::epicModManager()
+{
+    const QString id = QStringLiteral("epic-a-short-hike");
+    const QString prefix = m_data + "/Prefixes/Hike";
+    const QString exe = m_data + "/mods/MO2/ModOrganizer.exe";
+    writeFile(exe, {});
+    writeFile(m_data + "/wine/bin/wine", kFakeWine, true);
+    writeFile(m_data + "/library/mod-managers/mo2.toml",
+              "name = \"Mod Organizer 2\"\nexe = \"" + QFile::encodeName(exe) + "\"\n"
+              "games = [\"" + id.toUtf8() + "\"]\nprefix = \"game\"\nlaunch_options = \"FOO=mine\"\n");
+    writeFile(heroicRoot() + "/GamesConfig/HikeApp.json",
+              "{\"HikeApp\":{\"winePrefix\":\"" + QFile::encodeName(prefix) + "\","
+              "\"wineVersion\":{\"name\":\"fake\",\"type\":\"wine\",\"bin\":\"" + QFile::encodeName(m_data) + "/wine/bin/wine\"},"
+              "\"enableEsync\":true,\"enviromentOptions\":[{\"key\":\"DXVK_HUD\",\"value\":\"1\"},"
+              "{\"key\":\"FOO\",\"value\":\"game\"}],\"wrapperOptions\":[{\"exe\":\"gamemoderun\",\"args\":\"\"}],"
+              "\"launcherArgs\":\"-skip\"},\"version\":\"v0\",\"explicit\":true}");
+    openWithHeroic();
+    m_runner->setSessionPollInterval(100);
+    qputenv("FAKE_SECONDS", "2");
+    const QString manager = QStringLiteral("mo2");
+
+    // No prefix until Heroic has run the game once.
+    QCOMPARE(m_runner->missingPrefixGame(manager), id);
+    QCOMPARE(m_runner->launchModManager(manager),
+             QStringLiteral("Run A Short Hike once first, so Heroic creates its prefix"));
+    QVERIFY(m_runner->running().isEmpty());
+
+    QVERIFY(QDir().mkpath(prefix));
+    QCOMPARE(m_runner->missingPrefixGame(manager), QString());
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launchModManager(manager), QString());
+    QCOMPARE(m_runner->runningManagers(), QStringList{manager});
+    QCOMPARE(m_runner->launchModManager(manager), QString()); // not twice
+    QCOMPARE(m_runner->running().size(), 1);
+
+    // Run directly with the game's Wine build, prefix and environment (not its wrappers or arguments),
+    // the manager's own variables on top, in the program's folder.
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(m_data + "/wine/bin/env.txt"), 5000);
+    QCOMPARE(readFile(m_data + "/wine/bin/args.txt"), QFile::encodeName(exe) + "\n");
+    QCOMPARE(readFile(m_data + "/wine/bin/env.txt"),
+             "WINEPREFIX=" + QFile::encodeName(prefix) + "\nWINEESYNC=1\nWINEFSYNC=unset\nDXVK_HUD=1\nFOO=mine\n");
+    QCOMPARE(readFile(m_data + "/wine/bin/cwd.txt").trimmed(), QFile::encodeName(m_data + "/mods/MO2"));
+
+    // The game isn't uninstalled while its manager runs.
+    QCOMPARE(m_runner->uninstallEpic(id, true, false, false), QStringLiteral("Mod Organizer 2 is running; close it first"));
+    QCOMPARE(m_runner->uninstallEpic(id, false, false, false), QStringLiteral("Mod Organizer 2 is running; close it first"));
+
+    QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 10000);
+    QVERIFY(m_runner->running().isEmpty());
+    QVERIFY(!QFile::exists(m_data + "/library/history/mod-manager:mo2.toml"));
 }
 
 void LaunchTest::protonModManager()

@@ -33,7 +33,7 @@ SettingsMenu {
     readonly property var sameGameChoices: !multi && game.id && linked.length === 0
                                            ? Library.sameGameCandidates(game.id) : []
     readonly property var managers: !multi && game.id ? Library.modManagersFor(game.id) : []
-    readonly property bool linkable: game.platform === "steam" || game.platform === "proton" || game.platform === "linux"
+    readonly property bool linkable: ["steam", "epic", "proton", "linux"].includes(game.platform)
     property var tagStates: ({})
     property var collectionStates: ({})
     readonly property var targets: multi ? games : (game.id ? [game] : [])

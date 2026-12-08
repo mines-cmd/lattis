@@ -62,6 +62,7 @@ set(LIBRARY_FILE_SOURCES
     ../src/heroic/heroiclocate.h ../src/heroic/heroiclocate.cpp
     ../src/heroic/heroicscan.h ../src/heroic/heroicscan.cpp
     ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
+    ../src/heroic/heroicprefix.h ../src/heroic/heroicprefix.cpp
     ../src/heroic/heroicgameconfig.h ../src/heroic/heroicgameconfig.cpp
     ../src/heroic/heroicpresets.h ../src/heroic/heroicpresets.cpp
     ../src/heroic/heroicwines.h ../src/heroic/heroicwines.cpp
@@ -603,6 +604,12 @@ lattis_test(savesmanifest_test
     DEFINES ${SAVES_FIXTURE})
 lattis_test(heroicsaves_test
     SOURCES ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
+    LIBS Qt6::Core
+    DEFINES "HEROIC_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/heroic\"")
+lattis_test(heroicprefix_test
+    SOURCES ../src/heroic/heroicprefix.h ../src/heroic/heroicprefix.cpp
+            ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
+            ../src/heroic/heroicgameconfig.h ../src/heroic/heroicgameconfig.cpp
     LIBS Qt6::Core
     DEFINES "HEROIC_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/heroic\"")
 lattis_test(heroicgameconfig_test

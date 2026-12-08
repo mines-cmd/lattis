@@ -359,8 +359,11 @@ public:
         const Game *g = game(id);
         return g ? g->title : id;
     }
-    // Steam, Proton and Linux games a manager can serve, by title.
+    // Steam, Epic, Proton and Linux games a manager can serve, by title.
     Q_INVOKABLE QVariantList linkableGames() const;
+    // Whether an Epic game can lend its Wine prefix to a manager, read from Heroic's files when asked: `shareable`,
+    // `sharedDefault`, `flatpak` and `native`.
+    Q_INVOKABLE QVariantMap epicPrefixInfo(const QString &id) const;
     // The Proton versions to choose from (`protonTools`, `protonDefault`).
     Q_INVOKABLE QVariantMap modManagerChoices() const { return steamChoices(); }
     // What "Run with" offers: the Proton versions umu-launcher can use (`tools`: name, displayName), `missing` (what to

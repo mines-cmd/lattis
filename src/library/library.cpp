@@ -5226,8 +5226,11 @@ QVariantList Library::buildModManagers() const
     QHash<QString, QString> toolNames;
     for (const CompatTool &t : m_store.snapshot().steam.tools())
         toolNames.insert(t.name, t.displayName);
-    const auto toolName = [&](const ModManager &m) {
-        const auto shared = m_store.modManagerPrefix(m.id);
+    const auto toolName = [&](const ModManager &m, const std::optional<LibraryStore::ManagerPrefix> &shared) {
+        if (shared && shared->epic) {
+            const HeroicWine &wine = shared->epic->wine;
+            return tr("%1 (from Heroic)").arg(wine.name.isEmpty() ? QFileInfo(wine.bin).baseName() : wine.name);
+        }
         const QString name = shared ? m_store.snapshot().content.games.value(shared->gameId).proton : m.proton;
         return name.isEmpty() ? tr("Steam's default") : toolNames.value(name, name);
     };
@@ -5260,8 +5263,9 @@ QVariantList Library::buildModManagers() const
             {QStringLiteral("inSteam"), m.inSteam},
             {QStringLiteral("shortcutQueued"), queuedKeys.contains(SteamSync::kAddShortcut)},
             {QStringLiteral("pendingEdits"), pending ? QStringLiteral("steam") : QString()},
-            {QStringLiteral("protonName"), m.isProton() ? toolName(m) : QString()},
+            {QStringLiteral("protonName"), m.isProton() ? toolName(m, prefix) : QString()},
             {QStringLiteral("sharedGame"), sharedGame},
+            {QStringLiteral("sharedEpic"), prefix && prefix->epic.has_value()},
             {QStringLiteral("games"), games},
         });
     }
@@ -5315,6 +5319,18 @@ QVariantList Library::linkableGames() const
                                {QStringLiteral("platformName"), g->platformName}});
     }
     return out;
+}
+
+QVariantMap Library::epicPrefixInfo(const QString &id) const
+{
+    const HeroicInstall &install = m_store.snapshot().heroic.install;
+    const QString appName = epicAppName(id);
+    if (appName.isEmpty() || !install.found())
+        return {{QStringLiteral("shareable"), false}};
+    const bool flatpak = install.kind == HeroicInstall::Kind::Flatpak;
+    const HeroicPrefix prefix = HeroicPrefixes::read(install.root, appName, flatpak);
+    return {{QStringLiteral("shareable"), prefix.shareable()}, {QStringLiteral("sharedDefault"), prefix.sharedDefault},
+            {QStringLiteral("flatpak"), flatpak}, {QStringLiteral("native"), prefix.native}};
 }
 
 QVariantMap Library::addModManager(const QVariantMap &values)

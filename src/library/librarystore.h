@@ -4,6 +4,7 @@
 #include "librarycache.h"
 #include "libraryversion.h"
 #include "heroicmerge.h"
+#include "heroicprefix.h"
 #include "playhistory.h"
 #include "prefixcheck.h"
 #include "steamsync.h"
@@ -230,8 +231,10 @@ public:
         QString path;
         QString gameId;
         bool chosen = false; // the game's prefix_dir, which Lattis may have made before the game ever ran
+        // An Epic game's prefix: Lattis runs the manager itself, with the game's Wine build and environment.
+        std::optional<HeroicPrefix> epic;
     };
-    // The game prefix a Proton manager's shortcut points Proton at; none when it has its own.
+    // The game prefix a Proton manager runs in; none when it has its own.
     std::optional<ManagerPrefix> modManagerPrefix(const QString &id) const;
     // `deletedPrefix`: the game's own folder, deleted with it; a shortcut kept in Steam stops pointing there.
     QString removeProtonGame(const QString &id, bool fromSteam = true, const QString &deletedPrefix = {});

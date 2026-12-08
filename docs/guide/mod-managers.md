@@ -8,14 +8,14 @@ Lattis only points at a manager that is already on your disk. It doesn't downloa
 
 Settings → **Mod managers**, then **+**. The dialog asks for:
 
-- **Name** and **Program.** A `.exe` makes a Windows manager, run through Proton; anything else (a program, a script, an AppImage, or a Flatpak app id such as `org.example.App`) is a native one that Lattis runs itself.
+- **Name** and **Program.** A `.exe` makes a Windows manager, run through Proton as a Steam shortcut (or, sharing an Epic game's prefix, [the way Heroic runs the game](#epic-games)); anything else (a program, a script, an AppImage, or a Flatpak app id such as `org.example.App`) is a native one that Lattis runs itself.
 - **From Steam** (next to Browse). Fills Name and Program from a Windows non-Steam game Steam already has and Lattis doesn't. It keeps its Steam entry, Proton version, launch options and its own prefix, so those fields hide.
-- **Games.** The Steam, Windows and Linux games it serves (the header counts the games and how many you ticked; with more than five a search appears, with **Selected** to show only the ticked ones, and **Select all** ticks every game shown, so searching first ticks just the matches; Shift-click ticks a range, and Up, Down, Space and Ctrl+A work from the keyboard). A manager can serve several games, and a game can have several managers. Emulator games can't be linked.
-- **Prefix** (a Windows manager linked to exactly one Steam or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. Its own prefix is in Steam's folder: only games let you [choose a prefix folder](windows-games.md#prefix-folder).
+- **Games.** The Steam, Epic, Windows and Linux games it serves (the header counts the games and how many you ticked; with more than five a search appears, with **Selected** to show only the ticked ones, and **Select all** ticks every game shown, so searching first ticks just the matches; Shift-click ticks a range, and Up, Down, Space and Ctrl+A work from the keyboard). A manager can serve several games, and a game can have several managers. Emulator games can't be linked.
+- **Prefix** (a Windows manager linked to exactly one Steam, Epic or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. An Epic game lends the prefix Heroic made for it (see [Epic games](#epic-games)). Its own prefix is in Steam's folder: only games let you [choose a prefix folder](windows-games.md#prefix-folder).
 - **Proton version** (own prefix only). With the game's prefix, the manager uses the game's version and the field is off: another version would upgrade or downgrade the game's prefix.
 - **Launch options** and **Start in** (the program's folder unless you change it).
 
-A Windows manager is added to Steam as a non-Steam game, kept in step like a [Windows game](windows-games.md)'s, so it waits for Steam to close (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)). It stays visible in Steam's library: Steam no longer honors the hidden flag for shortcuts.
+A Windows manager that isn't sharing an Epic game's prefix is added to Steam as a non-Steam game, kept in step like a [Windows game](windows-games.md)'s, so it waits for Steam to close (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)). It stays visible in Steam's library: Steam no longer honors the hidden flag for shortcuts.
 
 If you already added the manager to Steam yourself, use **From Steam** in the dialog, or **Add existing shortcuts** on Settings → Steam and **Add as mod manager** on its row. It keeps its Steam entry and its own prefix.
 
@@ -30,13 +30,28 @@ On Settings → Mod managers each row shows the manager's own icon. A Windows ma
 - The **Open mod manager** shortcut has no key at first (Settings → Keyboard).
 - On Settings → Mod managers, each row has **Open**.
 
-If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" and offers **Launch**. It never lets the manager create a fresh prefix in the game's place. If the game's prefix is in a folder you chose and that folder [isn't there](windows-games.md#a-folder-that-isnt-there) (its drive isn't mounted), Lattis says so instead of opening the manager.
+If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" (for an Epic game, "so Heroic creates its prefix") and offers **Launch**. It never lets the manager create a fresh prefix in the game's place. If the game's prefix is in a folder you chose and that folder [isn't there](windows-games.md#a-folder-that-isnt-there) (its drive isn't mounted), Lattis says so instead of opening the manager.
 
-Nothing is blocked while a manager runs: the game's Launch still works, since a manager often starts the game itself. A game can't be uninstalled while one of its managers is running, and the prefix of a game can't be changed while a manager in it runs.
+Nothing is blocked while a manager runs: the game's Launch still works, since a manager often starts the game itself. A game can't be uninstalled while one of its managers is running (Epic games included), and the prefix of a game can't be changed while a manager in it runs.
 
 ## When the game's prefix changes
 
 A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager's shortcut is pointed there too, once Steam is closed. A move also rewrites the manager's program and start folder when they were inside the old folder. A manager whose launch options name a folder in it keeps the prefix from being moved.
+
+## Epic games
+
+Epic games (see [Epic games through Heroic](heroic.md)) can have mod managers like Steam, Windows and Linux games. A native manager, or a Windows one with its own prefix, needs nothing more than the link. Sharing the game's prefix works differently from the Steam route, because the game's Wine or Proton build is often one of Heroic's own, and Steam running the manager with another build would upgrade or downgrade the game's prefix.
+
+So Lattis runs the manager itself, the way Heroic runs the game:
+
+- **No Steam shortcut.** A manager sharing an Epic game's prefix isn't added to Steam and doesn't wait for it. Switching it to its own prefix adds a shortcut; switching back removes it (its own prefix folder stays on disk).
+- **The game's Wine build,** read from Heroic each time you open the manager, so it always matches the game's, even after you change it in Heroic. Settings → Mod managers shows it as "Proton · <build> (from Heroic)".
+- **The game's environment variables and Esync/Fsync** from its Heroic settings carry over, since the manager and the game must agree on them when they share a Wine server. Heroic's wrappers (MangoHud, GameMode) and launch arguments don't; the manager's own launch options apply on top.
+- **Heroic needn't be closed,** and Lattis writes nothing to Heroic's files. Running, the dot on the game's button and Stop work as for a native manager.
+- **The prefix is the one Heroic made.** Games with no prefix of their own use Heroic's shared default prefix; the dialog says "This prefix is shared by the games in Heroic that have no prefix of their own." The game must have been run once in Heroic.
+- **Not available:** a Linux build from Epic has no prefix to lend, and with Heroic's Flatpak a manager gets a prefix of its own (the dialog says so), since its Wine builds are made to run inside its sandbox.
+
+Starting an Epic game from inside Mod Organizer 2 bypasses Legendary, so a game that needs the Epic login may refuse to start; open it from Lattis or Heroic instead. GOG and Amazon games, running a manager inside Heroic's Flatpak sandbox, and installers (Vortex's) in a game's prefix aren't covered.
 
 ## Links and missing games
 
@@ -64,4 +79,4 @@ The library [backup](backups.md) includes your managers. Programs and prefixes a
 
 ## Editing by hand
 
-Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `proton` and `shortcut`.
+Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `proton` and `shortcut` (a manager sharing an Epic game's prefix has no `shortcut`).

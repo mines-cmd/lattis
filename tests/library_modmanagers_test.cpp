@@ -22,6 +22,7 @@ private slots:
     void shortcutInOwnPrefix();
     void sharesAChosenFolder();
     void keepsItsOwnVariable();
+    void epicPrefixHasNoShortcut();
     void deletedInSteam();
     void adoptedShortcut();
     void settingsPage();
@@ -304,6 +305,50 @@ void LibraryModManagersTest::shortcutInSharedPrefix()
     // Not a game: nothing in the game list.
     QCOMPARE(library->rowOfGame(QStringLiteral("mo2")), -1);
     QVERIFY(!library->store().snapshot().content.games.contains(QStringLiteral("mod-manager:mo2")));
+}
+
+void LibraryModManagersTest::epicPrefixHasNoShortcut()
+{
+    const QString root = installFakeSteam();
+    const QString heroic = m_installs.home + QStringLiteral("/.config/heroic");
+    const QString prefix = m_installs.home + QStringLiteral("/Games/Heroic/Prefixes/A Short Hike");
+    QVERIFY(QDir().mkpath(prefix));
+    writeFile(heroic + QStringLiteral("/legendaryConfig/legendary/installed.json"),
+              "{\"HikeApp\": {\"title\": \"A Short Hike\", \"install_path\": \"/games/HikeApp\", \"install_size\": 1}}");
+    writeFile(heroic + QStringLiteral("/GamesConfig/HikeApp.json"),
+              QByteArray("{\"HikeApp\": {\"winePrefix\": \"") + prefix.toUtf8()
+                  + "\", \"wineVersion\": {\"name\": \"GE-Proton11-7\", \"type\": \"proton\", "
+                    "\"bin\": \"/steam/GE-Proton11-7/proton\"}}}");
+    writeFile(m_data + QStringLiteral("/library/heroic.toml"),
+              "epic-a-short-hike = { title = \"A Short Hike\", store = \"epic\", app_name = \"HikeApp\", "
+              "heroic_minutes = 0 }\n");
+    writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                  "games = [\"epic-a-short-hike\"]\n");
+    auto library = openLibrary();
+
+    const auto shared = library->store().modManagerPrefix(QStringLiteral("mo2"));
+    QVERIFY(shared.has_value());
+    QCOMPARE(shared->path, prefix);
+    QCOMPARE(shared->gameId, QStringLiteral("epic-a-short-hike"));
+    QVERIFY(shared->epic.has_value());
+    QCOMPARE(shared->epic->wine.bin, QStringLiteral("/steam/GE-Proton11-7/proton"));
+
+    // Lattis runs it itself: no shortcut in Steam, none in the file.
+    QTest::qWait(500);
+    QVERIFY(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value());
+    QVERIFY(!readFile(managerPath("mo2")).contains("shortcut"));
+
+    // Its own prefix is Steam's business, so it gets one.
+    QCOMPARE(library->setModManagerValue(QStringLiteral("mo2"), QStringLiteral("prefix"), QStringLiteral("own")),
+             QString());
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QVERIFY(!library->store().modManagerPrefix(QStringLiteral("mo2")).has_value());
+
+    // Back to the game's: the shortcut leaves Steam and the file.
+    QCOMPARE(library->setModManagerValue(QStringLiteral("mo2"), QStringLiteral("prefix"), QStringLiteral("game")),
+             QString());
+    QTRY_VERIFY_WITH_TIMEOUT(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(managerPath("mo2")).contains("shortcut ="), 5000);
 }
 
 void LibraryModManagersTest::shortcutInOwnPrefix()

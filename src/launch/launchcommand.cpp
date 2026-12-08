@@ -40,6 +40,47 @@ LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts
     return {words.first(), words.mid(1), options.env};
 }
 
+LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString &exe,
+                                      const LaunchOptions::Parts &options, const QString &umu,
+                                      const QString &steamRoot)
+{
+    QList<std::pair<QString, QString>> env = prefix.environment;
+    if (prefix.esync)
+        env.append({QStringLiteral("WINEESYNC"), QStringLiteral("1")});
+    if (prefix.fsync)
+        env.append({QStringLiteral("WINEFSYNC"), QStringLiteral("1")});
+
+    QStringList launcher;
+    if (prefix.proton) {
+        const QString protonPath = QFileInfo(prefix.wine.bin).absolutePath();
+        if (!umu.isEmpty()) {
+            env.append({{QStringLiteral("WINEPREFIX"), prefix.path},
+                        {QStringLiteral("PROTONPATH"), protonPath},
+                        {QStringLiteral("GAMEID"), QStringLiteral("umu-0")},
+                        {QStringLiteral("STORE"), QStringLiteral("egs")}});
+            launcher = {umu};
+        } else {
+            env.append({QStringLiteral("STEAM_COMPAT_DATA_PATH"), prefix.path});
+            if (!steamRoot.isEmpty())
+                env.append({QStringLiteral("STEAM_COMPAT_CLIENT_INSTALL_PATH"), steamRoot});
+            env.append({{QStringLiteral("SteamGameId"), QStringLiteral("0")},
+                        {QStringLiteral("SteamAppId"), QStringLiteral("0")}});
+            launcher = {prefix.wine.bin, QStringLiteral("run")};
+        }
+    } else {
+        env.append({QStringLiteral("WINEPREFIX"), prefix.path});
+        launcher = {prefix.wine.bin};
+    }
+
+    // The manager's own variables win over the game's.
+    for (const auto &[name, value] : options.env) {
+        env.removeIf([&](const auto &e) { return e.first == name; });
+        env.append({name, value});
+    }
+    const QStringList words = options.wrapper + launcher + QStringList{exe} + options.args;
+    return {words.first(), words.mid(1), env};
+}
+
 namespace {
 std::optional<QString> g_platformTheme;
 }

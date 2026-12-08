@@ -583,6 +583,7 @@ qt_add_qml_module(lattis
         src/heroic/heroicpresets.h src/heroic/heroicpresets.cpp
         src/heroic/heroicwines.h src/heroic/heroicwines.cpp
         src/heroic/heroicsaves.h src/heroic/heroicsaves.cpp
+        src/heroic/heroicprefix.h src/heroic/heroicprefix.cpp
         src/heroic/heroicsettings.h src/heroic/heroicsettings.cpp
         src/heroic/legendaryjobs.h src/heroic/legendaryjobs.cpp
         src/heroic/epicinstall.h src/heroic/epicinstall.cpp

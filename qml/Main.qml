@@ -69,7 +69,7 @@ ApplicationWindow {
         const failure = qsTr("Couldn't launch %1").arg(GameRunner.runningTitle("mod-manager:" + id))
         const missing = GameRunner.missingPrefixGame(id)
         if (missing !== "") {
-            toast.fail(failure, qsTr("Run %1 once first, so Proton creates its prefix").arg(Library.gameTitle(missing)),
+            toast.fail(failure, GameRunner.missingPrefixMessage(id),
                        { text: qsTr("Launch"), run: () => {
                            const row = Library.rowOfGame(missing)
                            if (row >= 0) {

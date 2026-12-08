@@ -861,6 +861,8 @@ QString GameRunner::uninstallEpic(const QString &gameId, bool files, bool prefix
         return tr("Heroic isn't found");
     if (running().contains(gameId))
         return tr("%1 is running; close it first").arg(game->title);
+    if (const QString manager = runningManagerFor(gameId); !manager.isEmpty())
+        return tr("%1 is running; close it first").arg(manager);
     if (m_epicUninstalling.contains(gameId))
         return tr("%1 is being uninstalled").arg(game->title);
     if (m_library->readOnly())
@@ -1605,6 +1607,16 @@ QString GameRunner::missingPrefixGame(const QString &managerId) const
         : QString();
 }
 
+QString GameRunner::missingPrefixMessage(const QString &managerId) const
+{
+    const QString gameId = missingPrefixGame(managerId);
+    if (gameId.isEmpty())
+        return {};
+    const QString title = m_library->gameTitle(gameId);
+    return m_library->store().modManagerPrefix(managerId)->epic ? tr("Run %1 once first, so Heroic creates its prefix").arg(title)
+                                                                 : tr("Run %1 once first, so Proton creates its prefix").arg(title);
+}
+
 QString GameRunner::launchModManager(const QString &id)
 {
     const LibraryStore &store = m_library->store();
@@ -1629,7 +1641,7 @@ QString GameRunner::launchModManager(const QString &id)
     if (manager.isProton()) {
         if (!QFileInfo(exe).isFile())
             return tr("%1's program isn't found: %2").arg(manager.name, exe);
-        return launchProtonManager(manager, key);
+        return launchProtonManager(manager, key, exe, startDir);
     }
 
     static const QRegularExpression flatpakId(QStringLiteral("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_-]+)+$"));
@@ -1660,8 +1672,36 @@ QString GameRunner::launchModManager(const QString &id)
     return startSession(key, manager.name, command, workingDir, true);
 }
 
-QString GameRunner::launchProtonManager(const ModManager &manager, const QString &key)
+QString GameRunner::launchEpicManager(const ModManager &manager, const QString &key, const QString &exe,
+                                      const QString &startDir, const HeroicPrefix &prefix, const QString &gameId)
 {
+    if (!prefix.exists) {
+        const Game *game = m_library->game(gameId);
+        return tr("Run %1 once first, so Heroic creates its prefix").arg(game ? game->title : gameId);
+    }
+    if (prefix.wine.bin.isEmpty() || !QFileInfo(prefix.wine.bin).isExecutable())
+        return tr("%1's Wine version isn't found: %2; choose another in its Heroic settings")
+            .arg(manager.name, prefix.wine.bin.isEmpty() ? prefix.wine.name : prefix.wine.bin);
+    const LaunchOptions::Parts options = LaunchOptions::parse(manager.launchOptions);
+    if (!options.problem.isEmpty())
+        return tr("Can't launch %1: %2").arg(manager.name, options.problem);
+
+    // umu-run when it's installed, else `proton run`: both leave the game's prefix as it is.
+    const QString umu = prefix.proton ? m_umuProgram.value_or(QStandardPaths::findExecutable(QStringLiteral("umu-run")))
+                                      : QString();
+    QString steamRoot = m_library->store().snapshot().steam.install.root;
+    if (steamRoot.isEmpty())
+        steamRoot = m_library->store().installLocations().home + QStringLiteral("/.steam/steam");
+    const LaunchCommand command = buildEpicManagerCommand(prefix, exe, options, umu, steamRoot);
+    return startSession(key, manager.name, command, startDir.isEmpty() ? QFileInfo(exe).absolutePath() : startDir, true);
+}
+
+QString GameRunner::launchProtonManager(const ModManager &manager, const QString &key, const QString &exe,
+                                        const QString &startDir)
+{
+    // Sharing an Epic game's prefix, it has no shortcut: Lattis runs it itself.
+    if (const auto prefix = m_library->store().modManagerPrefix(manager.id); prefix && prefix->epic)
+        return launchEpicManager(manager, key, exe, startDir, *prefix->epic, prefix->gameId);
     if (manager.shortcut == 0 || !manager.inSteam)
         return tr("%1 isn't in Steam; locate it in Settings → Mod managers").arg(manager.name);
     if (m_library->prefixMove()->running())

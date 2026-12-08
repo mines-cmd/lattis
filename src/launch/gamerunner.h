@@ -2,6 +2,7 @@
 
 #include "epicinstall.h"
 #include "heroiclocate.h"
+#include "heroicprefix.h"
 #include "legendaryjobs.h"
 #include "launchsettings.h"
 #include "steamlocate.h"
@@ -92,6 +93,8 @@ public:
     Q_INVOKABLE QString launchModManager(const QString &id);
     Q_INVOKABLE QString forceCloseModManager(const QString &id);
     Q_INVOKABLE QString missingPrefixGame(const QString &managerId) const;
+    // The "Run <game> once first" message for that case, or empty.
+    Q_INVOKABLE QString missingPrefixMessage(const QString &managerId) const;
     QStringList runningManagers() const;
     // What a running id is called: a game's title or a manager's name.
     Q_INVOKABLE QString runningTitle(const QString &id) const;
@@ -166,6 +169,8 @@ public:
 
     static QStringList steamCommand(SteamInstall::Kind kind);
     void setSteamProgram(const QStringList &program) { m_steamProgram = program; }
+    // `umu-run` for a manager in an Epic game's prefix; found on the PATH unless a test sets it (empty: none).
+    void setUmuProgram(const QString &program) { m_umuProgram = program; }
     void setHeroicProgram(const HeroicProgram &program) { m_heroicProgram = program; }
     // Finds a game's saves (absolute paths) off the main thread and calls back on it.
     using FindSaves = std::function<void(const QString &gameId, std::function<void(const QStringList &paths)> done)>;
@@ -233,7 +238,11 @@ private:
     void pollUmuStart();
     // Reports a launch that couldn't start as a toast with the details behind Show; the launch itself returns empty.
     void umuFailed(const QString &gameTitle, const QString &why, const QString &details);
-    QString launchProtonManager(const ModManager &manager, const QString &key);
+    QString launchProtonManager(const ModManager &manager, const QString &key, const QString &exe,
+                                const QString &startDir);
+    // A manager in an Epic game's prefix: run directly, the way Heroic runs the game.
+    QString launchEpicManager(const ModManager &manager, const QString &key, const QString &exe,
+                              const QString &startDir, const HeroicPrefix &prefix, const QString &gameId);
     // The name of what runs in a game's prefix (empty: nothing), and whether it's a mod manager.
     std::pair<QString, bool> prefixRunner(const QString &gameId) const;
     // The name of a manager of the game that is running, or empty.
@@ -309,6 +318,7 @@ private:
     QStringList m_problems;
     QHash<QString, Session> m_sessions;
     QStringList m_steamProgram;
+    std::optional<QString> m_umuProgram;
     QHash<QString, SteamSession> m_steamSessions;
     QTimer m_steamPoll;
     SteamExitWatch *m_steamClosing = nullptr;

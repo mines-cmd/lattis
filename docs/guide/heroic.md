@@ -56,6 +56,10 @@ While it runs, the game reads **Installing** with the percentage on its chip, li
 
 **Open Heroic** is on the game's page and in its menu (Ctrl+O), and on Settings → Heroic.
 
+## Mod managers
+
+An Epic game can have [mod managers](mod-managers.md#epic-games). One that shares the game's Wine prefix runs the way Heroic runs the game, with the game's Wine build and settings, so Heroic needn't be closed and nothing in its files changes. A game with no prefix of its own uses Heroic's shared default one, which the games without one share. With Heroic's Flatpak, or for a Linux build, a manager keeps a prefix of its own.
+
 ## Play time
 
 An Epic game's play time and last played are kept by Lattis, and you can correct them in Properties as for a Linux game.

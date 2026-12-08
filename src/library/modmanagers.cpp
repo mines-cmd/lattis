@@ -207,7 +207,7 @@ QString formatNew(const ModManager &m)
 
 bool linkable(const QString &platform)
 {
-    return platform == kSteamPlatform || runsProgram(platform);
+    return platform == kSteamPlatform || platform == kEpicPlatform || runsProgram(platform);
 }
 
 QList<LinkedGame> linkedGames(const ModManager &manager, const std::function<const Game *(const QString &)> &find)

@@ -285,7 +285,7 @@ Item {
 
     // Links ticked or unticked here (manager id → linked), written with Save.
     property var managerLinks: ({})
-    readonly property bool managerGame: !adding && ["steam", "proton", "linux"].includes(game.platform ?? "")
+    readonly property bool managerGame: !adding && ["steam", "epic", "proton", "linux"].includes(game.platform ?? "")
     readonly property var linkedManagers: managerGame ? Library.modManagers.filter(m => managerLinked(m)) : []
     readonly property var unlinkedManagers: managerGame ? Library.modManagers.filter(m => !managerLinked(m)) : []
     function managerLinked(m) {
