@@ -2597,7 +2597,7 @@ void ThemeTest::unknownSettingsCanBeDeletedAndPutBack()
     QCOMPARE(theme.problems().size(), 4);
 
     // Two removals from one file: the older waits for the newer.
-    const auto older = theme.removeUnknownSettings({unknown.at(0)}).value("token").toULongLong();
+    const auto older = theme.removeUnknownSettings({unknown.at(1)}).value("token").toULongLong();
     const auto newer = theme.removeUnknownSettings(theme.problems()).value("token").toULongLong();
     QVERIFY(theme.undoRemoveUnknownSettings(older).contains("Undo the newer change first."));
     QCOMPARE(theme.undoRemoveUnknownSettings(newer), QString());
