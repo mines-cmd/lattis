@@ -139,6 +139,8 @@ Command build(const Run &run)
     out.command.env = {{QStringLiteral("WINEPREFIX"), run.prefixFolder},
                        {QStringLiteral("PROTONPATH"), run.protonPath},
                        {QStringLiteral("GAMEID"), gameIdFor(run.gameId)}};
+    if (!run.verb.isEmpty())
+        out.command.env.append({QStringLiteral("PROTON_VERB"), run.verb});
     for (const auto &variable : run.options.env) {
         const bool ours = std::any_of(out.command.env.cbegin(), out.command.env.cend(),
                                       [&](const auto &e) { return e.first == variable.first; });

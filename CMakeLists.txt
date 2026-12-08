@@ -542,6 +542,7 @@ qt_add_qml_module(lattis
         src/launch/launchcommand.h src/launch/launchcommand.cpp
         src/launch/launchoptions.h src/launch/launchoptions.cpp
         src/launch/umu.h src/launch/umu.cpp
+        src/launch/prefixrun.h src/launch/prefixrun.cpp
         src/launch/detachedprocess.h src/launch/detachedprocess.cpp
         src/launch/gamerunner.h src/launch/gamerunner.cpp
         src/metadata/credentials.h src/metadata/credentials.cpp

@@ -95,6 +95,7 @@ set(LIBRARY_SOURCES
     ../src/core/uninstall.h ../src/core/uninstall.cpp
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
     ../src/launch/umu.h ../src/launch/umu.cpp
+    ../src/launch/prefixrun.h ../src/launch/prefixrun.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
     ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
     ../src/library/prefixmove.h ../src/library/prefixmove.cpp
@@ -476,6 +477,10 @@ lattis_test(launch_test PRESETS
             ../src/heroic/epicinstall.h ../src/heroic/epicinstall.cpp
     LIBS library_objects
     DEFINES ${DEMO_DATA} ${STEAM_DATA})
+
+lattis_test(prefixrun_test
+    SOURCES testfiles.h
+    LIBS library_objects)
 
 lattis_test(umu_test
     SOURCES testfiles.h

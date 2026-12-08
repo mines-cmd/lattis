@@ -60,6 +60,7 @@ struct Run
     QString protonPath;   // protonPath()'s answer
     LaunchOptions::Parts options;
     QString gameId;       // the library's id
+    QString verb{};       // PROTON_VERB; empty = the options' or umu's default
 };
 
 struct Command
@@ -71,7 +72,7 @@ struct Command
     bool ok() const { return problem.isEmpty(); }
 };
 
-// `<our variables, the options'> <wrapper> umu-run <exe> <args>`; our WINEPREFIX, PROTONPATH and GAMEID win over
-// the same names in the launch options. Run it with programEnvironment() in startDir.
+// `<our variables, the options'> <wrapper> umu-run <exe> <args>`; our WINEPREFIX, PROTONPATH, GAMEID and verb win
+// over the same names in the launch options. Run it with programEnvironment() in startDir.
 Command build(const Run &run);
 }
