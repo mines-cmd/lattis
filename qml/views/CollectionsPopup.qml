@@ -21,6 +21,17 @@ MotionPopup {
 
     onOpened: root.forceActiveFocus(Qt.PopupFocusReason)
 
+    // How far PopoverFocusRing reaches outside its button. The list clips that much further out than its rows.
+    readonly property int ringRoom: 3
+
+    // Scrolls by as little as brings the row in whole, which keeps the rows on the list's edges.
+    function reveal(row) {
+        if (row.y < collectionsFlick.contentY)
+            collectionsFlick.contentY = row.y
+        else if (row.y + row.height > collectionsFlick.contentY + listHeight)
+            collectionsFlick.contentY = row.y + row.height - listHeight
+    }
+
     // What the window has under the popup's top, less everything in the popup but the list.
     readonly property real listRoom: {
         const windowHeight = parent?.Window.height ?? 0
@@ -146,8 +157,9 @@ MotionPopup {
             id: collectionsFlick
             visible: Library.collections.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: root.listHeight
-            contentHeight: collectionRows.implicitHeight
+            Layout.margins: -root.ringRoom
+            Layout.preferredHeight: root.listHeight + 2 * root.ringRoom
+            contentHeight: collectionRows.implicitHeight + 2 * root.ringRoom
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
@@ -155,11 +167,16 @@ MotionPopup {
                 id: scrollBar
                 thickness: Theme.gameEditor.bulkScrollbarWidth
                 trackless: true
+                topPadding: root.ringRoom
+                bottomPadding: root.ringRoom
+                rightPadding: root.ringRoom
             }
 
             Grid {
                 id: collectionRows
-                width: collectionsFlick.width - (scrollBar.shown ? scrollBar.reserve : 0)
+                x: root.ringRoom
+                y: root.ringRoom
+                width: collectionsFlick.width - 2 * root.ringRoom - (scrollBar.shown ? scrollBar.reserve : 0)
                 columns: 2
                 spacing: Theme.collections.rowSpacing
 
@@ -173,6 +190,7 @@ MotionPopup {
                         iconPath: Icons.forCollection(modelData.icon)
                         text: modelData.name
                         detail: modelData.count
+                        onVisualFocusChanged: if (visualFocus) root.reveal(this)
                         selected: Library.collectionId === modelData.id
                         onClicked: Library.openCollection(modelData.id)
                         onMenuRequested: (x, y) => {

@@ -41,6 +41,15 @@ def with_collections(dirs):
     dirs.write("library/collections.toml", COLLECTIONS)
 
 
+# Twelve collections in a list three rows high, the first with a game in it.
+def with_many(dirs):
+    dirs.use_demo()
+    blocks = [f'[[collection]]\nid = "c{n:02}"\nname = "Collection {n:02}"\n' for n in range(1, 13)]
+    blocks[0] += 'added = ["steam-1145360"]\n'
+    dirs.write("library/collections.toml", "\n".join(blocks))
+    dirs.write("themes/styles/Soft.toml", "[collections]\nlist_max_height = 100\n")
+
+
 def memberships(mix, nothing):
     """Whether Pikmin 4 was added to each of the two collections."""
     def check(result, dirs):
@@ -67,6 +76,13 @@ def icon_is(value):
 PICK = "click Mix\nwait 500\nkey Menu\nwait 400\nclick Icon\nwait 600\nkey Right\nkey Return\nwait 600\n"
 
 SCENARIOS = [
+    # A click doesn't reach a row outside the list's view, so each one shows the list followed the focus.
+    # The first Shift+Tab goes to the first collection, then Import from Steam, New collection and the last one.
+    Scenario("the collections list scrolls to the collection with the keyboard focus, wrapping both ways",
+             [(FIRST + OPEN_COLL + "key Shift+Tab\nkey Shift+Tab\nkey Shift+Tab\nkey Shift+Tab\nwait 400\nclick Collection 12\n"
+               + "wait 600\nexpect This collection has no games\n"
+               + "key Tab\nkey Tab\nkey Tab\nwait 400\nclick Collection 01\nwait 600\nexpect 1 game\n", None)],
+             with_many),
     Scenario("a collection's icon is picked from its menu",
              [(FIRST + OPEN_COLL + PICK + "expect-has Icon of Mix changed\n", icon_is("star"))], with_collections),
     Scenario("Undo takes a picked icon back",
