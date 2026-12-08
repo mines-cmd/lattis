@@ -17,7 +17,7 @@ MotionPopup {
         buttons.itemAt(Math.max(0, Math.min(buttons.count - 1, index)))?.forceActiveFocus(reason)
     }
 
-    padding: Theme.layout.spacingSmall
+    padding: Theme.layout.spacing
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: PopoverBackground {}
@@ -36,7 +36,7 @@ MotionPopup {
                 required property string modelData
                 required property int index
 
-                cornerRadius: Math.max(0, Theme.popover.radius - root.padding - Theme.popover.borderWidth)
+                cornerRadius: Theme.popover.radius
                 leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
                 rightPadding: leftPadding
                 iconPath: root.pathOf(modelData)
@@ -55,7 +55,10 @@ MotionPopup {
                 Keys.onUpPressed: if (index >= root.columns) root.focusButton(index - root.columns, Qt.TabFocusReason)
                 Keys.onDownPressed: if (index + root.columns < buttons.count) root.focusButton(index + root.columns, Qt.TabFocusReason)
 
-                PopoverFocusRing { control: button }
+                PopoverFocusRing {
+                    control: button
+                    radius: button.cornerRadius - anchors.margins
+                }
             }
         }
     }
