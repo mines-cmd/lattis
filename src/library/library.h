@@ -799,7 +799,7 @@ private:
     MovedFolder m_movedFolder;
     std::function<QString(const QString &)> m_prefixGuard;
     std::function<PrefixUse(const QString &)> m_prefixUse;
-    std::function<void()> m_afterUndo;
+    QHash<quint64, std::function<void()>> m_afterUndo;
     // Where commitUndo() leaves its offer instead of sending it, while set.
     std::pair<quint64, QString> *m_heldOffer = nullptr;
     Uninstall::Trash m_trash = Uninstall::systemTrash;

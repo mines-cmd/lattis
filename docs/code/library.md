@@ -112,18 +112,20 @@ Nothing is written when:
 
 ## Undo
 
-`LibraryUndo` (`libraryundo.*`, owned by `Library`) keeps the last undoable change: one entry, no stack and no Redo. A change records the files it is about to touch (`start()`, `keepCopy()`, `keepMove()`), then `commit()` makes the record current, replacing the older one. A record of files, not of operations, so each change type needs no code of its own to be undone: `restore()` puts the files back byte for byte and `LibraryStore::reloadFiles()` reads them again.
+`LibraryUndo` (`libraryundo.*`, owned by `Library`) keeps up to 10 recent changes, each undone on its own, in any order, with no Redo. A change records the files it is about to touch (`start()`, `keepCopy()`, `keepMove()`), then `commit()` keeps the record as the newest entry; an 11th pushes the oldest out. Only one recording is pending at a time. A record of files, not of operations, so each change type needs no code of its own to be undone: `restore()` puts the files back byte for byte and `LibraryStore::reloadFiles()` reads them again.
 
 - **What each change keeps:**
   - an editor Save: the game file, and `art/<id>/` when the editor called `beginEditUndo(id)` first (its Save does, then applies the art and the link changes before `saveGame()`, which takes the entry; `discardEditUndo()` drops a started one). A `saveGame()` that refuses (a program that isn't one, a ROM it can't move, a failed write) rolls the entry back (`rollBackEdit()`: commit and restore), so the art and the links the editor had already written are put back and the editor, which still holds them, can Save again;
   - deleting a game: the game file, `art/<id>/` and, for a game only its file makes, its history file. The file is changed first; the art is moved into the undo folder only after that worked, so a delete that fails leaves the art where it is. `removeGame` refuses an empty, malformed or unknown id;
-  - deleting a tag: `tags.toml` and the file of every game that had it, plus the tag filter (`m_afterUndo`);
+  - deleting a tag: `tags.toml` and the file of every game that had it, plus the tag filter (`m_afterUndo`, by token, also used by a tag rename);
   - moving a platform: `platforms.toml`.
 - **No Undo** when nothing the entry kept differs from what's there after the change, or when a Save changes a ROM (it may merge another game into this one) or a Linux game's program (it is made executable); the entry is dropped only once such a change has gone through, not before it is checked. `undoOffered(0, text, "")` says so.
-- **Where:** `<state dir>/undo/<n>/data/<path in the data dir>`, set with `Library::setUndoDir()`; an empty folder turns Undo off. A folder goes when its entry is replaced, restored or expired (60 s, which outlasts the toast's 15 s so a hovered toast still works; a toast paused longer than that loses its Undo), at quit and, after the first frame, at startup (`startRefresh()`). A deleted game's art and history are really gone only then.
+- **Where:** `<state dir>/undo/<n>/data/<path in the data dir>`, set with `Library::setUndoDir()`; an empty folder turns Undo off. A folder goes when its entry is pushed out, restored or expired (each 60 s from its own commit, which outlasts the toast's 15 s so a hovered toast still works; a toast paused longer than that loses its Undo), at quit and, after the first frame, at startup (`startRefresh()`). A deleted game's art and history are really gone only then.
+- **Conflicts.** `commit()` records what the change left at each path (nothing, or a hash; a folder's covers its names and contents). `restore()` writes nothing if any differs now, and says `<name> has changed since, so it was left as it is`, plus `Undo the newer change first.` when a newer kept entry has that path. `<name>` is the game's title (`setNamer()`), else the file's name. The entry stays, so it works once the newer one is undone.
+- **A refused Save** goes back through `rollBack()`, which never becomes an entry and so pushes none out.
 - **Putting files back.** One helper moves every kept file: a rename, and when that crosses file systems (the undo folder is under the state dir, the library may be on another drive) a copy and then the removal of the source. `keepMove`, `discard()` (a file that couldn't go back keeps its folder) and `restore()` use it. `restore()` copies the kept file next to the current one first, removes the current one and renames the copy into place, so a kept file that can't be read leaves both files. An item that failed stays kept (the token stays valid until it expires) and is named in the error.
-- **Signals:** `undoOffered(token, text, failure)` after a change (`failure` is a short title where `text` is an error, as when Update names can't write, else empty), `undoDropped(token)` once that token undoes nothing (a newer change replaced it, it was used or cleared, or its time ran out). `Library.undo(token)` returns an error message (`Nothing to undo` for a replaced or expired token) or `""`.
-- **A lookup's saves** (`saveGames()`) send `undoOffered` once, for the last game written, which is the only one the one entry can put back.
+- **Signals:** `undoOffered(token, text, failure)` after a change (`failure` is a short title where `text` is an error, as when Update names can't write, else empty), `undoDropped(token)` once that token undoes nothing (it was pushed out, used or cleared, or its time ran out). `Library.undo(token)` returns an error message (`Nothing to undo` for a dropped token) or `""`.
+- **A lookup's saves** (`saveGames()`) send `undoOffered` once, for the last game written, and keep only that entry (`commit(replaces)`), so a lookup doesn't push out other Undos.
 - **Hide** keeps the game file too ("<title> is hidden"). **Not covered yet:** bulk changes (they will keep each game's file).
 
 ## The game list
@@ -611,7 +613,7 @@ It runs when the dialog opens, when Uninstall is pressed, and again with nothing
 |---|---|
 | `library.*` | `Library`: the list model and QML singleton |
 | `librarystore.*` | `LibraryStore`: scanning, writing, watching, the cache; `scanLibrary()` |
-| `libraryundo.*` | `LibraryUndo`: the last change's files, kept to put back |
+| `libraryundo.*` | `LibraryUndo`: recent changes' files, kept to put back |
 | `librarycache.*` | `LibrarySnapshot`, the binary cache, file change detection |
 | `offereddefaults.*` | `OfferedDefaults::apply()`, `bootstrap()`: default platforms and emulators added after a `platforms.toml` was written |
 | `collection.*` | `Collection`: `collections.toml` parsing, the keys to write, `CollectionMatcher` and `isMember()` |

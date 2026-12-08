@@ -24,7 +24,7 @@ QMap<QString, QByteArray> snapshotOf(const QString &path)
 
 } // namespace
 
-// Undo: the last change put back byte for byte (see LibraryUndo).
+// Undo: a recent change put back byte for byte (see LibraryUndo).
 class LibraryUndoTest : public LibraryTestBase
 {
     Q_OBJECT
@@ -41,13 +41,18 @@ private slots:
     void deleteIndexedGame();
     void deleteTagPutsItBack();
     void movePlatform();
-    void newerChangeReplacesOlder();
+    void differentGamesUndoInEitherOrder_data();
+    void differentGamesUndoInEitherOrder();
+    void olderChangeWaitsForTheNewer();
+    void outsideChangeRefuses();
+    void eleventhDropsTheOldest();
+    void olderEntryRunsItsFollowUp();
     void startupRemovesLeftovers();
     void expires();
     void discardPutsArtBackAcrossFileSystems();
     void restoreWithUnreadableKeptCopyKeepsBoth();
     void restoreThatCantRemoveANewFileKeepsOnlyThat();
-    void restoreOfAnOldTokenChangesNothing();
+    void restoreOfAnUnknownTokenChangesNothing();
     void discardThatCantPutBackKeepsTheCopy();
     void removeGameRefusesUnknownIds();
     void refusedSaveLeavesArtAndLinks();
@@ -318,28 +323,107 @@ void LibraryUndoTest::movePlatform()
     QCOMPARE(offered.count(), 0);
 }
 
-void LibraryUndoTest::newerChangeReplacesOlder()
+void LibraryUndoTest::differentGamesUndoInEitherOrder_data()
 {
+    QTest::addColumn<bool>("olderFirst");
+    QTest::newRow("older first") << true;
+    QTest::newRow("newer first") << false;
+}
+
+void LibraryUndoTest::differentGamesUndoInEitherOrder()
+{
+    QFETCH(bool, olderFirst);
     auto library = openLibrary();
+    const QString a = gamePath(QStringLiteral("switch-pikmin-4"));
+    const QString b = gamePath(QStringLiteral("switch-metroid-dread"));
+    const QByteArray aBefore = readFile(a);
+    const QByteArray bBefore = readFile(b);
     QSignalSpy offered(library.get(), &Library::undoOffered);
     QSignalSpy dropped(library.get(), &Library::undoDropped);
-    const QString undoDir = m_state + QStringLiteral("/undo");
 
-    QCOMPARE(library->removeGame("linux-supertuxkart", true), QString());
+    QCOMPARE(library->removeGame("switch-pikmin-4", false), QString());
     const quint64 first = lastToken(offered);
-    QVERIFY(QFileInfo::exists(undoDir + u'/' + QString::number(first)));
-    QCOMPARE(library->movePlatform("proton", -1), QString());
+    QCOMPARE(library->removeGame("switch-metroid-dread", false), QString());
     const quint64 second = lastToken(offered);
-    QVERIFY(second != first);
-    QCOMPARE(dropped.count(), 1);
-    QCOMPARE(dropped.last().at(0).value<quint64>(), first);
-    QVERIFY(!QFileInfo::exists(undoDir + u'/' + QString::number(first)));
-    QCOMPARE(library->undo(first), QStringLiteral("Nothing to undo"));
-    QVERIFY(!QFileInfo::exists(m_data + QStringLiteral("/library/games/linux-supertuxkart.toml")));
-    QCOMPARE(library->undo(second), QString());
-    QVERIFY(!QFileInfo::exists(undoDir + u'/' + QString::number(second)));
+    QCOMPARE(dropped.count(), 0);
+
+    QCOMPARE(library->undo(olderFirst ? first : second), QString());
+    QCOMPARE(library->undo(olderFirst ? second : first), QString());
+    QCOMPARE(readFile(a), aBefore);
+    QCOMPARE(readFile(b), bBefore);
     QCOMPARE(dropped.count(), 2);
-    QCOMPARE(dropped.last().at(0).value<quint64>(), second);
+}
+
+void LibraryUndoTest::olderChangeWaitsForTheNewer()
+{
+    auto library = openLibrary();
+    const QString file = gamePath(QStringLiteral("switch-pikmin-4"));
+    const QByteArray before = readFile(file);
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+
+    QCOMPARE(library->saveGame("switch-pikmin-4", {{"description", "First"}}), QString());
+    const quint64 first = lastToken(offered);
+    QCOMPARE(library->saveGame("switch-pikmin-4", {{"description", "Second"}}), QString());
+    const quint64 second = lastToken(offered);
+    const QByteArray after = readFile(file);
+
+    QCOMPARE(library->undo(first),
+             QStringLiteral("Pikmin 4 has changed since, so it was left as it is. Undo the newer change first."));
+    QCOMPARE(readFile(file), after);
+    QCOMPARE(library->undo(second), QString());
+    QCOMPARE(library->undo(first), QString());
+    QCOMPARE(readFile(file), before);
+}
+
+void LibraryUndoTest::outsideChangeRefuses()
+{
+    auto library = openLibrary();
+    const QString file = gamePath(QStringLiteral("switch-pikmin-4"));
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+    QCOMPARE(library->saveGame("switch-pikmin-4", {{"description", "Changed"}}), QString());
+    const QByteArray outside = readFile(file) + "# edited by hand\n";
+    writeFile(file, outside);
+
+    QCOMPARE(library->undo(lastToken(offered)),
+             QStringLiteral("Pikmin 4 has changed since, so it was left as it is"));
+    QCOMPARE(readFile(file), outside);
+    QVERIFY(library->undoLog().valid(lastToken(offered)));
+}
+
+void LibraryUndoTest::eleventhDropsTheOldest()
+{
+    const QString undoDir = m_dir->filePath(QStringLiteral("undo"));
+    LibraryUndo undo;
+    undo.setFolders(m_dir->path(), undoDir);
+    QSignalSpy dropped(&undo, &LibraryUndo::dropped);
+    QList<quint64> tokens;
+    for (int i = 0; i < 11; ++i) {
+        const QString relative = QStringLiteral("library/games/%1.toml").arg(i);
+        undo.start();
+        undo.keepCopy(relative);
+        writeFile(m_dir->filePath(relative), "new\n");
+        tokens.append(undo.commit());
+        QCOMPARE(dropped.count(), i < 10 ? 0 : 1);
+    }
+    QCOMPARE(dropped.last().at(0).value<quint64>(), tokens.first());
+    QVERIFY(!undo.valid(tokens.first()));
+    QVERIFY(!QFileInfo::exists(undoDir + u'/' + QString::number(tokens.first())));
+    QVERIFY(undo.valid(tokens.at(1)));
+    QVERIFY(undo.valid(tokens.last()));
+}
+
+void LibraryUndoTest::olderEntryRunsItsFollowUp()
+{
+    auto library = openLibrary();
+    library->setTagFilter({"Racing", "Adventure"});
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+    QCOMPARE(library->removeTag("Racing"), QString());
+    const quint64 first = lastToken(offered);
+    QCOMPARE(library->movePlatform("proton", -1), QString());
+
+    QCOMPARE(library->undo(first), QString());
+    QCOMPARE(library->tagFilter(), QStringList({"Adventure", "Racing"}));
+    QVERIFY(library->undoLog().valid(lastToken(offered)));
 }
 
 void LibraryUndoTest::startupRemovesLeftovers()
@@ -354,15 +438,18 @@ void LibraryUndoTest::startupRemovesLeftovers()
 void LibraryUndoTest::expires()
 {
     auto library = openLibrary();
-    library->undoLog().setLifetime(20);
     QSignalSpy dropped(library.get(), &Library::undoDropped);
     QSignalSpy offered(library.get(), &Library::undoOffered);
+    QCOMPARE(library->movePlatform("proton", -1), QString());
+    const quint64 kept = lastToken(offered);
+    library->undoLog().setLifetime(20);
     QCOMPARE(library->removeGame("linux-supertuxkart", true), QString());
     const quint64 token = lastToken(offered);
     QTRY_COMPARE(dropped.count(), 1);
     QCOMPARE(dropped.last().at(0).value<quint64>(), token);
     QCOMPARE(library->undo(token), QStringLiteral("Nothing to undo"));
     QVERIFY(!QFileInfo::exists(m_state + QStringLiteral("/undo/") + QString::number(token)));
+    QCOMPARE(library->undo(kept), QString());
 }
 
 void LibraryUndoTest::discardPutsArtBackAcrossFileSystems()
@@ -542,7 +629,7 @@ void LibraryUndoTest::restoreThatCantRemoveANewFileKeepsOnlyThat()
     QVERIFY(!QFileInfo::exists(m_dir->filePath(QStringLiteral("undo/%1").arg(token))));
 }
 
-void LibraryUndoTest::restoreOfAnOldTokenChangesNothing()
+void LibraryUndoTest::restoreOfAnUnknownTokenChangesNothing()
 {
     const QString tags = QStringLiteral("library/tags.toml");
     writeFile(m_dir->filePath(tags), "before\n");
@@ -552,18 +639,14 @@ void LibraryUndoTest::restoreOfAnOldTokenChangesNothing()
     undo.keepCopy(tags);
     writeFile(m_dir->filePath(tags), "first\n");
     const quint64 first = undo.commit();
-    undo.start();
-    undo.keepCopy(tags);
-    writeFile(m_dir->filePath(tags), "second\n");
-    const quint64 second = undo.commit();
-    QVERIFY(first != 0 && second != 0 && first != second);
+    QVERIFY(first != 0);
 
     QString error;
-    QVERIFY(undo.restore(first, &error).isEmpty());
+    QVERIFY(undo.restore(first + 1, &error).isEmpty());
     QCOMPARE(error, QStringLiteral("Nothing to undo"));
     QVERIFY(undo.restore(0, &error).isEmpty());
-    QCOMPARE(readFile(m_dir->filePath(tags)), QByteArray("second\n"));
-    QVERIFY(undo.valid(second));
+    QCOMPARE(readFile(m_dir->filePath(tags)), QByteArray("first\n"));
+    QVERIFY(undo.valid(first));
 }
 
 void LibraryUndoTest::discardThatCantPutBackKeepsTheCopy()

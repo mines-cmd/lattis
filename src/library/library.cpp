@@ -383,6 +383,16 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     , m_heroFiles(preload ? std::move(preload->heroFiles) : HeroCache::list(cacheDir))
 {
     s_instance = this;
+    connect(&m_undo, &LibraryUndo::dropped, this, [this](quint64 token) {
+        m_afterUndo.remove(token);
+        emit undoDropped(token);
+    });
+    m_undo.setNamer([this](const QString &relative) {
+        static const QRegularExpression ofGame(QStringLiteral("^(?:library/(?:games|history)/(.+)\\.toml|art/([^/]+))$"));
+        const QRegularExpressionMatch match = ofGame.match(relative);
+        const Game *g = match.hasMatch() ? gameIncludingHidden(match.captured(match.lastCapturedIndex())) : nullptr;
+        return g ? g->title : QString();
+    });
     m_heroicPendingTimer.setInterval(2000);
     connect(&m_heroicPendingTimer, &QTimer::timeout, this, &Library::applyHeroicPending);
     connect(&m_heroCopy, &QFutureWatcher<HeroCache::Result>::finished, this, &Library::heroCopyFinished);
@@ -3250,7 +3260,7 @@ QString Library::renameTag(const QString &from, const QString &to)
     // which matches nothing and says so, and the error tells the user why.
     if (renamed)
         error = renameTagInCollections(from, target);
-    const bool undoable = commitUndo(tr("Tag %1 renamed to %2").arg(from, target)) != 0;
+    const quint64 token = commitUndo(tr("Tag %1 renamed to %2").arg(from, target));
 
     // The filters follow the tag, and follow it back when Undo renames it again.
     const auto follow = [this](const QString &oldName, const QString &newName) {
@@ -3277,8 +3287,8 @@ QString Library::renameTag(const QString &from, const QString &to)
     };
     if (renamed) {
         follow(from, target);
-        if (undoable)
-            m_afterUndo = [follow, from, target] { follow(target, from); };
+        if (token != 0)
+            m_afterUndo.insert(token, [follow, from, target] { follow(target, from); });
     }
     return error;
 }
@@ -3306,14 +3316,14 @@ QString Library::removeTag(const QString &name)
     const QString text = games.isEmpty() ? tr("Tag %1 deleted").arg(name)
         : games.size() == 1               ? tr("Tag %1 deleted from 1 game").arg(name)
                                           : tr("Tag %1 deleted from %2 games").arg(name).arg(games.size());
-    if (commitUndo(text) != 0 && (filtered || excluded)) {
-        m_afterUndo = [this, name, excluded] {
+    if (const quint64 token = commitUndo(text); token != 0 && (filtered || excluded)) {
+        m_afterUndo.insert(token, [this, name, excluded] {
             QStringList &tags = excluded ? m_excludedTags : m_tagFilter;
             if (!tags.contains(name)) {
                 tags.append(name);
                 filtersEdited();
             }
-        };
+        });
     }
     return error;
 }
@@ -6479,8 +6489,13 @@ QString Library::saveGame(const QString &id, const QVariantMap &given)
 // written included. Nothing kept differs: nothing to put back.
 void Library::rollBackEdit()
 {
-    if (const quint64 token = m_undo.commit(); token != 0)
-        undo(token);
+    if (m_store.readOnly()) {
+        m_undo.discard();
+        return;
+    }
+    QString error;
+    if (const QStringList put = m_undo.rollBack(&error); !put.isEmpty())
+        m_store.reloadFiles(put);
 }
 
 QString Library::gameFileOf(const QString &id)
@@ -6491,7 +6506,6 @@ QString Library::gameFileOf(const QString &id)
 void Library::setUndoDir(const QString &dir)
 {
     m_undo.setFolders(m_store.dataDir(), dir);
-    connect(&m_undo, &LibraryUndo::dropped, this, &Library::undoDropped, Qt::UniqueConnection);
 }
 
 void Library::setViewStateFile(const QString &file)
@@ -6555,8 +6569,7 @@ void Library::saveViewState() const
 
 quint64 Library::commitUndo(const QString &text)
 {
-    const quint64 token = m_undo.commit();
-    m_afterUndo = nullptr;
+    const quint64 token = m_undo.commit(m_heldOffer ? m_heldOffer->first : 0);
     if (token != 0 && m_heldOffer)
         *m_heldOffer = {token, text};
     else if (token != 0)
@@ -6581,10 +6594,11 @@ QString Library::undo(quint64 token)
     if (m_store.readOnly())
         return tr("Not undone: %1").arg(m_store.versionStatus().reason);
     QString error;
+    const std::function<void()> after = m_afterUndo.value(token);
     const QStringList put = m_undo.restore(token, &error);
-    const std::function<void()> after = std::exchange(m_afterUndo, nullptr);
     if (!put.isEmpty()) {
         m_store.reloadFiles(put);
+        m_afterUndo.remove(token);
         if (after)
             after();
     }
