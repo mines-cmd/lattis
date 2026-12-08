@@ -1,6 +1,8 @@
 #include "gamerunner.h"
 #include "detachedprocess.h"
 #include "emulators.h"
+#include "flatpakid.h"
+#include "flatpakinstall.h"
 #include "gameid.h"
 #include "gamelogs.h"
 #include "gameprefix.h"
@@ -60,6 +62,8 @@ QString missingRom(const Game &game)
 
 QString missingProgram(const Game &game)
 {
+    if (!game.flatpak.isEmpty())
+        return GameRunner::tr("%1 isn't installed").arg(game.title);
     return game.uninstalled ? GameRunner::tr("%1 isn't installed; locate its program to play it").arg(game.title)
                             : GameRunner::tr("%1's program isn't found; locate it to play it").arg(game.title);
 }
@@ -1401,6 +1405,8 @@ QString GameRunner::launchProgram(const Game &game)
 {
     if (m_sessions.contains(game.id))
         return {};
+    if (!game.flatpak.isEmpty())
+        return launchFlatpak(game);
     if (game.exe.isEmpty())
         return tr("%1 has no program; choose it in its settings").arg(game.title);
     const QFileInfo exe(game.exe);
@@ -1422,6 +1428,23 @@ QString GameRunner::launchProgram(const Game &game)
             return tr("%1's start folder isn't found: %2").arg(game.title, workingDir);
     }
     return startSession(game.id, game.title, buildProgramCommand(game.exe, options), workingDir, true);
+}
+
+QString GameRunner::launchFlatpak(const Game &game)
+{
+    if (!Flatpak::validAppId(game.flatpak))
+        return tr("Can't launch %1: \"%2\" isn't a Flatpak app id").arg(game.title, game.flatpak);
+    const QString flatpak = FlatpakInstall::program();
+    if (flatpak.isEmpty())
+        return tr("Can't launch %1: the flatpak command isn't found").arg(game.title);
+    if (!game.installed)
+        return missingProgram(game);
+    const LaunchOptions::Parts options = LaunchOptions::parse(game.launchOptions);
+    if (!options.problem.isEmpty())
+        return tr("Can't launch %1: %2").arg(game.title, options.problem);
+    // The whole sandbox stays in the session flatpak run starts, so Stop ends it as any Linux game.
+    return startSession(game.id, game.title, buildFlatpakCommand(flatpak, game.flatpak, options),
+                        m_library->store().installLocations().home, true);
 }
 
 void GameRunner::umuFailed(const QString &gameTitle, const QString &why, const QString &details)

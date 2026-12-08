@@ -16,6 +16,8 @@ struct Places
     QString steamRoot;
     QStringList steamLibraries;
     QStringList userDirs;
+    // Flatpak's user and system folders (the ones holding app/ and exports/).
+    QStringList flatpakDirs;
     QList<std::pair<QString, QString>> otherGames;
     // The one folder that may be outside the home and Steam's libraries: a game's own prefix_dir, once the
     // caller has found nothing but a prefix in it.

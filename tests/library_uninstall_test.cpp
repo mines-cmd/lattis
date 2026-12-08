@@ -18,6 +18,7 @@ private slots:
     void uninstallRefused();
     void uninstallReadOnly();
     void uninstallRefusals();
+    void flatpakFoldersRefused();
     void removeFailures();
     void uninstallLinuxGame();
     void uninstallAppImage();
@@ -532,6 +533,39 @@ void LibraryUninstallTest::uninstallRefusals()
     QCOMPARE(refusal(m_dir->filePath(QStringLiteral("elsewhere"))),
              QStringLiteral("It's outside your home folder and Steam's libraries"));
     QCOMPARE(refusal(QStringLiteral("/usr")), QStringLiteral("It's outside your home folder and Steam's libraries"));
+}
+
+void LibraryUninstallTest::flatpakFoldersRefused()
+{
+    const QString home = m_installs.home;
+    const QString user = home + QStringLiteral("/.local/share/flatpak");
+    for (const char *dir : {"/exports/bin", "/app/org.example.Game"})
+        QDir().mkpath(user + QLatin1String(dir));
+    Uninstall::Places places;
+    places.home = home;
+    places.dataDir = m_data;
+    // The system's folder isn't there: it protects nothing above it.
+    places.flatpakDirs = {user, m_dir->filePath(QStringLiteral("none/flatpak"))};
+    const auto refusal = [&](const QString &folder) { return Uninstall::refusal(folder, places); };
+    const QString own = QStringLiteral("It's one of Flatpak's own folders");
+    QCOMPARE(refusal(user), own);
+    QCOMPARE(refusal(user + QStringLiteral("/exports")), own);
+    QCOMPARE(refusal(user + QStringLiteral("/exports/bin")), own);
+    QCOMPARE(refusal(user + QStringLiteral("/app/org.example.Game")), own);
+    QCOMPARE(refusal(home + QStringLiteral("/.local/share")), QStringLiteral("It holds Flatpak's apps"));
+    QCOMPARE(refusal(home + QStringLiteral("/.local")), QStringLiteral("It holds Flatpak's apps"));
+    QCOMPARE(refusal(home + QStringLiteral("/Games/Mine")), QString());
+
+    // A game added by its launcher script, as before Flatpak games: Uninstall leaves Flatpak's folder.
+    writeFile(user + QStringLiteral("/exports/bin/org.example.Game"), "#!/bin/sh\n");
+    writeFile(gamePath("linux-exports"), "title = \"Exports\"\nplatform = \"linux\"\n"
+                                         "exe = \"~/.local/share/flatpak/exports/bin/org.example.Game\"\n"
+                                         "install_dir = \"~/.local/share/flatpak/exports\"\n");
+    InstallLocations where = m_installs;
+    where.flatpakDirs = {user + QStringLiteral("/app")};
+    auto library = openLibrary();
+    library->store().setInstallLocations(where);
+    QCOMPARE(library->uninstallChoices(QStringLiteral("linux-exports")).value("installDirRefused").toString(), own);
 }
 
 void LibraryUninstallTest::uninstallLinuxGame()

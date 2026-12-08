@@ -232,7 +232,7 @@ private slots:
         proton.platform = QStringLiteral("proton");
         games.insert(QStringLiteral("proton"), proton);
 
-        const auto files = findProgramFiles(games, m_dir.path(), m_dir.path(), {}, false);
+        const auto files = findProgramFiles(games, m_dir.path(), m_dir.path(), {}, {}, false);
 
         const UpdateSource &fromImage = files.value(QStringLiteral("embedded")).updateSource;
         QCOMPARE(fromImage.source, QStringLiteral("github:imputnet/helium-linux"));
@@ -257,11 +257,11 @@ private slots:
         // The previous scan's reading is reused while the file's size and time stay, and read again when they change.
         QHash<QString, ProgramFiles> previous = files;
         previous[QStringLiteral("embedded")].embedded.source = QStringLiteral("github:cached/value");
-        QCOMPARE(findProgramFiles(games, m_dir.path(), m_dir.path(), previous, false)
+        QCOMPARE(findProgramFiles(games, m_dir.path(), m_dir.path(), {}, previous, false)
                      .value(QStringLiteral("embedded")).updateSource.source,
                  QStringLiteral("github:cached/value"));
         previous[QStringLiteral("embedded")].exeSize += 1;
-        QCOMPARE(findProgramFiles(games, m_dir.path(), m_dir.path(), previous, false)
+        QCOMPARE(findProgramFiles(games, m_dir.path(), m_dir.path(), {}, previous, false)
                      .value(QStringLiteral("embedded")).updateSource.source,
                  QStringLiteral("github:imputnet/helium-linux"));
     }

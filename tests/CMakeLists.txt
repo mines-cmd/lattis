@@ -469,6 +469,7 @@ lattis_test(launch_test PRESETS
             ../src/core/restart.h ../src/core/restart.cpp
             ../src/launch/detachedprocess.h ../src/launch/detachedprocess.cpp
             ../src/launch/gamerunner.h ../src/launch/gamerunner.cpp
+            ../src/install/flatpakinstall.h ../src/install/flatpakinstall.cpp
             ../src/core/gamelogs.h ../src/core/gamelogs.cpp
             ../src/heroic/legendaryjobs.h ../src/heroic/legendaryjobs.cpp
             ../src/heroic/epicinstall.h ../src/heroic/epicinstall.cpp

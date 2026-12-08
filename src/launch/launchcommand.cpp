@@ -40,6 +40,16 @@ LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts
     return {words.first(), words.mid(1), options.env};
 }
 
+LaunchCommand buildFlatpakCommand(const QString &flatpak, const QString &appId, const LaunchOptions::Parts &options)
+{
+    QStringList words = options.wrapper + QStringList{flatpak, QStringLiteral("run")};
+    for (const auto &[name, value] : options.env)
+        words.append(QStringLiteral("--env=%1=%2").arg(name, value));
+    words.append(appId);
+    words += options.args;
+    return {words.first(), words.mid(1), {}};
+}
+
 LaunchCommand buildEpicManagerCommand(const HeroicPrefix &prefix, const QString &exe,
                                       const LaunchOptions::Parts &options, const QString &umu,
                                       const QString &steamRoot, const QString &umuGameId)

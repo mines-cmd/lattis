@@ -850,7 +850,8 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
     s.art = scanArt(dataDir);
     s.artChecks = checkArt(s.art, previous.artChecks);
     s.romGameFiles = findRomGameFiles(s.content.games, dataDir, options.installs.home);
-    s.programFiles = findProgramFiles(s.content.games, dataDir, options.installs.home, previous.programFiles);
+    s.programFiles = findProgramFiles(s.content.games, dataDir, options.installs.home, options.installs.flatpakDirs,
+                                      previous.programFiles);
     out.changed = !changes.isEmpty() || s.art != previous.art || s.artChecks != previous.artChecks || s.romGameFiles != previous.romGameFiles
         || s.programFiles != previous.programFiles;
 
@@ -1315,6 +1316,12 @@ void LibraryStore::updateWatches()
     }
     for (auto it = m_snapshot.files.cbegin(); it != m_snapshot.files.cend(); ++it)
         wanted.append(m_dataDir + u'/' + it.key());
+    const auto &games = m_snapshot.content.games;
+    if (std::any_of(games.cbegin(), games.cend(), [](const GameFile &g) { return !g.flatpak.isEmpty(); })) {
+        // Flatpak touches .changed in its folder once an install or uninstall is done.
+        for (const QString &apps : std::as_const(m_installLocations.flatpakDirs))
+            wanted << QFileInfo(apps).absolutePath() << apps;
+    }
 
     const auto watch = [](QFileSystemWatcher &watcher, const QStringList &paths) {
         const QStringList watched = watcher.files() + watcher.directories();
@@ -2436,11 +2443,11 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) {
             return pair.first == QLatin1String("exe") || pair.first == QLatin1String("install_dir")
-                || pair.first == QLatin1String("platform") || pair.first.startsWith(QLatin1String("update_"))
+                || pair.first == QLatin1String("flatpak") || pair.first == QLatin1String("platform") || pair.first.startsWith(QLatin1String("update_"))
                 || pair.first.startsWith(QLatin1String("prefix_"));
         }))
         m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
-                                                  m_snapshot.programFiles, false);
+                                                  m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     static const QStringList steamKeys = {QStringLiteral("launch_options"), QStringLiteral("proton"),
                                           QStringLiteral("platform"),       QStringLiteral("title"),
                                           QStringLiteral("exe"),            QStringLiteral("start_dir"),
@@ -3063,7 +3070,7 @@ LibraryStore::AddedShortcuts LibraryStore::addShortcuts(const QList<quint32> &ap
     }
     if (!out.ids.isEmpty()) {
         m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
-                                                  m_snapshot.programFiles, false);
+                                                  m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
         if (!m_steamSyncRecord.isEmpty()) {
             QString error;
             if (SteamSync::writeRecord(m_steamSyncRecord, record, m_dataDir, &error))
@@ -3356,7 +3363,7 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
     qCInfo(lcSteam).noquote() << (umu ? QStringLiteral("added %1 from %2, run with umu-launcher").arg(id, writtenPath(path))
                                       : QStringLiteral("added %1 from %2, shortcut %3").arg(id, writtenPath(path)).arg(appId));
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
-                                              m_snapshot.programFiles, false);
+                                              m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     addBuiltInPlatforms();
     updateSteamQueue();
     if (!m_snapshot.steamQueued.isEmpty())
@@ -3441,7 +3448,7 @@ LibraryStore::AddedGame LibraryStore::addLinuxGame(const QString &exePath, const
     }
     qCInfo(lcLibrary).noquote() << QStringLiteral("added %1 from %2").arg(id, writtenPath(path));
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
-                                              m_snapshot.programFiles, false);
+                                              m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     addBuiltInPlatforms();
     changedHere();
     refresh();
@@ -3628,7 +3635,7 @@ void LibraryStore::reloadFiles(const QStringList &relatives)
     }
     m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
-                                              m_snapshot.programFiles, false);
+                                              m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     updateSteamQueue();
     if (!m_snapshot.steamQueued.isEmpty())
         m_steamApplyTimer.start();

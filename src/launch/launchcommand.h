@@ -31,6 +31,9 @@ LaunchCommand buildLaunchCommand(const EmulatorDef &emulator, const EmulatorInst
 
 LaunchCommand buildProgramCommand(const QString &exe, const LaunchOptions::Parts &options);
 
+// `appId` must have passed Flatpak::validAppId().
+LaunchCommand buildFlatpakCommand(const QString &flatpak, const QString &appId, const LaunchOptions::Parts &options);
+
 // A mod manager's program run in an Epic game's prefix the way Heroic runs the game: `umu-run` (when `umu` names it)
 // or `proton run` for a Proton build, the Wine build's own binary otherwise. The game's environment and Esync/Fsync
 // come first and the manager's launch options override them; wrappers and launch arguments of the game are left out.

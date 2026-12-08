@@ -69,6 +69,14 @@ Linux games need special session tracking because launcher scripts are common: a
 
 A program that exits with an error sooner than `kQuickExitSeconds` (10 s) didn't really start; that's treated differently from a session that runs to completion. A session the user ended with Close (`forceClosed`) is never that: it is recorded like any other.
 
+### Flatpak games
+
+A Linux game with `flatpak` runs `flatpak run [--env=NAME=value…] <id> [arguments]` (`buildFlatpakCommand()`, the program found by `FlatpakInstall::program()`), without a shell, from the home folder, following the session. The launch options' variables become `--env=` so that they reach the sandbox; a wrapper before `%command%` wraps `flatpak run` itself and so runs outside it. A bad app id, no `flatpak` command or an app that isn't installed is a message.
+
+Everything `flatpak run` starts (bubblewrap, the app, its D-Bus proxy) stays in the session it was started in, so **Close** ends a Flatpak game as it does any Linux game and `flatpak kill` isn't needed. Signalling only the first process would leave the sandbox running.
+
+What a wrapper reaches, tried with Flatpak 1.18: `gamemoderun` works as far as it goes (GameMode registers the outer process and is active while the game runs, though what it sets per process stays outside the sandbox, and the log gets GameMode's D-Bus errors); `mangohud` doesn't (`LD_PRELOAD` and the host's library stop at the sandbox, and only `MANGOHUD=1` gets in).
+
 ## Epic games
 
 An Epic game is handed to Heroic, which installs, updates and runs it. `HeroicLocate::launchArgs()` builds the command: `heroic --no-gui "heroic://launch?appName=<app>&runner=legendary&gui=false"`, or the same through `flatpak run`, or through `xdg-open` for an AppImage, which can't pass `--no-gui`. `gui=false` keeps Heroic's window out of the way, and hides it if it was open.
@@ -149,7 +157,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 |---|---|
 | `gamerunner.*` | `GameRunner` singleton: launching all game types, session tracking, play-time recording, Steam restart flow, settings |
 | `detachedprocess.*` | `DetachedProcess`: starts a program that outlives the app, watches it via pidfd, optionally follows its session |
-| `launchcommand.*` | `LaunchCommand` struct and `buildLaunchCommand()`, `buildProgramCommand()`, `programEnvironment()` |
+| `launchcommand.*` | `LaunchCommand` struct and `buildLaunchCommand()`, `buildProgramCommand()`, `buildFlatpakCommand()`, `programEnvironment()` |
 | `umu.*` | Running a Proton game with umu-launcher: finding `umu-run`, the Proton versions, the prefix folder and `build()` |
 | `launchoptions.*` | Parsing Steam launch options strings into env vars, wrapper and arguments |
 | `launchsettings.*` | `LaunchSettings` struct and `parseLaunchSettings()` |

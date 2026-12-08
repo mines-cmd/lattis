@@ -46,7 +46,7 @@ LaunchButton {
     updateBlocks: gameUpdating
     rom: game.rom ?? false
     gameNotFound: game.gameNotFound ?? false
-    locatable: game.platform === "proton" || game.platform === "linux"
+    locatable: (game.platform === "proton" || game.platform === "linux") && (game.flatpak ?? "") === ""
     installable: launcher !== "" && !locatable
     running: GameRunner.running.includes(game.id ?? "")
     emulatorName: emulatorInstallable

@@ -18,6 +18,12 @@ A program that isn't marked as executable gets **Make it executable**, checked; 
 
 New Linux games aren't looked up by themselves. Use the dialog's **Look up in IGDB**, which searches IGDB's Linux and PC games.
 
+## Flatpak games
+
+A game installed with Flatpak is a Linux game that names its app instead of a program: in its [game file](data-folder.md), `flatpak = "net.sourceforge.ExtremeTuxRacer"` takes the place of `exe` (`flatpak list --app` shows the ids). Lattis runs it with `flatpak run`; Close and play time work as for other Linux games. Variables in the launch options reach the app. A wrapper before `%command%` runs outside the app's sandbox, so some, like `mangohud`, have no effect.
+
+When the app isn't installed, the game reads "Not installed"; it comes back by itself once you install the app again.
+
 ## Launch options
 
 Linux games take launch options the way Steam does: `gamemoderun %command% --fullscreen`. Variables come first, a wrapper (like `mangohud` or `gamemoderun`) goes before `%command%`, and the game's own arguments after it. Without `%command%`, it's all arguments. The presets work the same as for Steam games.
@@ -56,4 +62,4 @@ Each Linux game keeps its saves in its own place (`~/.local/share`, `~/.config`,
 
 ## Uninstalling
 
-**Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Then **Keep it**, **Keep it, hidden** or **Remove it from the library**. Deleted files go to the trash.
+**Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Then **Keep it**, **Keep it, hidden** or **Remove it from the library**. Deleted files go to the trash. Lattis never deletes Flatpak's own folders, even for a game you added by its launcher script in one of them.

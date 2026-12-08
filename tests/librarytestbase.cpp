@@ -9,7 +9,7 @@ void LibraryTestBase::init()
     m_state = m_dir->filePath(QStringLiteral("state/lattis"));
     copyTree(QStringLiteral(DEMO_DATA_DIR), m_data);
     m_installs.home = m_dir->filePath(QStringLiteral("home"));
-    m_installs.flatpakDirs = {m_dir->filePath(QStringLiteral("flatpak"))};
+    m_installs.flatpakDirs = {m_dir->filePath(QStringLiteral("flatpak/app"))};
     QDir().mkpath(m_installs.flatpakDirs.first() + QStringLiteral("/io.github.ryubing.Ryujinx/current/active"));
     QDir().mkpath(m_installs.flatpakDirs.first() + QStringLiteral("/../overrides"));
     QDir().mkpath(m_installs.flatpakDirs.first() + QStringLiteral("/org.azahar_emu.Azahar/current/active"));

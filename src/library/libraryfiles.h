@@ -157,6 +157,7 @@ struct ProgramFiles
     // A Proton game's prefix_dir and prefix_made, resolved; empty when not set.
     QString prefixDir{};
     QString prefixMade{};
+    bool flatpakFound = false;
 
     QString files() const { return singleFile ? exe : installDir; }
 
@@ -169,9 +170,10 @@ QString linuxInstallDir(const QString &exe, const QString &home);
 enum class LinuxProgramKind { None, Elf, AppImage, Script, SharedLibrary };
 LinuxProgramKind linuxProgramKind(const QString &path);
 
-// `addUpSizes` walks install folders: not on the main thread.
+// `addUpSizes` walks install folders: not on the main thread. `flatpakDirs` as in InstallLocations.
 QHash<QString, ProgramFiles> findProgramFiles(const QMap<QString, GameFile> &games, const QString &dataDir,
-                                              const QString &home, const QHash<QString, ProgramFiles> &previous = {},
+                                              const QString &home, const QStringList &flatpakDirs,
+                                              const QHash<QString, ProgramFiles> &previous = {},
                                               bool addUpSizes = true);
 
 struct ArtSet

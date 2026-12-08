@@ -1,3 +1,4 @@
+#include "flatpakid.h"
 #include "librarytestbase.h"
 
 // The library tests on Proton and Linux games: shortcuts, adding programs, their install folders.
@@ -12,6 +13,10 @@ private slots:
     void linuxGamesInList();
     void linuxGameInstalledStates();
     void linuxGameKeys();
+    void flatpakGames();
+    void flatpakGameKeys();
+    void flatpakAppIds_data();
+    void flatpakAppIds();
     void protonGamesNeedSteam();
     void addExistingShortcuts();
     void steamAndShortcutsReportNewGames();
@@ -277,6 +282,86 @@ void LibraryProgramsTest::linuxGameKeys()
     QCOMPARE(kart->shortcut, 0u);
     QVERIFY(kart->installed);
     QCOMPARE(library->game(QStringLiteral("switch-pikmin-4"))->launchOptions, QString());
+}
+
+void LibraryProgramsTest::flatpakGames()
+{
+    const QString apps = m_installs.flatpakDirs.first();
+    const QString app = apps + QStringLiteral("/net.sourceforge.ExtremeTuxRacer");
+    // `installed = false` doesn't keep a Flatpak game out: only the app does.
+    writeFile(gamePath("linux-extreme-tux-racer"), "title = \"Extreme Tux Racer\"\nplatform = \"linux\"\n"
+                                                   "flatpak = \"net.sourceforge.ExtremeTuxRacer\"\ninstalled = false\n");
+    auto library = openLibrary();
+    QVERIFY2(library->problems().isEmpty(), qPrintable(library->problems().join(u'\n')));
+    const auto game = [&] { return library->game(QStringLiteral("linux-extreme-tux-racer")); };
+    QCOMPARE(game()->flatpak, QStringLiteral("net.sourceforge.ExtremeTuxRacer"));
+    QCOMPARE(game()->exe, QString());
+    QCOMPARE(game()->installDir, QString());
+    QVERIFY(!game()->installed);
+    QVERIFY(!game()->uninstalled);
+    library->setInstalledOnly(false);
+    const QVariantMap row = library->gameAt(library->rowOfGame(QStringLiteral("linux-extreme-tux-racer")));
+    QVERIFY(!row.value("gameNotFound").toBool());
+    QCOMPARE(row.value("flatpak").toString(), game()->flatpak);
+
+    // Back by itself when the app is, and gone again with it. Flatpak ends both by touching .changed.
+    const auto touch = [&] { writeFile(apps + QStringLiteral("/../.changed"), ""); };
+    QVERIFY(QDir().mkpath(app + QStringLiteral("/current/active")));
+    touch();
+    QTRY_VERIFY_WITH_TIMEOUT(game() && game()->installed, 5000);
+    QVERIFY(QDir(app).removeRecursively());
+    touch();
+    QTRY_VERIFY_WITH_TIMEOUT(game() && !game()->installed, 5000);
+}
+
+void LibraryProgramsTest::flatpakGameKeys()
+{
+    writeFile(gamePath("linux-both"), "title = \"Both\"\nplatform = \"linux\"\nflatpak = \"org.example.Game\"\n"
+                                      "exe = \"linux-games/SuperTuxKart/run_game.sh\"\nstart_dir = \"linux-games\"\n"
+                                      "install_dir = \"linux-games\"\n");
+    writeFile(gamePath("linux-bad"), "title = \"Bad\"\nplatform = \"linux\"\nflatpak = \"../../etc\"\n");
+    writeFile(gamePath("switch-pikmin-4"),
+              readFile(gamePath("switch-pikmin-4")) + "flatpak = \"org.example.Game\"\n");
+    // Would count as installed if the id went into a path unchecked.
+    QVERIFY(QDir().mkpath(m_installs.flatpakDirs.first() + QStringLiteral("/../../etc/current")));
+    auto library = openLibrary();
+    QStringList problems = library->problems();
+    problems.sort();
+    QCOMPARE(problems,
+             (QStringList{
+                 "library/games/linux-bad.toml: flatpak \"../../etc\" isn't a Flatpak app id, like org.example.Game",
+                 "library/games/linux-both.toml: exe, start_dir, install_dir are not used with flatpak; ignored",
+                 "library/games/switch-pikmin-4.toml: flatpak is for Linux games; ignored",
+             }));
+    QCOMPARE(library->game(QStringLiteral("linux-both"))->exe, QString());
+    QCOMPARE(library->game(QStringLiteral("linux-both"))->installDir, QString());
+    QVERIFY(!library->game(QStringLiteral("linux-bad"))->installed);
+    QCOMPARE(library->game(QStringLiteral("switch-pikmin-4"))->flatpak, QString());
+}
+
+void LibraryProgramsTest::flatpakAppIds_data()
+{
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<bool>("valid");
+    QTest::newRow("plain") << "net.sourceforge.ExtremeTuxRacer" << true;
+    QTest::newRow("dash in the last element") << "org.DolphinEmu.dolphin-emu" << true;
+    QTest::newRow("underscore") << "org.azahar_emu.Azahar" << true;
+    QTest::newRow("empty") << "" << false;
+    QTest::newRow("two elements") << "org.Game" << false;
+    QTest::newRow("dash before the last") << "org.my-team.Game" << false;
+    QTest::newRow("digit first") << "org.0ad.Game" << false;
+    QTest::newRow("option") << "--command=sh.a.b" << false;
+    QTest::newRow("slash") << "org.example.Game/x" << false;
+    QTest::newRow("empty element") << "org..Game" << false;
+    QTest::newRow("trailing newline") << "org.example.Game\n" << false;
+    QTest::newRow("too long") << "org.example." + QString(250, u'a') << false;
+}
+
+void LibraryProgramsTest::flatpakAppIds()
+{
+    QFETCH(QString, id);
+    QFETCH(bool, valid);
+    QCOMPARE(Flatpak::validAppId(id), valid);
 }
 
 void LibraryProgramsTest::protonGamesNeedSteam()

@@ -244,6 +244,9 @@ private slots:
     void linuxGameOptionsAndStartDir();
     void linuxGameRefused();
     void linuxGamePage();
+    void flatpakCommand();
+    void flatpakGameSession();
+    void flatpakGameRefused();
     void heroicClosed();
     void heroicAlreadyRunning();
     void heroicUnreadableTimestamp();
@@ -833,6 +836,56 @@ void LaunchTest::linuxGameRunsWhileItsSessionLives()
     QVERIFY(QFile::exists(m_data + "/linux-games/SuperTuxKart/child.txt"));
 }
 
+namespace {
+const QString kRacer = QStringLiteral("linux-racer");
+const QByteArray kRacerFile = "title = \"Racer\"\nplatform = \"linux\"\nflatpak = \"org.example.Racer\"\n";
+}
+
+void LaunchTest::flatpakCommand()
+{
+    const LaunchOptions::Parts options = LaunchOptions::parse(QStringLiteral("A=1 B=\"x y\" gamemoderun %command% --fast"));
+    QCOMPARE(buildFlatpakCommand(QStringLiteral("/usr/bin/flatpak"), QStringLiteral("org.example.Racer"), options),
+             (LaunchCommand{QStringLiteral("gamemoderun"),
+                            {"/usr/bin/flatpak", "run", "--env=A=1", "--env=B=x y", "org.example.Racer", "--fast"},
+                            {}}));
+    QCOMPARE(buildFlatpakCommand(QStringLiteral("flatpak"), QStringLiteral("org.example.Racer"), {}),
+             (LaunchCommand{QStringLiteral("flatpak"), {"run", "org.example.Racer"}, {}}));
+}
+
+void LaunchTest::flatpakGameSession()
+{
+    writeFile(fakeDir() + "/flatpak.sh",
+              QByteArray("#!/bin/sh\nprintf '%s\\n' \"$@\" > '") + QFile::encodeName(fakeDir()) + "/flatpak.txt'\n", true);
+    qputenv("LATTIS_FLATPAK", QFile::encodeName(fakeDir() + "/flatpak.sh"));
+    const auto unset = qScopeGuard([] { qunsetenv("LATTIS_FLATPAK"); });
+    QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("flatpak/app/org.example.Racer/current"))));
+    writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile + "launch_options = \"A=1 %command% --fast\"\n");
+    openLibrary("[launch]\nmin_session_seconds = 0\n");
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launch(kRacer), QString());
+    QCOMPARE(m_runner->running(), QStringList{kRacer});
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(readFile(fakeDir() + "/flatpak.txt"), QByteArray("run\n--env=A=1\norg.example.Racer\n--fast\n"));
+}
+
+void LaunchTest::flatpakGameRefused()
+{
+    const QByteArray path = qgetenv("PATH");
+    const auto restore = qScopeGuard([&path] { qputenv("PATH", path); });
+    writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile);
+    writeFile(m_data + "/library/games/linux-bad.toml", "title = \"Bad\"\nplatform = \"linux\"\nflatpak = \"-x\"\n");
+    openLibrary();
+    QCOMPARE(m_runner->launch(QStringLiteral("linux-bad")),
+             QStringLiteral("Can't launch Bad: \"-x\" isn't a Flatpak app id"));
+    qputenv("PATH", QFile::encodeName(m_dir->filePath(QStringLiteral("no-bin"))));
+    QCOMPARE(m_runner->launch(kRacer), QStringLiteral("Can't launch Racer: the flatpak command isn't found"));
+    qputenv("PATH", path);
+    qputenv("LATTIS_FLATPAK", "/bin/true");
+    QCOMPARE(m_runner->launch(kRacer), QStringLiteral("Racer isn't installed"));
+    qunsetenv("LATTIS_FLATPAK");
+    QVERIFY(m_runner->running().isEmpty());
+}
+
 void LaunchTest::linuxGameQuickFailure()
 {
     writeFile(m_data + "/linux-games/SuperTuxKart/run_game.sh", kFakeGame, true);
@@ -1067,6 +1120,7 @@ void LaunchTest::openLibrary(const QByteArray &settings)
     m_library = std::make_unique<Library>(m_data, m_dir->filePath(QStringLiteral("cache")));
     InstallLocations nowhere;
     nowhere.home = m_dir->filePath(QStringLiteral("home"));
+    nowhere.flatpakDirs = {m_dir->filePath(QStringLiteral("flatpak/app"))};
     m_library->store().setInstallLocations(nowhere);
     m_library->store().setSteamLocations({m_dir->filePath(QStringLiteral("no-home")), {}});
     // An empty PATH list would search this computer's, so it names a folder that isn't there.

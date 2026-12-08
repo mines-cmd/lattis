@@ -55,6 +55,17 @@ QString refusal(const QString &folder, const Places &places)
     }
     if (const QString data = real(places.dataDir); f == data || below(data, f))
         return tr("It holds the launcher's library");
+    for (const QString &dir : places.flatpakDirs) {
+        if (!QFileInfo(dir).isDir())
+            continue;
+        const QString flatpak = real(dir);
+        // exports/ on its own too, should it lead elsewhere.
+        const QString exports = real(dir + QStringLiteral("/exports"));
+        if (f == flatpak || below(f, flatpak) || f == exports || below(f, exports))
+            return tr("It's one of Flatpak's own folders");
+        if (below(flatpak, f))
+            return tr("It holds Flatpak's apps");
+    }
 
     QStringList libraries;
     for (const QString &l : places.steamLibraries)

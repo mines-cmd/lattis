@@ -233,6 +233,7 @@ private:
     // The ROM's or emulator's folder, or the prefix's user folder; Linux games have none.
     QString guessedSaveFolder(const QString &gameId) const;
     QString launchProgram(const Game &game);
+    QString launchFlatpak(const Game &game);
     // A Proton game run with umu-launcher, without Steam.
     QString launchUmu(const Game &game);
     void pollUmuStart();

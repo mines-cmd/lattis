@@ -15,6 +15,8 @@ SettingsMenu {
     readonly property string launcher: game.launcher ?? ""
     readonly property bool programGame: game.platform === "proton" || game.platform === "linux"
     readonly property bool installable: launcher !== "" && !programGame
+    readonly property bool flatpakGame: (game.flatpak ?? "") !== ""
+    readonly property bool locatable: programGame && !flatpakGame
     readonly property bool running: GameRunner.running.includes(game.id ?? "")
     readonly property bool installed: game.installed ?? true
     // An AppImage game's update: its Installer.games row, once the Installer is made (the menu opens after the first frame).
@@ -158,15 +160,16 @@ SettingsMenu {
     Entry {
         actionName: "launch"
         iconPath: !root.installed && root.installable ? Icons.download
-                : !root.installed && root.programGame ? Icons.fileSearchLine
+                : !root.installed && root.locatable ? Icons.fileSearchLine
                 : Icons.playLargeLine
         visible: !root.multi
         text: root.running ? Theme.launchButton.runningLabel
             : root.installed ? Theme.launchButton.label
             : root.installable ? Theme.launchButton.installLabel
-            : root.programGame ? qsTr("Locate")
+            : root.locatable ? qsTr("Locate")
+            : root.flatpakGame ? Theme.launchButton.uninstalledLabel
             : Theme.launchButton.missingRomLabel
-        enabled: !root.running && !root.updating && (root.installed || root.launcher !== "" || root.programGame)
+        enabled: !root.running && !root.updating && (root.installed || root.launcher !== "" || root.locatable)
     }
     Entry {
         actionName: "update_game"

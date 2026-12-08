@@ -86,6 +86,8 @@ struct Game
     int steamPlayMinutes = -1; // -1: Steam has none (never played on this account)
     QDateTime steamLastPlayed;
 
+    // A Linux game run from Flatpak: its app id; exe and installDir are then empty.
+    QString flatpak;
     QString exe;
     quint32 shortcut = 0;
     bool uninstalled = false;

@@ -1,4 +1,6 @@
 #include "gamefile.h"
+#include "flatpakid.h"
+#include "game.h"
 #include "tomlstring.h"
 #include "tomlsection.h"
 #include "suggestion.h"
@@ -54,6 +56,7 @@ constexpr Field kFields[] = {
      "steam umu"},
     {"steam_minutes", Integer, 0, 2147483647, "", "Proton games back on Steam after umu: Steam's play time when the game went back. Written by Lattis; the play time shown is Steam's plus what play_minutes has over it"},
     {"skip_steam_art", StringList, 0, 0, "[]", "Steam and Proton games: kinds of art (hero, logo, icon, cover) not to copy from Steam; set when you remove one"},
+    {"flatpak", String, 0, 0, "", "Linux games: the Flatpak app to run, by its app id (`org.example.Game`), in place of exe, start_dir and install_dir; one game per app"},
     {"exe", String, 0, 0, "", "Proton and Linux games: the program to run (`~` for the home folder); a Proton game's is kept in step with the shortcut's target"},
     {"start_dir", String, 0, 0, "", "Proton and Linux games: the folder it starts in (Steam's Start in); the exe's folder when not set"},
     {"install_dir", String, 0, 0, "", "Proton and Linux games: the game's folder, which Open folder opens and Uninstall can delete"},
@@ -394,6 +397,8 @@ void apply(GameFile &game, const QString &key, const QVariant &value)
         game.runWith = value.toString();
     else if (key == QLatin1String("skip_steam_art"))
         game.skipSteamArt = value.toStringList();
+    else if (key == QLatin1String("flatpak"))
+        game.flatpak = value.toString();
     else if (key == QLatin1String("exe"))
         game.exe = value.toString();
     else if (key == QLatin1String("start_dir"))
@@ -466,6 +471,33 @@ QString format(const QString &key, const QVariant &value)
 }
 }
 
+namespace {
+// What is ignored is cleared here, so nothing that reads a game file can act on it.
+void checkFlatpak(GameFile &game, const QString &displayPath, QStringList *warnings)
+{
+    if (game.platform != kLinuxPlatform) {
+        warnings->append(QStringLiteral("%1: flatpak is for Linux games; ignored").arg(displayPath));
+        game.flatpak.clear();
+        return;
+    }
+    QStringList set;
+    for (const auto &[key, value] : {std::pair("exe", &game.exe), std::pair("start_dir", &game.startDir),
+                                     std::pair("install_dir", &game.installDir)}) {
+        if (value->isEmpty())
+            continue;
+        set.append(QLatin1String(key));
+        value->clear();
+    }
+    if (!set.isEmpty())
+        warnings->append(QStringLiteral("%1: %2 %3 not used with flatpak; ignored")
+                             .arg(displayPath, set.join(QStringLiteral(", ")),
+                                  set.size() == 1 ? QStringLiteral("is") : QStringLiteral("are")));
+    if (!Flatpak::validAppId(game.flatpak))
+        warnings->append(
+            QStringLiteral("%1: flatpak \"%2\" isn't a Flatpak app id, like org.example.Game").arg(displayPath, game.flatpak));
+}
+}
+
 ParsedGameFile parseGameFile(const QByteArray &bytes, const QString &displayPath)
 {
     ParsedGameFile out;
@@ -511,6 +543,8 @@ ParsedGameFile parseGameFile(const QByteArray &bytes, const QString &displayPath
         out.warnings.append(QStringLiteral("%1: update_prereleases works for github: releases only; ignored").arg(displayPath));
         out.game.updatePrereleases = false;
     }
+    if (!out.game.flatpak.isEmpty())
+        checkFlatpak(out.game, displayPath, &out.warnings);
     return out;
 }
 

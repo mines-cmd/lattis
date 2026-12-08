@@ -1,4 +1,5 @@
 #include "libraryfiles.h"
+#include "flatpakid.h"
 #include "tomlsection.h"
 #include "gameid.h"
 #include "gamefile.h"
@@ -749,14 +750,20 @@ LinuxProgramKind linuxProgramKind(const QString &path)
 }
 
 QHash<QString, ProgramFiles> findProgramFiles(const QMap<QString, GameFile> &games, const QString &dataDir,
-                                              const QString &home, const QHash<QString, ProgramFiles> &previous,
-                                              bool addUpSizes)
+                                              const QString &home, const QStringList &flatpakDirs,
+                                              const QHash<QString, ProgramFiles> &previous, bool addUpSizes)
 {
     QHash<QString, ProgramFiles> out;
     for (auto it = games.cbegin(); it != games.cend(); ++it) {
         if (!runsProgram(it->platform))
             continue;
         ProgramFiles f;
+        if (Flatpak::validAppId(it->flatpak)) {
+            // As Emulators::installedFlatpaks() counts it.
+            f.flatpakFound = std::any_of(flatpakDirs.cbegin(), flatpakDirs.cend(), [&](const QString &dir) {
+                return QFileInfo::exists(dir + u'/' + it->flatpak + QStringLiteral("/current"));
+            });
+        }
         if (!it->exe.isEmpty()) {
             f.exe = resolveRomFolder(it->exe, dataDir, home);
             const QFileInfo exe(f.exe);
@@ -1203,10 +1210,16 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.exe = files.exe;
             g.installDir = files.installDir;
             g.sizeBytes = files.sizeBytes;
-            g.uninstalled = !f.installed;
-            g.installed = f.installed && files.exeFound;
-            if (f.exe.isEmpty())
-                warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's program>\"").arg(file));
+            g.flatpak = f.flatpak;
+            if (!g.flatpak.isEmpty()) {
+                // `installed` doesn't count: the game is back as soon as the app is.
+                g.installed = files.flatpakFound;
+            } else {
+                g.uninstalled = !f.installed;
+                g.installed = f.installed && files.exeFound;
+                if (f.exe.isEmpty())
+                    warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's program>\"").arg(file));
+            }
         }
         for (const QString &tag : f.tags)
             g.tags.append({tag, tagColors.value(tag, 0)});

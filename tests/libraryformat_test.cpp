@@ -156,7 +156,7 @@ void LibraryFormatTest::demoData()
     const SteamState steamState = SteamScan::scan(steamSettings, {QDir::tempPath(), {}}, {});
     QVERIFY(steamState.install.found());
     warnings += steamState.warnings;
-    const QHash<QString, ProgramFiles> proton = findProgramFiles(c.games, QStringLiteral(DEMO_DATA_DIR), QDir::tempPath());
+    const QHash<QString, ProgramFiles> proton = findProgramFiles(c.games, QStringLiteral(DEMO_DATA_DIR), QDir::tempPath(), {});
 
     const BuiltLibrary lib = buildLibrary(c, {}, {}, Emulators::presets(), {}, steamState, {}, proton);
     warnings += lib.warnings;

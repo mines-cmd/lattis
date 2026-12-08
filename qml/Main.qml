@@ -11,7 +11,9 @@ ApplicationWindow {
 
     function launch(game) {
         if (!game.installed && (game.platform === "proton" || game.platform === "linux")) {
-            locateProgram(game)
+            // A Flatpak app has no program to locate.
+            if ((game.flatpak ?? "") === "")
+                locateProgram(game)
             return
         }
         if (!game.installed && (game.launcher ?? "") === "")

@@ -5681,7 +5681,8 @@ QVariantMap Library::gameMap(const Game &g) const
         {QStringLiteral("steamUpdatePercent"), updatePercent(g)},
         {QStringLiteral("rom"), g.rom},
         {QStringLiteral("romPath"), g.romPath},
-        {QStringLiteral("gameNotFound"), runsProgram(g.platform) && !g.installed && !g.uninstalled},
+        {QStringLiteral("gameNotFound"), runsProgram(g.platform) && g.flatpak.isEmpty() && !g.installed && !g.uninstalled},
+        {QStringLiteral("flatpak"), g.flatpak},
         {QStringLiteral("launchTip"), launchTip(g)},
         {QStringLiteral("favorite"), g.favorite},
         {QStringLiteral("hidden"), g.hidden},
@@ -6194,7 +6195,9 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("platformAutoBackup"), platformAutoBackup},
         {QStringLiteral("mediaFolders"), file.mediaFolders},
         {QStringLiteral("uninstalled"), g->uninstalled},
-        {QStringLiteral("gameNotFound"), runsProgram(g->platform) && !g->installed && !g->uninstalled},
+        {QStringLiteral("gameNotFound"),
+         runsProgram(g->platform) && g->flatpak.isEmpty() && !g->installed && !g->uninstalled},
+        {QStringLiteral("flatpak"), g->flatpak},
         {QStringLiteral("rom"), g->rom},
         {QStringLiteral("romKey"), g->romKey},
         {QStringLiteral("romPath"), g->romPath},
@@ -6969,6 +6972,8 @@ Uninstall::Places Library::uninstallPlaces(const QString &id, const QStringList 
     places.home = m_store.installLocations().home;
     places.dataDir = m_store.dataDir();
     places.steamRoot = s.steam.install.root;
+    for (const QString &apps : m_store.installLocations().flatpakDirs)
+        places.flatpakDirs.append(QFileInfo(apps).absolutePath());
     for (const QString &steamapps : s.steam.libraries)
         places.steamLibraries.append(QFileInfo(steamapps).absolutePath());
     for (const auto location : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation,

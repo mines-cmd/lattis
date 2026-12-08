@@ -69,6 +69,7 @@ struct GameFile
     QString runWith; // Proton games: empty or "steam" = Steam, "umu" = umu-launcher
     int steamMinutes = -1; // -1 = not set
     QStringList skipSteamArt;
+    QString flatpak; // a Linux game run from Flatpak: its app id, and then exe, startDir and installDir are empty
     QString exe;
     QString startDir;
     QString installDir;
