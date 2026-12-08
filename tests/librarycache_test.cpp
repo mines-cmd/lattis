@@ -12,7 +12,7 @@
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
 static_assert(sizeof(GameFile) == 848, "GameFile changed: stream the new field and set it in fullGame()");
 static_assert(sizeof(Collection) == 568, "Collection changed: stream the new field and set it in the test");
-static_assert(sizeof(ModManager) == 200, "ModManager changed: stream the new field and set it in the test");
+static_assert(sizeof(ModManager) == 224, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
 static_assert(sizeof(RomFile) == 32, "RomFile changed: stream the new field and set it in the test");
 static_assert(sizeof(EmulatorEntry) == 56, "EmulatorEntry changed: stream the new field and set it in the test");
@@ -360,10 +360,12 @@ void LibraryCacheTest::everyFieldRoundTrips()
     m.launchOptions = QStringLiteral("lo");
     m.games = {QStringLiteral("g")};
     m.prefix = QStringLiteral("own");
+    m.prefixDir = QStringLiteral("/p");
     m.proton = QStringLiteral("p");
     m.shortcut = 99;
     m.inSteam = false;
     s.content.modManagers.insert(m.id, m);
+    s.managerUmu = ManagerUmu::Found;
 
     s.content.roms.insert(QStringLiteral("3ds"), {RomEntry{QStringLiteral("/r.3ds"), QStringLiteral("id"), QStringLiteral("Title"),
                                                            QStringLiteral("tid"), 123, QStringLiteral("file")}});
@@ -376,6 +378,7 @@ void LibraryCacheTest::everyFieldRoundTrips()
     QCOMPARE(loaded->content.games, s.content.games);
     QCOMPARE(loaded->content.collections, s.content.collections);
     QCOMPARE(loaded->content.modManagers, s.content.modManagers);
+    QCOMPARE(loaded->managerUmu, s.managerUmu);
     QCOMPARE(loaded->content.roms, s.content.roms);
     QCOMPARE(loaded->romGameFiles, s.romGameFiles);
     QCOMPARE(loaded->content.emulators, s.content.emulators);

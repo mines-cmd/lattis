@@ -1887,7 +1887,8 @@ QString GameRunner::missingPrefixGame(const QString &managerId) const
 {
     const auto prefix = m_library->store().modManagerPrefix(managerId);
     // One whose folder isn't available is launchModManager()'s to say.
-    return prefix && prefixUnmade(*prefix) && (!prefix->chosen || GamePrefix::available(prefix->path))
+    return prefix && !prefix->needsUmu && prefixUnmade(*prefix)
+            && (!prefix->chosen || GamePrefix::available(prefix->path))
         ? prefix->gameId
         : QString();
 }
@@ -1987,6 +1988,11 @@ QString GameRunner::launchProtonManager(const ModManager &manager, const QString
     // Sharing an Epic game's prefix, it has no shortcut: Lattis runs it itself.
     if (const auto prefix = m_library->store().modManagerPrefix(manager.id); prefix && prefix->epic)
         return launchEpicManager(manager, key, exe, startDir, *prefix->epic, prefix->gameId);
+    if (const auto prefix = m_library->store().modManagerPrefix(manager.id); prefix && prefix->needsUmu) {
+        const Game *game = m_library->game(prefix->gameId);
+        return tr("Install umu-launcher to run %1 in %2's prefix")
+            .arg(manager.name, game ? game->title : prefix->gameId);
+    }
     if (manager.shortcut == 0 || !manager.inSteam)
         return tr("%1 isn't in Steam; locate it in Settings → Mod managers").arg(manager.name);
     if (m_library->prefixMove()->running())

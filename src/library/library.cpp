@@ -7055,7 +7055,14 @@ QString Library::protonPrefix(const ModManager &manager) const
 {
     if (!manager.isProton())
         return {};
-    return existingPrefix({{}, kProtonPlatform, quint32(manager.shortcut)}, m_store.snapshot().steam.libraries);
+    const QString steams =
+        existingPrefix({{}, kProtonPlatform, quint32(manager.shortcut)}, m_store.snapshot().steam.libraries);
+    QString own = GamePrefix::customFolder(manager.prefixDir, m_store.installLocations().home);
+    if (!QFileInfo(own).isDir())
+        own.clear();
+    // The one it runs in now; the other when that was never made.
+    const bool umu = m_store.snapshot().managerUmu == ManagerUmu::Found;
+    return (umu && !own.isEmpty()) || steams.isEmpty() ? own : steams;
 }
 
 Uninstall::Places Library::uninstallPlaces(const QString &id, const QStringList &skipManagers) const
@@ -7091,6 +7098,13 @@ Uninstall::Places Library::uninstallPlaces(const QString &id, const QStringList 
             continue;
         for (const QString &path : {prefix, GamePrefix::driveC(prefix) + QStringLiteral("/users")})
             places.otherGames.append({it->title.isEmpty() ? it.key() : it->title, path});
+    }
+    for (const ModManager &manager : s.content.modManagers) {
+        const QString prefix = GamePrefix::customFolder(manager.prefixDir, places.home);
+        if (prefix.isEmpty() || skipManagers.contains(manager.id))
+            continue;
+        for (const QString &path : {prefix, GamePrefix::driveC(prefix) + QStringLiteral("/users")})
+            places.otherGames.append({manager.name, path});
     }
     // The same for a prefix the launch options name.
     const auto named = [&places](const QString &title, const QString &options) {
@@ -7714,7 +7728,12 @@ QVariantMap Library::modManagerUninstallChoices(const QString &id)
     const auto it = managers.constFind(id);
     if (it == managers.constEnd())
         return {};
-    const bool shortcut = it->isProton() && it->shortcut > 0 && it->inSteam;
+    // With umu running it, the number stays in the file after the shortcut has left Steam.
+    const QList<SteamShortcut> &inSteam = m_store.snapshot().steam.shortcuts;
+    const bool shortcut = it->isProton() && it->shortcut > 0 && it->inSteam
+        && (m_store.snapshot().managerUmu != ManagerUmu::Found
+            || std::any_of(inSteam.cbegin(), inSteam.cend(),
+                           [&](const SteamShortcut &s) { return s.appId == it->shortcut; }));
     const QString folder = managerFolder(*it);
     const QString prefix = !m_store.modManagerPrefix(id) ? protonPrefix(*it) : QString();
     const QString refused = folder.isEmpty() ? QString() : Uninstall::refusal(folder, uninstallPlaces({}));
@@ -7767,7 +7786,11 @@ QVariantMap Library::uninstallModManager(const QString &id, bool files, bool pre
         const QString dir = protonPrefix(manager);
         if (dir.isEmpty())
             return withError(tr("%1 has no Wine prefix").arg(manager.name));
-        if (const QString why = Uninstall::refusal(dir, places); !why.isEmpty())
+        QString why = Uninstall::refusal(dir, uninstallPlaces({}, {id}));
+        // A folder its file names may hold more than a prefix.
+        if (why.isEmpty() && dir == GamePrefix::customFolder(manager.prefixDir, places.home))
+            why = PrefixCheck::removalRefusal(dir);
+        if (!why.isEmpty())
             return withError(tr("The Wine prefix can't be deleted: %1").arg(why));
         folders.append(dir);
     }

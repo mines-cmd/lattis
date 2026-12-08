@@ -565,13 +565,14 @@ struct SharedPrefix
     bool chosen = false;
     // Set for an Epic game's prefix: Lattis runs the manager itself, so it has no Steam shortcut.
     std::optional<HeroicPrefix> epic;
+    bool needsUmu = false;
 };
 
 // The prefix of the one game a Proton manager runs in, if it runs in one. A manager linked to
 // one prefix-bearing game uses it unless prefix = "own"; linked to several, only prefix = "game"
 // shares, and the first one is used.
 std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryContent &c, const SteamState &steam,
-                                         const HeroicInstall &heroic, const QString &home)
+                                         const HeroicInstall &heroic, const QString &home, ManagerUmu umu)
 {
     if (!m.isProton() || m.prefix == QLatin1String("own"))
         return std::nullopt;
@@ -583,11 +584,15 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
     // An Epic game that can't lend a prefix (a native build, a Flatpak Heroic, no prefix named) is no candidate.
     QHash<QString, HeroicPrefix> epic;
     QStringList candidates;
+    const auto runsWithUmu = [&](const GameFile &file) {
+        return umu != ManagerUmu::Unused && file.platform == kProtonPlatform && file.runWith == Umu::kRunWith;
+    };
     for (const QString &id : m.games) {
         const GameFile file = c.games.value(id);
-        if (!steam.libraries.isEmpty()
-            && ((GameId::steamAppId(id) > 0 && (file.platform.isEmpty() || file.platform == kSteamPlatform))
-                || (file.platform == kProtonPlatform && file.shortcut > 0))) {
+        if (runsWithUmu(file)
+            || (!steam.libraries.isEmpty()
+                && ((GameId::steamAppId(id) > 0 && (file.platform.isEmpty() || file.platform == kSteamPlatform))
+                    || (file.platform == kProtonPlatform && file.shortcut > 0)))) {
             candidates.append(id);
         } else if (const QString appName = epicApp(id); !appName.isEmpty()) {
             const HeroicPrefix prefix = HeroicPrefixes::read(heroic.root, appName,
@@ -606,10 +611,18 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
     if (const auto it = epic.constFind(id); it != epic.constEnd())
         return SharedPrefix{it->path, QString(), id, false, *it};
     const GameFile file = c.games.value(id);
-    const QString chosen =
-        file.platform == kProtonPlatform ? GamePrefix::customFolder(file.prefixDir, home) : QString();
-    const QStringList folders =
-        GamePrefix::folders({id, file.platform, quint32(file.shortcut), chosen}, steam.libraries);
+    GamePrefix::Owner owner{id, file.platform, quint32(file.shortcut)};
+    if (file.platform == kProtonPlatform) {
+        owner.chosen = GamePrefix::customFolder(file.prefixDir, home);
+        if (umu != ManagerUmu::Unused && file.prefixDir.isEmpty()) {
+            GamePrefix::Owner named = owner;
+            GamePrefix::followOwnVariable(named, file.launchOptions, home);
+            if (!named.chosen.isEmpty())
+                owner = named;
+        }
+    }
+    const QString chosen = owner.chosen;
+    const QStringList folders = GamePrefix::folders(owner, steam.libraries);
     // A Steam game's may be in any library; before it exists, the first stands for it.
     QString path = folders.value(0);
     if (folders.size() > 1) {
@@ -621,19 +634,30 @@ std::optional<SharedPrefix> sharedPrefix(const ModManager &m, const LibraryConte
         }
     }
     const qint64 appId = file.platform == kProtonPlatform ? file.shortcut : GameId::steamAppId(id);
+    bool needsUmu = false;
+    if (umu == ManagerUmu::Missing && runsWithUmu(file)) {
+        const QList<CompatTool> tools = steam.tools();
+        needsUmu = std::none_of(tools.cbegin(), tools.cend(),
+                                [&](const CompatTool &t) { return t.name == file.proton; });
+    }
     return SharedPrefix{path, file.proton.isEmpty() ? steam.compatTools.value(appId) : file.proton, id,
-                        !chosen.isEmpty(), {}};
+                        !chosen.isEmpty(), {}, needsUmu};
 }
 
 QList<SteamSync::ShortcutGame> managerSyncGames(const LibraryContent &c, const SteamState &steam,
                                                 const HeroicInstall &heroic, const QString &dataDir, const QString &home,
-                                                const SteamArt::GridFiles &grid, const SteamInstall &install)
+                                                const SteamArt::GridFiles &grid, const SteamInstall &install,
+                                                ManagerUmu umu)
 {
     QList<SteamSync::ShortcutGame> out;
     for (const ModManager &m : c.modManagers) {
         if (!m.isProton() || m.shortcut == 0 || m.exe.isEmpty() || !m.inSteam)
             continue;
-        const std::optional<SharedPrefix> shared = sharedPrefix(m, c, steam, heroic, home);
+        const std::optional<SharedPrefix> shared = sharedPrefix(m, c, steam, heroic, home, umu);
+        const bool epic = shared && shared->epic;
+        // Left as Steam has it, not removed: umu runs it, or Steam can't run it in that prefix.
+        if (!epic && (umu == ManagerUmu::Found || (shared && (shared->needsUmu || shared->path.isEmpty()))))
+            continue;
         const QString icon = grid.value(m.shortcut).contains(QStringLiteral("icon"))
             ? SteamArt::gridIconPath(install, m.shortcut)
             : QString();
@@ -648,9 +672,11 @@ QList<SteamSync::ShortcutGame> managerSyncGames(const LibraryContent &c, const S
 
 QList<SteamSync::ShortcutGame> allShortcutGames(const LibraryContent &c, const SteamState &steam,
                                                 const HeroicInstall &heroic, const QString &dataDir, const QString &home,
-                                                const SteamArt::GridFiles &grid, const SteamInstall &install)
+                                                const SteamArt::GridFiles &grid, const SteamInstall &install,
+                                                ManagerUmu umu)
 {
-    return shortcutSyncGames(c, dataDir, home, grid, install) + managerSyncGames(c, steam, heroic, dataDir, home, grid, install);
+    return shortcutSyncGames(c, dataDir, home, grid, install)
+        + managerSyncGames(c, steam, heroic, dataDir, home, grid, install, umu);
 }
 
 QHash<qint64, QHash<QString, QString>> shortcutArt(const LibrarySnapshot &s)
@@ -734,7 +760,8 @@ void syncSteam(LibrarySnapshot &s, ScanResult &out, const SteamSettings &setting
         out.steamGridLog = SteamArt::writeGrid(SteamArt::gridDir(s.steam.install), shortcutArt(s), &record.grid);
 
     SteamSync::Result r = SteamSync::sync(steamSyncGames(s.content, defaults), s.steam, record,
-                                          allShortcutGames(s.content, s.steam, s.heroic.install, dataDir, home, record.grid, s.steam.install));
+                                          allShortcutGames(s.content, s.steam, s.heroic.install, dataDir, home,
+                                                           record.grid, s.steam.install, s.managerUmu));
     for (auto it = defaults.cbegin(); it != defaults.cend(); ++it)
         out.steamGameWrites[it.key()].append({QStringLiteral("launch_options"), it.value()});
     for (auto it = r.copies.cbegin(); it != r.copies.cend(); ++it)
@@ -962,6 +989,13 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
     // cache doesn't keep it either, so this also covers a guide reopened after a restart.
     out.changed = out.changed || s.heroic != previous.heroic || s.content.heroic != previous.content.heroic
                   || (options.setup && s.heroicScan != previous.heroicScan);
+
+    s.managerUmu = ManagerUmu::Unused;
+    if (const std::optional<QString> &path = options.installs.managerUmuPath) {
+        // Umu::find() would search this process's own PATH for an empty one.
+        s.managerUmu = !path->isEmpty() && !Umu::find(*path).isEmpty() ? ManagerUmu::Found : ManagerUmu::Missing;
+    }
+    out.changed = out.changed || s.managerUmu != previous.managerUmu;
 
     s.steamQueued.clear();
     if (!options.steamSyncRecord.isEmpty() && s.steam.install.found() && !options.setup)
@@ -1560,7 +1594,7 @@ QString LibraryStore::applySteamQueue()
     QHash<qint64, QString> shortcutGames;
     const QList<SteamSync::ShortcutGame> protonGames = allShortcutGames(
         m_snapshot.content, steam, m_snapshot.heroic.install, m_dataDir, m_installLocations.home, m_steamRecord->grid,
-        steam.install);
+        steam.install, m_snapshot.managerUmu);
     QSet<quint32> removed;
     QSet<quint32> unprefixed;
     for (auto it = m_snapshot.steamQueued.cbegin(); it != m_snapshot.steamQueued.cend(); ++it) {
@@ -1794,10 +1828,70 @@ std::optional<LibraryStore::ManagerPrefix> LibraryStore::modManagerPrefix(const 
     if (it == m_snapshot.content.modManagers.constEnd())
         return std::nullopt;
     const std::optional<SharedPrefix> shared =
-        sharedPrefix(*it, m_snapshot.content, m_snapshot.steam, m_snapshot.heroic.install, m_installLocations.home);
+        sharedPrefix(*it, m_snapshot.content, m_snapshot.steam, m_snapshot.heroic.install, m_installLocations.home,
+                     m_snapshot.managerUmu);
     if (!shared)
         return std::nullopt;
-    return ManagerPrefix{shared->path, shared->gameId, shared->chosen, shared->epic};
+    return ManagerPrefix{shared->path, shared->gameId, shared->chosen, shared->epic, shared->needsUmu};
+}
+
+Umu::Prefix LibraryStore::modManagerOwnPrefix(const QString &id) const
+{
+    const ModManager m = m_snapshot.content.modManagers.value(id);
+    const QString &home = m_installLocations.home;
+    const QString compatdata =
+        m.shortcut > 0 ? GamePrefix::folder({{}, kProtonPlatform, m.shortcut}, m_snapshot.steam.libraries) : QString();
+    Umu::Prefix prefix = Umu::prefixFolder(GamePrefix::customFolder(m.prefixDir, home), compatdata,
+                                           defaultPrefixFolder(), m.name, home, chosenPrefixFolders());
+    // compatdata/<shortcut> is found again from the shortcut number the file keeps.
+    if (prefix.folder == compatdata)
+        prefix.remember = false;
+    return prefix;
+}
+
+QStringList LibraryStore::modManagerShortcutsToRemove() const
+{
+    QStringList out;
+    if (m_snapshot.managerUmu != ManagerUmu::Found || !m_steamRecord)
+        return out;
+    const SteamState &steam = m_snapshot.steam;
+    for (const ModManager &m : m_snapshot.content.modManagers) {
+        if (!m.isProton() || m.shortcut == 0 || m_steamRecord->removed.contains(m.shortcut))
+            continue;
+        const bool inSteam = std::any_of(steam.shortcuts.cbegin(), steam.shortcuts.cend(),
+                                         [&](const SteamShortcut &s) { return s.appId == m.shortcut; });
+        // One sharing an Epic game's prefix leaves Steam through the sync itself.
+        const auto shared = modManagerPrefix(m.id);
+        if (inSteam && !(shared && shared->epic))
+            out.append(m.id);
+    }
+    out.sort();
+    return out;
+}
+
+QString LibraryStore::removeModManagerShortcuts()
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not removed: %1").arg(m_versionStatus.reason);
+    const QStringList ids = modManagerShortcutsToRemove();
+    if (ids.isEmpty() || m_steamSyncRecord.isEmpty())
+        return {};
+    SteamSync::Record record = *m_steamRecord;
+    for (const QString &id : ids) {
+        const ModManager m = m_snapshot.content.modManagers.value(id);
+        record.removed.insert(m.shortcut, m.name);
+    }
+    QString error;
+    if (!SteamSync::writeRecord(m_steamSyncRecord, record, m_dataDir, &error)) {
+        qCWarning(lcSteam).noquote() << error;
+        return tr("Not removed: %1").arg(error);
+    }
+    m_steamRecord = record;
+    updateSteamQueue();
+    changedHere();
+    if (!m_snapshot.steamQueued.isEmpty())
+        m_steamApplyTimer.start();
+    return {};
 }
 
 void LibraryStore::applyManagerCopies(const QString &id, const QList<std::pair<QString, QVariant>> &copies,
@@ -1806,7 +1900,7 @@ void LibraryStore::applyManagerCopies(const QString &id, const QList<std::pair<Q
     const ModManager manager = m_snapshot.content.modManagers.value(id);
     const bool shared =
         sharedPrefix(manager, m_snapshot.content, m_snapshot.steam, m_snapshot.heroic.install,
-                     m_installLocations.home).has_value();
+                     m_installLocations.home, m_snapshot.managerUmu).has_value();
     QList<std::pair<QString, QVariant>> values;
     QStringList keys;
     for (const auto &[key, value] : copies) {
@@ -1865,7 +1959,8 @@ void LibraryStore::assignManagerShortcuts()
     for (const ModManager &m : managers) {
         if (!m.isProton())
             continue;
-        const auto shared = sharedPrefix(m, m_snapshot.content, steam, m_snapshot.heroic.install, m_installLocations.home);
+        const auto shared = sharedPrefix(m, m_snapshot.content, steam, m_snapshot.heroic.install,
+                                         m_installLocations.home, m_snapshot.managerUmu);
         if (shared && shared->epic) {
             // Its shortcut is out of Steam (or never was in): the file stops naming one.
             const bool inSteam = std::any_of(steam.shortcuts.cbegin(), steam.shortcuts.cend(),
@@ -1877,7 +1972,7 @@ void LibraryStore::assignManagerShortcuts()
             }
             continue;
         }
-        if (m.shortcut > 0 || m.exe.isEmpty() || m.name.isEmpty())
+        if (m.shortcut > 0 || m.exe.isEmpty() || m.name.isEmpty() || m_snapshot.managerUmu == ManagerUmu::Found)
             continue;
         const QString exe = resolveRomFolder(m.exe, m_dataDir, m_installLocations.home);
         const quint32 appId = SteamShortcuts::newAppId(SteamShortcuts::exeField(exe), m.name, taken);
@@ -1973,7 +2068,8 @@ void LibraryStore::updateSteamQueue()
     m_snapshot.steamQueued = m_snapshot.steam.install.found()
         ? SteamSync::sync(steamSyncGames(m_snapshot.content), m_snapshot.steam, *m_steamRecord,
                           allShortcutGames(m_snapshot.content, m_snapshot.steam, m_snapshot.heroic.install, m_dataDir,
-                                           m_installLocations.home, m_steamRecord->grid, m_snapshot.steam.install))
+                                           m_installLocations.home, m_steamRecord->grid, m_snapshot.steam.install,
+                                           m_snapshot.managerUmu))
               .queued
         : QHash<QString, QStringList>();
     m_movedPrefixes.removeIf([this](const QString &key) {
@@ -2525,12 +2621,21 @@ QString LibraryStore::newPrefixFolder(const QString &title, const QStringList &r
     QString name = PrefixCheck::folderName(title);
     if (name.isEmpty())
         name = QStringLiteral("prefix");
-    QStringList used = reserved;
-    for (const GameFile &g : m_snapshot.content.games) {
-        if (const QString folder = GamePrefix::customFolder(g.prefixDir, home); !folder.isEmpty())
-            used.append(folder);
-    }
-    return PrefixCheck::freeFolder(parent, name, used);
+    return PrefixCheck::freeFolder(parent, name, reserved + chosenPrefixFolders());
+}
+
+QStringList LibraryStore::chosenPrefixFolders() const
+{
+    QStringList out;
+    const auto add = [&](const QString &written) {
+        if (const QString folder = GamePrefix::customFolder(written, m_installLocations.home); !folder.isEmpty())
+            out.append(folder);
+    };
+    for (const GameFile &g : m_snapshot.content.games)
+        add(g.prefixDir);
+    for (const ModManager &m : m_snapshot.content.modManagers)
+        add(m.prefixDir);
+    return out;
 }
 
 QString LibraryStore::prefixUnavailable(const QString &gameId) const
@@ -3321,15 +3426,11 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
     // folder: the default one, else umu's own place.
     bool driveAway = false;
     if (umu && textOf(QLatin1String("prefix_dir")).isEmpty()) {
-        QStringList used;
-        for (const GameFile &g : std::as_const(m_snapshot.content.games)) {
-            if (const QString folder = GamePrefix::customFolder(g.prefixDir, m_installLocations.home); !folder.isEmpty())
-                used.append(folder);
-        }
         const QString parent = defaultPrefixFolder().isEmpty() ? m_installLocations.home + QStringLiteral("/Games/umu")
                                                               : defaultPrefixFolder();
         QDir().mkpath(parent);
-        const Umu::Prefix prefix = Umu::prefixFolder({}, {}, parent, title.trimmed(), m_installLocations.home, used);
+        const Umu::Prefix prefix =
+            Umu::prefixFolder({}, {}, parent, title.trimmed(), m_installLocations.home, chosenPrefixFolders());
         if (const qsizetype i = indexOf(QLatin1String("prefix_dir")); i >= 0)
             all[i].second = writtenPath(prefix.folder);
         else
@@ -3780,7 +3881,11 @@ QString LibraryStore::undoSteamQueue(const QString &key)
 
     if (const quint32 appId = SteamSync::removedAppId(key); appId != 0) {
         record.removed.remove(appId);
-        record.shortcuts.remove(appId);
+        // A manager that's still here keeps its record, so one deleted in Steam later isn't added back.
+        const auto &managers = m_snapshot.content.modManagers;
+        if (std::none_of(managers.cbegin(), managers.cend(),
+                         [&](const ModManager &m) { return m.shortcut == appId; }))
+            record.shortcuts.remove(appId);
     } else if (const quint32 kept = SteamSync::unprefixAppId(key); kept != 0) {
         record.unprefix.remove(kept);
     } else if (queued.contains(SteamSync::kAddShortcut)) {
@@ -3812,7 +3917,7 @@ QString LibraryStore::undoSteamQueue(const QString &key)
             }
             const QList<SteamSync::ShortcutGame> games = allShortcutGames(
                 m_snapshot.content, m_snapshot.steam, m_snapshot.heroic.install, m_dataDir, m_installLocations.home,
-                record.grid, m_snapshot.steam.install);
+                record.grid, m_snapshot.steam.install, m_snapshot.managerUmu);
             const auto g = std::find_if(games.cbegin(), games.cend(),
                                         [&](const SteamSync::ShortcutGame &s) { return s.id == key; });
             if (g == games.cend())

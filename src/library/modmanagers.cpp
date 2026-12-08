@@ -18,7 +18,7 @@ struct Key
 constexpr Key kKeys[] = {
     {"name", false}, {"exe", false},    {"start_dir", false}, {"launch_options", false},
     {"games", true}, {"prefix", false}, {"proton", false},    {"shortcut", false},
-    {"in_steam", false},
+    {"in_steam", false}, {"prefix_dir", false},
 };
 
 const Key *find(const QString &key)
@@ -79,6 +79,16 @@ QVariant validate(const QString &key, const QVariant &value, QString *error)
         *error = QStringLiteral("prefix must be one of \"game\", \"own\"");
         return {};
     }
+    if (key == QLatin1String("prefix_dir") && !text.isEmpty()) {
+        if (text != u'~' && !text.startsWith(u'/') && !text.startsWith(QLatin1String("~/"))) {
+            *error = QStringLiteral("prefix_dir must be a full path, or start with ~/");
+            return {};
+        }
+        if (text.contains(u'\n') || text.contains(u'\r')) {
+            *error = QStringLiteral("prefix_dir can't have a line break in it");
+            return {};
+        }
+    }
     return text;
 }
 
@@ -111,6 +121,8 @@ void apply(ModManager &m, const QString &key, const QVariant &value)
         m.games = value.toStringList();
     else if (key == QLatin1String("prefix"))
         m.prefix = value.toString();
+    else if (key == QLatin1String("prefix_dir"))
+        m.prefixDir = value.toString();
     else if (key == QLatin1String("proton"))
         m.proton = value.toString();
     else if (key == QLatin1String("shortcut"))
@@ -195,6 +207,8 @@ QString formatNew(const ModManager &m)
     if (m.isProton()) {
         if (!m.prefix.isEmpty())
             add("prefix", m.prefix);
+        if (!m.prefixDir.isEmpty())
+            add("prefix_dir", m.prefixDir);
         if (!m.proton.isEmpty())
             add("proton", m.proton);
         if (m.shortcut > 0)

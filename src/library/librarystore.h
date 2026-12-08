@@ -9,6 +9,7 @@
 #include "prefixcheck.h"
 #include "steamsync.h"
 #include "tomlpatch.h"
+#include "umu.h"
 
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -239,9 +240,17 @@ public:
         bool chosen = false; // the game's prefix_dir, which Lattis may have made before the game ever ran
         // An Epic game's prefix: Lattis runs the manager itself, with the game's Wine build and environment.
         std::optional<HeroicPrefix> epic;
+        // A umu game's, with a Proton Steam doesn't have, while there's no umu: Steam would run it with another one.
+        bool needsUmu = false;
     };
     // The game prefix a Proton manager runs in; none when it has its own.
     std::optional<ManagerPrefix> modManagerPrefix(const QString &id) const;
+    // The folder umu runs a manager with its own prefix in; `remember` means it's to be written to prefix_dir.
+    Umu::Prefix modManagerOwnPrefix(const QString &id) const;
+    // The managers whose shortcut is still in Steam though umu runs them now. Their removal is the user's to
+    // agree to, so nothing is queued until removeModManagerShortcuts().
+    QStringList modManagerShortcutsToRemove() const;
+    QString removeModManagerShortcuts();
     // `deletedPrefix`: the game's own folder, deleted with it; a shortcut kept in Steam stops pointing there.
     QString removeProtonGame(const QString &id, bool fromSteam = true, const QString &deletedPrefix = {});
     QString undoSteamQueue(const QString &key);
@@ -332,6 +341,8 @@ private:
     // (appended to `values`). The record is written first, so a failed save leaves nothing half done.
     QString switchRunWith(const GameFile &game, bool toUmu, QList<std::pair<QString, QVariant>> *values);
     QSet<quint32> takenShortcutIds() const;
+    // The prefix folders games and mod managers name, which a new one mustn't take.
+    QStringList chosenPrefixFolders() const;
     QString writeRomIndex(const QString &platform, const QList<RomEntry> &entries);
     void changedHere();
     // No changedHere(): callers may write several files.

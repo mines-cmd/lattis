@@ -227,7 +227,8 @@ QStringList Library::prefixModManagers(const QString &folder) const
     QStringList out;
     for (const ModManager &manager : m_store.snapshot().content.modManagers) {
         const auto prefix = m_store.modManagerPrefix(manager.id);
-        if ((prefix && sameFolder(prefix->path, folder))
+        const QString own = GamePrefix::customFolder(manager.prefixDir, m_store.installLocations().home);
+        if ((prefix && sameFolder(prefix->path, folder)) || (!own.isEmpty() && sameFolder(own, folder))
             || namesPrefix(manager.launchOptions, folder, m_store.installLocations().home))
             out.append(manager.name);
     }
@@ -358,7 +359,7 @@ MovedFolder Library::noteMove(const QString &from, const QString &to)
     for (const GameFile &g : content.games)
         paths << g.exe << g.startDir << g.installDir << g.rom << g.savePaths << g.mediaFolders;
     for (const ModManager &manager : content.modManagers)
-        paths << manager.exe << manager.startDir;
+        paths << manager.exe << manager.startDir << manager.prefixDir;
     const QString real = PrefixCheck::resolved(from);
     for (const QString &written : std::as_const(paths)) {
         const QString path = GamePrefix::customFolder(written, home);
@@ -441,6 +442,8 @@ QString Library::commitPrefixMove(const QString &id, const QList<std::pair<QStri
             changes.append({QStringLiteral("exe"), *to});
         if (const auto to = rewritten(manager.startDir))
             changes.append({QStringLiteral("start_dir"), *to});
+        if (const auto to = rewritten(manager.prefixDir))
+            changes.append({QStringLiteral("prefix_dir"), *to});
         if (!changes.isEmpty()) {
             managers.append({manager.id, changes});
             keys.append(ModManagers::kKeyPrefix + manager.id);

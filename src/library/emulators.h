@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QVariantMap>
 
+#include <optional>
 #include <span>
 
 // See docs/code/library.md.
@@ -129,6 +130,9 @@ struct InstallLocations
     // Where menu entries (.desktop files) and their icons are, the user's first.
     QStringList menuDirs;
     QStringList iconDirs;
+    // The PATH to look for umu-run on, for Windows mod managers. Unset (system() leaves it so until they can be
+    // launched with umu), they go through Steam alone.
+    std::optional<QString> managerUmuPath{};
 
     static InstallLocations system();
 };

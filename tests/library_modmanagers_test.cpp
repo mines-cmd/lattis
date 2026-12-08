@@ -32,8 +32,38 @@ private slots:
     void removeLeavesShortcut();
     void removeRefusals();
     void removeThatFailsKeepsTheManager();
+    void prefixDirKey();
+    void umuNeedsNoShortcut();
+    void shortcutLeavesOnlyWhenAsked();
+    void deletedInSteamStaysOutAfterUmu();
+    void umuGameWithoutSteam();
+    void umuOnlyProtonNeedsUmu();
+    void ownPrefixFolder();
 
 private:
+    // Managers look for umu-run in the fake home: there, or not.
+    void useUmu(bool there)
+    {
+        const QString bin = m_installs.home + (there ? QStringLiteral("/umu-bin") : QStringLiteral("/no-umu"));
+        if (there) {
+            writeFile(bin + QStringLiteral("/umu-run"), "#!/bin/sh\n");
+            QVERIFY(QFile::setPermissions(bin + QStringLiteral("/umu-run"),
+                                          QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+        m_installs.managerUmuPath = bin;
+    }
+    void writeUmuGame(const QString &proton, const QByteArray &shortcut = {}) const
+    {
+        writeFile(gamePath(QStringLiteral("proton-belmont")),
+                  "title = \"Belmont\"\nplatform = \"proton\"\nexe = \"~/Games/Belmont/b.exe\"\nrun_with = \"umu\"\n"
+                  "prefix_dir = \"~/Games/umu/Belmont\"\nproton = \""
+                      + proton.toUtf8() + "\"\n" + shortcut);
+    }
+    void writeOwnMo2() const
+    {
+        writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                      "prefix = \"own\"\ngames = []\n");
+    }
     QString shortcutsPath(const QString &root) const
     {
         return root + QStringLiteral("/userdata/39734273/config/shortcuts.vdf");
@@ -704,6 +734,171 @@ void LibraryModManagersTest::removeThatFailsKeepsTheManager()
     QCOMPARE(again, (QVariantMap{{"trashless", QStringLiteral("~/Mods/Tool")}}));
     QVERIFY(QFileInfo::exists(mods + QStringLiteral("/Tool/tool.sh")));
     QVERIFY(QFileInfo::exists(managerPath("tool")));
+}
+
+void LibraryModManagersTest::prefixDirKey()
+{
+    const auto r = ModManagers::parse("name = \"MO2\"\nexe = \"/m/MO2.exe\"\nprefix_dir = \"~/Games/umu/MO2\"\n",
+                                      "mo2.toml");
+    QVERIFY2(r.warnings.isEmpty(), qPrintable(r.warnings.join(u'\n')));
+    QCOMPARE(r.value.prefixDir, QStringLiteral("~/Games/umu/MO2"));
+    QVERIFY(ModManagers::formatNew(r.value).contains("prefix_dir = \"~/Games/umu/MO2\"\n"));
+
+    const auto bad = ModManagers::parse("name = \"MO2\"\nprefix_dir = \"prefixes/MO2\"\n", "mo2.toml");
+    QVERIFY(bad.value.prefixDir.isEmpty());
+    QVERIFY(bad.warnings.join(u'\n').contains("prefix_dir must be a full path"));
+}
+
+void LibraryModManagersTest::umuNeedsNoShortcut()
+{
+    const QString root = installFakeSteam();
+    useUmu(true);
+    writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                  "games = [\"steam-8000\"]\n");
+    auto library = openLibrary();
+
+    // The Steam game's prefix is still the one it shares.
+    const auto shared = library->store().modManagerPrefix(QStringLiteral("mo2"));
+    QVERIFY(shared.has_value());
+    QCOMPARE(shared->path, root + QStringLiteral("/steamapps/compatdata/8000"));
+    QVERIFY(!shared->needsUmu);
+
+    QTest::qWait(500);
+    QVERIFY(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value());
+    QVERIFY(!readFile(managerPath("mo2")).contains("shortcut"));
+    QVERIFY(library->store().modManagerShortcutsToRemove().isEmpty());
+}
+
+void LibraryModManagersTest::shortcutLeavesOnlyWhenAsked()
+{
+    const QString root = installFakeSteam();
+    writeOwnMo2();
+    useUmu(false);
+    auto library = openLibrary();
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    const quint32 appId = shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2"))->appId;
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+    library.reset();
+
+    useUmu(true);
+    library = openLibrary();
+    QCOMPARE(library->store().modManagerShortcutsToRemove(), QStringList{"mo2"});
+    QTest::qWait(500);
+    QVERIFY(library->store().snapshot().steamQueued.isEmpty());
+    QVERIFY(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value());
+
+    QCOMPARE(library->store().removeModManagerShortcuts(), QString());
+    QTRY_VERIFY_WITH_TIMEOUT(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QVERIFY(library->store().modManagerShortcutsToRemove().isEmpty());
+    // The number stays: it names the manager's compatdata.
+    QVERIFY(readFile(managerPath("mo2")).contains("shortcut = " + QByteArray::number(appId)));
+    QVERIFY(!readFile(managerPath("mo2")).contains("in_steam"));
+    QVERIFY(!library->modManagerUninstallChoices(QStringLiteral("mo2")).value("shortcut").toBool());
+    library.reset();
+
+    useUmu(false);
+    library = openLibrary();
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QCOMPARE(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2"))->appId, appId);
+}
+
+void LibraryModManagersTest::deletedInSteamStaysOutAfterUmu()
+{
+    const QString root = installFakeSteam();
+    writeOwnMo2();
+    useUmu(false);
+    auto library = openLibrary();
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    const quint32 appId = shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2"))->appId;
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+    library.reset();
+
+    useUmu(true);
+    library = openLibrary();
+    editShortcuts(shortcutsPath(root), [&](BinaryVdf::Node *node) { QVERIFY(SteamShortcuts::remove(node, appId)); });
+    library.reset();
+
+    useUmu(false);
+    library = openLibrary();
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(managerPath("mo2")).contains("in_steam = false"), 5000);
+    QTest::qWait(500);
+    QVERIFY(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value());
+}
+
+void LibraryModManagersTest::umuGameWithoutSteam()
+{
+    writeFile(m_data + QStringLiteral("/settings.toml"), "[steam]\nenabled = false\n");
+    writeUmuGame(QStringLiteral("UMU-Latest"));
+    writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                  "games = [\"proton-belmont\"]\n");
+
+    auto library = openLibrary();
+    QVERIFY(!library->store().modManagerPrefix(QStringLiteral("mo2")).has_value());
+    library.reset();
+
+    useUmu(true);
+    library = openLibrary();
+    auto shared = library->store().modManagerPrefix(QStringLiteral("mo2"));
+    QVERIFY(shared.has_value());
+    QCOMPARE(shared->path, m_installs.home + QStringLiteral("/Games/umu/Belmont"));
+    QCOMPARE(shared->gameId, QStringLiteral("proton-belmont"));
+    QVERIFY(!shared->needsUmu);
+    library.reset();
+
+    useUmu(false);
+    library = openLibrary();
+    shared = library->store().modManagerPrefix(QStringLiteral("mo2"));
+    QVERIFY(shared && shared->needsUmu);
+}
+
+void LibraryModManagersTest::umuOnlyProtonNeedsUmu()
+{
+    const QString root = installFakeSteam();
+    useUmu(false);
+    writeUmuGame(QStringLiteral("UMU-Latest"), "shortcut = 3000000009\n");
+    writeFile(managerPath("mo2"), "name = \"Mod Organizer 2\"\nexe = \"/mods/MO2/ModOrganizer.exe\"\n"
+                                  "games = [\"proton-belmont\"]\n");
+    auto library = openLibrary();
+    QVERIFY(library->store().modManagerPrefix(QStringLiteral("mo2"))->needsUmu);
+    QTest::qWait(500);
+    QVERIFY(!shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value());
+
+    // One Steam has too: it goes to Steam as before.
+    writeUmuGame(QStringLiteral("GE-Proton10-4"), "shortcut = 3000000009\n");
+    library->store().refresh();
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2")).has_value(), 5000);
+    QVERIFY(!library->store().modManagerPrefix(QStringLiteral("mo2"))->needsUmu);
+    QVERIFY(shortcutNamed(shortcutsIn(root), QStringLiteral("Mod Organizer 2"))
+                ->launchOptions.contains(QStringLiteral("Games/umu/Belmont")));
+}
+
+void LibraryModManagersTest::ownPrefixFolder()
+{
+    const QString root = installFakeSteam();
+    useUmu(true);
+    const QString chosen = m_installs.home + QStringLiteral("/Prefixes/Chosen");
+    const QString compatdata = root + QStringLiteral("/steamapps/compatdata/3000000011");
+    QVERIFY(QDir().mkpath(compatdata));
+    const auto write = [&](const char *id, const char *name, const QByteArray &more) {
+        writeFile(managerPath(QLatin1String(id)), QByteArray("name = \"") + name
+                      + "\"\nexe = \"/mods/x.exe\"\nprefix = \"own\"\ngames = []\n" + more);
+    };
+    write("chosen", "Chosen", "prefix_dir = \"~/Prefixes/Chosen\"\nshortcut = 3000000011\n");
+    write("steams", "Steams", "shortcut = 3000000011\n");
+    write("fresh", "Fresh", {});
+    auto library = openLibrary();
+    const auto own = [&](const char *id) { return library->store().modManagerOwnPrefix(QLatin1String(id)); };
+
+    QCOMPARE(own("chosen").folder, chosen);
+    QVERIFY(!own("chosen").remember);
+    QCOMPARE(own("steams").folder, compatdata);
+    QVERIFY(!own("steams").remember);
+    QCOMPARE(own("fresh").folder, m_installs.home + QStringLiteral("/Games/umu/Fresh"));
+    QVERIFY(own("fresh").remember);
+
+    writeFile(m_data + QStringLiteral("/settings.toml"), "[steam]\nprefix_folder = \"~/Prefixes\"\n");
+    QCOMPARE(own("fresh").folder, m_installs.home + QStringLiteral("/Prefixes/Fresh"));
+    QVERIFY(own("fresh").remember);
 }
 
 QTEST_GUILESS_MAIN(LibraryModManagersTest)

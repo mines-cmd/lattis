@@ -49,6 +49,8 @@ struct LibrarySnapshot
     SteamState steam;
     // Cached, so the first frame shows the badge.
     QHash<QString, QStringList> steamQueued;
+    // Cached with it: what's queued and which prefix a manager shares both follow from it.
+    ManagerUmu managerUmu = ManagerUmu::Unused;
 
     HeroicListing heroic;
     // Not cached: only saves the next scan from parsing Heroic's library again.
@@ -61,7 +63,7 @@ struct LibrarySnapshot
 
 namespace LibraryCache {
 // Bump whenever what's stored (or how) changes.
-constexpr quint32 kFormatVersion = 59;
+constexpr quint32 kFormatVersion = 60;
 
 QString pathFor(const QString &cacheDir, const QString &dataDir);
 

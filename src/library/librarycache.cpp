@@ -48,14 +48,14 @@ static QDataStream &operator>>(QDataStream &s, GameFile &g)
 
 static QDataStream &operator<<(QDataStream &s, const ModManager &m)
 {
-    return s << m.id << m.name << m.exe << m.startDir << m.launchOptions << m.games << m.prefix << m.proton
-             << m.shortcut << m.inSteam;
+    return s << m.id << m.name << m.exe << m.startDir << m.launchOptions << m.games << m.prefix << m.prefixDir
+             << m.proton << m.shortcut << m.inSteam;
 }
 
 static QDataStream &operator>>(QDataStream &s, ModManager &m)
 {
-    return s >> m.id >> m.name >> m.exe >> m.startDir >> m.launchOptions >> m.games >> m.prefix >> m.proton
-        >> m.shortcut >> m.inSteam;
+    return s >> m.id >> m.name >> m.exe >> m.startDir >> m.launchOptions >> m.games >> m.prefix >> m.prefixDir
+        >> m.proton >> m.shortcut >> m.inSteam;
 }
 
 static QDataStream &operator<<(QDataStream &s, const Platform &p)
@@ -419,6 +419,9 @@ std::optional<LibrarySnapshot> readBody(const QByteArray &body, const QString &d
     in >> version >> s.files >> s.content.platforms >> s.content.tags >> s.content.collections >> s.content.steam >> s.content.heroic >> s.content.roms >> s.content.romDlc
         >> s.content.emulators >> s.content.games >> s.content.modManagers >> s.art >> s.artChecks >> s.romFiles >> s.romWarnings >> s.romMissingFolders
         >> s.romGameFiles >> s.programFiles >> s.steam >> s.steamQueued >> s.heroic;
+    quint8 managerUmu = 0;
+    in >> managerUmu;
+    s.managerUmu = ManagerUmu(managerUmu);
     s.version = version;
     if (in.status() != QDataStream::Ok || !in.atEnd())
         return std::nullopt;
@@ -477,7 +480,7 @@ bool save(const QString &cachePath, const QString &dataDir, const LibrarySnapsho
         out << QDir(dataDir).absolutePath();
         out << qint32(s.version) << s.files << s.content.platforms << s.content.tags << s.content.collections << s.content.steam << s.content.heroic
             << s.content.roms << s.content.romDlc << s.content.emulators << s.content.games << s.content.modManagers << s.art << s.artChecks << s.romFiles << s.romWarnings << s.romMissingFolders
-            << s.romGameFiles << s.programFiles << s.steam << s.steamQueued << s.heroic;
+            << s.romGameFiles << s.programFiles << s.steam << s.steamQueued << s.heroic << quint8(s.managerUmu);
         if (out.status() != QDataStream::Ok)
             return false;
     }

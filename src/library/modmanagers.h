@@ -10,6 +10,9 @@
 
 #include <functional>
 
+// Whether Windows mod managers run with umu-launcher. Unused: umu isn't looked for and they go through Steam.
+enum class ManagerUmu : quint8 { Unused, Found, Missing };
+
 // See docs/code/library.md.
 struct ModManager
 {
@@ -21,6 +24,8 @@ struct ModManager
     QStringList games;
     // "game" or "own"; Proton managers only. Empty = decided by the games linked.
     QString prefix;
+    // Its own prefix folder when umu runs it, as written; Steam's shortcut uses compatdata instead.
+    QString prefixDir{};
     QString proton;
     quint32 shortcut = 0;
     // False once the shortcut was deleted in Steam; the sync stops adding it back.
