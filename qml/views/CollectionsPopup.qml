@@ -21,6 +21,23 @@ MotionPopup {
 
     onOpened: root.forceActiveFocus(Qt.PopupFocusReason)
 
+    // What the window has under the popup's top, less everything in the popup but the list.
+    readonly property real listRoom: {
+        const windowHeight = parent?.Window.height ?? 0
+        const top = visible && parent ? parent.mapToItem(null, 0, y).y : 0
+        return windowHeight - top - Theme.layout.margin - topPadding - bottomPadding
+               - heading.implicitHeight - footer.implicitHeight - 2 * content.spacing
+    }
+    // All the collections, or as many whole rows as fit.
+    readonly property real listHeight: {
+        const cap = Theme.collections.listMaxHeight
+        const room = cap > 0 ? Math.min(cap, listRoom) : listRoom
+        if (collectionRows.implicitHeight <= room)
+            return collectionRows.implicitHeight
+        const pitch = Theme.collections.rowHeight + collectionRows.spacing
+        return Math.max(1, Math.floor((room + collectionRows.spacing) / pitch)) * pitch - collectionRows.spacing
+    }
+
     // LATTIS_COLLECTION_MENU's "<id>" or "<id>/icon".
     property string screenshotMenu
     onScreenshotMenuChanged: Qt.callLater(openMenuForScreenshot)
@@ -121,20 +138,28 @@ MotionPopup {
             root.closedByKey()
         }
 
-        PopoverHeading { title: qsTr("Collections") }
+        PopoverHeading {
+            id: heading
+            title: qsTr("Collections")
+        }
         Flickable {
             id: collectionsFlick
             visible: Library.collections.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(collectionRows.implicitHeight, Theme.collections.listMaxHeight)
+            Layout.preferredHeight: root.listHeight
             contentHeight: collectionRows.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
+            ScrollBar.vertical: SettingsScrollBar {
+                id: scrollBar
+                thickness: Theme.gameEditor.bulkScrollbarWidth
+                trackless: true
+            }
 
             Grid {
                 id: collectionRows
-                width: collectionsFlick.width
+                width: collectionsFlick.width - (scrollBar.shown ? scrollBar.reserve : 0)
                 columns: 2
                 spacing: Theme.collections.rowSpacing
 
@@ -160,6 +185,7 @@ MotionPopup {
             }
         }
         ColumnLayout {
+            id: footer
             Layout.fillWidth: true
             spacing: Theme.collections.footerPadding
 

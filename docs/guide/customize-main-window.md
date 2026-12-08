@@ -182,7 +182,7 @@ The popup the collections button opens, the banner above the list while a collec
 ### Popup
 
 - `popup_width`: the popup's width.
-- `list_max_height`: how tall the list of collections grows before it scrolls.
+- `list_max_height`: the tallest the list of collections gets before it scrolls; 0 (the default) lets it grow as far as the window has room.
 - `row_height`, `row_radius`, `row_spacing`: each collection's height, roundness and the gap between them.
 - `row_background`, `row_hover`: a collection at rest and under the mouse.
 - `row_selected`, `row_selected_text`: the collection that's open.
