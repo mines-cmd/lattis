@@ -492,6 +492,7 @@ name = "Couch co-op"
 steam_id = "uc-1a2b"           # only on a collection imported from Steam
 icon = "rocket"                # optional; the name Icons.qml knows it by, none = bookmarks
 pin_rail = 1                   # optional; its place among the rail's pins, from 1, none = not pinned
+pin_toolbar = true             # optional; its place is in settings.toml's toolbar_button_order
 sort = "rating"                # optional; a collection without sort / group_by keeps the list's current one
 sort_descending = true         # written with sort; without sort it is ignored
 group_by = "none"              # optional
@@ -534,7 +535,8 @@ Ids of games that are no longer in the library stay in `added` and `removed`, so
 - `collectionStates(ids)` answers `{collectionId: 1 | 2}` for a selection: 1 when every game is a member (by `added` or by rules), 2 when some are, and no key when none are. The game menu's checks read it.
 - `editCollection()` with an empty id makes a collection. The id is `GameId::slug(name)`, or `collection` when the name has no ASCII letters, with `-2`, `-3` for a clash. `collectionNameError(id, name)` is the refusal for an empty name or one another collection has (case aside), which `editCollection()` returns too.
 - `setCollectionRailPin(id, pinned)` writes `pin_rail` (a new pin goes last) or removes it; `moveRailPinBefore(id, beforeId)` renumbers the pins (`LibraryStore::setRailPinOrder`, one write), `""` putting it last. `railPins` lists the pinned collections in that order, with the same entries as `collections` (which carry `pinRail`, 0 when not pinned). Deleting a collection takes its key with it, and Undo restores the file.
-- A collection open while the rail shows its pin is a place on the rail, so `showPlatform(id)` (`""` = All games) leaves it for that platform; any other open collection is only narrowed, as by `platformFilter`. Pinning the open collection and showing a hidden rail drop the platform filter for the same reason.
+- `setCollectionToolbarPin(id, pinned)` writes or removes `pin_toolbar` (`collections` entries carry `pinToolbar`). Its place among the toolbar's buttons isn't the library's: see `General.moveToolbarPinLast` in [core](core.md).
+- A collection open while a pin of it is showing (on the rail, or on the toolbar while that is on: `setToolbarShown`) is a place, so `showPlatform(id)` (`""` = All games) leaves it for that platform; any other open collection is only narrowed, as by `platformFilter`. Pinning the open collection, and showing a hidden rail or toolbar, drop the platform filter for the same reason, except while the rail is hidden, when picked platforms are ordinary filters.
 - `setCollectionIcon(id, icon)` sets the `icon` key, or removes it for the empty default. Any name is kept as written; `Icons.forCollection()` draws one it doesn't know as the default.
 - Renaming keeps the id, so held references and Steam's later import still find it; `deleteCollection(id)` removes the block only, never a game. Deleting the open collection closes it through `updateCollections()`.
 
@@ -728,7 +730,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `removeGame(id, wipe)` | Hides a game. With `wipe`, an indexed game also forgets everything but where its ROM is, and any other game is deleted; a wipe offers an Undo |
 | `beginEditUndo(id)`, `discardEditUndo()`, `undo(token)` | The editor's Undo around a Save; putting the last change back (see Undo) |
 | `setGamesValue(ids, key, value)` | One key on many games (`hidden`, `favorite`, `emulator`) in one store batch: one reload and one Undo ("4 games hidden"). Returns the errors joined, or `""` |
-| `collectionStates(ids)`, `setCollectionMembers(ids, collectionId, member)`, `deleteCollection(id)`, `setCollectionIcon(id, icon)`, `setCollectionRailPin(id, pinned)`, `moveRailPinBefore(id, beforeId)` | Hand-picking (see Collections): a selection's membership per collection, adding or removing games (a rule-based collection gets an exception in `removed`), deleting a collection. `collectionDraft(ids, fromFilters)`, `collectionDetails(id)`, `collectionNameError(id, name)` and `editCollection(id, rules, dropAdded, dropRemoved)` (making, renaming and editing) are the saved filters (see Saved filters). Each offers an Undo; they return an error text, empty on success |
+| `collectionStates(ids)`, `setCollectionMembers(ids, collectionId, member)`, `deleteCollection(id)`, `setCollectionIcon(id, icon)`, `setCollectionRailPin(id, pinned)`, `setCollectionToolbarPin(id, pinned)`, `moveRailPinBefore(id, beforeId)` | Hand-picking (see Collections): a selection's membership per collection, adding or removing games (a rule-based collection gets an exception in `removed`), deleting a collection. `collectionDraft(ids, fromFilters)`, `collectionDetails(id)`, `collectionNameError(id, name)` and `editCollection(id, rules, dropAdded, dropRemoved)` (making, renaming and editing) are the saved filters (see Saved filters). Each offers an Undo; they return an error text, empty on success |
 | `retagGames(ids, add, remove)` | Adds and removes tags on many games the same way; a tag already there or absent is left alone |
 | `unhideGame(id)` | |
 | `uninstallChoices(id)` | The uninstall dialog (below) |

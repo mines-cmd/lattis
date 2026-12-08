@@ -275,6 +275,7 @@ const Hook kHooks[] = {
     {"LATTIS_APP_MENU", {6}, "appMenuForScreenshot"},
     {"LATTIS_PLATFORM_MENU", {6}, "platformMenuForScreenshot"},
     {"LATTIS_PIN_MENU", {6}, "pinMenuForScreenshot"},
+    {"LATTIS_TOOLBAR_PIN_MENU", {6}, "toolbarPinMenuForScreenshot"},
     {"LATTIS_RAIL_MENU", {6}, "railMenuForScreenshot"},
     {"LATTIS_TOOLBAR_MENU", {6}, "toolbarMenuForScreenshot", Argument::One},
     // Runs an action.

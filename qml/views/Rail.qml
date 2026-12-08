@@ -27,6 +27,8 @@ Item {
         : ""
     readonly property var pins: Library.railPins
     readonly property bool pinOpen: pins.some(p => p.id === Library.collectionId)
+    readonly property bool toolbarPinOpen: General.toolbar
+        && Library.collections.some(c => c.id === Library.collectionId && c.pinToolbar)
 
     property bool dragPins: false
     property string dragId: ""
@@ -316,49 +318,16 @@ Item {
             menu.popup(panel, Theme.layout.spacing, Theme.layout.margin)
     }
 
-    // `key` is the menu's property that holds what it is about.
-    function openBesideMenu(loader, key, button, entry) {
-        loader.active = true
-        const menu = loader.item
-        if (menu.visible) {
-            // The right press outside the menu has already started closing it by the time it reaches
-            // the button, and popup() during the exit transition only moves the closing menu.
-            loader.next = entry.id === menu[key].id ? null : { button, entry }
-            menu.close()
-            return
-        }
-        if (entry.id === menu[key].id && Date.now() - loader.closedAt < 200)
-            return
-        menu[key] = entry
-        menu.popup(panel, panel.width + Theme.layout.spacing / 2, button.mapToItem(panel, 0, 0).y)
-    }
-
-    function reopenNext(loader, key) {
-        loader.closedAt = Date.now()
-        const next = loader.next
-        loader.next = null
-        // Later: right after closed(), Popup restores the opacity and scale the exit transition
-        // changed, which would show the reopened menu whole for a frame before it springs in.
-        if (next)
-            Qt.callLater(root.openBesideMenu, loader, key, next.button, next.entry)
+    function openBesideMenu(menu, button, entry) {
+        menu.openAt(panel, entry, panel.width + Theme.layout.spacing / 2, button.mapToItem(panel, 0, 0).y)
     }
 
     function openPlatformMenu(button, platform) {
-        openBesideMenu(platformMenu, "platform", button, platform)
+        openBesideMenu(platformMenu, button, platform)
     }
 
     function openPinMenu(button, pin) {
-        iconPicker.item?.close()
-        openBesideMenu(pinMenu, "pin", button, pin)
-    }
-
-    function openPinIconPicker(button, pin) {
-        iconPicker.active = true
-        const picker = iconPicker.item
-        picker.collection = pin
-        picker.x = panel.width + Theme.layout.spacing / 2
-        picker.y = button.mapToItem(panel, 0, 0).y
-        picker.open()
+        pinPopups.openMenu(pin, panel.width + Theme.layout.spacing / 2, button.mapToItem(panel, 0, 0).y)
     }
 
     function pinButton(id) {
@@ -373,7 +342,7 @@ Item {
         if (!button)
             return
         if (what === "icon")
-            openPinIconPicker(button, pin)
+            pinPopups.openIconPicker(pin, panel.width + Theme.layout.spacing / 2, button.mapToItem(panel, 0, 0).y)
         else
             openPinMenu(button, pin)
     }
@@ -411,54 +380,24 @@ Item {
         })
     }
 
-    Loader {
+    ReopeningMenu {
         id: platformMenu
-        property double closedAt: 0
-        property var next: null
-        active: false
+        key: "platform"
         source: "PlatformMenu.qml"
     }
     Connections {
         target: platformMenu.item
-        function onClosed() { root.reopenNext(platformMenu, "platform") }
+        function onClosed() { platformMenu.reopenNext() }
         function onEditRequested(id) { root.editPlatform(id) }
         function onHideRequested(id) { root.hidePlatform(id) }
     }
 
-    Loader {
-        id: pinMenu
-        property double closedAt: 0
-        property var next: null
-        // Opened once the menu is gone: the menu hands the focus back as it goes, which would take it
-        // from the picker.
-        property string iconFor: ""
-        active: false
-        source: "PinMenu.qml"
-    }
-    Connections {
-        target: pinMenu.item
-        function onClosed() {
-            const id = pinMenu.iconFor
-            pinMenu.iconFor = ""
-            root.reopenNext(pinMenu, "pin")
-            const button = id ? root.pinButton(id) : null
-            if (button)
-                root.openPinIconPicker(button, root.pins.find(p => p.id === id))
-        }
-        function onEditRequested(id) { root.editCollection(id) }
-        function onIconRequested(id) { pinMenu.iconFor = id }
-        function onUnpinRequested(id) { root.unpin(id) }
-    }
-
-    Loader {
-        id: iconPicker
-        active: false
-        source: "../components/CollectionIconPicker.qml"
-        onLoaded: item.parent = panel
-    }
-    Connections {
-        target: iconPicker.item
-        function onFailed(title, error) { root.failed(title, error) }
+    PinPopups {
+        id: pinPopups
+        host: panel
+        onEditRequested: id => root.editCollection(id)
+        onUnpinRequested: id => root.unpin(id)
+        onFailed: (title, error) => root.failed(title, error)
     }
 
     function openRailMenu(y) {
@@ -633,7 +572,7 @@ Item {
             enabled: !General.railHidden
             icon: Icons.library
             tip: Actions.tip(qsTr("All games"), Actions.keys.show_all)
-            selected: Library.platformFilter.length === 0 && !root.pinOpen
+            selected: Library.platformFilter.length === 0 && !root.pinOpen && !root.toolbarPinOpen
             onClicked: Library.showPlatform("")
         }
         // The platforms leave the layout when they've faded, while the button above (which fades a little behind them)
@@ -775,8 +714,7 @@ Item {
                         selected: Library.collectionId === modelData.id
                         onClicked: selected ? Library.closeCollection() : Library.openCollection(modelData.id)
                         hasMenu: true
-                        menuOpen: ((pinMenu.item?.visible ?? false) && pinMenu.item.pin.id === modelData.id)
-                                  || ((iconPicker.item?.visible ?? false) && iconPicker.item.collection.id === modelData.id)
+                        menuOpen: pinPopups.openId === modelData.id
                         onMenuRequested: root.openPinMenu(pinned, modelData)
                     }
                 }

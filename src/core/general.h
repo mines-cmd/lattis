@@ -169,6 +169,8 @@ public:
     Q_INVOKABLE QString setRailButtonOrder(const QStringList &order);
     Q_INVOKABLE QString setToolbarButtonShown(const QString &name, bool shown);
     Q_INVOKABLE QString setToolbarButtonOrder(const QStringList &order);
+    // Puts that collection's pin at the end of the toolbar, also one that had a place before.
+    Q_INVOKABLE QString moveToolbarPinLast(const QString &collectionId);
     Q_INVOKABLE QStringList gamePageOrder(const QString &place) const;
     Q_INVOKABLE QString setGamePageShown(const QString &place, const QString &name, bool shown);
     Q_INVOKABLE QString setGamePageOrder(const QString &place, const QStringList &order);

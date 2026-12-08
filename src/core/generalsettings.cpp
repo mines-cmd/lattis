@@ -21,6 +21,11 @@ QStringList orderedRailButtons(const QStringList &order)
     return out;
 }
 
+bool isToolbarPin(const QString &name)
+{
+    return name.startsWith(QLatin1String("collection:"));
+}
+
 const QStringList &toolbarButtons()
 {
     static const QStringList buttons = {QStringLiteral("steam_friends"), QStringLiteral("add_game"),
@@ -121,7 +126,8 @@ Parsed<GeneralSettings> parseGeneralSettings(const QByteArray &bytes, const QStr
             const QStringList &valid = isToolbarList ? toolbarButtons() : railButtons();
             for (const toml::node &item : *array) {
                 const QString name = toQString(item.as_string()->get());
-                if (!valid.contains(name))
+                // Which collections exist isn't known here: the toolbar skips an id that isn't one.
+                if (!valid.contains(name) && !(key == known.at(13) && isToolbarPin(name)))
                     out.warnings.append(QStringLiteral("%1: unknown %2 button \"%3\": they're %4%5")
                                             .arg(section.where(item),
                                                  isToolbarList ? QStringLiteral("toolbar") : QStringLiteral("rail"), name,

@@ -68,7 +68,7 @@ The app icon (Settings → General → App icon) is the same dog in a color them
 
 ## The toolbar (`[toolbar]`)
 
-The row of round buttons at the top, centered on the window (List/Grid, Overview, Gallery, Play statistics, friends…). Which buttons show is in Settings → General.
+The row of round buttons at the top, centered on the window (List/Grid, Overview, Gallery, Play statistics, friends…). Which buttons show is in Settings → General. Collections you [pin to the toolbar](finding-games.md#the-rail) are buttons here too and follow the same settings.
 
 - `margin_top`: the distance from the top of the window.
 - `size`, `icon_size`, `spacing`, `radius`: the buttons' size, their icons, the gap between them and their roundness.

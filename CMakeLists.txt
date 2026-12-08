@@ -186,6 +186,7 @@ qt_add_qml_module(lattis
         qml/components/InstallProgress.qml
         qml/components/InstallStatus.qml
         qml/components/KeyedListModel.qml
+        qml/components/ReopeningMenu.qml
         qml/components/MenuCheckRow.qml
         qml/components/ToolbarMenu.qml
         qml/components/SteamFriendsFace.qml
@@ -324,6 +325,7 @@ qt_add_qml_module(lattis
         qml/views/AppMenu.qml
         qml/views/PlatformMenu.qml
         qml/views/PinMenu.qml
+        qml/views/PinPopups.qml
         qml/views/RailMenu.qml
         qml/views/GamePageMenu.qml
         qml/views/GamePageNames.qml

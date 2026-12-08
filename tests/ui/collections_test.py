@@ -339,4 +339,28 @@ SCENARIOS += [
              with_collections),
 ]
 
+
+
+def with_toolbar_pin(dirs):
+    dirs.use_demo()
+    dirs.write("library/collections.toml", COLLECTIONS.replace('name = "Mix"\n', 'name = "Mix"\npin_toolbar = true\n'))
+    dirs.write("settings.toml", (dirs.data / "settings.toml").read_text() + "\n[general]\ntoolbar = true\n")
+
+
+SCENARIOS += [
+    # The banner shows the name too: click-first takes the toolbar's pin.
+    Scenario("a pin on the toolbar opens its collection and closes it again",
+             [(FIRST + "click Mix\nwait 500\n" + MIX + "expect Leave the collection\n"
+               + "click-first Mix\nwait 500\nexpect-not 3 games\n" + FIRST, None)], with_toolbar_pin),
+    Scenario("a pin on the toolbar leaves a full page for its collection",
+             [(FIRST + "key F7\nwait 800\nclick Mix\nwait 800\n" + MIX + "expect Leave the collection\n", None)],
+             with_toolbar_pin),
+    Scenario("a collection is pinned to the toolbar from its menu and unpinned from the pin's",
+             [(FIRST + OPEN_COLL + "click Mix\nwait 500\nkey Menu\nwait 400\nclick Pin to toolbar\nwait 600\n"
+               + "expect-has Mix pinned to the toolbar\nkey Escape\nwait 400\nclick Leave the collection\nwait 500\n"
+               + "rightclick Mix\nwait 500\nexpect Edit\nexpect Icon\nclick Unpin\nwait 600\n"
+               + "expect-has Mix unpinned from the toolbar\n", None)],
+             with_collections),
+]
+
 sys.exit(run_scenarios(SCENARIOS))

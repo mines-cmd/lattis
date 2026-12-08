@@ -11,6 +11,7 @@ Rectangle {
 
     signal triggered(string name)
     signal failed(string title, string error)
+    signal editCollection(string id)
 
     // Not before the first frame: the friends button reads Steam's files once it exists.
     property bool started: false
@@ -25,11 +26,42 @@ Rectangle {
                        menuText: qsTr("Switch view"), action: "toggle_view" },
         open_settings: { icon: Icons.gear, tip: qsTr("Settings"), action: "open_settings" }
     })
-    readonly property var known: steamFound
-        ? Object.assign({}, fixedButtons, { steam_friends: { icon: Icons.users, tip: qsTr("Steam friends"), friends: true } })
-        : fixedButtons
+    readonly property var friendsButton: ({ icon: Icons.users, tip: qsTr("Steam friends"), friends: true })
+    readonly property var allButtons: Object.assign({ steam_friends: friendsButton }, fixedButtons)
+    readonly property var known: steamFound ? allButtons : fixedButtons
+
+    readonly property string pinPrefix: "collection:"
+    readonly property var pins: {
+        const out = {}
+        for (const c of Library.collections) {
+            if (c.pinToolbar)
+                out[pinPrefix + c.id] = c
+        }
+        return out
+    }
+    // A pin the order doesn't list (pinned by hand in the file) goes last.
+    readonly property var order: General.toolbarButtonOrder.concat(
+        Object.keys(pins).filter(name => !General.toolbarButtonOrder.includes(name)))
     readonly property var buttons: General.toolbar
-        ? General.toolbarButtonOrder.filter(b => known[b] !== undefined && !General.toolbarHiddenButtons.includes(b)) : []
+        ? order.filter(name => pins[name] !== undefined
+                               || (known[name] !== undefined && !General.toolbarHiddenButtons.includes(name)))
+        : []
+
+    // Not for the buttons that come with the toolbar itself, only for those that join it later.
+    property bool settled: false
+    onVisibleChanged: {
+        if (visible)
+            Qt.callLater(() => { settled = visible })
+        else
+            settled = false
+    }
+    Component.onCompleted: Qt.callLater(() => { settled = visible })
+
+    KeyedListModel {
+        id: buttonModel
+        leaveSpeed: "fast"
+        source: root.buttons.map(name => ({ key: name, name: root.pins[name]?.name ?? "", icon: root.pins[name]?.icon ?? "" }))
+    }
 
     property string dragName: ""
     property int dragFrom: -1
@@ -87,8 +119,7 @@ Rectangle {
         const moved = buttons.slice()
         moved.splice(dragTo, 0, moved.splice(dragFrom, 1)[0])
         let next = 0
-        const order = General.toolbarButtonOrder.map(name => buttons.includes(name) ? moved[next++] : name)
-        const error = General.setToolbarButtonOrder(order)
+        const error = General.setToolbarButtonOrder(order.map(name => buttons.includes(name) ? moved[next++] : name))
         if (error !== "") {
             resetDrag()
             failed(qsTr("Couldn't save the setting"), error)
@@ -135,6 +166,56 @@ Rectangle {
         popup.popup(root, x, y)
     }
 
+    function pinEntry(name) {
+        const c = pins[name]
+        return { id: c.id, name: c.name, icon: c.icon }
+    }
+
+    // LATTIS_TOOLBAR_PIN_MENU's "<id>" or "<id>/icon".
+    function openPinMenuForScreenshot(spec) {
+        const [id, what] = spec.split("/")
+        const name = pinPrefix + id
+        const button = repeater.itemAt(buttons.indexOf(name))
+        if (!button)
+            return
+        const x = row.x + button.x + button.width / 2
+        if (what === "icon")
+            pinPopups.openIconPicker(pinEntry(name), x, underButtons)
+        else
+            pinPopups.openMenu(pinEntry(name), x, underButtons)
+    }
+
+    // Where a pin menu hangs: not the button's own geometry, which the press dip scales.
+    readonly property real underButtons: row.y + Theme.toolbar.size + Theme.layout.hairlineWidth
+
+    function clickPin(id) {
+        // A page covers the library: the pin closes it and shows its collection.
+        if (checkedButton !== "") {
+            triggered(checkedButton)
+            if (Library.collectionId !== id)
+                Library.openCollection(id)
+        } else if (Library.collectionId === id) {
+            Library.closeCollection()
+        } else {
+            Library.openCollection(id)
+        }
+    }
+
+    function unpin(id) {
+        const error = Library.setCollectionToolbarPin(id, false)
+        if (error !== "")
+            failed(qsTr("Couldn't unpin the collection"), error)
+    }
+
+    PinPopups {
+        id: pinPopups
+        host: root
+        popDirection: "down"
+        onEditRequested: id => root.editCollection(id)
+        onUnpinRequested: id => root.unpin(id)
+        onFailed: (title, error) => root.failed(title, error)
+    }
+
     function openStatusMenu(button) {
         statusMenu.active = true
         const popup = statusMenu.item
@@ -170,6 +251,15 @@ Rectangle {
         function onToolbarHiddenButtonsChanged() { root.resetDrag() }
     }
 
+    // Counts change the collections too; only another set of buttons ends a drag.
+    Connections {
+        target: Library
+        function onCollectionsChanged() {
+            if (root.dragName !== "" && !root.dragging)
+                root.resetDrag()
+        }
+    }
+
     Timer {
         id: settleTimer
         interval: 800
@@ -193,17 +283,36 @@ Rectangle {
         anchors.centerIn: parent
         spacing: Theme.toolbar.spacing
 
+        add: Transition {
+            enabled: Motion.on && root.settled && !buttonModel.rebuilt
+            MotionNumber { property: "opacity"; from: 0; to: 1 }
+            MotionPop { property: "popScale"; from: Theme.motion.chipScale; to: 1; speed: "normal" }
+        }
+        move: Transition {
+            enabled: Motion.on && root.settled && !buttonModel.rebuilt
+            MotionNumber { property: "x"; speed: "normal" }
+        }
+
         Repeater {
             id: repeater
-            model: root.buttons
+            model: buttonModel
 
             Surface {
                 id: button
-                required property string modelData
+                required property var model
                 required property int index
-                readonly property var info: root.known[modelData]
-                readonly property bool checked: root.checkedButton === modelData
-                readonly property bool dragged: root.dragging && root.dragName === modelData
+                readonly property string key: model.key
+                readonly property bool pin: key.startsWith(root.pinPrefix)
+                readonly property string pinId: pin ? key.slice(root.pinPrefix.length) : ""
+                readonly property var info: pin ? ({ icon: Icons.forCollection(model.icon), tip: model.name })
+                                                : root.allButtons[key]
+                readonly property bool menuOpen: pin && pinPopups.openId === pinId
+                readonly property bool checked: pin ? root.checkedButton === "" && Library.collectionId === pinId
+                                                    : root.checkedButton === key
+                readonly property bool dragged: root.dragging && root.dragName === key
+                readonly property bool leaving: model.leaving
+                // Separate from `scale`, which the drag and the press own.
+                property real popScale: 1
                 readonly property bool lifted: mouse.dragging
                 readonly property real offsetX: !dragged ? root.shiftOf(index)
                                                 : root.dragSettling ? (root.dragTo - root.dragFrom) * root.dragStep : root.dragDx
@@ -216,7 +325,7 @@ Rectangle {
                 width: Theme.toolbar.size
                 height: Theme.toolbar.size
                 radius: Theme.toolbar.radius
-                readonly property color restFill: mouse.containsMouse ? Theme.toolbar.hoverBackground
+                readonly property color restFill: mouse.containsMouse || menuOpen ? Theme.toolbar.hoverBackground
                                                                       : Qt.alpha(Theme.toolbar.hoverBackground, 0)
                 fill: checked ? Theme.toolbar.checkedBackground : restFill
                 fillEnd: checked ? Theme.toolbar.checkedBackgroundEnd : restFill
@@ -224,6 +333,9 @@ Rectangle {
                 scale: lifted ? Theme.toolbar.dragScale : mouse.pressed ? Theme.motion.pressScale : 1
                 opacity: lifted && !root.dragSettling ? Theme.toolbar.dragOpacity : 1
                 z: lifted || offsetX !== 0 ? 1 : 0
+                enabled: !leaving
+
+                PopLeave { target: button; scaleProperty: "popScale"; leaving: button.leaving; animated: Motion.on && root.settled }
 
                 // Not at creation: when the toolbar reloads in its new order, the new buttons first see the
                 // drag's offsets and drop them in the same event, so nothing should animate yet.
@@ -235,10 +347,18 @@ Rectangle {
                 Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }
                 Behavior on opacity { enabled: Motion.fades && button.ready; MotionNumber { fade: true } }
 
-                transform: Translate {
-                    x: button.offsetX
-                    Behavior on x { enabled: Motion.on && button.ready && !(button.dragged && !root.dragSettling); MotionSpring {} }
-                }
+                transform: [
+                    Translate {
+                        x: button.offsetX
+                        Behavior on x { enabled: Motion.on && button.ready && !(button.dragged && !root.dragSettling); MotionSpring {} }
+                    },
+                    Scale {
+                        origin.x: button.width / 2
+                        origin.y: button.height / 2
+                        xScale: button.popScale
+                        yScale: button.popScale
+                    }
+                ]
 
                 Loader {
                     id: face
@@ -271,16 +391,23 @@ Rectangle {
                     property bool suppressClick: false
 
                     anchors.fill: parent
+                    // Only a pin has a menu of its own; elsewhere the right press reaches the toolbar's.
+                    acceptedButtons: button.pin ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                     hoverEnabled: true
                     cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
                     onPressed: m => {
+                        if (m.button === Qt.RightButton) {
+                            suppressClick = true
+                            pinPopups.openMenu(root.pinEntry(button.key), mouse.mapToItem(root, m.x, m.y).x, root.underButtons)
+                            return
+                        }
                         pressX = m.x
                         pressY = m.y
                         suppressClick = false
                     }
                     onPositionChanged: m => {
-                        if (!pressed)
+                        if (!(pressedButtons & Qt.LeftButton) || buttonModel.leaving)
                             return
                         if (!dragging) {
                             if (Math.hypot(m.x - pressX, m.y - pressY) <= Qt.styleHints.startDragDistance)
@@ -307,17 +434,20 @@ Rectangle {
                     onClicked: {
                         if (suppressClick)
                             return
-                        if (button.info.friends)
+                        if (button.pin)
+                            root.clickPin(button.pinId)
+                        else if (button.info.friends)
                             root.openStatusMenu(button)
                         else
                             root.triggered(button.info.action)
                     }
                 }
 
-                readonly property string tip: button.info.friends ? (face.item?.text ?? button.info.tip)
+                readonly property string tip: button.pin ? button.info.tip
+                    : button.info.friends ? (face.item?.text ?? button.info.tip)
                     : Actions.tip(button.info.gridTip && General.view === "grid" ? button.info.gridTip : button.info.tip,
                                   Actions.keys[button.info.action] ?? [])
-                ToolTip.visible: mouse.containsMouse && !mouse.dragging && !root.dragging
+                ToolTip.visible: mouse.containsMouse && !mouse.dragging && !root.dragging && !menuOpen
                     && !(button.info.friends && statusMenu.item?.visible)
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: tip

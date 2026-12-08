@@ -34,6 +34,8 @@ struct Collection
     QString icon;
     // Its place among the rail's pins, from 1; 0 = not pinned.
     int pinRail = 0;
+    // Its place there is in [general] toolbar_button_order, as "collection:<id>".
+    bool pinToolbar = false;
 
     bool operator==(const Collection &) const = default;
 };

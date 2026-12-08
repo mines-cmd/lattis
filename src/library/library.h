@@ -186,6 +186,7 @@ public:
     QString onlyPlatform() const { return m_platformFilter.size() == 1 ? m_platformFilter.constFirst() : QString(); }
     // The rail picks one platform at a time, so showing it again with several picked goes back to All.
     void setRailHidden(bool hidden);
+    void setToolbarShown(bool shown);
 
     QString search() const { return m_search; }
     void setSearch(const QString &search);
@@ -256,7 +257,7 @@ public:
     QVariantList collections() const { return m_collections; }
     QString collectionId() const { return m_collectionId; }
     QVariantList railPins() const;
-    // A platform picked as a place ("" = All games): it leaves a collection that is open from the rail.
+    // A platform picked as a place ("" = All games): it leaves a collection whose pin is showing.
     Q_INVOKABLE void showPlatform(const QString &id);
     QVariantMap collection() const;
     Q_INVOKABLE void openCollection(const QString &id);
@@ -276,6 +277,7 @@ public:
     Q_INVOKABLE QString deleteCollection(const QString &id);
     Q_INVOKABLE QString setCollectionIcon(const QString &id, const QString &icon);
     Q_INVOKABLE QString setCollectionRailPin(const QString &id, bool pinned);
+    Q_INVOKABLE QString setCollectionToolbarPin(const QString &id, bool pinned);
     // "" as beforeId puts it last.
     Q_INVOKABLE QString moveRailPinBefore(const QString &id, const QString &beforeId);
     Q_INVOKABLE QVariantList steamCollectionAccounts() const;
@@ -722,7 +724,8 @@ private:
     QString renameTagInCollections(const QString &from, const QString &to);
     bool enterCollection(const QString &id, bool rebuildNow);
     void leaveCollection(bool rebuildNow);
-    bool openFromRail() const;
+    bool openFromPin() const;
+    void dropPlatformsFromPin();
     void applyListSettings(const ListSettings &settings);
     void loadListSettings();
     void saveListSettings();
@@ -835,6 +838,7 @@ private:
     QSet<QString> m_collapsed;
     QStringList m_platformFilter;
     bool m_railHidden = false;
+    bool m_toolbarShown = false;
     QString m_viewStateFile;
     QStringList m_restorePlatforms;
     QTimer m_viewStateTimer;

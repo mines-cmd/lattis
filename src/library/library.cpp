@@ -1865,7 +1865,7 @@ void Library::setRailHidden(bool hidden)
     m_railHidden = hidden;
     if (hidden)
         return;
-    if (openFromRail())
+    if (openFromPin())
         setPlatformFilter({});
     if (m_held && m_held->platforms.size() > 1) {
         m_held->platforms.clear();
@@ -1875,17 +1875,33 @@ void Library::setRailHidden(bool hidden)
         setPlatformFilter({});
 }
 
-bool Library::openFromRail() const
+void Library::setToolbarShown(bool shown)
 {
-    return !m_railHidden && std::any_of(m_store.collections().cbegin(), m_store.collections().cend(), [&](const Collection &c) {
-        return c.id == m_collectionId && c.pinRail > 0;
+    if (m_toolbarShown == shown)
+        return;
+    m_toolbarShown = shown;
+    if (shown)
+        dropPlatformsFromPin();
+}
+
+bool Library::openFromPin() const
+{
+    return std::any_of(m_store.collections().cbegin(), m_store.collections().cend(), [&](const Collection &c) {
+        return c.id == m_collectionId && ((!m_railHidden && c.pinRail > 0) || (m_toolbarShown && c.pinToolbar));
     });
+}
+
+// The rail shows one place at a time. Hidden, its platforms are filters, which narrow a collection.
+void Library::dropPlatformsFromPin()
+{
+    if (!m_railHidden && openFromPin())
+        setPlatformFilter({});
 }
 
 void Library::showPlatform(const QString &id)
 {
     const QStringList picked = id.isEmpty() ? QStringList() : QStringList{id};
-    if (openFromRail() && m_held) {
+    if (openFromPin() && m_held) {
         m_held->platforms = picked;
         leaveCollection(true);
         return;
@@ -2396,7 +2412,8 @@ void Library::updateCollections()
                                             [&](const Game &g) { return !g.hidden && matcher.isMember(g); }));
         entries.append({c.name, QVariantMap{{QStringLiteral("id"), c.id}, {QStringLiteral("name"), c.name},
                                             {QStringLiteral("count"), count}, {QStringLiteral("icon"), c.icon},
-                                            {QStringLiteral("pinRail"), c.pinRail}}});
+                                            {QStringLiteral("pinRail"), c.pinRail},
+                                            {QStringLiteral("pinToolbar"), c.pinToolbar}}});
     }
     const QCollator collator = titleCollator();
     std::stable_sort(entries.begin(), entries.end(),
@@ -2687,9 +2704,27 @@ QString Library::setCollectionRailPin(const QString &id, bool pinned)
     m_undo.keepCopy(QStringLiteral("library/collections.toml"));
     const QString error = m_store.setCollection(c);
     commitUndo(pinned ? tr("%1 pinned to the rail").arg(c.name) : tr("%1 unpinned from the rail").arg(c.name));
-    // The rail shows one place at a time.
-    if (error.isEmpty() && openFromRail())
-        setPlatformFilter({});
+    if (error.isEmpty())
+        dropPlatformsFromPin();
+    return error;
+}
+
+QString Library::setCollectionToolbarPin(const QString &id, bool pinned)
+{
+    const QList<Collection> &all = m_store.collections();
+    const auto found = std::find_if(all.cbegin(), all.cend(), [&](const Collection &c) { return c.id == id; });
+    if (found == all.cend())
+        return tr("That collection no longer exists");
+    if (found->pinToolbar == pinned)
+        return {};
+    Collection c = *found;
+    c.pinToolbar = pinned;
+    m_undo.start();
+    m_undo.keepCopy(QStringLiteral("library/collections.toml"));
+    const QString error = m_store.setCollection(c);
+    commitUndo(pinned ? tr("%1 pinned to the toolbar").arg(c.name) : tr("%1 unpinned from the toolbar").arg(c.name));
+    if (error.isEmpty())
+        dropPlatformsFromPin();
     return error;
 }
 

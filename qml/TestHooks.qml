@@ -32,8 +32,9 @@ Item {
     }
 
     function dragToolbarForScreenshot(spec) {
-        const [name, offset] = spec.split(":")
-        toolbar.dragForScreenshot(name, parseInt(offset))
+        // A pin's name has a colon of its own.
+        const at = spec.lastIndexOf(":")
+        toolbar.dragForScreenshot(spec.slice(0, at), parseInt(spec.slice(at + 1)))
     }
 
     function dragPlatformInSettings(spec) {
@@ -402,6 +403,10 @@ Item {
 
     function pinMenuForScreenshot(spec) {
         rail.openPinMenuForScreenshot(spec)
+    }
+
+    function toolbarPinMenuForScreenshot(spec) {
+        toolbar.openPinMenuForScreenshot(spec)
     }
 
     function railMenuForScreenshot(which) {

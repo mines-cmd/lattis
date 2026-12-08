@@ -1744,6 +1744,7 @@ ApplicationWindow {
         checkedButton: window.statsOpen ? "play_statistics" : window.galleryOpen ? "gallery" : window.overviewOpen ? "overview" : ""
         onTriggered: name => window.run(name)
         onFailed: (title, error) => toast.fail(title, error)
+        onEditCollection: id => window.browser.askCollection("edit", id, [])
     }
 
     // Right of the toolbar, the same spot in the list and the grid.
