@@ -130,6 +130,14 @@ class GameSavesTest : public LibraryTestBase
         return result.archive;
     }
 
+    decltype(GameSaves::Setup::trash) movingTrash()
+    {
+        return [this, move = trash()](const QString &path, QString *error, QString *movedTo) {
+            *movedTo = path + QStringLiteral(".trashed");
+            return QFile::copy(path, *movedTo) && move(path, error);
+        };
+    }
+
     GameSaves::Setup setup()
     {
         GameSaves::Setup out;
@@ -147,7 +155,7 @@ class GameSavesTest : public LibraryTestBase
             m_inputs[id].copies[0].savesGame = name;
             return QString();
         };
-        out.trash = trash();
+        out.trash = movingTrash();
         return out;
     }
 
@@ -191,7 +199,7 @@ class GameSavesTest : public LibraryTestBase
             }
             return in;
         };
-        out.trash = trash();
+        out.trash = movingTrash();
         return out;
     }
 
@@ -349,6 +357,10 @@ void GameSavesTest::removeTrashesTheBackupAndItsName()
     QCOMPARE(archivesOf(saves.state()), QStringList{older});
     QTRY_VERIFY(saves.last().value(QStringLiteral("name")).toString().isEmpty());
     QVERIFY(saves.last().contains(QStringLiteral("when")));
+
+    QVERIFY(saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
+    QCOMPARE(SavesBackup::backupName(newer), QStringLiteral("Chapter 7"));
+    QVERIFY(!saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
 }
 
 void GameSavesTest::renameNamesAndClears()

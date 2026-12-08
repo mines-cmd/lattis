@@ -30,7 +30,7 @@ Rectangle {
     readonly property real cardCornerRadius: Math.max(Theme.settingsWindow.rowRadius,
                                                       Theme.settingsWindow.cardRadius - Theme.settingsWindow.cardPadding)
 
-    signal resetClicked()
+    signal resetClicked(var token)
     signal followersClicked()
     signal goToRequested(string target)
 

@@ -93,7 +93,7 @@ SettingsMenu {
         onTriggered: {
             root.row.forceActiveFocus()
             // First: with "Changed" on, the reset removes this row.
-            root.row.resetClicked()
+            root.row.resetClicked(Theme.nextResetToken())
             Theme.resetValue(root.row.section, root.row.key)
         }
     }

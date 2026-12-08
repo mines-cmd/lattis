@@ -215,6 +215,7 @@ Item {
     signal saved(string id)
     signal closed()
     signal message(string text)
+    signal undoOffered(string text, var link)
     // A message with what to offer next, as Main.qml's toastAction takes it.
     signal actionMessage(string text, var action)
     signal failed(string title, string error)

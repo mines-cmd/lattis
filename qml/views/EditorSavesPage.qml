@@ -116,6 +116,7 @@ ColumnLayout {
             game: page.editor.game
             noSaves: noSavesSwitch.checked
             onFailed: (title, error) => page.editor.failed(title, error)
+            onUndoOffered: (text, link) => page.editor.undoOffered(text, link)
             onChooseRequested: page.editor.chooseSavesGame()
             onChooseFolderRequested: page.editor.folderPickerLoader.pickFor("saves")
         }

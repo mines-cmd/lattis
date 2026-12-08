@@ -7,6 +7,8 @@
 #include "savesmanifest.h"
 #include "searchtext.h"
 
+#include <QSaveFile>
+#include <QDir>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QFile>
@@ -258,10 +260,57 @@ QString GameSaves::remove(const QString &gameId, const QString &archive)
     if (!SavesBackup::backups(input->options.folder, id).contains(archive))
         return tr("That backup is gone.");
     QString error;
-    const bool trashed = m_setup.trash ? m_setup.trash(archive, &error) : MovedAside::moveToTrash(archive, &error);
+    Removed removed;
+    bool trashed = false;
+    if (m_setup.trash) {
+        trashed = m_setup.trash(archive, &error, &removed.movedTo);
+    } else {
+        QFile file(archive);
+        trashed = file.moveToTrash();
+        if (trashed)
+            removed.movedTo = file.fileName();
+        else
+            error = file.errorString();
+    }
     if (!trashed)
         return tr("Couldn't delete the backup: %1").arg(error);
-    QFile::remove(archive + QStringLiteral(".name"));
+    QFile name(archive + QStringLiteral(".name"));
+    if (name.open(QIODevice::ReadOnly)) {
+        removed.name = name.readAll();
+        removed.named = true;
+        name.close();
+    }
+    name.remove();
+    m_removed.insert(archive, removed);
+    load(gameId);
+    refreshLast();
+    return {};
+}
+
+QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
+{
+    const auto it = m_removed.constFind(archive);
+    if (it == m_removed.constEnd())
+        return tr("Nothing to undo");
+    const QString file = QFileInfo(archive).fileName();
+    if (QFileInfo::exists(archive))
+        return tr("%1 has changed since, so it was left as it is").arg(file);
+    if (!QFileInfo::exists(it->movedTo))
+        return tr("%1 is no longer in the trash").arg(file);
+    QFile trashed(it->movedTo);
+    if (!trashed.rename(archive))
+        return tr("Couldn't put back %1: %2").arg(file, trashed.errorString());
+    const QFileInfo moved(it->movedTo);
+    if (moved.dir().dirName() == QLatin1String("files"))
+        QFile::remove(moved.dir().filePath(QStringLiteral("../info/%1.trashinfo").arg(moved.fileName())));
+    if (it->named) {
+        QSaveFile name(archive + QStringLiteral(".name"));
+        if (name.open(QIODevice::WriteOnly)) {
+            name.write(it->name);
+            name.commit();
+        }
+    }
+    m_removed.erase(it);
     load(gameId);
     refreshLast();
     return {};

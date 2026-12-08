@@ -39,8 +39,8 @@ public:
         std::function<QList<SavesBackup::Input>()> playedInputs;
         // Writes `saves_game` (empty clears it); returns an error or nothing.
         std::function<QString(const QString &gameId, const QString &name)> choose;
-        // Where remove() sends a backup; empty = the system trash.
-        SavesBackup::Trash trash;
+        // Where remove() sends a backup, saying where it went; empty = the system trash.
+        std::function<bool(const QString &path, QString *error, QString *movedTo)> trash;
     };
     // Called once at startup; nothing is read until QML uses it.
     static void setup(const Setup &setup) { s_setup = setup; }
@@ -80,6 +80,8 @@ public:
     Q_INVOKABLE QString rename(const QString &gameId, const QString &archive, const QString &name);
     // Moves one of the game's backups (and its name) to the trash; returns an error or nothing. Reloads.
     Q_INVOKABLE QString remove(const QString &gameId, const QString &archive);
+    // Takes a remove()d backup back out of the trash, with its name; returns an error or nothing. Reloads.
+    Q_INVOKABLE QString undoRemove(const QString &gameId, const QString &archive);
     Q_INVOKABLE void backUpNow(const QString &gameId);
     Q_INVOKABLE void backUpAll();
     Q_INVOKABLE QVariantList search(const QString &text) const;
@@ -110,6 +112,13 @@ private:
     QHash<QString, QVariantMap> m_lasts;
     QString m_lastGame;
     int m_lastToken = 0;
+    struct Removed
+    {
+        QString movedTo;
+        QByteArray name;
+        bool named = false;
+    };
+    QHash<QString, Removed> m_removed;
     QString m_message;
     QString m_openGame;
     bool m_working = false;

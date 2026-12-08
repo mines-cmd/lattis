@@ -28,6 +28,7 @@ private slots:
     void pendingSaveIsWrittenWhenThemeIsDestroyed();
     void typedHexWithAlphaSavesAsRgba();
     void changedOnlyFiltersToCustomizedSettings();
+    void resetsUndoInAnyOrder();
     void resetValueRemovesKey();
     void heroLogoPositionAcceptsCenterSides();
     void heroScrimSettings();
@@ -289,6 +290,24 @@ void ThemeTest::changedOnlyFiltersToCustomizedSettings()
     colorsModel->setFilterText(QStringLiteral("icon button badge"));
     QCOMPARE(colorsModel->rowCount(), 2);
     colorsModel->setFilterText({});
+}
+
+void ThemeTest::resetsUndoInAnyOrder()
+{
+    QTemporaryDir dir;
+    Theme theme(writeDataDir(dir));
+    theme.setValue("radius", "medium", 3);
+    theme.setValue("radius", "large", 5);
+    QTest::qWait(700);
+
+    const quint64 older = theme.nextResetToken();
+    theme.resetValue("radius", "medium");
+    const quint64 newer = theme.nextResetToken();
+    theme.resetValue("radius", "large");
+
+    QCOMPARE(theme.undoReset(older), QString());
+    QCOMPARE(theme.undoReset(newer), QString());
+    QVERIFY(!theme.undoReset(older).isEmpty());
 }
 
 void ThemeTest::resetValueRemovesKey()

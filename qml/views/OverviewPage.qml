@@ -202,10 +202,42 @@ FocusScope {
             hideCard(name)
     }
 
+    function layoutNow(): var {
+        return {
+            automatic: General.overviewAutomatic,
+            left: Array.from(General.overviewLeft),
+            right: Array.from(General.overviewRight),
+            hidden: Array.from(General.overviewHidden),
+            above: Array.from(General.overviewAbove),
+            below: Array.from(General.overviewBelow)
+        }
+    }
+
     function resetLayout() {
         cancelDrag()
-        report(General.resetOverviewLayout())
+        const before = layoutNow()
+        const error = General.resetOverviewLayout()
+        report(error)
         stacks.reset()
+        const left = JSON.stringify(layoutNow())
+        if (error !== "" || left === JSON.stringify(before))
+            return
+        undoOffered(qsTr("Overview layout reset"), {
+            text: qsTr("Undo"),
+            isUndo: true,
+            run: () => {
+                if (JSON.stringify(layoutNow()) !== left) {
+                    failed(qsTr("Couldn't undo"), qsTr("The layout has changed since, so it was left as it is"))
+                    return false
+                }
+                const problem = (before.automatic ? "" : General.setOverviewColumns(before.left, before.right))
+                    || General.setOverviewHidden(before.hidden)
+                    || General.setOverviewRows(before.above, before.below)
+                report(problem)
+                stacks.reset()
+                return problem === ""
+            }
+        })
     }
 
     function dragStart(name: string, scene: point) {
@@ -329,6 +361,7 @@ FocusScope {
     }
 
     signal failed(string title, string error)
+    signal undoOffered(string text, var link)
     signal attentionRequested(string kind)
     signal closeRequested()
     signal filterRequested(string platform, var statuses, var tags)

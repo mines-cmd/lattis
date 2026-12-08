@@ -20,6 +20,19 @@ QtObject {
         return ""
     }
 
+    function resetLink(token: var): var {
+        return {
+            text: qsTr("Undo"),
+            isUndo: true,
+            run: () => {
+                const error = Theme.undoReset(token)
+                if (error !== "")
+                    root.failed(qsTr("Couldn't undo"), error)
+                return error === ""
+            }
+        }
+    }
+
     function save(label: string, where: string, id: string, key: string, previous: var, value: var): string {
         const error = write(where, id, key, value)
         if (error === "" && JSON.stringify(previous) !== JSON.stringify(value)) {

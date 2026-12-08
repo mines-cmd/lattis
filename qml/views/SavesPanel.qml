@@ -19,6 +19,7 @@ ColumnLayout {
     readonly property int keep: saves.keep ?? 0
     readonly property bool empty: !fallback && paths.length === 0 && backups.length === 0
 
+    signal undoOffered(string text, var link)
     signal failed(string title, string error)
     signal chooseRequested()
     signal chooseFolderRequested()
@@ -318,9 +319,25 @@ ColumnLayout {
                         flat: true
                         tip: qsTr("Delete")
                         onClicked: {
-                            const error = GameSaves.remove(root.game.id, backupRow.modelData.path)
-                            if (error !== "")
-                                root.failed(qsTr("Couldn't delete the backup"), error)
+                            // Held here: the row is gone once the backup is.
+                            const panel = root
+                            const gameId = root.game.id
+                            const path = backupRow.modelData.path
+                            const error = GameSaves.remove(gameId, path)
+                            if (error !== "") {
+                                panel.failed(qsTr("Couldn't delete the backup"), error)
+                                return
+                            }
+                            panel.undoOffered(qsTr("Backup deleted"), {
+                                text: qsTr("Undo"),
+                                isUndo: true,
+                                run: () => {
+                                    const problem = GameSaves.undoRemove(gameId, path)
+                                    if (problem !== "")
+                                        SettingUndo.failed(qsTr("Couldn't undo"), problem)
+                                    return problem === ""
+                                }
+                            })
                         }
                     }
                     SettingsButton {

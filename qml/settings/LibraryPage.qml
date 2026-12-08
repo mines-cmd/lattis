@@ -735,7 +735,11 @@ SettingsPage {
                     rightPadding: leftPadding
                     iconPath: Icons.close
                     tip: qsTr("Reset (remove from %1)").arg(Theme.activeFile("tags", "palette"))
-                    onClicked: Theme.resetValue("tags", "palette")
+                    onClicked: {
+                        const token = Theme.nextResetToken()
+                        Theme.resetValue("tags", "palette")
+                        SettingUndo.offered(qsTr("%1 reset to default").arg(qsTr("Tag palette")), SettingUndo.resetLink(token))
+                    }
                 }
                 SettingsButton {
                     text: qsTr("Edit in Colors")

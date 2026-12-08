@@ -391,6 +391,14 @@ ApplicationWindow {
         function onClosed() { browser.focusList() }
     }
 
+    // An Undo handed over from a closed Settings window or editor still has somewhere to say why not.
+    Connections {
+        target: SettingUndo
+        function onFailed(title, error) {
+            if (!(window.settingsWindow?.visible ?? false))
+                toast.fail(title, error)
+        }
+    }
     Connections {
         target: Library
         function onUndoOffered(token, text, failure) {
@@ -766,6 +774,7 @@ ApplicationWindow {
         function onRemoved(next) { browser.selectGame(next) }
         function onMessage(text) { toast.show(text) }
         function onActionMessage(text, action) { toast.show(text, window.toastAction(action)) }
+        function onUndoOffered(text, link) { toast.show(text, link) }
         function onFailed(title, error) { toast.fail(title, error) }
         function onAddModManagerRequested(gameId) { addModManager(gameId) }
         function onDlcUnsure(file, fileName) {
@@ -1603,6 +1612,7 @@ ApplicationWindow {
             function onCloseRequested() { window.setOverviewOpen(false) }
             function onStatsRequested() { window.setStatsOpen(true) }
             function onFailed(title, error) { toast.fail(title, error) }
+            function onUndoOffered(text, link) { toast.show(text, link) }
             function onFilterRequested(platform, statuses, tags) {
                 Library.showFiltered(platform, statuses, tags)
                 window.setOverviewOpen(false)

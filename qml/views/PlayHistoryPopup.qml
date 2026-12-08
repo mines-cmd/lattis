@@ -62,12 +62,14 @@ AppDialog {
         const id = gameId
         const link = {
             text: qsTr("Undo"),
+            isUndo: true,
             run: () => {
                 const result = Library.deleteSession(owner, session.end)
                 if (result.error !== "")
                     tell(qsTr("Couldn't undo"), result.error)
                 if (root.gameId === id)
                     root.refresh()
+                return result.error === ""
             }
         }
         refresh()
@@ -187,17 +189,20 @@ AppDialog {
             return
         const link = {
             text: qsTr("Undo"),
+            isUndo: true,
             run: () => {
                 let e = ""
-                for (const d of deleted) {
-                    e = Library.restoreSession(d.owner, d.session)
-                    if (e !== "")
-                        break
+                // Each one leaves the list as it goes back, so trying again doesn't add it twice.
+                while (deleted.length > 0 && e === "") {
+                    e = Library.restoreSession(deleted[0].owner, deleted[0].session)
+                    if (e === "")
+                        deleted.shift()
                 }
                 if (e !== "")
                     tell(qsTr("Couldn't undo"), e)
                 if (root.gameId === id)
                     root.refresh()
+                return e === ""
             }
         }
         const text = deleted.length === 1 ? qsTr("Session deleted") : qsTr("%1 sessions deleted").arg(deleted.length)

@@ -1351,8 +1351,7 @@ void Theme::dropHalfState(Half h)
         it = ofHalf(*it) ? m_pendingSaves.erase(it) : std::next(it);
     for (auto it = m_sessionStart.begin(); it != m_sessionStart.end();)
         it = ofHalf(it.key()) ? m_sessionStart.erase(it) : std::next(it);
-    if (ofHalf(m_lastResetKey))
-        m_lastResetKey.clear();
+    m_resets.removeIf([&](auto it) { return ofHalf(it->key); });
 }
 
 bool Theme::resetToBuiltIn(const QString &half)
@@ -1462,8 +1461,9 @@ void Theme::resetValue(const QString &section, const QString &key)
 {
     const QString full = section + u'.' + key;
     rememberSessionStart(full);
-    m_lastResetKey = full;
-    m_lastResetRaw = ownRaw(full);
+    ++m_lastResetToken;
+    if (const QVariant raw = ownRaw(full); raw.isValid())
+        m_resets.insert(m_lastResetToken, {full, userHalfPath(halfOf(full), activeName(halfOf(full))), raw});
     m_overrides.remove(full);
     m_pendingSaves.remove(full);
 
@@ -1476,13 +1476,23 @@ void Theme::resetValue(const QString &section, const QString &key)
     reload();
 }
 
-void Theme::undoReset()
+QString Theme::undoReset(quint64 token)
 {
-    const int dot = m_lastResetKey.indexOf(u'.');
-    if (dot < 0 || !m_lastResetRaw.isValid())
-        return;
-    setValue(m_lastResetKey.left(dot), m_lastResetKey.mid(dot + 1), m_lastResetRaw);
-    m_lastResetKey.clear();
+    const auto entry = m_resets.constFind(token);
+    if (entry == m_resets.constEnd())
+        return tr("Nothing to undo");
+    const Reset reset = *entry;
+    const bool newer = std::any_of(std::next(entry), m_resets.constEnd(),
+                                   [&](const Reset &later) { return later.key == reset.key; });
+    const int dot = reset.key.indexOf(u'.');
+    if (newer || m_overrides.contains(reset.key) || ownRaw(reset.key).isValid()
+        || userHalfPath(halfOf(reset.key), activeName(halfOf(reset.key))) != reset.path) {
+        const QString error = tr("%1 has changed since, so it was left as it is").arg(reset.key);
+        return newer ? tr("%1. Undo the newer change first.").arg(error) : error;
+    }
+    m_resets.remove(token);
+    setValue(reset.key.left(dot), reset.key.mid(dot + 1), reset.raw);
+    return {};
 }
 
 QVariant Theme::ownRaw(const QString &full) const
@@ -1524,7 +1534,7 @@ void Theme::rememberSessionStart(const QString &full)
 void Theme::beginEditSession()
 {
     m_sessionStart.clear();
-    m_lastResetKey.clear();
+    m_resets.clear();
     emit reloaded();
     emit sessionChangesChanged();
 }
@@ -1797,7 +1807,7 @@ void Theme::setAppearance(const QString &colors, const QString &style)
     m_overrides.clear();
     m_pendingSaves.clear();
     m_sessionStart.clear();
-    m_lastResetKey.clear();
+    m_resets.clear();
 
     const QString path = m_dataDir + QStringLiteral("/settings.toml");
     for (const auto &[key, value] : {std::pair(QStringLiteral("colors"), colors), std::pair(QStringLiteral("style"), style)}) {

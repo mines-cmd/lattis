@@ -95,7 +95,10 @@ public:
     Q_INVOKABLE void beginEditSession();
     Q_INVOKABLE void revertValue(const QString &section, const QString &key);
     Q_INVOKABLE void revertAll();
-    Q_INVOKABLE void undoReset();
+    // The token the next resetValue() files under: the row asking may be gone once it has run.
+    Q_INVOKABLE quint64 nextResetToken() const { return m_lastResetToken + 1; }
+    // Empty, or why it was refused.
+    Q_INVOKABLE QString undoReset(quint64 token);
     QString revertText(const QString &section, const QString &key) const;
     Q_INVOKABLE QVariantMap rowMenu(const QString &section, const QString &key);
     Q_INVOKABLE void useDefault(const QString &section, const QString &key);
@@ -282,8 +285,14 @@ private:
     // Each setting edited since the settings window opened, as it was before the first edit.
     // Edits are saved as they happen, so this is the only copy of the value a user may want back.
     QHash<QString, SessionStart> m_sessionStart;
-    QString m_lastResetKey;
-    QVariant m_lastResetRaw;
+    struct Reset
+    {
+        QString key;
+        QString path;
+        QVariant raw;
+    };
+    QMap<quint64, Reset> m_resets;
+    quint64 m_lastResetToken = 0;
 
     mutable ThemeSettingsModel *m_colorsSchema = nullptr;
     mutable ThemeSettingsModel *m_styleSchema = nullptr;

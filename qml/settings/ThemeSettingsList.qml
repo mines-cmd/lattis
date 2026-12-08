@@ -271,8 +271,7 @@ ListView {
                     root.goToRequested(target.slice(0, dot), target.slice(dot + 1))
                 }
 
-                onResetClicked: root.message(qsTr("%1 reset to default").arg(title),
-                                             { text: qsTr("Undo"), run: () => Theme.undoReset() })
+                onResetClicked: token => root.message(qsTr("%1 reset to default").arg(title), SettingUndo.resetLink(token))
             }
         }
     }
