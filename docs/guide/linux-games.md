@@ -1,6 +1,6 @@
 # Linux games
 
-Native Linux games (a shell script, a program or an AppImage) run straight from Lattis, without Steam, and Lattis records their play time. They show on the **Linux** platform.
+Native Linux games (a shell script, a program, an AppImage or a [Flatpak](#flatpak-games)) run straight from Lattis, without Steam, and Lattis records their play time. They show on the **Linux** platform.
 
 A Steam game that runs natively on Linux stays a Steam game; this page is for games you got elsewhere.
 
@@ -8,7 +8,7 @@ A Steam game that runs natively on Linux stays a Steam game; this page is for ga
 
 Click **+**. A Flatpak game or an AppImage can be picked from the [list of installed apps](adding-games.md#installed-apps); an AppImage picked there is added like one picked as a file, under its menu entry's name and with its icon when it has one. For anything else, press **Choose a file…** (the picker opens at once when there is no list) and pick the game's program. The picker's "Linux programs" shows the usual kinds (`.sh`, `.x86_64`, `.AppImage`…); many programs have no extension, so use "All files" to find those. Lattis tells a program by what's inside it, not by its name.
 
-The dialog fills in:
+For a program or an AppImage, the dialog fills in:
 
 - **The install folder:** the program's folder, skipping generic ones like `bin/x86_64`, so `SuperTuxKart/bin/x86_64/supertuxkart` gets `SuperTuxKart`. An AppImage is the whole game, so it gets no install folder.
 - **The title**, from that folder's name (or the AppImage's).
@@ -24,7 +24,7 @@ A game installed with Flatpak is a Linux game that names its app instead of a pr
 
 Where another Linux game's Properties have its install location and program, a Flatpak game's have its **App id**. Your system installs and updates the app, so there is no Updates card.
 
-A Flatpak app keeps its files in `~/.var/app/<app id>`. **Open game folder**, and the folder button beside the App id, open it; it appears once the game has run. [Save backups](backups.md#automatic-save-backups) look for the game's saves there, and a save location that starts with `~` is looked for there and in your home folder, since some apps may use either. A backup takes what was found, and Restore puts it back in the same place.
+A Flatpak app keeps its files in `~/.var/app/<app id>`. **Open game folder**, and the folder button beside the App id, open it; the folder is there once the game has run. [Save backups](backups.md#automatic-save-backups) look for the game's saves there, and a save location that starts with `~` is looked for there and in your home folder, since some apps may use either. A backup takes what was found, and Restore puts it back in the same place.
 
 When the app isn't installed, the game reads "Not installed"; it comes back by itself once you install the app again.
 
@@ -68,4 +68,4 @@ Each Linux game keeps its saves in its own place (`~/.local/share`, `~/.config`,
 
 **Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Then **Keep it**, **Keep it, hidden** or **Remove it from the library**. Deleted files go to the trash. Lattis never deletes Flatpak's own folders, even for a game you added by its launcher script in one of them.
 
-For a [Flatpak game](#flatpak-games), **Uninstall** removes the app (as `flatpak uninstall --user` does), then keeps, hides or removes the game as above. Its saves and settings in `~/.var/app/<app id>` stay. An app installed for the whole system has no Uninstall: remove it in your software center.
+For a [Flatpak game](#flatpak-games), **Uninstall** removes the app (as `flatpak uninstall --user` does), then keeps, hides or removes the game as above. Its saves and settings in `~/.var/app/<app id>` stay. If the app is also installed for the whole system, that copy stays, so a game you keep still reads as installed. An app installed only for the whole system has no Uninstall: remove it in your software center. A game whose app is already gone has no Uninstall either; to take it out of the library, [hide it and delete its info](adding-games.md#hiding-and-removing-games).

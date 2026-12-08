@@ -13,7 +13,7 @@ Click **+** at the bottom of the rail (Ctrl+N), or "Add a game" in an empty libr
 - Click an app, or press Enter on it, and the Add a game form opens with its title and icon filled in. An app marked **In your library** isn't added twice: its game is selected.
 - Without the mouse: type to search, Up and Down move, Enter picks the highlighted row, Ctrl+Tab switches between Games and All apps, and Escape clears the search, then closes.
 
-AppImages are found through their menu entries and in `~/Applications` and `~/AppImages`. None of them is run to make the list. Games installed from your distribution's packages aren't listed.
+AppImages are found through their menu entries and in `~/Applications` and `~/AppImages`. None of them is run to make the list. Games installed from your distribution's packages aren't listed, and neither is Lattis itself. A Flatpak picked here becomes a [Flatpak game](linux-games.md#flatpak-games).
 
 ### Choosing a file
 
@@ -22,6 +22,7 @@ AppImages are found through their menu entries and in `~/Applications` and `~/Ap
 - **A ROM** becomes a game on the platform whose emulators run it. When several could (an `.iso` can be PS2, GameCube or PSP), the first in rail order is picked, and you can choose another. The older systems (NES, SNES, Game Boy, Game Boy Color, Genesis, Master System, Game Gear, Dreamcast) work the same way, and so does Arcade, where a game is MAME's zip named as MAME knows it (`sf2.zip`); BIOS zips like `neogeo.zip` are skipped. See [ROM folders](emulators.md#rom-folders). The file stays where it is; nothing is copied or moved.
 - **A Windows program** (`.exe`) becomes a Proton game, run through Steam or, without it, through umu-launcher. See [Windows games](windows-games.md).
 - **A Linux program** (a script, a program or an AppImage) becomes a Linux game. See [Linux games](linux-games.md).
+- **A Flatpak's launcher script** (in Flatpak's `exports/bin` folder) becomes that app's [Flatpak game](linux-games.md#flatpak-games).
 
 Before adding, a dialog shows what Lattis worked out: the title (cleaned up from the file name), the platform, and room for art, tags and the rest. **Get the title right before adding**: the game's id is made from it and never changes (the title itself can change later, the id stays). "Look up in IGDB" can fill in the rest (see [Game info and art](game-info.md)).
 
@@ -44,13 +45,13 @@ The gear button on a game's page (Alt+Return), or **Properties** in its right-cl
 
 **Launch**
 
-- **Install:** for a ROM game, its platform and ROM; for Steam, Windows and Linux games, their install location, program and start folder; for an Epic game, its install location and **Open Heroic**.
+- **Install:** for a ROM game, its platform and ROM; for Steam, Windows and Linux games, their install location, program and start folder; for an Epic game, its install location and **Open Heroic**; for a [Flatpak game](linux-games.md#flatpak-games), only its **App id**.
   Click one of these boxes to type or paste its path instead of picking it (Enter or clicking elsewhere keeps it, Esc puts back what was there). The prefix box of a Windows game can be typed in too. A box can be typed in only where it can be changed: a ROM that has **Change** or **Locate**, and the install location of a Windows or Linux game. A path that can't be used stays in the box with the reason under it, and **Save** waits until it is fixed or put back.
 - **Run:** for a ROM game, its emulator and launch arguments; for Steam, Windows and Linux games, the Proton version, presets and launch options.
 
 **Saves** (**Saves & mods** for Steam, Epic, Windows and Linux games, which can have [mod managers](mod-managers.md))
 
-- **Save locations:** where the game's saves are. Lattis finds them from the saves list, Epic, or the emulator (they're listed under the match, see [Save backups](backups.md#automatic-save-backups)); **Add** adds a folder it misses, such as a game that keeps its saves in its own folder, and × removes one you added. Click one you added to type another path over it. Backups take every location, and **Open save folder** opens the first: one you added, else the first found. With none, it opens the ROM's folder for an emulator that saves next to its ROMs (melonDS, mGBA), the emulator's own save folder, or the Windows user folder in a Steam or Windows game's Wine prefix (`drive_c/users/steamuser` in one Proton made); a Linux game has none until one is found or added.
+- **Save locations:** where the game's saves are. Lattis finds them from the saves list, Epic, or the emulator (they're listed under the match, see [Save backups](backups.md#automatic-save-backups)); **Add** adds a folder it misses, such as a game that keeps its saves in its own folder, and × removes one you added. Click one you added to type another path over it. Backups take every location, and **Open save folder** opens one you added, else (for a Steam or Windows game) the first found. With neither, it opens the ROM's folder for an emulator that saves next to its ROMs (melonDS, mGBA), the emulator's own save folder, or the Windows user folder in a Steam or Windows game's Wine prefix (`drive_c/users/steamuser` in one Proton made). Linux and Epic games have no such folder to fall back on, so they have **Open save folder** only once a location you added is on disk, even when Lattis found their saves.
 - The rest of the tab is for [backups](backups.md#automatic-save-backups) and [mod managers](mod-managers.md).
 
 **Copies** (not while adding a game)

@@ -170,7 +170,7 @@ The `pick` object (from `Library.inspectRom()`) drives the "+" flow: it names th
 
 Every game has a **Save locations** section in the Saves card, under the backups for a game with backups. `EditorField`'s `heading` and `actions` make it a section heading with an **Add** action (the folder picker's `saves` target). Under it come the game's own locations (`savePathsShown`: `newSavePaths` once edited, else `savePaths` from `gameForEditing()`, kept with `~` through `homeTilde()`; each row has ✕), then the match row and the found ones (`saves.paths` without those inside an own location, the first three shown and the rest in an `Unfold` behind a "more" button). Save writes `save_paths` (or removes it) and removes the older `save_folder`.
 
-**A Flatpak game** (`flatpakGame`) shows its app id, read-only, where a program game has its install location, program and start folder, with a line when the app is gone or is system-wide; Uninstall shows only for a per-user app, and there is no Updates card.
+**A Flatpak game** (`flatpakGame`) shows its app id, read-only, where a program game has its install location, program and start folder, with a line when the app is gone or is system-wide and, while it is installed, a folder button that opens the app's `~/.var/app/<id>`; Uninstall shows only for a per-user app, and there is no Updates card.
 
 **Typed paths.** The ROM, install location, program, start folder, prefix and own save locations are editable `PathField`s, each where its button to change it shows. `save()` first calls `keepPaths()`, which commits what is typed and, for one that can't be used, stops the Save on that tab; `show()` reverts them all.
 
