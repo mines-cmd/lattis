@@ -483,7 +483,7 @@ constexpr Setting kSettings[] = {
     integer("filters", "excluded_border_width", "@layout.hairline_width", 0, 20, "Thickness of that outline; an excluded tag keeps the tags' outline thickness"),
     color("filters", "excluded_text", "#f3cdca", "Its text"),
     integer("filters", "exclude_button_size", "16", 0, 40, "Size of the minus button a hovered choice offers"),
-    color("filters", "exclude_button_color", "@filters.hint_color", "Its minus; on a picked choice or a tag it takes that one's text color"),
+    color("filters", "exclude_button_color", "@filters.hint_color", "Its minus; where it replaces the count of a picked choice or a tag, it takes that one's text color"),
     color("filters", "exclude_button_background", "@filters.sort_hover", "Behind it where it sits on a corner of a chip"),
     real("filters", "exclude_button_hover_opacity", "0.2", 0, 1, "Strength of the circle behind it under the mouse"),
     color("filters", "excluded_mark", "#f0766d", "The minus before its name, and its count"),

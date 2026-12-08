@@ -124,7 +124,7 @@ AbstractButton {
         countCenter: chip.leftPadding + detailLabel.x + detailLabel.width / 2
         countWidth: detailLabel.width
         countHeight: inCount ? detailLabel.height : 0
-        ink: chip.selected ? Theme.filters.sortSelectedText : Theme.filters.excludeButtonColor
+        ink: chip.selected && inCount ? Theme.filters.sortSelectedText : Theme.filters.excludeButtonColor
         onClicked: chip.rightClicked()
     }
 }
