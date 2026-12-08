@@ -1642,7 +1642,7 @@ static std::optional<QByteArray> contentsOf(const QString &path)
 
 QVariantMap Theme::removeUnknownSettings(const QStringList &problems)
 {
-    m_lastRemoval.clear();
+    QList<Removal> done;
     int removed = 0;
     bool found = false;
     QString error;
@@ -1665,10 +1665,10 @@ QVariantMap Theme::removeUnknownSettings(const QStringList &problems)
             continue;
         }
         ++removed;
-        const auto earlier = std::find_if(m_lastRemoval.begin(), m_lastRemoval.end(),
+        const auto earlier = std::find_if(done.begin(), done.end(),
                                           [&](const Removal &r) { return r.path == it->path; });
-        if (earlier == m_lastRemoval.end())
-            m_lastRemoval.append({it->path, *before, *after});
+        if (earlier == done.end())
+            done.append({it->path, *before, *after});
         else
             earlier->after = *after;
     }
@@ -1676,27 +1676,48 @@ QVariantMap Theme::removeUnknownSettings(const QStringList &problems)
         reload();
         watch();
     }
-    return {{QStringLiteral("removed"), removed}, {QStringLiteral("error"), error}};
+    quint64 token = 0;
+    if (!done.isEmpty()) {
+        token = ++m_lastRemovalToken;
+        m_removals.insert(token, done);
+    }
+    return {{QStringLiteral("removed"), removed}, {QStringLiteral("error"), error},
+            {QStringLiteral("token"), token}};
 }
 
-QString Theme::undoRemoveUnknownSettings()
+QString Theme::undoRemoveUnknownSettings(quint64 token)
 {
+    const auto entry = m_removals.find(token);
+    if (entry == m_removals.end())
+        return tr("Nothing to undo");
     QString error;
-    for (const Removal &removal : std::as_const(m_lastRemoval)) {
+    QList<Removal> kept;
+    for (const Removal &removal : std::as_const(*entry)) {
         const QString name = QDir(m_dataDir).relativeFilePath(removal.path);
         QString failure;
         if (contentsOf(removal.path) != removal.after) {
             failure = tr("%1 has changed since, so it was left as it is").arg(name);
-        } else {
-            if (const QString error = Problems::saved(QStringLiteral("theme"), removal.path,
-                                                      writeAtomically(removal.path, removal.before));
-                !error.isEmpty())
-                failure = tr("%1: %2").arg(name, error);
+            const bool newer = std::any_of(std::next(entry), m_removals.end(), [&](const QList<Removal> &later) {
+                return std::any_of(later.cbegin(), later.cend(),
+                                   [&](const Removal &r) { return r.path == removal.path; });
+            });
+            if (newer)
+                failure = tr("%1. Undo the newer change first.").arg(failure);
+        } else if (const QString problem = Problems::saved(QStringLiteral("theme"), removal.path,
+                                                           writeAtomically(removal.path, removal.before));
+                   !problem.isEmpty()) {
+            failure = tr("%1: %2").arg(name, problem);
         }
+        if (failure.isEmpty())
+            continue;
+        kept.append(removal);
         if (error.isEmpty())
             error = failure;
     }
-    m_lastRemoval.clear();
+    if (kept.isEmpty())
+        m_removals.erase(entry);
+    else
+        *entry = kept;
     reload();
     watch();
     return error;

@@ -370,6 +370,7 @@ Item {
         root.undoable(qsTr("%1 is hidden from the rail").arg(platform?.name ?? id), {
             text: qsTr("Undo"),
             isUndo: true,
+            merge: "rail/" + id,
             run: () => {
                 const undoError = Library.setPlatformValue(id, "in_rail", true)
                 if (undoError !== "")

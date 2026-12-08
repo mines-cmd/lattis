@@ -84,7 +84,7 @@ Tag colors come from the theme's tag palette, which you can edit on Settings →
 
 ## Hiding and removing games
 
-**Hide** (in a game's right-click menu or its Properties) takes a game out of the list. Its play time, tags and art are kept, and a scan or Steam won't bring it back. Hiding from the right-click menu happens at once, with Undo in the message that follows. The same goes for saving a game's Properties, deleting a game, deleting a tag on Settings → Library and moving a platform: the message offers **Undo** for 15 seconds (or press Ctrl+Z while it shows), and only the last change can be undone. A deleted game's art and play history are kept until the Undo runs out. A Save that picks a new ROM or program can't be undone, and says so.
+**Hide** (in a game's right-click menu or its Properties) takes a game out of the list. Its play time, tags and art are kept, and a scan or Steam won't bring it back. Hiding from the right-click menu happens at once, with Undo in the message that follows. The same goes for saving a game's Properties, deleting a game, deleting a tag on Settings → Library and moving a platform: the message offers **Undo** for 15 seconds (or press Ctrl+Z while it shows, and again for the change before). If a newer change touched the same game, undo that one first. A deleted game's art and play history are kept until the Undo runs out. A Save that picks a new ROM or program can't be undone, and says so.
 
 - Hidden games are listed on Settings → Library, with **Unhide**.
 - The filter panel's **Hidden games** button shows them in the list too, dimmed with an eye icon. They launch like any other game.

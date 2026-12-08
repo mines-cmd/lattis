@@ -86,7 +86,7 @@ constexpr Action kActions[] = {
     {"app", "back_up_library", "", "Back up the library"},
     {"app", "back_up_saves", "", "Back up saves"},
     {"app", "import_backup", "", "Import a backup"},
-    {"app", "undo", "Ctrl+Z", "Undo the last change, while its message shows"},
+    {"app", "undo", "Ctrl+Z", "Undo the newest change whose message shows"},
     {"app", "quit", "Ctrl+Q", "Quit"},
 
     {"settings", "settings_search", "Ctrl+F", "Focus the search box"},

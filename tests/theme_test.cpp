@@ -2572,15 +2572,25 @@ void ThemeTest::unknownSettingsCanBeDeletedAndPutBack()
     QCOMPARE(read(colorsPath), QStringLiteral("# mine\n[rail]\nbackground = \"#101010\"\n"));
     QCOMPARE(read(stylePath), QStringLiteral("[rail]\nwidth = 90\n# old\n[layout]\nspacing = \"x\"\n"));
 
-    QCOMPARE(theme.undoRemoveUnknownSettings(), QString());
+    QCOMPARE(theme.undoRemoveUnknownSettings(result.value("token").toULongLong()), QString());
     QCOMPARE(read(colorsPath), QString::fromUtf8(colors));
     QCOMPARE(read(stylePath), QString::fromUtf8(style));
     QCOMPARE(theme.problems().size(), 4);
 
+    // Two removals from one file: the older waits for the newer.
+    const auto older = theme.removeUnknownSettings({unknown.at(0)}).value("token").toULongLong();
+    const auto newer = theme.removeUnknownSettings(theme.problems()).value("token").toULongLong();
+    QVERIFY(theme.undoRemoveUnknownSettings(older).contains("Undo the newer change first."));
+    QCOMPARE(theme.undoRemoveUnknownSettings(newer), QString());
+    QCOMPARE(theme.undoRemoveUnknownSettings(older), QString());
+    QCOMPARE(read(colorsPath), QString::fromUtf8(colors));
+    QCOMPARE(read(stylePath), QString::fromUtf8(style));
+
     // Undo leaves a file edited since the removal alone, and still restores the other.
-    QCOMPARE(theme.removeUnknownSettings(unknown).value("removed").toInt(), 3);
+    result = theme.removeUnknownSettings(unknown);
+    QCOMPARE(result.value("removed").toInt(), 3);
     write(colorsPath, "[rail]\nbackground = \"#202020\"\n");
-    const QString error = theme.undoRemoveUnknownSettings();
+    const QString error = theme.undoRemoveUnknownSettings(result.value("token").toULongLong());
     QVERIFY2(error.contains("themes/colors/Ember.toml"), qPrintable(error));
     QCOMPARE(read(colorsPath), QStringLiteral("[rail]\nbackground = \"#202020\"\n"));
     QCOMPARE(read(stylePath), QString::fromUtf8(style));

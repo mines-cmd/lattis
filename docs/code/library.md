@@ -765,6 +765,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 
 | Method | |
 |---|---|
+| `writtenValue(where, id, key)` | A value as the file holds it now, read on the spot (the lists above catch up a moment after a write): `where` is `platform` or `emulator` (`id` names the block), else a section of `settings.toml`; undefined where the file has none |
 | `setPlatformValue(id, key, value)` | `name`, `icon`, `emulators`, `rom_folders` or `in_rail` (`false` is written; `true`, the default, removes the key) |
 | `addPlatform(name, id)`, `removePlatform(id)`, `movePlatform(id, step)`, `movePlatformBefore(id, beforeId)`, `platformIdFor(name)` | A removed platform's games stay, under its id. `movePlatformBefore` (an empty or unknown `beforeId` means last) is what a drag writes; a platform only its games define gets its block, named after its id, as Define writes it. Both offer an Undo |
 | `matchRomFolders(parentPath)` | "Find from one folder" (below) |

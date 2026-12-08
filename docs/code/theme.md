@@ -33,7 +33,7 @@ References (`@accent`, `@radius.medium`) are resolved recursively. `m_resolving`
 
 A syntax error in any file keeps the current theme in place and reports a problem. Unknown sections and keys are reported with a suggestion (from `src/core/suggestion.*`) for likely typos, including mistyped palette color names.
 
-An unknown key in a user's theme file can be deleted. `reload()` keeps the file, section and key behind each such problem, by its text (`previews` and `rowMenu()`, which read theme files too, record nothing). `removeUnknownSettings()` takes the lines out with `TomlPatch`, which refuses an edit that wouldn't leave the intended file (a `[section.key]` table, say), so the rest of the file is never damaged. It remembers each file as it found and left it, and `undoRemoveUnknownSettings()` writes the old contents back only over what the removal wrote.
+An unknown key in a user's theme file can be deleted. `reload()` keeps the file, section and key behind each such problem, by its text (`previews` and `rowMenu()`, which read theme files too, record nothing). `removeUnknownSettings()` takes the lines out with `TomlPatch`, which refuses an edit that wouldn't leave the intended file (a `[section.key]` table, say), so the rest of the file is never damaged. Each call remembers, under its own token, each file as it found and left it, and `undoRemoveUnknownSettings(token)` writes the old contents back only over what that removal wrote; a file it had to skip stays kept for another try.
 
 ## QML access
 
@@ -120,8 +120,8 @@ typeName(type)          → "Color", "Int", …
 | `builtInColors`, `builtInStyles`, `builtInThemes` | Built-in names (constant) |
 | `problems` | Validation warnings from the last load; in [`Problems`](core.md#problems) as `theme`. A failed write goes to `Problems` alone, which keeps it across loads and lets the user dismiss it |
 | `unknownSetting(problem)` | `{setting, file}` when that problem is an unknown setting in a user's theme file, else empty. A setting in `kRemovedSettings` (`theme.cpp`: one an earlier version had; add to it when a setting is deleted) counts too; its warning says it was removed and suggests nothing |
-| `removeUnknownSettings(problems)` | Delete those settings from their files and reload; `{removed, error}`, the error naming the first that failed |
-| `undoRemoveUnknownSettings()` | Put back the files the last removal changed, skipping any changed since; the error, or empty |
+| `removeUnknownSettings(problems)` | Delete those settings from their files and reload; `{removed, error, token}`, the error naming the first that failed, the token 0 when nothing was removed |
+| `undoRemoveUnknownSettings(token)` | Put back the files that removal changed, skipping any changed since; the error, or empty |
 | `colorsSchema`, `styleSchema` | `ThemeSettingsModel` of each half's settings |
 | `customizeSchema` | `ThemeSettingsModel` of both halves, for the Customize page |
 | `preview(colors, style)` | `{palette colors…, rail, launch, launchRunning, launchInstall, radius, railBorderWidth, searchRadius, launchLabel, railContainer…, extends}` — no switch |

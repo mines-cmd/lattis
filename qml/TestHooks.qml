@@ -49,14 +49,17 @@ Item {
         window.settingsWindow.openProblemsForScreenshot()
     }
 
-    function makeUndoableChange(kind) {
+    // ","-joined kinds, all made to the game selected at the start.
+    function makeUndoableChange(kinds) {
         const game = window.browser.currentGame
-        switch (kind) {
-        case "hide": window.hideGame(game); break
-        case "save": Library.saveGame(game.id, { description: "Changed for the screenshot" }); break
-        case "delete_game": Library.removeGame(game.id, true); break
-        case "delete_tag": Library.removeTag(game.tags[0].name); break
-        case "move_platform": Library.movePlatform(Library.platforms[1].id, -1); break
+        for (const kind of kinds.split(",")) {
+            switch (kind) {
+            case "hide": window.hideGame(game); break
+            case "save": Library.saveGame(game.id, { description: "Changed for the screenshot" }); break
+            case "delete_game": Library.removeGame(game.id, true); break
+            case "delete_tag": Library.removeTag(game.tags[0].name); break
+            case "move_platform": Library.movePlatform(Library.platforms[1].id, -1); break
+            }
         }
     }
 
@@ -169,7 +172,7 @@ Item {
             // Fits one line, so it shows as it is.
             short: { text: "Couldn't open the folder", details: "Steam's folder isn't found", kind: "error" },
             loading: { text: "Looking up new games: 3 of 12", kind: "loading" },
-            // Two Undo toasts, as two changes in a row make: only the newer keeps its Undo.
+            // Two Undo toasts, as two changes in a row make.
             undo: { text: "Hidden Hades", action: { text: "Undo", isUndo: true, run: () => {} } },
             undo2: { text: "Hidden Pikmin 4", action: { text: "Undo", isUndo: true, run: () => {} } },
             // The toasts with an action from a description, through Main.qml's own turning of it into one.

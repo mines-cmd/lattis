@@ -27,6 +27,7 @@
 #include "steamcollections.h"
 #include "steammedia.h"
 #include "tomlpatch.h"
+#include "tomlsection.h"
 #include "videothumbnails.h"
 
 #include <QDir>
@@ -5544,6 +5545,52 @@ QVariantList Library::matchRomFolders(const QString &parentPath) const
         });
     }
     return out;
+}
+
+static QVariant tomlValue(const toml::node &node)
+{
+    if (const auto *s = node.as_string())
+        return toQString(s->get());
+    if (const auto *b = node.as_boolean())
+        return b->get();
+    if (const auto *i = node.as_integer())
+        return qint64(i->get());
+    if (const auto *array = node.as_array()) {
+        QVariantList list;
+        for (const toml::node &item : *array)
+            list.append(tomlValue(item));
+        return list;
+    }
+    if (const auto *table = node.as_table()) {
+        QVariantMap map;
+        for (const auto &[key, item] : *table)
+            map.insert(toQString(key.str()), tomlValue(item));
+        return map;
+    }
+    return {};
+}
+
+QVariant Library::writtenValue(const QString &where, const QString &id, const QString &key) const
+{
+    const bool block = where == u"platform" || where == u"emulator";
+    const QString path = block ? m_store.dataDir() + QStringLiteral("/library/%1s.toml").arg(where) : settingsFile();
+    QFile file(path);
+    toml::table root;
+    QStringList warnings;
+    if (!file.open(QIODevice::ReadOnly) || !parseToml(file.readAll(), path, &root, &warnings))
+        return {};
+    const toml::table *table = nullptr;
+    if (!block) {
+        table = root[where.toStdString()].as_table();
+    } else if (const toml::array *blocks = root[where.toStdString()].as_array()) {
+        for (const toml::node &node : *blocks) {
+            const toml::table *candidate = node.as_table();
+            if (candidate && (*candidate)["id"].value_or(std::string_view()) == id.toStdString())
+                table = candidate;
+        }
+    }
+    const toml::node *value = table ? table->get(key.toStdString()) : nullptr;
+    return value ? tomlValue(*value) : QVariant();
 }
 
 QString Library::setEmulatorValue(const QString &id, const QString &key, const QVariant &value)

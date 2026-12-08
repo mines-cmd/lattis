@@ -132,11 +132,14 @@ Item {
             action: options.action ?? null,
             duration: options.duration ?? 0
         }
-        if (fields.action?.isUndo === true)
-            dropActions(action => action.isUndo === true)
+        // Two changes can word their toasts alike; each keeps its own Undo unless it says it replaces one.
+        const undo = fields.action?.isUndo === true
+        const merge = fields.action?.merge
         const named = (options.id ?? "") !== ""
         const old = named ? live.find(t => t.id === options.id)
-                          : live.find(t => t.text === fields.text && t.details === fields.details && t.kind === fields.kind)
+                          : live.find(t => t.text === fields.text && t.details === fields.details && t.kind === fields.kind
+                                          && (undo ? merge !== undefined && t.action?.merge === merge
+                                                   : t.action?.isUndo !== true))
         if (old) {
             // A plain message that repeats a named toast leaves that one as its owner made it.
             replace(old, named || !old.named ? fields : {})
@@ -159,8 +162,6 @@ Item {
             if (changes[name] !== undefined)
                 fields[name] = changes[name]
         }
-        if (fields.action?.isUndo === true)
-            dropActions(action => action.isUndo === true)
         replace(live.find(t => t.id === id), fields)
     }
 
@@ -292,6 +293,7 @@ Item {
                 const error = Library.undo(token)
                 if (error !== "")
                     fail(qsTr("Couldn't undo"), error)
+                return error === ""
             }
         })
     }
@@ -302,13 +304,19 @@ Item {
             act(undoable[undoable.length - 1])
     }
 
-    // Dismissed before it runs, so a message the action shows is a new one.
+    // Dismissed before it runs, so a message the action shows is a new one. An Undo that returns
+    // false was refused: its toast stays, to be tried again, and Ctrl+Z doesn't skip past it.
     function act(entry: var) {
-        const run = entry.action.run
+        const { run, isUndo } = entry.action
         // Not one that has taken its place since the details dialog showed it.
-        if (live.some(t => t.key === entry.key && t.details === entry.details))
+        const same = () => live.some(t => t.key === entry.key && t.details === entry.details)
+        if (isUndo !== true) {
+            if (same())
+                dismiss(entry.id)
+            run()
+        } else if (run() !== false && same()) {
             dismiss(entry.id)
-        run()
+        }
     }
 
     function showDetails(entry: var) {
@@ -326,7 +334,7 @@ Item {
         function onActed(entry) { root.act(entry) }
     }
 
-    // Replaced, restored or expired: its link would only say there is nothing to undo.
+    // Pushed out, restored or expired: its link would only say there is nothing to undo.
     Connections {
         target: Library
         function onUndoDropped(token) { root.dropActions(action => action.token === token) }

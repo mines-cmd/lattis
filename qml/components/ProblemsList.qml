@@ -24,9 +24,10 @@ ColumnLayout {
             text: qsTr("Undo"),
             isUndo: true,
             run: () => {
-                const error = Theme.undoRemoveUnknownSettings()
+                const error = Theme.undoRemoveUnknownSettings(result.token)
                 if (error !== "")
-                    root.failed(qsTr("Couldn't undo"), qsTr("Could not undo: %1").arg(error), null)
+                    root.failed(qsTr("Couldn't undo"), error, null)
+                return error === ""
             }
         }
         if (result.error !== "")
@@ -38,10 +39,12 @@ ColumnLayout {
     }
 
     function removeRomFolder(missing) {
-        const platform = Library.platformSettings.find(p => p.id === missing.platform)
-        if (platform === undefined)
+        // From the file, not platformSettings, which catches up a moment after a write.
+        const folders = () => Array.from(Library.writtenValue("platform", missing.platform, "rom_folders") ?? [])
+        const before = folders()
+        const at = before.indexOf(missing.folder)
+        if (at < 0)
             return
-        const before = platform.romFolders.slice()
         const problem = Library.setPlatformValue(missing.platform, "rom_folders",
                                                  before.filter(f => f !== missing.folder))
         if (problem !== "") {
@@ -52,9 +55,14 @@ ColumnLayout {
             text: qsTr("Undo"),
             isUndo: true,
             run: () => {
-                const error = Library.setPlatformValue(missing.platform, "rom_folders", before)
+                const now = folders()
+                if (now.includes(missing.folder))
+                    return true
+                now.splice(Math.min(at, now.length), 0, missing.folder)
+                const error = Library.setPlatformValue(missing.platform, "rom_folders", now)
                 if (error !== "")
                     root.failed(qsTr("Couldn't undo"), qsTr("Could not undo: %1").arg(error), null)
+                return error === ""
             }
         })
     }

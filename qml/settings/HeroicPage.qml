@@ -29,6 +29,7 @@ SettingsPage {
             message(qsTr("The games that aren't installed are gone from the library"), {
                 text: qsTr("Undo"),
                 isUndo: true,
+                merge: "heroic/whole_library",
                 run: () => root.setWholeLibrary(true)
             })
         }

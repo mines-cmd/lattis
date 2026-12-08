@@ -384,6 +384,7 @@ public:
     Q_INVOKABLE int pinnedGames(const QString &emulatorId) const;
     Q_INVOKABLE QString emulatorsFile() { return m_store.emulatorsFile(); }
     QVariantList platformSettings() const { return m_platformSettings; }
+    Q_INVOKABLE QVariant writtenValue(const QString &where, const QString &id, const QString &key) const;
     Q_INVOKABLE QString setPlatformValue(const QString &id, const QString &key, const QVariant &value)
     {
         return m_store.setPlatformValue(id, key, value);

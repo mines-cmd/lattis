@@ -107,7 +107,7 @@ public:
     Q_INVOKABLE QVariantMap unknownSetting(const QString &problem) const;
     // {removed, error}: how many were taken out of their files, and why the first failure failed.
     Q_INVOKABLE QVariantMap removeUnknownSettings(const QStringList &problems);
-    Q_INVOKABLE QString undoRemoveUnknownSettings();
+    Q_INVOKABLE QString undoRemoveUnknownSettings(quint64 token);
 
     Q_INVOKABLE QVariant rawValue(const QString &section, const QString &key) const;
     Q_INVOKABLE QString sourceLabel(const QString &section, const QString &key) const;
@@ -264,7 +264,9 @@ private:
     QStringList m_unreadable; // those of m_problems that are a file that doesn't parse
     // By problem text.
     QHash<QString, Unknown> m_unknown;
-    QList<Removal> m_lastRemoval;
+    // By token, oldest first.
+    QMap<quint64, QList<Removal>> m_removals;
+    quint64 m_lastRemovalToken = 0;
 
     QHash<QString, QQmlPropertyMap *> m_sections;
     QHash<QString, Entry> m_merged;

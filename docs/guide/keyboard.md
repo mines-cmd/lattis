@@ -88,7 +88,7 @@ Scan ROM folders now, Sync Steam library, Close Steam and apply, Close Heroic an
 |---|---|
 | Ctrl+, | Open settings |
 | F1 or Ctrl+/ | Keyboard shortcuts |
-| Ctrl+Z | Undo the last change, while its message shows |
+| Ctrl+Z | Undo the newest change whose message shows; again for the one before |
 | Ctrl+Q | Quit |
 
 Open the data folder, Back up the library, Back up saves and Import a backup have no keys at first.

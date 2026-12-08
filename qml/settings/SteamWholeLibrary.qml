@@ -29,6 +29,7 @@ SettingsCard {
             message(qsTr("The games that aren't installed are gone from the library"), {
                 text: qsTr("Undo"),
                 isUndo: true,
+                merge: "steam/whole_library",
                 run: () => root.setOn(true)
             })
         }

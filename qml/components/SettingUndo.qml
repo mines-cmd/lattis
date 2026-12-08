@@ -23,13 +23,21 @@ QtObject {
     function save(label: string, where: string, id: string, key: string, previous: var, value: var): string {
         const error = write(where, id, key, value)
         if (error === "" && JSON.stringify(previous) !== JSON.stringify(value)) {
+            const left = JSON.stringify(Library.writtenValue(where, id, key))
             offered(qsTr("%1 changed").arg(label), {
                 text: qsTr("Undo"),
                 isUndo: true,
+                // Saving the same setting again replaces its toast: a field that saves while it's typed in.
+                merge: [where, id, key].join("/"),
                 run: () => {
-                    const undoError = root.write(where, id, key, previous)
-                    if (undoError !== "")
-                        root.failed(qsTr("Couldn't undo"), undoError)
+                    const changed = JSON.stringify(Library.writtenValue(where, id, key)) !== left
+                    const undoError = changed
+                        ? qsTr("%1 has changed since, so it was left as it is").arg(label)
+                        : root.write(where, id, key, previous)
+                    if (undoError === "")
+                        return true
+                    root.failed(qsTr("Couldn't undo"), undoError)
+                    return false
                 }
             })
         }
