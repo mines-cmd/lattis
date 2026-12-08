@@ -8,9 +8,12 @@ import QtQuick.Window
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("Mod managers you open from the games they mod. A Windows one runs through Proton as a Steam shortcut, anything else directly. They never count as games.")
+    readonly property string description: qsTr("Mod managers you open from the games they mod. A Windows one runs through Proton, with umu-launcher or else as a Steam shortcut; anything else runs directly. They never count as games.")
 
     readonly property var managers: Library.modManagers
+    // Managers still in Steam though umu-launcher runs them now.
+    readonly property var leftovers: managers.filter(m => m.leftover !== "")
+    readonly property bool shown: visible && Window.window?.visible === true
 
     signal message(string text)
     signal failed(string title, string error)
@@ -21,6 +24,39 @@ SettingsPage {
             dialog.openFor(null, [])
         else if (item === "edit" && managers.length > 0)
             dialog.openFor(managers[0])
+    }
+
+    // Once per visit: dismissed without an answer, it asks again the next time the page is shown.
+    property bool asked: false
+    onShownChanged: {
+        if (shown)
+            Qt.callLater(root.askUnanswered)
+        else
+            asked = false
+    }
+    Component.onCompleted: Qt.callLater(root.askUnanswered)
+
+    function askUnanswered() {
+        if (shown && !asked && !dialog.visible && leftovers.some(m => m.leftover === "ask"))
+            askAboutShortcuts()
+    }
+
+    function askAboutShortcuts() {
+        asked = true
+        shortcutsPrompt.active = true
+        shortcutsPrompt.item.ask(leftovers.map(m => m.name), GameRunner.steamRunning())
+    }
+
+    // The scan that finds umu-launcher may finish while the page is up.
+    onLeftoversChanged: Qt.callLater(root.askUnanswered)
+
+    Loader {
+        id: shortcutsPrompt
+        active: false
+        sourceComponent: ModManagerShortcutsPrompt {
+            parent: root
+            onFailed: (title, error) => root.failed(title, error)
+        }
     }
 
     function open(manager) {
@@ -46,6 +82,13 @@ SettingsPage {
 
     toolbar: [
         Item { Layout.fillWidth: true },
+        SettingsButton {
+            visible: root.leftovers.length > 0
+            implicitHeight: Theme.settingsWindow.toolbarHeight
+            text: qsTr("Remove from Steam")
+            tip: qsTr("Shortcuts umu-launcher makes unneeded")
+            onClicked: root.askAboutShortcuts()
+        },
         SettingsButton {
             implicitHeight: Theme.settingsWindow.toolbarHeight
             text: qsTr("Add mod manager")
@@ -78,10 +121,16 @@ SettingsPage {
                 required property var modelData
                 required property int index
                 readonly property bool running: GameRunner.runningManagers.includes(modelData.id)
-                readonly property string kind: modelData.proton
-                    ? qsTr("Proton · %1").arg(modelData.protonName) : qsTr("Native")
-                readonly property string status: running ? qsTr("Running")
-                    : !modelData.inSteam && !modelData.sharedEpic ? qsTr("Not in Steam")
+                readonly property bool starting: GameRunner.starting.includes("mod-manager:" + modelData.id)
+                readonly property bool missingFromSteam: modelData.runner === "steam" && !modelData.inSteam
+                readonly property string kind: !modelData.proton ? qsTr("Native")
+                    : modelData.runner === "umu" ? qsTr("Proton · %1 · umu-launcher").arg(modelData.protonName)
+                    : modelData.runner === "steam" ? qsTr("Proton · %1 · Steam").arg(modelData.protonName)
+                    : qsTr("Proton · %1").arg(modelData.protonName)
+                readonly property string status: starting ? qsTr("Downloading Proton…")
+                    : running ? qsTr("Running")
+                    : modelData.runner === "none" ? qsTr("Install umu-launcher")
+                    : missingFromSteam ? qsTr("Not in Steam")
                     : modelData.pendingEdits ? qsTr("Waiting for Steam to close") : ""
 
                 last: index === root.managers.length - 1
@@ -167,7 +216,7 @@ SettingsPage {
                 }
 
                 SettingsButton {
-                    visible: row.modelData.proton && !row.modelData.inSteam && !row.modelData.sharedEpic
+                    visible: row.missingFromSteam
                     text: qsTr("Locate")
                     tip: qsTr("Add its shortcut back to Steam")
                     onClicked: {

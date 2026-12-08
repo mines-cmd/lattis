@@ -364,8 +364,13 @@ public:
     // Whether an Epic game can lend its Wine prefix to a manager, read from Heroic's files when asked: `shareable`,
     // `sharedDefault`, `flatpak` and `native`.
     Q_INVOKABLE QVariantMap epicPrefixInfo(const QString &id) const;
-    // The Proton versions to choose from (`protonTools`, `protonDefault`).
-    Q_INVOKABLE QVariantMap modManagerChoices() const { return steamChoices(); }
+    // What the manager dialog offers for a manager's own prefix (`id` empty for a new one): `runner` ("umu", "steam"
+    // or "none") and the Proton versions (`tools`: name, displayName), the first being the default (empty name).
+    // Looks at the disk, so only the dialog asks, when it opens.
+    Q_INVOKABLE QVariantMap modManagerChoices(const QString &id) const;
+    // The answer to the question about managers' shortcuts that umu makes unneeded; the error, or "".
+    Q_INVOKABLE QString removeModManagerShortcuts() { return m_store.removeModManagerShortcuts(); }
+    Q_INVOKABLE QString keepModManagerShortcuts() { return m_store.keepModManagerShortcuts(); }
     // What "Run with" offers: the Proton versions umu-launcher can use (`tools`: name, displayName), `missing` (what to
     // say when umu-run isn't on PATH, else empty), `steamFound` and the default for new games (`defaultRunWith`).
     // Looks at the disk, so only the editor asks, once per game it shows.

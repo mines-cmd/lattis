@@ -247,10 +247,17 @@ public:
     std::optional<ManagerPrefix> modManagerPrefix(const QString &id) const;
     // The folder umu runs a manager with its own prefix in; `remember` means it's to be written to prefix_dir.
     Umu::Prefix modManagerOwnPrefix(const QString &id) const;
+    // The Proton umu runs it with in that prefix, as a name; empty is umu's own.
+    QString modManagerOwnProton(const QString &id) const;
+    // The umu-run managers start with, looked for now; empty when there is none or they don't use umu.
+    QString managerUmuRun() const;
     // The managers whose shortcut is still in Steam though umu runs them now. Their removal is the user's to
     // agree to, so nothing is queued until removeModManagerShortcuts().
     QStringList modManagerShortcutsToRemove() const;
     QString removeModManagerShortcuts();
+    // The answer "leave them in Steam", remembered for each of those.
+    QString keepModManagerShortcuts();
+    bool modManagerShortcutKept(quint32 appId) const;
     // `deletedPrefix`: the game's own folder, deleted with it; a shortcut kept in Steam stops pointing there.
     QString removeProtonGame(const QString &id, bool fromSteam = true, const QString &deletedPrefix = {});
     QString undoSteamQueue(const QString &key);

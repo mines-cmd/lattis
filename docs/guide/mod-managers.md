@@ -8,16 +8,24 @@ Lattis only points at a manager that is already on your disk. It doesn't downloa
 
 Settings → **Mod managers**, then **+**. The dialog asks for:
 
-- **Name** and **Program.** A `.exe` makes a Windows manager, run through Proton as a Steam shortcut (or, sharing an Epic game's prefix, [the way Heroic runs the game](#epic-games)); anything else (a program, a script, an AppImage, or a Flatpak app id such as `org.example.App`) is a native one that Lattis runs itself.
-- **From Steam** (next to Browse). Fills Name and Program from a Windows non-Steam game Steam already has and Lattis doesn't. It keeps its Steam entry, Proton version, launch options and its own prefix, so those fields hide.
+- **Name** and **Program.** A `.exe` makes a Windows manager, [run through Proton](#windows-managers) (or, sharing an Epic game's prefix, [the way Heroic runs the game](#epic-games)); anything else (a program, a script, an AppImage, or a Flatpak app id such as `org.example.App`) is a native one that Lattis runs itself.
+- **From Steam** (next to Browse). Fills Name and Program from a Windows non-Steam game Steam already has and Lattis doesn't. It keeps its Proton version, launch options and its own prefix, so those fields hide.
 - **Games.** The Steam, Epic, Windows and Linux games it serves (the header counts the games and how many you ticked; with more than five a search appears, with **Selected** to show only the ticked ones, and **Select all** ticks every game shown, so searching first ticks just the matches; Shift-click ticks a range, and Up, Down, Space and Ctrl+A work from the keyboard). A manager can serve several games, and a game can have several managers. Emulator games can't be linked.
-- **Prefix** (a Windows manager linked to exactly one Steam, Epic or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. An Epic game lends the prefix Heroic made for it (see [Epic games](#epic-games)). Its own prefix is in Steam's folder: only games let you [choose a prefix folder](windows-games.md#prefix-folder).
+- **Prefix** (a Windows manager linked to exactly one Steam, Epic or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. An Epic game lends the prefix Heroic made for it (see [Epic games](#epic-games)). Its own prefix is the one Steam made for it if there is one, else a folder named after it in your [default prefix folder](windows-games.md#prefix-folder) (or `~/Games/umu`) with umu-launcher, or Steam's folder without it.
 - **Proton version** (own prefix only). With the game's prefix, the manager uses the game's version and the field is off: another version would upgrade or downgrade the game's prefix.
 - **Launch options** and **Start in** (the program's folder unless you change it).
 
-A Windows manager that isn't sharing an Epic game's prefix is added to Steam as a non-Steam game, kept in step like a [Windows game](windows-games.md)'s, so it waits for Steam to close (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)). It stays visible in Steam's library: Steam no longer honors the hidden flag for shortcuts.
+## Windows managers
 
-If you already added the manager to Steam yourself, use **From Steam** in the dialog, or **Add existing shortcuts** on Settings → Steam and **Add as mod manager** on its row. It keeps its Steam entry and its own prefix.
+With [umu-launcher](windows-games.md) installed, Lattis runs a Windows manager itself, with Proton: no Steam shortcut, no waiting for Steam to close, and Steam needn't be installed. In a game's prefix it uses the game's Proton version and the variables in the game's launch options. The first run may download Proton, which takes minutes.
+
+Without umu-launcher, Steam runs it: the manager is added to Steam as a non-Steam game, kept in step like a [Windows game](windows-games.md)'s, so it waits for Steam to close (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)). It stays visible in Steam's library: Steam no longer honors the hidden flag for shortcuts. With neither installed, its row says **Install umu-launcher**.
+
+Which one is used depends only on what is installed. Settings → Mod managers shows it, as "Proton · <build> · umu-launcher" or "Proton · <build> · Steam".
+
+**Shortcuts from before.** If managers already have shortcuts in Steam and umu-launcher is installed, Lattis asks whether to remove them. **Keep** leaves them as they are; **Remove from Steam** on the Mod managers page asks again later. Prefixes are kept. **Don't remove a manager's shortcut by hand in Steam:** Steam deletes its prefix with it.
+
+If you already added the manager to Steam yourself, use **From Steam** in the dialog, or **Add existing shortcuts** on Settings → Steam and **Add as mod manager** on its row. It keeps its own prefix.
 
 ## Icons
 
@@ -32,11 +40,11 @@ On Settings → Mod managers each row shows the manager's own icon. A Windows ma
 
 If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" (for an Epic game, "so Heroic creates its prefix") and offers **Launch**. It never lets the manager create a fresh prefix in the game's place. If the game's prefix is in a folder you chose and that folder [isn't there](windows-games.md#a-folder-that-isnt-there) (its drive isn't mounted), Lattis says so instead of opening the manager.
 
-Nothing is blocked while a manager runs: the game's Launch still works, since a manager often starts the game itself. A game can't be uninstalled while one of its managers is running (Epic games included), and the prefix of a game can't be changed while a manager in it runs.
+The game's Launch still works while a manager runs, since a manager often starts the game itself. With umu-launcher, a game you launch while a manager is open in its prefix starts only once the manager closes, and Lattis says so; the manager's time never counts as play. A game can't be uninstalled while one of its managers is running (Epic games included), and the prefix of a game can't be changed while a manager in it runs.
 
 ## When the game's prefix changes
 
-A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager's shortcut is pointed there too, once Steam is closed. A move also rewrites the manager's program and start folder when they were inside the old folder. A manager whose launch options name a folder in it keeps the prefix from being moved.
+A manager in a game's prefix follows it: choose another prefix folder for the game, or move the prefix, and the manager runs there too (a Steam shortcut is pointed there once Steam is closed). A move also rewrites the manager's program and start folder when they were inside the old folder. A manager whose launch options name a folder in it keeps the prefix from being moved.
 
 ## Epic games
 
@@ -44,7 +52,7 @@ Epic games (see [Epic games through Heroic](heroic.md)) can have mod managers li
 
 So Lattis runs the manager itself, the way Heroic runs the game:
 
-- **No Steam shortcut.** A manager sharing an Epic game's prefix isn't added to Steam and doesn't wait for it. Switching it to its own prefix adds a shortcut; switching back removes it (its own prefix folder stays on disk).
+- **No Steam shortcut.** A manager sharing an Epic game's prefix isn't added to Steam and doesn't wait for it. Switched to its own prefix, it runs as other [Windows managers](#windows-managers) do.
 - **The game's Wine build,** read from Heroic each time you open the manager, so it always matches the game's, even after you change it in Heroic. Settings → Mod managers shows it as "Proton · <build> (from Heroic)".
 - **The game's environment variables and Esync/Fsync** from its Heroic settings carry over, since the manager and the game must agree on them when they share a Wine server. Heroic's wrappers (MangoHud, GameMode) and launch arguments don't; the manager's own launch options apply on top.
 - **Heroic needn't be closed,** and Lattis writes nothing to Heroic's files. Running, the dot on the game's button and Stop work as for a native manager.
@@ -59,7 +67,7 @@ Link games from the manager's dialog, or from the game's **Properties → Saves 
 
 If you remove a game from the library, it drops out of every manager. A game that is only hidden, uninstalled or not installed stays linked and the manager's row marks it missing. A manager with no games stays listed.
 
-If you delete a Windows manager's shortcut in Steam, its row says **Not in Steam**; **Locate** adds it back.
+Without umu-launcher, if you delete a Windows manager's shortcut in Steam, its row says **Not in Steam**; **Locate** adds it back.
 
 ## Removing a manager
 
@@ -73,10 +81,10 @@ Removing a manager never touches a game's prefix. Uninstalling the game is diffe
 
 ## Playing and backups
 
-Steam still counts time on a Windows manager's shortcut, but Lattis records nothing for any manager.
+Steam still counts time on a Windows manager it runs, but Lattis records nothing for any manager.
 
-The library [backup](backups.md) includes your managers. Programs and prefixes aren't in it, and a Windows manager's shortcut is added back to Steam after an Import.
+The library [backup](backups.md) includes your managers. Programs and prefixes aren't in it, and without umu-launcher a Windows manager's shortcut is added back to Steam after an Import.
 
 ## Editing by hand
 
-Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `proton` and `shortcut` (a manager sharing an Epic game's prefix has no `shortcut`).
+Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `prefix_dir` (its own prefix folder with umu-launcher), `proton` and `shortcut` (a manager sharing an Epic game's prefix has no `shortcut`).

@@ -780,6 +780,7 @@ InstallLocations InstallLocations::system()
     InstallLocations where;
     where.home = QDir::homePath();
     where.pathDirs = qEnvironmentVariable("PATH").split(u':', Qt::SkipEmptyParts);
+    where.managerUmuPath = qEnvironmentVariable("PATH");
     where.flatpakDirs = {
         qEnvironmentVariable("FLATPAK_USER_DIR", where.home + QStringLiteral("/.local/share/flatpak"))
             + QStringLiteral("/app"),

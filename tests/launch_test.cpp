@@ -127,7 +127,7 @@ exit "${FAKE_EXIT:-0}"
 const QByteArray kFakeUmuRun = R"(#!/bin/sh
 dir=$(dirname "$0")
 printf '%s\n' "$@" > "$dir/args.txt"
-printf '%s\n' "WINEPREFIX=$WINEPREFIX" "PROTONPATH=$PROTONPATH" "GAMEID=$GAMEID" > "$dir/env.txt"
+printf '%s\n' "WINEPREFIX=$WINEPREFIX" "PROTONPATH=$PROTONPATH" "GAMEID=$GAMEID" "PROTON_VERB=$PROTON_VERB" > "$dir/env.txt"
 echo $$ > "$dir/pid.txt"
 if [ -n "$FAKE_UMU_OFFLINE" ]; then
     echo "umu has not been setup for the user" >&2
@@ -241,6 +241,7 @@ private slots:
     void umuMissing();
     void programRunsInPrefix();
     void umuGameEndsBeforeAProgramThatJoined();
+    void modManagersRunWithUmu();
     void switchingRunWithKeepsEverything();
     void linuxGameQuickFailure();
     void linuxGameOptionsAndStartDir();
@@ -879,6 +880,58 @@ void LaunchTest::umuGameEndsBeforeAProgramThatJoined()
     QFile::remove(gameHold);
     QTest::qWait(200);
     QCOMPARE(ended.size(), 1);
+}
+
+void LaunchTest::modManagersRunWithUmu()
+{
+    QByteArray path;
+    openUmuGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString prefix = m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV"));
+    QCOMPARE(m_library->saveGame(kDiablo, {{"prefix_dir", prefix}}), QString());
+    const QString exe = m_dir->filePath(QStringLiteral("home/Tools/tool.exe"));
+    writeFile(exe, "MZ");
+    writeFile(m_data + "/library/mod-managers/shared.toml",
+              "name = \"Shared\"\nexe = \"" + QFile::encodeName(exe) + "\"\ngames = [\"proton-diablo-iv\"]\n");
+    writeFile(m_data + "/library/mod-managers/own.toml",
+              "name = \"Own\"\nexe = \"" + QFile::encodeName(exe) + "\"\nprefix = \"own\"\ngames = []\n");
+    InstallLocations where = m_library->store().installLocations();
+    where.managerUmuPath = fakeDir() + "/umu-bin";
+    m_library->store().setInstallLocations(where);
+    m_library->store().refresh();
+    m_library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    const QString envFile = fakeDir() + "/umu-bin/env.txt";
+
+    // Its own prefix: made by umu with its default verb, and kept in the file.
+    QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
+    QCOMPARE(m_runner->launchModManager(QStringLiteral("own")), QString());
+    QVERIFY(ended.wait(10000));
+    QByteArray env = readFile(envFile);
+    QVERIFY2(env.contains("PROTON_VERB=\n"), env.constData());
+    QVERIFY2(env.contains("WINEPREFIX=" + QFile::encodeName(m_dir->filePath("home/Games/umu/Own")) + "\n"),
+             env.constData());
+    QVERIFY(readFile(m_data + "/library/mod-managers/own.toml").contains("prefix_dir = \"~/Games/umu/Own\""));
+
+    // The game's prefix is only joined, so it has to be there.
+    QCOMPARE(m_runner->missingPrefixGame(QStringLiteral("shared")), kDiablo);
+    QCOMPARE(m_runner->launchModManager(QStringLiteral("shared")),
+             QStringLiteral("Run Diablo IV once first, so Proton creates its prefix"));
+    QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    const QString held = hold(QStringLiteral("manager"));
+    qputenv("FAKE_HOLD", QFile::encodeName(held));
+    QCOMPARE(m_runner->launchModManager(QStringLiteral("shared")), QString());
+    QCOMPARE(m_runner->runningManagers(), QStringList{QStringLiteral("shared")});
+    QTRY_VERIFY_WITH_TIMEOUT(readFile(envFile).contains("PROTON_VERB=runinprefix"), 10000);
+
+    qunsetenv("FAKE_HOLD");
+    QSignalSpy messages(m_runner.get(), &GameRunner::message);
+    QCOMPARE(m_runner->launch(kDiablo), QString());
+    QVERIFY(!messages.isEmpty());
+    QCOMPARE(messages.at(0).at(0).toString(), QStringLiteral("Diablo IV starts once Shared closes"));
+
+    QFile::remove(held);
+    QTRY_VERIFY_WITH_TIMEOUT(m_runner->running().isEmpty(), 10000);
 }
 
 void LaunchTest::switchingRunWithKeepsEverything()

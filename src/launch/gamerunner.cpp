@@ -702,14 +702,21 @@ QVariantMap GameRunner::runInPrefix(const QString &gameId, const QString &progra
     session.timer.start();
     connect(session.process, &DetachedProcess::finished, this,
             [this, key](int exitCode, bool crashed) { onProgramFinished(key, exitCode, crashed); });
-    for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
-        if (it->umu && it->programIn.isEmpty() && (it.key() == gameId || it->prefixFolder == target.prefixFolder))
-            it->joined = true;
-    }
+    joinPrefix(gameId, target.prefixFolder);
     m_sessions.insert(key, session);
     m_umuPoll.start();
     emit runningChanged();
     return {{QStringLiteral("id"), key}, {QStringLiteral("program"), session.emulatorName}};
+}
+
+void GameRunner::joinPrefix(const QString &gameId, const QString &folder)
+{
+    for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
+        // Games alone: a manager's session has no play time to guard.
+        if (it->umu && it->programIn.isEmpty() && !it.key().startsWith(ModManagers::kKeyPrefix)
+            && (it.key() == gameId || it->prefixFolder == folder))
+            it->joined = true;
+    }
 }
 
 void GameRunner::onProgramFinished(const QString &key, int exitCode, bool crashed)
@@ -1886,6 +1893,11 @@ bool prefixUnmade(const LibraryStore::ManagerPrefix &prefix)
 QString GameRunner::missingPrefixGame(const QString &managerId) const
 {
     const auto prefix = m_library->store().modManagerPrefix(managerId);
+    // With umu, the game's prefix is the one a program run in it would get.
+    if (prefix && !prefix->epic && !m_library->store().managerUmuRun().isEmpty()) {
+        const Game *game = m_library->gameIncludingHidden(prefix->gameId);
+        return game && prefixTarget(*game).problem == PrefixRun::Problem::MissingPrefix ? prefix->gameId : QString();
+    }
     // One whose folder isn't available is launchModManager()'s to say.
     return prefix && !prefix->needsUmu && prefixUnmade(*prefix)
             && (!prefix->chosen || GamePrefix::available(prefix->path))
@@ -1985,13 +1997,25 @@ QString GameRunner::launchEpicManager(const ModManager &manager, const QString &
 QString GameRunner::launchProtonManager(const ModManager &manager, const QString &key, const QString &exe,
                                         const QString &startDir)
 {
+    const std::optional<LibraryStore::ManagerPrefix> shared = m_library->store().modManagerPrefix(manager.id);
     // Sharing an Epic game's prefix, it has no shortcut: Lattis runs it itself.
-    if (const auto prefix = m_library->store().modManagerPrefix(manager.id); prefix && prefix->epic)
-        return launchEpicManager(manager, key, exe, startDir, *prefix->epic, prefix->gameId);
-    if (const auto prefix = m_library->store().modManagerPrefix(manager.id); prefix && prefix->needsUmu) {
-        const Game *game = m_library->game(prefix->gameId);
+    if (shared && shared->epic)
+        return launchEpicManager(manager, key, exe, startDir, *shared->epic, shared->gameId);
+    const LibrarySnapshot &snapshot = m_library->store().snapshot();
+    const QString umuRun = m_library->store().managerUmuRun();
+    // The scan's answer decides the Steam sync: bring it up to date when umu came or went since.
+    if (snapshot.managerUmu != ManagerUmu::Unused && (snapshot.managerUmu == ManagerUmu::Found) == umuRun.isEmpty())
+        m_library->store().refresh();
+    if (!umuRun.isEmpty())
+        return launchUmuManager(manager, key, exe, startDir, umuRun, shared ? shared->gameId : QString());
+    if (snapshot.managerUmu == ManagerUmu::Found)
+        return tr("umu-launcher isn't there any more; open %1 again in a moment").arg(manager.name);
+    if (snapshot.managerUmu == ManagerUmu::Missing && !snapshot.steam.install.found())
+        return tr("%1 needs umu-launcher or Steam to run. %2").arg(manager.name, Umu::missingText());
+    if (shared && shared->needsUmu) {
+        const Game *game = m_library->game(shared->gameId);
         return tr("Install umu-launcher to run %1 in %2's prefix")
-            .arg(manager.name, game ? game->title : prefix->gameId);
+            .arg(manager.name, game ? game->title : shared->gameId);
     }
     if (manager.shortcut == 0 || !manager.inSteam)
         return tr("%1 isn't in Steam; locate it in Settings → Mod managers").arg(manager.name);
@@ -2020,6 +2044,74 @@ QString GameRunner::launchProtonManager(const ModManager &manager, const QString
     if (const QString error = startSteamGame(key, steam); !error.isEmpty())
         return error;
     return applied;
+}
+
+QString GameRunner::launchUmuManager(const ModManager &m, const QString &key, const QString &exe,
+                                     const QString &startDir, const QString &umuRun, const QString &gameId)
+{
+    // A copy: writing prefix_dir reloads the file `m` came from.
+    const ModManager manager = m;
+    if (m_library->prefixMove()->running())
+        return tr("A prefix is being moved; try again once it's done");
+    const LaunchOptions::Parts options = LaunchOptions::parse(manager.launchOptions);
+    if (!options.problem.isEmpty())
+        return tr("Can't launch %1: %2").arg(manager.name, options.problem);
+
+    LibraryStore &store = m_library->store();
+    PrefixRun::Target target;
+    // Its own prefix takes umu's default verb, which creates and upgrades one; a game's is only joined.
+    QString verb;
+    if (!gameId.isEmpty()) {
+        const Game *game = m_library->gameIncludingHidden(gameId);
+        if (!game)
+            return tr("%1's game is no longer in the library").arg(manager.name);
+        target = prefixTarget(*game);
+        if (!target.ok())
+            return target.problemText;
+        verb = PrefixRun::kRunInPrefix;
+    } else {
+        const Umu::Prefix own = store.modManagerOwnPrefix(manager.id);
+        if (own.remember)
+            QDir().mkpath(QFileInfo(own.folder).path());
+        if (!GamePrefix::available(own.folder))
+            return tr("%1's prefix folder isn't available: %2").arg(manager.name, store.writtenPath(own.folder));
+        QString problem;
+        const QString protonPath =
+            Umu::protonPath(store.modManagerOwnProton(manager.id),
+                            Umu::versions(store.snapshot().steam, store.installLocations().home), &problem);
+        if (protonPath.isEmpty())
+            return problem;
+        if (own.remember) {
+            if (const QString error = store.setModManagerValues(
+                    manager.id, {{QStringLiteral("prefix_dir"), store.writtenPath(own.folder)}});
+                !error.isEmpty())
+                return error;
+        }
+        QDir().mkdir(own.folder);
+        target.gameId = key;
+        target.prefixFolder = own.folder;
+        target.protonPath = protonPath;
+    }
+    target.options.env += options.env;
+    target.options.wrapper = options.wrapper;
+    target.options.args = options.args;
+    const Umu::Command command = PrefixRun::command(target, umuRun, exe, verb);
+    if (!command.ok())
+        return tr("Can't launch %1: %2").arg(manager.name, command.problem);
+    // Not the session: with umu-run it holds umu-run alone.
+    const QString error = startSession(key, manager.name, command.command,
+                                       startDir.isEmpty() ? command.startDir : startDir, false);
+    if (!error.isEmpty())
+        return error;
+    Session &session = m_sessions[key];
+    session.umu = true;
+    session.prefixFolder = target.prefixFolder;
+    session.programIn = gameId;
+    if (!gameId.isEmpty())
+        joinPrefix(gameId, target.prefixFolder);
+    if (!m_umuPoll.isActive())
+        m_umuPoll.start();
+    return {};
 }
 
 QString GameRunner::forceCloseModManager(const QString &id)
@@ -2076,8 +2168,7 @@ void GameRunner::onFinished(const QString &gameId, DetachedProcess *process, int
     if (noInternet) {
         umuFailed(runningTitle(gameId), tr("umu has no internet"),
                   tr("umu-launcher has to download Proton and its runtime the first time it runs, and it can't reach "
-                     "the internet. Connect, then start the game again. Once they are downloaded it also works "
-                     "offline."));
+                     "the internet. Connect, then start it again. Once they are downloaded it also works offline."));
     } else if (!session.forceClosed && (crashed || exitCode != 0) && seconds < kQuickExitSeconds) {
         for (const QString &line : lastLines(session.logPath, 20))
             qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(session.emulatorName, Redact::text(line));

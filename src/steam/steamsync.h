@@ -50,6 +50,8 @@ struct Record
     SteamArt::GridFiles grid;
     QHash<qint64, QString> removed;
     QHash<qint64, Unprefix> unprefix{};
+    // Mod managers' shortcuts the user chose to leave in Steam, so they aren't asked about again.
+    QHash<qint64, QString> kept{};
 
     bool operator==(const Record &) const = default;
 };

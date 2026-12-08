@@ -242,10 +242,11 @@ private:
         bool umu = false;
         bool starting = false;
         bool progressSeen = false;
-        // The prefix a umu game or a program runs in; `programIn` is set for a program: the game it was run for.
+        // The prefix a umu game, a program or a mod manager runs in with umu. `programIn` is the game whose prefix
+        // a program or a manager was started in; empty for a game, and for a manager in its own.
         QString prefixFolder;
         QString programIn;
-        // A umu game with a program in its prefix. umu-run then lasts until that closes too, so the game's own
+        // A umu game with a program or a manager in its prefix. umu-run then lasts until that closes too, so the game's own
         // processes say when it ends. `held`: it starts only once the program closes, so nothing counts yet.
         bool joined = false;
         bool held = false;
@@ -270,18 +271,23 @@ private:
     // A manager in an Epic game's prefix: run directly, the way Heroic runs the game.
     QString launchEpicManager(const ModManager &manager, const QString &key, const QString &exe,
                               const QString &startDir, const HeroicPrefix &prefix, const QString &gameId);
+    // `gameId`: the game whose prefix it shares; empty for its own.
+    QString launchUmuManager(const ModManager &manager, const QString &key, const QString &exe,
+                             const QString &startDir, const QString &umuRun, const QString &gameId);
     enum class InPrefix { Game, ModManager, Program };
     // The name of what runs in a game's prefix (empty: nothing), and what it is.
     std::pair<QString, InPrefix> prefixRunner(const QString &gameId) const;
     // The name of a manager of the game that is running, or empty.
     QString runningManagerFor(const QString &gameId) const;
-    // The file name of a program running in the game's prefix, or in `folder`; empty when there's none.
+    // The file name of a program, or the name of a mod manager umu runs, running in the game's prefix, or in `folder`; empty when there's none.
     QString runningProgramFor(const QString &gameId, const QString &folder) const;
     // The manager or program that keeps a game from being uninstalled, or empty.
     QString runningInside(const QString &gameId) const;
     // "<game> starts once <program> closes", when a program runs in the prefix it is being started in.
     void noteWaitingForProgram(const QString &gameId, const QString &folder);
     PrefixRun::Target prefixTarget(const Game &game) const;
+    // Marks the umu games running in that prefix as no longer alone in it.
+    void joinPrefix(const QString &gameId, const QString &folder);
     void onProgramFinished(const QString &key, int exitCode, bool crashed);
     void endUmuGame(const QString &gameId);
     void recordSession(const QString &gameId, qint64 elapsedMs);

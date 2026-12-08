@@ -78,7 +78,14 @@ ApplicationWindow {
             toast.fail(failure, GameRunner.missingPrefixMessage(id), launchLink(missing))
             return
         }
-        showError(failure, GameRunner.launchModManager(id))
+        const error = GameRunner.launchModManager(id)
+        showError(failure, error)
+        if (error !== "")
+            return
+        const manager = Library.modManagers.find(m => m.id === id)
+        if (manager?.leftover === "ask")
+            toast.show(qsTr("%1 doesn't need its Steam shortcut now").arg(manager.name),
+                       toastAction({ kind: "settings", category: "mod_managers", item: "" }))
     }
 
     // For a refusal that a first run of the game fixes.
@@ -745,6 +752,7 @@ ApplicationWindow {
             }
         }
         function onStartingChanged() {
+            window.showStartingManagers()
             for (const key in window.prefixRuns) {
                 toast.update(key, { text: GameRunner.starting.includes(key)
                     ? qsTr("Starting: umu is downloading Proton and its runtime (first run only, can take minutes)…")
@@ -758,6 +766,22 @@ ApplicationWindow {
             else
                 toast.push({ id: key, text: text, details: details, kind: kind, action: window.toastAction(action) })
         }
+    }
+
+    // A manager has no page to say that umu is still downloading, so a toast does.
+    property var startingManagers: []
+    function showStartingManagers() {
+        const now = GameRunner.starting.filter(key => key.startsWith("mod-manager:"))
+        for (const key of now) {
+            if (!startingManagers.includes(key))
+                toast.push({ id: key, kind: "loading", text: qsTr("Starting %1: umu is downloading Proton and its runtime (first run only)…")
+                                                                 .arg(GameRunner.runningTitle(key)) })
+        }
+        for (const key of startingManagers) {
+            if (!now.includes(key))
+                toast.dismissLoading(key)
+        }
+        startingManagers = now
     }
 
     // A lookup of new games is one loading toast, which its result takes over. The setup guide's

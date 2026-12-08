@@ -15,7 +15,7 @@ AppDialog {
     property var linkable: []
     property var checked: ({})
     property var tools: []
-    property string toolDefault: ""
+    property string runner: "steam"
     property var shortcut: null
 
     readonly property bool editing: editId !== ""
@@ -77,9 +77,9 @@ AppDialog {
     }
 
     function openFor(manager, gameIds) {
-        const choices = Library.modManagerChoices()
-        tools = choices.protonTools
-        toolDefault = choices.protonDefault
+        const choices = Library.modManagerChoices(manager ? manager.id : "")
+        tools = choices.tools
+        runner = choices.runner
         linkable = Library.linkableGames()
         editId = manager ? manager.id : ""
         nameField.text = manager ? manager.name : ""
@@ -93,8 +93,7 @@ AppDialog {
         readEpicInfo(Object.keys(c))
         checked = c
         prefixChoice.currentIndex = manager && manager.prefix === "own" ? 1 : 0
-        const i = tools.findIndex(t => t.name === (manager?.protonTool ?? ""))
-        protonChoice.currentIndex = i < 0 ? 0 : i + 1
+        protonChoice.currentIndex = Math.max(0, tools.findIndex(t => t.name === (manager?.protonTool ?? "")))
         shortcut = null
         gameList.clearSearch()
         error.text = ""
@@ -121,8 +120,7 @@ AppDialog {
             launch_options: optionsField.text.trim(),
             games: Object.keys(checked).filter(id => checked[id] && linkable.some(g => g.id === id)),
             prefix: canChoosePrefix ? (prefixChoice.currentIndex === 0 ? "game" : "own") : "",
-            proton: proton && !sharesPrefix && protonChoice.currentIndex > 0
-                    ? tools[protonChoice.currentIndex - 1].name : ""
+            proton: proton && !sharesPrefix ? tools[protonChoice.currentIndex]?.name ?? "" : ""
         }
         if (editing) {
             error.text = Library.setModManagerValues(editId, values)
@@ -221,10 +219,14 @@ AppDialog {
             }
             Hint {
                 visible: root.exe !== ""
-                text: root.adopting ? qsTr("It keeps its Steam shortcut: launch options, Proton version and Wine prefix stay as they are.")
+                text: root.adopting
+                      ? root.runner === "umu" ? qsTr("It keeps its launch options, Proton version and Wine prefix, and runs with umu-launcher.")
+                                              : qsTr("It keeps its Steam shortcut: launch options, Proton version and Wine prefix stay as they are.")
                       : root.sharesEpicPrefix ? qsTr("A Windows program: it runs the way Heroic runs the game, with no Steam shortcut.")
-                      : root.proton ? qsTr("A Windows program: it runs through Proton as a Steam shortcut.")
-                                    : qsTr("It runs directly, like a Linux game.")
+                      : !root.proton ? qsTr("It runs directly, like a Linux game.")
+                      : root.runner === "umu" ? qsTr("A Windows program: it runs through Proton with umu-launcher.")
+                      : root.runner === "steam" ? qsTr("A Windows program: it runs through Proton as a Steam shortcut.")
+                                                : qsTr("A Windows program: install umu-launcher to run it.")
             }
 
             CheckList {
@@ -273,8 +275,7 @@ AppDialog {
                 id: protonChoice
                 visible: root.proton && !root.adopting && !root.sharesPrefix
                 Layout.fillWidth: true
-                model: [root.toolDefault !== "" ? qsTr("Steam's default (%1)").arg(root.toolDefault) : qsTr("Steam's default")]
-                    .concat(root.tools.map(t => t.displayName))
+                model: root.tools.map(t => t.displayName)
             }
 
             DialogFieldLabel { visible: !root.adopting; text: qsTr("Launch options") }

@@ -5240,20 +5240,44 @@ QVariantList Library::buildModManagers() const
     QHash<QString, QString> toolNames;
     for (const CompatTool &t : m_store.snapshot().steam.tools())
         toolNames.insert(t.name, t.displayName);
+    const LibrarySnapshot &snapshot = m_store.snapshot();
+    const bool umu = snapshot.managerUmu == ManagerUmu::Found;
+    const bool steam = snapshot.managerUmu == ManagerUmu::Unused || snapshot.steam.install.found();
     const auto toolName = [&](const ModManager &m, const std::optional<LibraryStore::ManagerPrefix> &shared) {
         if (shared && shared->epic) {
             const HeroicWine &wine = shared->epic->wine;
             return tr("%1 (from Heroic)").arg(wine.name.isEmpty() ? QFileInfo(wine.bin).baseName() : wine.name);
         }
-        const QString name = shared ? m_store.snapshot().content.games.value(shared->gameId).proton : m.proton;
-        return name.isEmpty() ? tr("Steam's default") : toolNames.value(name, name);
+        const GameFile file = shared ? snapshot.content.games.value(shared->gameId) : GameFile();
+        const bool umuGame = shared && file.platform == kProtonPlatform && file.runWith == Umu::kRunWith;
+        QString name = shared ? file.proton : umu ? m_store.modManagerOwnProton(m.id) : m.proton;
+        // A Steam-run game's is Steam's when the file names none.
+        if (umu && shared && !umuGame && name.isEmpty()) {
+            const qint64 appId = file.platform == kProtonPlatform ? file.shortcut : GameId::steamAppId(shared->gameId);
+            name = snapshot.steam.compatTools.value(appId, snapshot.steam.compatTools.value(0));
+        }
+        if (name == Umu::kLatest || (name.isEmpty() && (umu || umuGame || !steam)))
+            return tr("umu's Proton (latest)");
+        // A build only umu knows isn't told to Steam, which then runs the manager with its own choice.
+        const bool unknownToSteam =
+            steam && !shared && snapshot.managerUmu == ManagerUmu::Missing && !toolNames.contains(name);
+        return name.isEmpty() || unknownToSteam ? tr("Steam's default") : toolNames.value(name, name);
     };
-    const QHash<QString, QStringList> &queued = m_store.snapshot().steamQueued;
+    const QStringList leftover = m_store.modManagerShortcutsToRemove();
+    const QHash<QString, QStringList> &queued = snapshot.steamQueued;
     QVariantList out;
     for (const ModManager &m : std::as_const(managers)) {
         const QStringList queuedKeys = queued.value(ModManagers::kKeyPrefix + m.id);
-        const bool pending = !queuedKeys.isEmpty() && queuedKeys != QStringList{SteamSync::kShortcutIcon};
+        const bool pending = (!queuedKeys.isEmpty() && queuedKeys != QStringList{SteamSync::kShortcutIcon})
+            || (m.shortcut > 0 && queued.contains(SteamSync::removedKey(m.shortcut)));
         const auto prefix = m_store.modManagerPrefix(m.id);
+        QString runner;
+        if (m.isProton()) {
+            runner = prefix && prefix->epic ? QStringLiteral("heroic")
+                : umu ? QStringLiteral("umu")
+                : steam && !(prefix && prefix->needsUmu) ? QStringLiteral("steam")
+                : QStringLiteral("none");
+        }
         const Game *sharedWith = prefix ? game(prefix->gameId) : nullptr;
         const QString sharedGame = sharedWith ? sharedWith->title : QString();
         QVariantList games;
@@ -5279,11 +5303,69 @@ QVariantList Library::buildModManagers() const
             {QStringLiteral("pendingEdits"), pending ? QStringLiteral("steam") : QString()},
             {QStringLiteral("protonName"), m.isProton() ? toolName(m, prefix) : QString()},
             {QStringLiteral("sharedGame"), sharedGame},
-            {QStringLiteral("sharedEpic"), prefix && prefix->epic.has_value()},
+            {QStringLiteral("runner"), runner},
+            {QStringLiteral("leftover"), !leftover.contains(m.id) ? QString()
+                                         : m_store.modManagerShortcutKept(m.shortcut) ? QStringLiteral("kept")
+                                                                                      : QStringLiteral("ask")},
             {QStringLiteral("games"), games},
         });
     }
     return out;
+}
+
+QVariantMap Library::modManagerChoices(const QString &id) const
+{
+    const SteamState &steam = m_store.snapshot().steam;
+    const ModManager manager = m_store.snapshot().content.modManagers.value(id);
+    const bool umu = !m_store.managerUmuRun().isEmpty();
+    const bool steamRuns = m_store.snapshot().managerUmu == ManagerUmu::Unused || steam.install.found();
+
+    // With neither, offer what will run once umu-launcher is there.
+    const bool umuList = umu || !steamRuns;
+    QList<std::pair<QString, QString>> versions;
+    if (umuList) {
+        for (const Umu::Version &v : Umu::versions(steam, m_store.installLocations().home))
+            versions.append({v.name, v.displayName});
+    } else {
+        for (const CompatTool &t : steam.tools())
+            versions.append({t.name, t.displayName});
+    }
+    const auto displayName = [&](const QString &name) {
+        for (const auto &v : std::as_const(versions)) {
+            if (v.first == name)
+                return v.second;
+        }
+        return name;
+    };
+
+    // With no Proton of its own: what the prefix Steam made has, else umu's.
+    QString fallback = steam.compatTools.value(0);
+    if (umuList)
+        fallback = manager.proton.isEmpty() && !id.isEmpty() ? m_store.modManagerOwnProton(id) : QString();
+    QString defaultLabel;
+    if (!umuList)
+        defaultLabel = fallback.isEmpty() ? tr("Steam's default") : tr("Steam's default (%1)").arg(displayName(fallback));
+    else if (!fallback.isEmpty() && fallback != Umu::kLatest)
+        defaultLabel = tr("Steam's default (%1)").arg(displayName(fallback));
+    else
+        defaultLabel = displayName(Umu::kLatest);
+
+    QVariantList tools{QVariantMap{{QStringLiteral("name"), QString()}, {QStringLiteral("displayName"), defaultLabel}}};
+    bool found = manager.proton.isEmpty();
+    for (const auto &v : std::as_const(versions)) {
+        // The default row already stands for umu's own.
+        if (v.first == Umu::kLatest && fallback.isEmpty() && manager.proton != Umu::kLatest)
+            continue;
+        found = found || v.first == manager.proton;
+        tools.append(QVariantMap{{QStringLiteral("name"), v.first}, {QStringLiteral("displayName"), v.second}});
+    }
+    if (!found) {
+        tools.append(QVariantMap{{QStringLiteral("name"), manager.proton},
+                                 {QStringLiteral("displayName"), (umuList ? tr("%1 (not installed)") : tr("%1 (not in Steam)"))
+                                                                     .arg(manager.proton)}});
+    }
+    return {{QStringLiteral("runner"), umu ? QStringLiteral("umu") : steamRuns ? QStringLiteral("steam") : QStringLiteral("none")},
+            {QStringLiteral("tools"), tools}};
 }
 
 QVariantList Library::modManagersFor(const QString &gameId) const

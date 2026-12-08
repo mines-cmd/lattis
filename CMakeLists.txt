@@ -371,6 +371,7 @@ qt_add_qml_module(lattis
         qml/settings/ModManagersPage.qml
         qml/settings/ModManagerDialog.qml
         qml/settings/ModManagerRemove.qml
+        qml/settings/ModManagerShortcutsPrompt.qml
         qml/settings/EmulatorRow.qml
         qml/settings/EmulatorProgramField.qml
         qml/settings/ProgramDialog.qml

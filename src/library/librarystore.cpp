@@ -661,11 +661,17 @@ QList<SteamSync::ShortcutGame> managerSyncGames(const LibraryContent &c, const S
         const QString icon = grid.value(m.shortcut).contains(QStringLiteral("icon"))
             ? SteamArt::gridIconPath(install, m.shortcut)
             : QString();
+        QString proton = shared && !shared->proton.isEmpty() ? shared->proton : m.proton;
+        // A build only umu knows isn't Steam's to be told about: what Steam has stays as it is.
+        if (umu == ManagerUmu::Missing && !shared && !proton.isEmpty()) {
+            const QList<CompatTool> tools = steam.tools();
+            if (std::none_of(tools.cbegin(), tools.cend(), [&](const CompatTool &t) { return t.name == proton; }))
+                proton = steam.compatTools.value(m.shortcut);
+        }
         // Sharing an Epic game's prefix, the manager has no shortcut: one it still has is taken out of Steam.
         out.append({kManagerKeyPrefix + m.id, m.shortcut, m.name, resolveRomFolder(m.exe, dataDir, home),
                     m.startDir.isEmpty() ? QString() : resolveRomFolder(m.startDir, dataDir, home), m.launchOptions,
-                    shared && !shared->proton.isEmpty() ? shared->proton : m.proton, !(shared && shared->epic), icon,
-                    shared && !shared->epic ? shared->path : QString()});
+                    proton, !(shared && shared->epic), icon, shared && !shared->epic ? shared->path : QString()});
     }
     return out;
 }
@@ -1849,6 +1855,54 @@ Umu::Prefix LibraryStore::modManagerOwnPrefix(const QString &id) const
     return prefix;
 }
 
+QString LibraryStore::modManagerOwnProton(const QString &id) const
+{
+    const ModManager m = m_snapshot.content.modManagers.value(id);
+    if (!m.proton.isEmpty() || m.shortcut == 0)
+        return m.proton;
+    // Steam made this prefix with its own choice: another Proton would upgrade or downgrade it.
+    const QString compatdata = GamePrefix::folder({{}, kProtonPlatform, m.shortcut}, m_snapshot.steam.libraries);
+    // Not through modManagerOwnPrefix(): it reads settings.toml, and this runs while the manager list is built.
+    if (!GamePrefix::customFolder(m.prefixDir, m_installLocations.home).isEmpty() || !QFileInfo(compatdata).isDir())
+        return {};
+    const QHash<qint64, QString> &tools = m_snapshot.steam.compatTools;
+    return tools.value(m.shortcut, tools.value(0));
+}
+
+QString LibraryStore::managerUmuRun() const
+{
+    const std::optional<QString> &path = m_installLocations.managerUmuPath;
+    // Umu::find() would search this process's own PATH for an empty one.
+    return path && !path->isEmpty() ? Umu::find(*path) : QString();
+}
+
+bool LibraryStore::modManagerShortcutKept(quint32 appId) const
+{
+    return m_steamRecord && m_steamRecord->kept.contains(appId);
+}
+
+QString LibraryStore::keepModManagerShortcuts()
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    const QStringList ids = modManagerShortcutsToRemove();
+    if (ids.isEmpty() || m_steamSyncRecord.isEmpty())
+        return {};
+    SteamSync::Record record = *m_steamRecord;
+    for (const QString &id : ids) {
+        const ModManager m = m_snapshot.content.modManagers.value(id);
+        record.kept.insert(m.shortcut, m.name);
+    }
+    QString error;
+    if (!SteamSync::writeRecord(m_steamSyncRecord, record, m_dataDir, &error)) {
+        qCWarning(lcSteam).noquote() << error;
+        return tr("Not saved: %1").arg(error);
+    }
+    m_steamRecord = record;
+    changedHere();
+    return {};
+}
+
 QStringList LibraryStore::modManagerShortcutsToRemove() const
 {
     QStringList out;
@@ -1880,6 +1934,7 @@ QString LibraryStore::removeModManagerShortcuts()
     for (const QString &id : ids) {
         const ModManager m = m_snapshot.content.modManagers.value(id);
         record.removed.insert(m.shortcut, m.name);
+        record.kept.remove(m.shortcut);
     }
     QString error;
     if (!SteamSync::writeRecord(m_steamSyncRecord, record, m_dataDir, &error)) {

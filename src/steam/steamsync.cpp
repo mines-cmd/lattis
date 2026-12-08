@@ -302,14 +302,18 @@ Record readRecord(const QString &path, const QString &library, const QString &st
                                          text("proton"), text("prefix_dir")});
         }
     }
-    if (const toml::table *removed = root["removed"].as_table()) {
-        for (auto &&[key, node] : *removed) {
-            bool ok = false;
-            const qint64 appId = toQString(key.str()).toLongLong(&ok);
-            if (ok && appId > 0)
-                out.removed.insert(appId, node.as_string() ? toQString(node.as_string()->get()) : QString());
+    const auto readTitles = [&](const char *table, QHash<qint64, QString> &into) {
+        if (const toml::table *titles = root[table].as_table()) {
+            for (auto &&[key, node] : *titles) {
+                bool ok = false;
+                const qint64 appId = toQString(key.str()).toLongLong(&ok);
+                if (ok && appId > 0)
+                    into.insert(appId, node.as_string() ? toQString(node.as_string()->get()) : QString());
+            }
         }
-    }
+    };
+    readTitles("removed", out.removed);
+    readTitles("kept", out.kept);
     if (const toml::table *unprefix = root["unprefix"].as_table()) {
         for (auto &&[key, node] : *unprefix) {
             bool ok = false;
@@ -405,15 +409,19 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
             text << appId << " = " << toml::toml_formatter(values, toml::format_flags::none) << '\n';
         }
     }
-    if (!record.removed.isEmpty()) {
-        QList<qint64> ids = record.removed.keys();
+    const auto writeTitles = [&](const char *table, const QHash<qint64, QString> &titles) {
+        if (titles.isEmpty())
+            return;
+        QList<qint64> ids = titles.keys();
         std::sort(ids.begin(), ids.end());
-        text << "\n[removed]\n";
+        text << "\n[" << table << "]\n";
         for (const qint64 appId : std::as_const(ids)) {
-            const toml::value<std::string> title(toStd(record.removed[appId]));
+            const toml::value<std::string> title(toStd(titles[appId]));
             text << appId << " = " << toml::toml_formatter(title, toml::format_flags::none) << '\n';
         }
-    }
+    };
+    writeTitles("removed", record.removed);
+    writeTitles("kept", record.kept);
     if (!record.unprefix.isEmpty()) {
         QList<qint64> ids = record.unprefix.keys();
         std::sort(ids.begin(), ids.end());
