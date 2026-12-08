@@ -136,6 +136,7 @@ MotionPopup {
                     CollectionRow {
                         required property var modelData
                         width: (collectionRows.width - collectionRows.spacing) / 2
+                        iconPath: Icons.forCollection(modelData.icon)
                         text: modelData.name
                         detail: modelData.count
                         selected: Library.collectionId === modelData.id
@@ -151,7 +152,7 @@ MotionPopup {
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.layout.spacing
+            spacing: Theme.collections.rowSpacing
 
             CollectionRow {
                 Layout.fillWidth: true
