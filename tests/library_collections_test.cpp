@@ -730,7 +730,7 @@ void LibraryCollectionsTest::savedAndEditedWithExclusionsAndMatchAny()
     library->setFilterState(QStringLiteral("tag"), QStringLiteral("RPG"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("steam"), QStringLiteral("family"), Library::FilterExcluded);
     library->setFilterState(QStringLiteral("playTime"), QStringLiteral("never"), Library::FilterExcluded);
-    library->setFilterState(QStringLiteral("achievements"), QStringLiteral("completed"), Library::FilterExcluded);
+    library->setFilterState(QStringLiteral("achievement"), QStringLiteral("completed"), Library::FilterExcluded);
     QCOMPARE(addCollectionFromFilters(*library, QStringLiteral("Not those")), QString());
 
     const CollectionRules rules = *library->store().collections().first().rules;

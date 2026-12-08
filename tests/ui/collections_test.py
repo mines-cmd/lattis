@@ -135,8 +135,8 @@ SCENARIOS = [
                + "expect 3 games\nexpect Metroid Dread\nkey Ctrl+Z\nwait 600\nexpect This collection has no games\n",
                None)], with_collections),
     Scenario("New collection in the game menu names a collection for the selection",
-             [(FIRST + THREE + MENU + "click New collection\nwait 400\nexpect New collection for 3 games\n"
-               + "type Switch picks\nkey Return\nwait 600\nexpect-has Collection Switch picks made with 3 games\n"
+             [(FIRST + THREE + MENU + "click New collection\nwait 400\nexpect Name of the collection\n"
+               + "type Switch picks\nkey Return\nwait 300\nclick Create\nwait 600\nexpect-has Collection Switch picks made with 3 games\n"
                + OPEN_COLL + "expect Switch picks\nclick Switch picks\nwait 500\n"
                + "expect 3 games\nexpect Metroid Dread\nexpect-not Hades\n", None),
               ("expect 3 games\n" + LEAVE + FIRST + OPEN_COLL + "expect Switch picks\n", None)], with_collections),
@@ -154,14 +154,14 @@ SCENARIOS = [
                memberships(mix=False, nothing=True))], with_collections),
     Scenario("New collection in the filter panel makes an empty one that stays",
              [(FIRST + OPEN_COLL + "click New collection\nwait 400\nexpect Name of the collection\n"
-               + "type Fresh\nkey Return\nwait 600\n" + OPEN_COLL + "expect Fresh\n", None),
+               + "type Fresh\nkey Return\nwait 300\nclick Create\nwait 600\n" + OPEN_COLL + "expect Fresh\n", None),
               (FIRST + OPEN_COLL + "expect Fresh\n", None)], with_collections),
     Scenario("a name already used is refused",
              [(FIRST + OPEN_COLL + "click New collection\nwait 400\ntype mix\nkey Return\nwait 600\n"
                + "expect-has There is already a collection called Mix\n", None)], with_collections),
     Scenario("a collection's menu renames or deletes it, and Delete leaves the games",
-             [(FIRST + OPEN_COLL + "click Mix\nwait 500\nkey Menu\nwait 400\nclick Rename\nwait 500\n"
-               + "expect Rename collection\nkey Ctrl+A\ntype Weekend\nkey Return\nwait 600\n"
+             [(FIRST + OPEN_COLL + "click Mix\nwait 500\nkey Menu\nwait 400\nclick Edit\nwait 600\n"
+               + "expect Edit collection\nclick Rename\nwait 300\ntype Weekend\nkey Return\nwait 300\nclick Save\nwait 600\n"
                + "expect-has Collection renamed to Weekend\n" + OPEN_COLL + "expect Weekend\nexpect-not Mix\n"
                + "click Nothing yet\nwait 500\nkey Menu\nwait 400\n"
                + "click Delete\nwait 600\nexpect-has Collection Nothing yet deleted\n"
@@ -178,8 +178,8 @@ SCENARIOS += [
     Scenario("Save as collection copies the filters, and the collection opens as a fixed scope",
              [(FIRST + OPEN_FILTERS + "expect-not Save as collection\nclick Favorites\nwait 400\n"
                + "expect Save as collection\nclick Save as collection\nwait 500\n"
-               + "expect Save the filters as a collection\ntype Faves now\nkey Return\nwait 600\n"
-               + "expect-has Collection Faves now saved from the filters\n"
+               + "expect Name of the collection\ntype Faves now\nkey Return\nwait 300\nclick Create\nwait 600\n"
+               + "expect-has Collection Faves now made\n"
                + OPEN_COLL + "expect Faves now\nclick Faves now\nwait 500\n"
                + "expect 1 game\nexpect Hades\nexpect-not Pikmin 4\nexpect-not Installed only\n"
                + "expect-not Save as collection\n", None),
@@ -238,7 +238,7 @@ SCENARIOS += [
              [(FIRST + OPEN_COLL + EDIT + "expect Racing\nexpect-not All\nclick Search tags to add\nwait 300\nexpect Platformer\ntype pLATFÖRMER\nwait 400\n"
                + "expect Platformer\nexpect-not Roguelike\nclick Platformer\nwait 400\nexpect All\n"
                + "type zzz\nwait 300\nexpect-has No other tag called\nkey Escape\nwait 300\n"
-               + "expect Edit collection\nclick All\nwait 300\nexpect-has <b>1</b></font> game matches\nclick Any\nwait 300\nexpect-not-has <b>1</b></font> game matches\nclick All\nwait 300\nclick Save\nwait 600\n", None),
+               + "expect Edit collection\nkey Tab\nwait 300\nclick All\nwait 300\nexpect-has <b>1</b></font> game matches\nclick Any\nwait 300\nexpect-not-has <b>1</b></font> game matches\nclick All\nwait 300\nclick Save\nwait 600\n", None),
               ("expect Leave the collection\n" + OPEN_COLL + "expect Faves\nkey Escape\nwait 400\n" + EDIT
                + "expect Racing\nexpect Platformer\nexpect All\nexpect-has <b>1</b></font> game matches\n", None)], with_tagged),
     Scenario("Edit collection's tag picker removes a tag with its x, hides Match under two and Return adds the first match",
@@ -255,7 +255,7 @@ TRI = ("rightclick Dropped\nwait 300\nrightclick Backlog\nwait 300\nclick Any fi
 def tri_saved(result, dirs):
     with open(os.path.join(dirs.data, "library", "collections.toml")) as f:
         text = f.read()
-    wanted = ('excluded_statuses = ["dropped", "backlog"]', "match_any = true")
+    wanted = ('excluded_statuses = ["dropped", "not_started"]', "match_any = true")
     return [f"collections.toml lacks {line}: {text}" for line in wanted if line not in text]
 
 
@@ -279,7 +279,7 @@ SCENARIOS += [
                + "expect-has <b>3</b></font> games match\nexpect 0\nclick Added by hand\nwait 300\nclick Pikmin 4\nwait 400\n"
                + "expect-has <b>2</b></font> games match\nclick Cancel\nwait 500\n", None)], with_ruled),
     Scenario("Edit collection's tabs follow the keyboard: Tab reaches the open one after the switch, arrows change the tab",
-             [(FIRST + OPEN_COLL + EDIT + "key Tab\nkey Tab\nkey Tab\nkey Tab\nkey Right\nwait 300\nexpect Pikmin 4\n" + ADDED_HINT
+             [(FIRST + OPEN_COLL + EDIT + "key Tab\nkey Tab\nkey Tab\nkey Tab\nkey Tab\nkey Right\nwait 300\nexpect Pikmin 4\n" + ADDED_HINT
                + "key Right\nwait 300\nexpect Hades\n" + LEFT_HINT
                + "key Left\nkey Left\nwait 300\nexpect Library\n", None)], with_ruled),
     Scenario("Edit collection with Add games by rules off has no tabs, just the Games, and turning it on again keeps the rules",
@@ -320,8 +320,8 @@ SCENARIOS += [
                + "expect-has 3 collections imported from Steam\nkey Ctrl+Z\nwait 600\n" + OPEN_COLL
                + "expect-not Weekend Games\n", None),
               (FIRST + IMPORT + "click Import 3 collections\nwait 800\nexpect Added\nclick Close\nwait 500\n"
-               + OPEN_COLL + "click Roguelike\nwait 500\nkey Menu\nwait 400\nclick Rename\nwait 500\n"
-               + "key Ctrl+A\ntype Dungeons\nkey Return\nwait 600\n", None),
+               + OPEN_COLL + "click Roguelike\nwait 500\nkey Menu\nwait 400\nclick Edit\nwait 600\n"
+               + "click Rename\nwait 300\ntype Dungeons\nkey Return\nwait 300\nclick Save\nwait 600\n", None),
               ("expect Leave the collection\n" + LEAVE + FIRST + IMPORT + "expect Roguelike\nexpect-has Imported before  ·  1 game\n"
                + "expect-has Games you added to them in Lattis are removed\nclick Import 3 collections\nwait 800\n"
                + "expect Nothing needed changing.\nexpect-not Added\nclick Close\nwait 500\n"
