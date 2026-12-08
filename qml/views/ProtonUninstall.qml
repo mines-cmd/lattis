@@ -177,7 +177,10 @@ AppDialog {
                 DialogHint {
                     visible: root.choices.systemToo ?? false
                     color: Theme.gameEditor.warningColor
-                    text: qsTr("It's also installed for the whole system: that copy stays, and the game with it.")
+                    text: root.removes
+                          ? qsTr("It's also installed for the whole system: that copy stays.")
+                          : qsTr("It's also installed for the whole system: that copy stays, so the game still "
+                                 + "reads as installed.")
                 }
             }
 

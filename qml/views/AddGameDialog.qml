@@ -7,7 +7,7 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
-    carded: false
+    carded: true
     size: "medium"
     title: qsTr("Add a game")
     closeDips: true
@@ -155,60 +155,63 @@ AppDialog {
             }
         }
 
-        PickList {
-            id: list
+        DialogCard {
             Layout.fillWidth: true
-            model: root.rows
-            query: root.query
-            detailed: true
-            keyboard: true
-            fixedHeight: true
-            rowHeight: Theme.gameEditor.appRowHeight
-            padding: Theme.layout.spacingSmall
-            radius: Theme.controls.inputRadius
-            color: Theme.controls.inputBackground
-            rowRadius: Theme.radius.tiny
-            rowHighlight: Theme.gameEditor.appRowHighlight
-            rowPressed: Theme.gameEditor.appRowPressed
-            titleColor: Theme.controls.labelColor
-            onPicked: index => root.pick(index)
+            implicitHeight: list.implicitHeight
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: parent.width
-                spacing: Theme.layout.spacing + 2
+            PickList {
+                id: list
+                anchors.fill: parent
+                model: root.rows
+                query: root.query
+                detailed: true
+                keyboard: true
+                fixedHeight: true
+                rowHeight: Theme.gameEditor.appRowHeight
+                padding: Theme.layout.spacingSmall
+                rowRadius: Theme.controls.inputRadius
+                rowHighlight: Theme.gameEditor.appRowHighlight
+                rowPressed: Theme.gameEditor.appRowPressed
+                titleColor: Theme.controls.labelColor
+                onPicked: index => root.pick(index)
 
-                readonly property bool searching: root.query !== ""
-                readonly property bool elsewhere: searching && root.view === "games" && root.matches.length > 0
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    spacing: Theme.layout.spacing + 2
 
-                Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: parent.searching ? qsTr("No apps match") : qsTr("No games among your apps")
-                    color: Qt.alpha(Theme.controls.labelColor, Theme.gameEditor.appLabelOpacity)
-                }
-                Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: !parent.searching
-                    text: root.apps.length === 1 ? qsTr("1 other app is installed.")
-                                                 : qsTr("%1 other apps are installed.").arg(root.apps.length)
-                    color: Theme.gameEditor.hintColor
-                }
-                TextLink {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: !parent.searching ? qsTr("Show all apps")
-                          : parent.elsewhere ? qsTr("Look in All apps") : qsTr("Choose a file…")
-                    textColor: Qt.lighter(Theme.segmented.checkedText, Theme.segmented.lightBrightness)
-                    hoverColor: textColor
-                    underlined: hovered
-                    underlineColor: textColor
-                    Keys.onPressed: event => root.typed(event)
-                    onClicked: {
-                        if (parent.searching && !parent.elsewhere) {
-                            root.chooseFile()
-                            return
+                    readonly property bool searching: root.query !== ""
+                    readonly property bool elsewhere: searching && root.view === "games" && root.matches.length > 0
+
+                    Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: parent.searching ? qsTr("No apps match") : qsTr("No games among your apps")
+                        color: Qt.alpha(Theme.controls.labelColor, Theme.gameEditor.appLabelOpacity)
+                    }
+                    Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: !parent.searching
+                        text: root.apps.length === 1 ? qsTr("1 other app is installed.")
+                                                     : qsTr("%1 other apps are installed.").arg(root.apps.length)
+                        color: Theme.gameEditor.hintColor
+                    }
+                    TextLink {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: !parent.searching ? qsTr("Show all apps")
+                              : parent.elsewhere ? qsTr("Look in All apps") : qsTr("Choose a file…")
+                        textColor: Qt.lighter(Theme.segmented.checkedText, Theme.segmented.lightBrightness)
+                        hoverColor: textColor
+                        underlined: hovered
+                        underlineColor: textColor
+                        Keys.onPressed: event => root.typed(event)
+                        onClicked: {
+                            if (parent.searching && !parent.elsewhere) {
+                                root.chooseFile()
+                                return
+                            }
+                            root.view = "all"
+                            search.forceActiveFocus()
                         }
-                        root.view = "all"
-                        search.forceActiveFocus()
                     }
                 }
             }
