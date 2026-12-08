@@ -217,6 +217,7 @@ Lists of rows with a check box each: Steam's collections, a collection's games, 
 - `checklist_padding`: the space around the rows inside the list's box.
 - `checklist_count_color`: the count line above the list ("12 games · 3 selected"). It is left out while Select all shows and nothing narrows the list.
 - `checklist_detail_color`: what follows a row's note, like a prefix's size.
+- `checklist_info_percent`: how much of a row its note may take; a longer one is cut in the middle.
 
 ### Banner above the list
 
@@ -412,15 +413,16 @@ For the stack:
 
 - `position`: where along the bottom edge messages show: the middle (to start with), the left (beside the rail, while it shows) or the right.
 - `width`: the widest a message gets; narrower when its words are shorter or the window is.
-- `close_button`: the ✕ on the corner of the message under the pointer (on to start with); `close_size`: its size; `close_icon_size`: the size of its ✕; `close_hover_background`: its fill under the pointer. Its other colors are the message's `background`, `border` and `text`.
+- `close_button`, `close_size`, `close_icon_size`, `close_hover_background`: the ✕ on the corner of the message under the pointer (on to start with), its size, the size of its cross, and its fill under the pointer. Its other colors are the message's `background`, `border` and `text`.
 - `swipe_threshold`: how many pixels a message has to be dragged to be dismissed.
 - `visible_count`: how many messages of a folded stack show, 1 to 5; older ones wait out of sight, a small "+2" pill on the back message says how many, and their time doesn't run until they show. When the stack fans out, every message shows; if they don't fit the window, scroll the column with the wheel or click the "+N more" pill at its top.
 - `more_background`, `more_text`, `more_radius`: that pill's fill, text and corner radius; its outline is the message's `border`.
 - `header_text`: the color of "5 messages" in the header above a fanned-out stack; its **Clear all** takes the message's `text` and `link_hover` colors.
-- `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is. `shadow_color`, `shadow_size`: the soft shadow under every message (0 = none).
+- `peek_offset`, `peek_scale`: how much higher and smaller each one behind the front one is.
+- `shadow_color`, `shadow_size`: the soft shadow under every message (0 = none).
 - `gap`: the space between messages when fanned out.
 - `fan_close_delay`, `fan_stagger`: how long the stack waits after the pointer leaves before folding, and how long each message waits for the one in front as they fan out.
 - `leave_offset`: how far a message drops as it fades out.
 - `icon_size`: the size of the icon before a message.
 - `info_icon`, `success_icon`, `error_icon`, `loading_icon`: the icon's color for a plain message, a finished job, a failure and a running job.
-- `rich_colors`: tints success and error messages with its icon's color (off to start with); `tint_opacity`: how strongly.
+- `rich_colors`, `tint_opacity`: tints success and error messages with their icon's color (off to start with), and how strongly.

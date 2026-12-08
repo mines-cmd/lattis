@@ -207,3 +207,4 @@ Toggles that pick one of a few choices side by side, like Month | Year on Play s
 - `checked_radius`: how round the chosen choice's corners are (the tiny radius unless set).
 - `checked_text`, `light_brightness`: the chosen choice's text, and how much lighter it's drawn so it reads on the tint.
 - `text`: the other choices' text.
+- `disabled_opacity`: how faint a choice that can't be picked is.

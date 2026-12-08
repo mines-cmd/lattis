@@ -188,6 +188,26 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `progress_height`, `progress_radius`, `progress_track`, `progress_fill`: progress bars (a backup being made).
 - `preset_spacing`: the gap between a Steam game's preset check boxes.
 
+### Moving prefixes
+
+The dialog that moves Windows games' prefixes into the default folder, before, during and after the move.
+
+- `prefix_move_list_height`: how tall the list of games to tick gets before it scrolls.
+- `prefix_select_piece_opacity`, `prefix_select_short_opacity`, `prefix_select_piece_duration`: before the move, how strong the bar's piece for each ticked game is, the same when the drive has no room (in the warning color), and how long a piece takes to grow or shrink.
+- `prefix_progress_fill`, `prefix_progress_empty`: while moving, the current game's piece of the bar (with its dot, spinner and stage bar), and the pieces still to come.
+- `prefix_progress_block`, `prefix_progress_block_margin`: the highlight behind the game being moved, and the space above and below it.
+- `prefix_progress_stage_height`, `prefix_progress_stage_track`: the thin bar under that game's name, and its unfilled part.
+- `prefix_progress_rows`: how many rows of games show before the list scrolls.
+- `prefix_progress_ring_opacity`, `prefix_progress_stopping_opacity`, `prefix_progress_dot_opacity`: the ring behind the spinner, the current piece while a cancel takes its copy back, and the dot of a game still to come.
+- `prefix_result_spacing`: the gap between the dialog's parts, while it moves and on the result.
+- `prefix_moved_color`: the mark for the prefixes that moved.
+- `prefix_result_bar_height`, `prefix_result_bar_gap`, `prefix_result_dot_size`: the result's bar, the gap between its pieces, and the dots beside the counts under it.
+- `prefix_result_box_border`, `prefix_result_box_radius`: the box around the result's rows.
+- `prefix_result_row_height`, `prefix_result_row_spacing`, `prefix_result_row_radius`, `prefix_result_row_hover`: each row's height, the gap between its parts, and its highlight.
+- `prefix_result_button_size`, `prefix_result_button_hover`: **Open prefix** and the button that opens an old folder.
+- `prefix_result_icon_size`, `prefix_result_warning_icon_size`, `prefix_result_small_icon_size`: the folder, open and copy icons, the warning icon, and the smaller arrow and **Open prefix** icons.
+- `prefix_result_detail_bar_opacity`, `prefix_result_open_duration`, `prefix_result_close_duration`: the line beside an opened row's details, and how long they take to open and close.
+
 ### Lookup
 
 - `lookup_background`, `lookup_text`, `lookup_padding`, `lookup_radius`: the row under the title showing a lookup's progress.
