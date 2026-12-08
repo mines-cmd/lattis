@@ -5,6 +5,7 @@
 #include "apppaths.h"
 #include "dateformat.h"
 #include "emulatorscreenshots.h"
+#include "flatpakid.h"
 #include "gameid.h"
 #include "gameprefix.h"
 #include "heroicpresets.h"
@@ -6175,7 +6176,8 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("protonTools"), steam.value(QStringLiteral("protonTools"))},
         {QStringLiteral("protonDefault"), steam.value(QStringLiteral("protonDefault"))},
         {QStringLiteral("steamPresets"),
-         g->platform == kLinuxPlatform ? QVariant(linuxPresets()) : steam.value(QStringLiteral("steamPresets"))},
+         g->platform == kLinuxPlatform ? QVariant(linuxPresets(!g->flatpak.isEmpty()))
+                                       : steam.value(QStringLiteral("steamPresets"))},
         {QStringLiteral("pendingEdits"), pendingName},
         {QStringLiteral("shortcutQueued"),
          g->pendingEdits == PendingLauncher::Steam && m_store.snapshot().steamQueued.value(id).contains(SteamSync::kAddShortcut)},
@@ -6200,6 +6202,7 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("gameNotFound"),
          runsProgram(g->platform) && g->flatpak.isEmpty() && !g->installed && !g->uninstalled},
         {QStringLiteral("flatpak"), g->flatpak},
+        {QStringLiteral("flatpakScope"), flatpakScope(g->flatpak)},
         {QStringLiteral("rom"), g->rom},
         {QStringLiteral("romKey"), g->romKey},
         {QStringLiteral("romPath"), g->romPath},
@@ -6319,9 +6322,22 @@ QVariantMap Library::inspectFlatpak(const QString &appId) const
         {QStringLiteral("icon"), app.icon},
         {QStringLiteral("executable"), true},
         {QStringLiteral("installDir"), QString()},
-        {QStringLiteral("launchOptions"), QString()},
-        {QStringLiteral("steamPresets"), QVariantList()},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, true, true)},
+        {QStringLiteral("steamPresets"), linuxPresets(true)},
     };
+}
+
+QString Library::flatpakScope(const QString &appId) const
+{
+    if (!Flatpak::validAppId(appId))
+        return {};
+    // InstallLocations lists the user's folder first, and `flatpak run` prefers it too.
+    const QStringList &dirs = m_store.installLocations().flatpakDirs;
+    for (qsizetype i = 0; i < dirs.size(); ++i) {
+        if (QFileInfo::exists(dirs.at(i) + u'/' + appId + QStringLiteral("/current")))
+            return i == 0 ? QStringLiteral("user") : QStringLiteral("system");
+    }
+    return {};
 }
 
 QString Library::appIconArt(const QString &file) const
@@ -6445,11 +6461,11 @@ QString Library::linuxProgramProblem(const QString &path) const
     }
 }
 
-QVariantList Library::linuxPresets() const
+QVariantList Library::linuxPresets(bool flatpak) const
 {
     QVariantList out;
     for (const SteamPreset &p : m_steamSettings.presets) {
-        if (!p.protonOnly())
+        if (flatpak ? p.worksInFlatpak() : !p.protonOnly())
             out.append(QVariantMap{{QStringLiteral("id"), p.id}, {QStringLiteral("name"), p.name},
                                    {QStringLiteral("adds"), p.describe()}});
     }
@@ -7106,6 +7122,12 @@ QVariantMap Library::uninstallChoices(const QString &id)
     const GameFile game = m_store.snapshot().content.games.value(id);
     if (!runsProgram(game.platform))
         return {};
+    if (!game.flatpak.isEmpty()) {
+        const QStringList &dirs = m_store.installLocations().flatpakDirs;
+        const bool systemToo = dirs.size() > 1 && flatpakScope(game.flatpak) == QLatin1String("user")
+            && QFileInfo::exists(dirs.at(1) + u'/' + game.flatpak + QStringLiteral("/current"));
+        return {{QStringLiteral("flatpak"), game.flatpak}, {QStringLiteral("systemToo"), systemToo}};
+    }
     const ProgramFiles programFiles = m_store.snapshot().programFiles.value(id);
     QString installDir = programFiles.files();
     if (programFiles.singleFile ? !QFileInfo(installDir).isFile() : !QFileInfo(installDir).isDir())
@@ -7275,6 +7297,21 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
     if (chosen && (prefix || goesWithFiles(chosenDir)) && !game.prefixMade.isEmpty())
         values.append({QStringLiteral("prefix_made"), QVariant()});
     return withError(values.isEmpty() ? QString() : m_store.setGameValues(id, values));
+}
+
+QString Library::finishFlatpakUninstall(const QString &id, const QString &action)
+{
+    const GameFile game = m_store.snapshot().content.games.value(id);
+    if (game.flatpak.isEmpty())
+        return {};
+    // The folder watcher would see it too, a moment later.
+    m_store.recheckPrograms();
+    if (action == QLatin1String("remove"))
+        return m_store.removeProtonGame(id, true, {});
+    // `installed` stays unwritten: the app's absence says it, and installing it again brings the game back.
+    if (const bool hide = action == QLatin1String("hide"); hide != game.hidden)
+        return m_store.setGameValues(id, {{QStringLiteral("hidden"), hide ? QVariant(true) : QVariant()}});
+    return {};
 }
 
 QString Library::epicAppName(const QString &id) const

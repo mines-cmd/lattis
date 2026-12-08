@@ -1141,6 +1141,8 @@ void SteamTest::defaultPresets()
     QCOMPARE(SteamSync::withDefaults(QString(), settings), QStringLiteral("mangohud gamemoderun %command%"));
     QCOMPARE(SteamSync::withDefaults(QStringLiteral("mangohud %command% -novid"), settings),
              QStringLiteral("mangohud gamemoderun %command% -novid"));
+    // MangoHud doesn't reach into a Flatpak's sandbox.
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, true, true), QStringLiteral("gamemoderun %command%"));
 }
 
 namespace {

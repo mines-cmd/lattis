@@ -121,7 +121,8 @@ struct Result
 Result sync(const QList<Game> &games, const SteamState &steam, const Record &record,
             const QList<ShortcutGame> &shortcutGames = {});
 
-QString withDefaults(const QString &launchOptions, const SteamSettings &settings, bool forLinux = false);
+QString withDefaults(const QString &launchOptions, const SteamSettings &settings, bool forLinux = false,
+                     bool forFlatpak = false);
 
 struct Edit
 {

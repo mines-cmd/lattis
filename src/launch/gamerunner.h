@@ -82,12 +82,15 @@ public:
     Q_INVOKABLE QString update(const QString &gameId);
     // The titles of the Epic games whose Legendary job runs or waits, for the quit question.
     Q_INVOKABLE QStringList epicJobTitles() const;
-    // The Epic games being uninstalled: quitting would leave their files half deleted.
-    Q_INVOKABLE QStringList epicUninstallTitles() const;
+    // The Epic and Flatpak games being uninstalled: quitting would leave their files half deleted.
+    Q_INVOKABLE QStringList uninstallTitles() const;
     Q_INVOKABLE QString openSteamProperties(const QString &gameId);
     Q_INVOKABLE QString forceClose(const QString &gameId);
     Q_INVOKABLE QVariantMap uninstallProton(const QString &gameId, bool files, bool prefix, bool shortcut,
                                            const QString &action, bool permanent, const QString &shownPrefix = {});
+    // Runs `flatpak uninstall --user`, then does `action` ("keep", "hide", "remove"): the refusal, or empty
+    // and flatpakUninstalled later.
+    Q_INVOKABLE QString uninstallFlatpak(const QString &gameId, const QString &action);
     Q_INVOKABLE QVariantMap removeModManager(const QString &id, bool files, bool prefix, bool shortcut,
                                              bool permanent);
     Q_INVOKABLE QString launchModManager(const QString &id);
@@ -196,6 +199,7 @@ public:
 
 signals:
     void epicUninstalled(const QString &gameId, const QVariantMap &result);
+    void flatpakUninstalled(const QString &gameId, const QString &error);
     void epicInstallInfo(const QString &appName, const QVariantMap &plan);
     void runningChanged();
     void startingChanged();
@@ -347,6 +351,7 @@ private:
     void onInfoReady(const QString &appName, const QByteArray &json, const QString &error);
     QHash<QString, EpicInstallInfo> m_epicInfo; // by app name, for this run
     QHash<QString, EpicUninstall> m_epicUninstalling; // by game id
+    QHash<QString, QString> m_flatpakUninstalling;    // game id to title
     LegendaryJobs m_legendaryJobs;
     FindSaves m_findSaves;
     std::function<bool(const QString &)> m_updating;

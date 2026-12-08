@@ -75,7 +75,9 @@ A Linux game with `flatpak` runs `flatpak run [--env=NAME=value…] <id> [argume
 
 Everything `flatpak run` starts (bubblewrap, the app, its D-Bus proxy) stays in the session it was started in, so **Close** ends a Flatpak game as it does any Linux game and `flatpak kill` isn't needed. Signalling only the first process would leave the sandbox running.
 
-What a wrapper reaches, tried with Flatpak 1.18: `gamemoderun` works as far as it goes (GameMode registers the outer process and is active while the game runs, though what it sets per process stays outside the sandbox, and the log gets GameMode's D-Bus errors); `mangohud` doesn't (`LD_PRELOAD` and the host's library stop at the sandbox, and only `MANGOHUD=1` gets in).
+What a wrapper reaches, tried with Flatpak 1.18: `gamemoderun` works as far as it goes (GameMode registers the outer process and is active while the game runs, though what it sets per process stays outside the sandbox, and the log gets GameMode's D-Bus errors); `mangohud` doesn't (`LD_PRELOAD` and the host's library stop at the sandbox, and only `MANGOHUD=1` gets in). So `SteamPreset::worksInFlatpak()` offers, and applies by default, GameMode and the presets without a wrapper.
+
+`uninstallFlatpak(gameId, action)` runs `flatpak uninstall --user --noninteractive -y <id>` in a `FlatpakJob` and, once it succeeds, hands `action` (`"keep"`, `"hide"` or `"remove"`) to `Library::finishFlatpakUninstall()`. It returns why it was refused (running, a mod manager of it running, already being uninstalled, a read-only library, an app that isn't installed per user, no `flatpak` command), else `""`, and `flatpakUninstalled(gameId, error)` follows. Meanwhile `launch()` refuses the game and `uninstallTitles()` lists it for the quit question.
 
 ## Epic games
 
@@ -222,7 +224,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `steamRunning()` | `bool` | Whether Steam is running |
 | `update(gameId)` | `string` | Steam: opens what updates the game; Epic: queues `legendary update` (a problem comes as `message`) |
 | `epicJobTitles()` | `stringlist` | Titles of the Epic games whose Legendary job runs or waits, for the quit question |
-| `epicUninstallTitles()` | `stringlist` | Titles of the Epic games being uninstalled (quitting would leave their files half deleted) |
+| `uninstallTitles()` | `stringlist` | Titles of the Epic and Flatpak games being uninstalled (quitting would leave their files half deleted) |
 | `openPath(path)` | Open a folder or file (`~` expanded); "doesn't exist yet" or "Could not open" as the error, else `""` |
 | `problemFile(message)` | The file in a settings problem message of the form `file.toml:12: …`, in the data dir, if it exists; else `""` |
 | `runningTitle(id)` | `string` | What a running id is called: a game's title or a manager's name |
@@ -230,6 +232,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `openHeroic()` | `string` | Start Heroic (or raise it); the error, or `""` |
 | `legendaryFound()` | `bool` | Whether Heroic's Legendary program was found |
 | `uninstallEpic(gameId, files, prefix, permanent)` | `string` | Queue an Epic uninstall; the answer comes as `epicUninstalled` |
+| `uninstallFlatpak(gameId, action)` | `string` | Uninstall a [Flatpak game](#flatpak-games)'s per-user app; the answer comes as `flatpakUninstalled` |
 | `epicInstallPlan(gameId)` | `map` | The Install dialog's start: `appName`, `folder`, `sizeState` (`known`, `checking`, `unknown`), `downloadSize`, `diskSize`, `platform` |
 | `freeSpace(folder)` | `double` | Bytes free where `folder` is or would be made; -1 when unknown |
 | `sizeText(bytes)` | `string` | A size as text for the dialog |

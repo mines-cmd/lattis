@@ -27,8 +27,10 @@ ColumnLayout {
 
     // Commits what is typed in the path boxes; false when one of them can't be used.
     function keepPaths() {
-        const used = [[romField, editor.romGame], [installField, !editor.romGame], [exeField, editor.programGame],
-                      [startField, editor.programGame && editor.startDirShown !== ""], [prefixField, editor.prefixShown]]
+        const files = editor.programGame && !editor.flatpakGame
+        const used = [[romField, editor.romGame], [installField, !editor.romGame && !editor.flatpakGame],
+                      [exeField, files], [startField, files && editor.startDirShown !== ""],
+                      [prefixField, editor.prefixShown]]
         return used.every(([field, shown]) => !shown || field.keep())
     }
     function revertPaths() {
@@ -116,7 +118,33 @@ ColumnLayout {
             }
 
             EditorField {
-                visible: !root.editor.romGame
+                visible: root.editor.flatpakGame
+                Layout.alignment: Qt.AlignTop
+                label: qsTr("App id")
+                help: qsTr("The Flatpak app Lattis runs, with the launch options below. Your system installs and "
+                           + "updates it.")
+
+                PathField {
+                    onCopied: root.editor.message(qsTr("Copied"))
+                    copyTip: qsTr("Copy the app id")
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: Theme.controls.inputHeight
+                    path: root.editor.flatpakId
+                    fontSize: Theme.gameEditor.pathFontSize
+                }
+                EditorHint {
+                    open: !root.editor.adding && root.editor.flatpakGame && !(root.editor.game.installed ?? true)
+                    color: Theme.gameEditor.warningColor
+                    text: qsTr("Not installed: installing the app again brings the game back, with the same play time.")
+                }
+                EditorHint {
+                    open: !root.editor.adding && root.editor.game.flatpakScope === "system"
+                    text: qsTr("Installed for the whole system: to uninstall it, remove it in your software center.")
+                }
+            }
+
+            EditorField {
+                visible: !root.editor.romGame && !root.editor.flatpakGame
                 Layout.alignment: Qt.AlignTop
                 label: qsTr("Install location")
                 help: root.editor.programGame
@@ -171,7 +199,7 @@ ColumnLayout {
         }
 
         EditorField {
-            visible: root.editor.programGame
+            visible: root.editor.programGame && !root.editor.flatpakGame
             label: qsTr("Program")
             help: root.editor.linuxGame
                   ? qsTr("The program or script the launcher runs, with the launch options below. "
@@ -246,7 +274,7 @@ ColumnLayout {
             }
         }
         EditorField {
-            visible: root.editor.programGame && root.editor.startDirShown !== ""
+            visible: root.editor.programGame && !root.editor.flatpakGame && root.editor.startDirShown !== ""
             label: qsTr("Start in")
 
             PathField {
@@ -489,7 +517,10 @@ ColumnLayout {
                 onAccepted: root.editor.save()
             }
             EditorHint {
-                text: root.editor.linuxGame
+                text: root.editor.flatpakGame
+                      ? qsTr("Written like Steam's: variables reach the app, arguments go after %command%, "
+                             + "and a wrapper before it runs outside the app's sandbox.")
+                      : root.editor.linuxGame
                       ? qsTr("Written like Steam's: variables, then a wrapper before %command%, "
                              + "arguments after it, e.g. mangohud %command% --fullscreen")
                       : qsTr("Same as Steam's launch options, e.g. mangohud %command%")

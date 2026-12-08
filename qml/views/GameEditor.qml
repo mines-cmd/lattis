@@ -27,6 +27,9 @@ Item {
     readonly property bool addingLinux: adding && (pick.linux ?? false)
     readonly property bool linuxGame: adding ? addingLinux : game.platform === "linux"
     readonly property bool programGame: protonGame || linuxGame
+    // A Flatpak app has its id where another program has its file and folders.
+    readonly property string flatpakId: (adding ? pick.flatpak : game.flatpak) ?? ""
+    readonly property bool flatpakGame: linuxGame && flatpakId !== ""
     readonly property var platformChoices: !adding ? [] : pick.platforms.length > 0 ? pick.choices.filter(c => c.runs)
                                                                                     : pick.choices
     readonly property string platformId: adding ? (platformBox.currentIndex >= 0
@@ -1539,6 +1542,7 @@ Item {
             SettingsButton {
                 visible: !root.adding && (root.game.platform === "steam" ? (root.game.steamUninstallable ?? false)
                                           : root.game.platform === "epic" ? (root.game.installed ?? false)
+                                          : root.flatpakGame ? root.game.flatpakScope === "user"
                                           : root.programGame)
                 text: qsTr("Uninstall")
                 danger: true

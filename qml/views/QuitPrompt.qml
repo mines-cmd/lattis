@@ -9,7 +9,7 @@ AppDialog {
     property var titles: []
     // The Epic games Legendary is updating or has queued: quitting stops them, and Update resumes them.
     property var jobs: []
-    // The Epic games being uninstalled: quitting would leave their files half deleted.
+    // The Epic and Flatpak games being uninstalled: quitting would leave their files half deleted.
     property var uninstalls: []
 
     // Quit was pressed and Legendary's downloads are being stopped; the window closes when they are.

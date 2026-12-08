@@ -50,7 +50,7 @@ ApplicationWindow {
     function requestQuit() {
         const titles = runningGameTitles()
         const jobs = GameRunner.epicJobTitles()
-        const uninstalls = GameRunner.epicUninstallTitles()
+        const uninstalls = GameRunner.uninstallTitles()
         if (titles.length === 0 && jobs.length === 0 && uninstalls.length === 0) {
             Qt.quit()
             return
@@ -61,7 +61,7 @@ ApplicationWindow {
 
     onClosing: close => {
         if (quitConfirmed || (runningGameTitles().length === 0 && GameRunner.epicJobTitles().length === 0
-                            && GameRunner.epicUninstallTitles().length === 0))
+                            && GameRunner.uninstallTitles().length === 0))
             return
         close.accepted = false
         requestQuit()
@@ -1121,7 +1121,8 @@ ApplicationWindow {
         } else if (game.platform === "epic" && (game.installed ?? false)) {
             epicUninstall.active = true
             epicUninstall.item.ask(game)
-        } else if (game.platform === "proton" || game.platform === "linux") {
+        } else if ((game.platform === "proton" || game.platform === "linux")
+                   && ((game.flatpak ?? "") === "" || Library.flatpakScope(game.flatpak) === "user")) {
             protonUninstall.active = true
             protonUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
             protonUninstall.item.ask(game)

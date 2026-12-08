@@ -15,6 +15,7 @@ ColumnLayout {
     property color missingColor: Theme.controls.descriptionColor
     property int fontSize: Theme.controls.pathFontSize
     property bool copyable: true
+    property string copyTip: qsTr("Copy the full path")
     // Can be more than `path`: an empty editable box offers to copy this.
     property string copyValue: path
     property bool editable: false
@@ -90,7 +91,7 @@ ColumnLayout {
     component CopyButton: AbstractButton {
         id: copyButton
         property bool copied: false
-        readonly property string tip: qsTr("Copy the full path")
+        readonly property string tip: root.copyTip
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
         ToolTip.visible: hovered

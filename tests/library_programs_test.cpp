@@ -23,6 +23,7 @@ private slots:
     void appImageTitles();
     void pickedFlatpakLauncher();
     void oneGamePerFlatpak();
+    void flatpakPresetsAndScope();
     void protonGamesNeedSteam();
     void addExistingShortcuts();
     void steamAndShortcutsReportNewGames();
@@ -432,6 +433,42 @@ void LibraryProgramsTest::installedApps()
     QCOMPARE(apps.at(4).toMap().value("kind").toString(), QStringLiteral("appimage"));
     QCOMPARE(apps.at(4).toMap().value("detail").toString(),
              QStringLiteral("~/Applications/SuperTuxKart-1.4-x86_64.AppImage"));
+}
+
+void LibraryProgramsTest::flatpakPresetsAndScope()
+{
+    const QString user = m_installs.flatpakDirs.first();
+    const QString system = m_dir->filePath(QStringLiteral("flatpak-system/app"));
+    m_installs.flatpakDirs << system;
+    const QString id = QStringLiteral("org.example.Racer");
+    installFlatpak(system, id, "Name=Racer\n");
+    writeFile(m_data + "/settings.toml", "[steam]\nenabled = false\ndefault_presets = [\"mangohud\", \"gamemode\", \"vars\"]\n"
+                                         "[steam.presets.hud]\nname = \"Hud\"\nwrapper = [\"gamescope\", \"--\"]\n"
+                                         "[steam.presets.vars]\nname = \"Vars\"\nenv = { A = \"1\" }\n");
+    writeFile(gamePath("linux-racer"), "title = \"Racer\"\nplatform = \"linux\"\nflatpak = \"org.example.Racer\"\n");
+
+    auto library = openLibrary();
+    const auto ids = [](const QVariant &presets) {
+        QStringList out;
+        for (const QVariant &p : presets.toList())
+            out << p.toMap().value("id").toString();
+        out.sort();
+        return out;
+    };
+    const QVariantMap pick = library->inspectFlatpak(id);
+    QCOMPARE(ids(pick.value("steamPresets")), (QStringList{"gamemode", "vars"}));
+    QCOMPARE(pick.value("launchOptions").toString(), QStringLiteral("A=1 gamemoderun %command%"));
+    const QString game = QStringLiteral("linux-racer");
+    QCOMPARE(ids(library->gameForEditing(game).value("steamPresets")), (QStringList{"gamemode", "vars"}));
+
+    QCOMPARE(library->gameForEditing(game).value("flatpakScope").toString(), QStringLiteral("system"));
+    installFlatpak(user, id, "Name=Racer\n");
+    QCOMPARE(library->flatpakScope(id), QStringLiteral("user"));
+    QVERIFY(library->uninstallChoices(game).value("systemToo").toBool());
+    QVERIFY(QDir(system + u'/' + id).removeRecursively());
+    QVERIFY(!library->uninstallChoices(game).value("systemToo").toBool());
+    QVERIFY(QDir(user + u'/' + id).removeRecursively());
+    QCOMPARE(library->flatpakScope(id), QString());
 }
 
 void LibraryProgramsTest::appImageTitles_data()

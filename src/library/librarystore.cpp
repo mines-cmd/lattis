@@ -3457,6 +3457,14 @@ LibraryStore::AddedGame LibraryStore::addLinuxGame(const QString &exePath, const
     return out;
 }
 
+void LibraryStore::recheckPrograms()
+{
+    m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
+                                              m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
+    changedHere();
+    refresh();
+}
+
 QString LibraryStore::gameWithFlatpak(const QString &appId) const
 {
     for (auto it = m_snapshot.content.games.cbegin(); it != m_snapshot.content.games.cend(); ++it) {

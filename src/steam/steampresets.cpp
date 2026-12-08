@@ -154,6 +154,11 @@ bool SteamPreset::protonOnly() const
         && std::all_of(env.cbegin(), env.cend(), [](const auto &pair) { return pair.first.startsWith(QLatin1String("PROTON_")); });
 }
 
+bool SteamPreset::worksInFlatpak() const
+{
+    return !protonOnly() && (wrapper.isEmpty() || wrapper == QStringList{QStringLiteral("gamemoderun")});
+}
+
 const SteamPreset *SteamSettings::preset(const QString &id) const
 {
     for (const SteamPreset &p : presets) {

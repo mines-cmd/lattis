@@ -317,9 +317,9 @@ QStringList GameRunner::epicJobTitles() const
     return titles;
 }
 
-QStringList GameRunner::epicUninstallTitles() const
+QStringList GameRunner::uninstallTitles() const
 {
-    QStringList titles;
+    QStringList titles = m_flatpakUninstalling.values();
     for (const QString &appName : m_legendaryJobs.uninstalling())
         titles.append(epicTitle(appName));
     return titles;
@@ -487,6 +487,44 @@ QVariantMap GameRunner::uninstallProton(const QString &gameId, bool files, bool 
     if (const QString busy = prefix ? prefixBusy(gameId) : QString(); !busy.isEmpty())
         return {{QStringLiteral("error"), busy}};
     return m_library->uninstallProtonGame(gameId, files, prefix, shortcut, action, permanent, shownPrefix);
+}
+
+QString GameRunner::uninstallFlatpak(const QString &gameId, const QString &action)
+{
+    const Game *game = m_library->game(gameId);
+    if (!game || !Flatpak::validAppId(game->flatpak))
+        return tr("Only a Flatpak game is uninstalled this way");
+    if (action != QLatin1String("keep") && action != QLatin1String("hide") && action != QLatin1String("remove"))
+        return tr("Unknown action: %1").arg(action);
+    if (running().contains(gameId))
+        return tr("%1 is running; close it first").arg(game->title);
+    if (const QString manager = runningManagerFor(gameId); !manager.isEmpty())
+        return tr("%1 is running; close it first").arg(manager);
+    if (m_flatpakUninstalling.contains(gameId))
+        return tr("%1 is being uninstalled").arg(game->title);
+    if (m_library->readOnly())
+        return tr("The library is read-only; nothing was deleted");
+    if (m_library->flatpakScope(game->flatpak) != QLatin1String("user"))
+        return tr("%1 isn't installed for your user alone; remove it in your software center").arg(game->title);
+    const QString flatpak = FlatpakInstall::program();
+    if (flatpak.isEmpty())
+        return tr("The flatpak command isn't found");
+
+    auto *job = new FlatpakJob(flatpak, {FlatpakInstall::uninstallStep(game->flatpak)},
+                               programEnvironment(QProcess::systemEnvironment()), this);
+    m_flatpakUninstalling.insert(gameId, game->title);
+    qCInfo(lcLaunch).noquote() << QStringLiteral("uninstalling %1: the Flatpak %2").arg(gameId, game->flatpak);
+    connect(job, &FlatpakJob::finished, this, [this, job, gameId, action](const FlatpakJob::Result &result) {
+        job->deleteLater();
+        m_flatpakUninstalling.remove(gameId);
+        const QString error = result.ok ? m_library->finishFlatpakUninstall(gameId, action) : result.error;
+        if (!error.isEmpty())
+            qCWarning(lcLaunch).noquote() << QStringLiteral("%1: not uninstalled: %2").arg(gameId, error);
+        emit flatpakUninstalled(gameId, error);
+    });
+    // Queued, so a program that can't start doesn't answer before the caller knows it was asked.
+    QMetaObject::invokeMethod(job, &FlatpakJob::start, Qt::QueuedConnection);
+    return {};
 }
 
 QVariantMap GameRunner::removeModManager(const QString &id, bool files, bool prefix, bool shortcut,
@@ -1277,6 +1315,8 @@ QString GameRunner::launch(const QString &gameId)
     const Game *game = m_library->game(gameId);
     if (!game)
         return {};
+    if (m_flatpakUninstalling.contains(gameId))
+        return tr("%1 is being uninstalled").arg(game->title);
     if (m_library->prefixBatch()->running())
         return tr("Moving prefixes: wait for it to finish, then launch %1.").arg(game->title);
     // Steam started now would write the shortcut late, or take the move for nothing.

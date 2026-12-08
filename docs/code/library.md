@@ -739,6 +739,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `addGame(file, platform, title, values, art)` | Adds a game; returns `{id, error, existing}`. `values.flatpak` makes a Flatpak game (no file) |
 | `installedApps()` | The [installed apps](#steam-proton-and-linux-games) as `{kind: "flatpak"/"appimage", id (app id or file), title, detail, icon, iconUrl, game, existing}` |
 | `inspectFlatpak(appId)` | `inspectRom()`'s map for a Flatpak app, with `linux`, `flatpak` and `icon` |
+| `flatpakScope(appId)` | Where the app is installed: `"user"` (also when a system-wide copy lies under it), `"system"` or `""` |
 | `appIconArt(file)` | An app's icon as an art source: the file itself, or a PNG rendered from it under `<cache>/app-icons/` |
 | `locateProgram(id, file)` | Points a Proton game at its program again |
 | `setArt(id, kind, file)`, `removeArt(id, kind)` | Removing a kind Steam has also stops the import copying it back |
@@ -826,6 +827,8 @@ igdb, steamgriddb   the matched ids: 0 = not there, -1 = not looked up
 steamAppId      Steam games, else 0
 steamApp        other games: the `steam_app` IGDB found, else 0 (Steam games: 0)
 mediaFolders    the file's `media_folders` as written (list); Save writes ones in the home folder with ~
+flatpak         a Flatpak game's app id, else ""
+flatpakScope    `flatpakScope(flatpak)`
 savePaths       the file's `save_paths` as written (list, `save_folder` first); Save writes ones in the home folder with ~ and drops `save_folder`; savesGame, the file's `saves_game` (the manifest name chosen for automatic save backups)
 Steam and Proton games:
   launchOptions, proton, pendingEdits, installPath
@@ -834,6 +837,8 @@ Steam and Proton games:
   steamPresets  [{id, name, adds}]
   prefixDir     a Proton game's `prefix_dir` as written, "" for Steam's folder
   prefixMade    whether Lattis created that folder
+Linux games:
+  launchOptions, steamPresets   a Flatpak game's presets are the ones that work in its sandbox
 ```
 
 `inspectRom(file)`:
@@ -847,9 +852,11 @@ existing    the game that already has the file, or ""
 choices     [{id, name, icon, takes: ".nsp, .xci", runs}]: every platform with an emulator
 ```
 
-A Flatpak's exported launcher gives `inspectFlatpak()`'s map instead: `path` empty, `flatpak` the app id, `linux` true.
+A Flatpak's exported launcher gives `inspectFlatpak()`'s map instead: `path` empty, `flatpak` the app id, `linux` true, with `steamPresets` and the default presets in `launchOptions` limited to `SteamPreset::worksInFlatpak()`.
 
-`uninstallChoices(id)`; the sizes arrive later with the `uninstallSizes(id, installDir, prefix)` signal:
+**A Flatpak game** has no files or prefix to delete. `uninstallChoices(id)` gives only `flatpak` (the app id) and `systemToo` (a system-wide copy stays after the per-user one goes), and no sizes follow. `GameRunner::uninstallFlatpak()` ([launch.md](launch.md#flatpak-games)) removes a per-user app, then `finishFlatpakUninstall(id, action)` looks for the app again (`LibraryStore::recheckPrograms()`) and removes or hides the game; `installed` is never written, and `~/.var/app/<id>` is left alone.
+
+For the others, `uninstallChoices(id)`; the sizes arrive later with the `uninstallSizes(id, installDir, prefix)` signal:
 
 ```
 installDir          with ~; "" without one, or when it's gone

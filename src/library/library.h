@@ -440,6 +440,10 @@ public:
     Q_INVOKABLE QVariantMap inspectRom(const QString &file) const;
     Q_INVOKABLE QVariantList installedApps() const;
     Q_INVOKABLE QVariantMap inspectFlatpak(const QString &appId) const;
+    // "user", "system" or "" (not installed); `systemToo` is a per-user app with a system-wide copy under it.
+    Q_INVOKABLE QString flatpakScope(const QString &appId) const;
+    // The library's side of a Flatpak game's Uninstall, once flatpak has removed the app.
+    QString finishFlatpakUninstall(const QString &id, const QString &action);
     // An app's icon as a file URL the art editor takes, an SVG or XPM drawn into a PNG in the cache.
     Q_INVOKABLE QString appIconArt(const QString &file) const;
     Q_INVOKABLE QStringList romNameFilters() const;
@@ -673,7 +677,7 @@ private:
     QVariantMap inspectProgram(const QString &path) const;
     QVariantMap inspectLinuxProgram(const QString &path, LinuxProgramKind kind) const;
     QString linuxProgramProblem(const QString &path) const;
-    QVariantList linuxPresets() const;
+    QVariantList linuxPresets(bool flatpak = false) const;
     Uninstall::Places uninstallPlaces(const QString &id, const QStringList &skipManagers = {}) const;
     // What of the library's could be inside a prefix besides what uninstallPlaces() lists.
     void addPrefixContents(Uninstall::Places &places, const QString &id, const QStringList &skipManagers = {}) const;

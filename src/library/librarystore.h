@@ -208,6 +208,8 @@ public:
                              const QList<std::pair<QString, QVariant>> &values = {});
     // The game that already runs the app: by its `flatpak` key, or by its exported launcher as the program.
     QString gameWithFlatpak(const QString &appId) const;
+    // Looks again for the games' programs and Flatpak apps, without waiting for the folder watcher.
+    void recheckPrograms();
     QString gameWithProgram(const QString &exePath) const;
     quint32 shortcutWithProgram(const QString &exePath) const;
     QString writtenPath(const QString &path) const;

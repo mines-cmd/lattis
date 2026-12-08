@@ -725,11 +725,12 @@ Result sync(const QList<Game> &games, const SteamState &steam, const Record &rec
     return out;
 }
 
-QString withDefaults(const QString &launchOptions, const SteamSettings &settings, bool forLinux)
+QString withDefaults(const QString &launchOptions, const SteamSettings &settings, bool forLinux, bool forFlatpak)
 {
     QString out = launchOptions;
     for (const QString &id : settings.defaultPresets) {
-        if (const SteamPreset *preset = settings.preset(id); preset && !(forLinux && preset->protonOnly()))
+        const SteamPreset *preset = settings.preset(id);
+        if (preset && !(forLinux && preset->protonOnly()) && !(forFlatpak && !preset->worksInFlatpak()))
             out = LaunchOptions::turnOn(out, *preset);
     }
     return out;

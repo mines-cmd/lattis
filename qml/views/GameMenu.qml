@@ -17,6 +17,9 @@ SettingsMenu {
     readonly property bool installable: launcher !== "" && !programGame
     readonly property bool flatpakGame: (game.flatpak ?? "") !== ""
     readonly property bool locatable: programGame && !flatpakGame
+    // A system-wide Flatpak is the software center's to remove.
+    readonly property bool uninstallableProgram: programGame
+        && (!flatpakGame || (installed && Library.flatpakScope(game.flatpak) === "user"))
     readonly property bool running: GameRunner.running.includes(game.id ?? "")
     readonly property bool installed: game.installed ?? true
     // An AppImage game's update: its Installer.games row, once the Installer is made (the menu opens after the first frame).
@@ -399,7 +402,7 @@ SettingsMenu {
         actionName: "uninstall_game"
         iconPath: Icons.deleteBin6Line
         visible: !root.multi && (root.game.platform === "steam" ? (root.game.steamUninstallable ?? false)
-                                 : root.game.platform === "epic" ? root.installed : root.programGame)
+                                 : root.game.platform === "epic" ? root.installed : root.uninstallableProgram)
         text: qsTr("Uninstall")
         danger: true
     }

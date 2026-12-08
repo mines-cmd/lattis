@@ -247,6 +247,9 @@ private slots:
     void flatpakCommand();
     void flatpakGameSession();
     void flatpakGameRefused();
+    void flatpakUninstall_data();
+    void flatpakUninstall();
+    void flatpakUninstallRefused();
     void heroicClosed();
     void heroicAlreadyRunning();
     void heroicUnreadableTimestamp();
@@ -884,6 +887,71 @@ void LaunchTest::flatpakGameRefused()
     QCOMPARE(m_runner->launch(kRacer), QStringLiteral("Racer isn't installed"));
     qunsetenv("LATTIS_FLATPAK");
     QVERIFY(m_runner->running().isEmpty());
+}
+
+void LaunchTest::flatpakUninstall_data()
+{
+    QTest::addColumn<QString>("action");
+    QTest::newRow("keep") << "keep";
+    QTest::newRow("hide") << "hide";
+    QTest::newRow("remove") << "remove";
+}
+
+void LaunchTest::flatpakUninstall()
+{
+    QFETCH(QString, action);
+    const QString app = m_dir->filePath(QStringLiteral("flatpak/app/org.example.Racer"));
+    const QString data = m_dir->filePath(QStringLiteral("home/.var/app/org.example.Racer/save"));
+    writeFile(fakeDir() + "/flatpak.sh",
+              QByteArray("#!/bin/sh\nprintf '%s\\n' \"$@\" > '") + QFile::encodeName(fakeDir())
+                  + "/flatpak.txt'\nrm -rf '" + QFile::encodeName(app) + "'\n", true);
+    qputenv("LATTIS_FLATPAK", QFile::encodeName(fakeDir() + "/flatpak.sh"));
+    const auto unset = qScopeGuard([] { qunsetenv("LATTIS_FLATPAK"); });
+    QVERIFY(QDir().mkpath(app + QStringLiteral("/current")));
+    writeFile(data, "x");
+    writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile);
+    openLibrary();
+    QSignalSpy done(m_runner.get(), &GameRunner::flatpakUninstalled);
+    QCOMPARE(m_runner->uninstallFlatpak(kRacer, action), QString());
+    QCOMPARE(m_runner->uninstallTitles(), QStringList{QStringLiteral("Racer")});
+    QCOMPARE(m_runner->launch(kRacer), QStringLiteral("Racer is being uninstalled"));
+    QVERIFY(done.wait(10000));
+    QCOMPARE(done.first().at(1).toString(), QString());
+    QVERIFY(m_runner->uninstallTitles().isEmpty());
+    QCOMPARE(readFile(fakeDir() + "/flatpak.txt"),
+             QByteArray("uninstall\n--user\n--noninteractive\n-y\norg.example.Racer\n"));
+    QVERIFY(QFile::exists(data));
+    const QByteArray file = readFile(m_data + "/library/games/linux-racer.toml");
+    QCOMPARE(file.isEmpty(), action == QLatin1String("remove"));
+    QCOMPARE(file.contains("hidden = true"), action == QLatin1String("hide"));
+    QVERIFY(!file.contains("installed"));
+    if (action == QLatin1String("keep"))
+        QVERIFY(!m_library->game(kRacer)->installed);
+}
+
+void LaunchTest::flatpakUninstallRefused()
+{
+    const QString user = m_dir->filePath(QStringLiteral("flatpak/app"));
+    const QString system = m_dir->filePath(QStringLiteral("flatpak-system/app"));
+    writeFile(fakeDir() + "/flatpak.sh", "#!/bin/sh\necho 'error: no' >&2\nexit 1\n", true);
+    qputenv("LATTIS_FLATPAK", QFile::encodeName(fakeDir() + "/flatpak.sh"));
+    const auto unset = qScopeGuard([] { qunsetenv("LATTIS_FLATPAK"); });
+    QVERIFY(QDir().mkpath(system + QStringLiteral("/org.example.Racer/current")));
+    writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile);
+    openLibrary();
+    InstallLocations where = m_library->store().installLocations();
+    where.flatpakDirs = {user, system};
+    m_library->store().setInstallLocations(where);
+    QCOMPARE(m_runner->uninstallFlatpak(kRacer, QStringLiteral("keep")),
+             QStringLiteral("Racer isn't installed for your user alone; remove it in your software center"));
+
+    // A flatpak that fails leaves the game as it was.
+    QVERIFY(QDir().mkpath(user + QStringLiteral("/org.example.Racer/current")));
+    QSignalSpy done(m_runner.get(), &GameRunner::flatpakUninstalled);
+    QCOMPARE(m_runner->uninstallFlatpak(kRacer, QStringLiteral("remove")), QString());
+    QVERIFY(done.wait(10000));
+    QCOMPARE(done.first().at(1).toString(), QStringLiteral("error: no"));
+    QCOMPARE(readFile(m_data + "/library/games/linux-racer.toml"), kRacerFile);
 }
 
 void LaunchTest::linuxGameQuickFailure()
@@ -2768,7 +2836,7 @@ void LaunchTest::epicUninstall()
     QCOMPARE(m_runner->uninstallEpic(kHike, true, false, false), QString());
     // One at a time, and quitting is asked about.
     QCOMPARE(m_runner->uninstallEpic(kHike, true, false, false), QStringLiteral("A Short Hike is being uninstalled"));
-    QCOMPARE(m_runner->epicUninstallTitles(), QStringList{QStringLiteral("A Short Hike")});
+    QCOMPARE(m_runner->uninstallTitles(), QStringList{QStringLiteral("A Short Hike")});
     QVERIFY(m_runner->epicJobTitles().isEmpty()); // not a job the list shows
     QFile::remove(running);
     QTRY_COMPARE(uninstalled.count(), 1);
@@ -2777,7 +2845,7 @@ void LaunchTest::epicUninstall()
              (QVariantMap{{"error", QStringLiteral("Legendary could not uninstall it: Permission denied")}}));
     QVERIFY(trashed.isEmpty());
     QVERIFY(QFile::exists(leftover));
-    QVERIFY(m_runner->epicUninstallTitles().isEmpty());
+    QVERIFY(m_runner->uninstallTitles().isEmpty());
 
     // Legendary that doesn't start: why, alone.
     qunsetenv("FAKE_LEGENDARY_ERROR");

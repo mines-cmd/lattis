@@ -16,6 +16,9 @@ AppDialog {
     property string filesSize: ""
     property string prefixSize: ""
     property string trashless: ""
+    // flatpak takes a while to remove an app.
+    property bool working: false
+    readonly property string flatpak: game.flatpak ?? ""
     readonly property bool running: GameRunner.running.includes(game.id ?? "")
     // From the choices, not the boxes' visibility: the boxes are out of sight while asking
     // about a folder there's no trash for.
@@ -33,7 +36,8 @@ AppDialog {
     readonly property bool removes: removeRadio.checked
     readonly property string action: removes ? "remove" : hideRadio.checked ? "hide" : "keep"
     readonly property string currentAction: (game.hidden ?? false) ? "hide" : "keep"
-    readonly property bool nothingToDo: !deletesFiles && !deletesPrefix && !removesShortcut && action === currentAction
+    readonly property bool nothingToDo: flatpak === "" && !deletesFiles && !deletesPrefix && !removesShortcut
+                                        && action === currentAction
 
     signal done(bool removed)
 
@@ -42,6 +46,7 @@ AppDialog {
         filesSize = ""
         prefixSize = ""
         trashless = ""
+        working = false
         error.text = ""
         changed.text = ""
         filesBox.checked = false
@@ -64,6 +69,11 @@ AppDialog {
 
     function run(permanent) {
         changed.text = ""
+        if (flatpak !== "") {
+            error.text = GameRunner.uninstallFlatpak(game.id, action)
+            working = error.text === ""
+            return
+        }
         const r = GameRunner.uninstallProton(game.id, deletesFiles, deletesPrefix, removesShortcut, action, permanent,
                                              choices.prefix ?? "")
         if (r.trashless) {
@@ -88,7 +98,22 @@ AppDialog {
     }
 
     width: Math.min(Theme.gameEditor.uninstallWidth, parent.width - 2 * Theme.gameEditor.padding)
-    closePolicy: Popup.CloseOnEscape
+    closePolicy: working ? Popup.NoAutoClose : Popup.CloseOnEscape
+
+    Connections {
+        target: GameRunner
+        function onFlatpakUninstalled(id, problem) {
+            if (!root.working || id !== root.game.id)
+                return
+            root.working = false
+            if (problem !== "") {
+                error.text = problem
+                return
+            }
+            root.close()
+            root.done(root.removes)
+        }
+    }
 
     Connections {
         target: Library
@@ -117,7 +142,44 @@ AppDialog {
 
         DialogColumnCard {
             visible: (root.choices.installDir ?? "") !== "" || (root.choices.prefix ?? "") !== ""
-                     || root.shortcutOffered
+                     || root.shortcutOffered || root.flatpak !== ""
+
+            ColumnLayout {
+                visible: root.flatpak !== ""
+                Layout.fillWidth: true
+                spacing: 2
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.layout.spacing
+
+                    Icon {
+                        Layout.preferredWidth: Theme.controls.checkboxSize
+                        path: Icons.deleteBin6Line
+                        size: Theme.controls.checkboxSize
+                        color: Theme.gameEditor.dangerColor
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        color: Theme.controls.labelColor
+                        font.pixelSize: Theme.controls.labelFontSize
+                        text: qsTr("Uninstall the Flatpak")
+                    }
+                }
+                DialogPathHint {
+                    textFormat: Text.PlainText
+                    text: root.flatpak
+                }
+                DialogHint {
+                    textFormat: Text.PlainText
+                    text: qsTr("Its saves and settings in ~/.var/app/%1 stay.").arg(root.flatpak)
+                }
+                DialogHint {
+                    visible: root.choices.systemToo ?? false
+                    color: Theme.gameEditor.warningColor
+                    text: qsTr("It's also installed for the whole system: that copy stays, and the game with it.")
+                }
+            }
 
             RowLayout {
                 visible: (root.choices.installDir ?? "") !== "" || root.shortcutOffered
@@ -316,19 +378,23 @@ AppDialog {
     footer: [
         SettingsButton {
             text: qsTr("Cancel")
+            enabled: !root.working
             onClicked: root.close()
         },
         SettingsButton {
-            text: root.trashless !== "" ? qsTr("Delete permanently")
+            text: root.working ? qsTr("Uninstalling")
+                : root.trashless !== "" ? qsTr("Delete permanently")
                 : root.removes ? qsTr("Remove")
+                : root.flatpak !== "" ? qsTr("Uninstall")
                 : root.deletesFiles || (root.removesShortcut && root.deletesPrefix) ? qsTr("Uninstall")
                 : root.removesShortcut ? qsTr("Remove from Steam")
                 : root.deletesPrefix ? qsTr("Delete prefix")
                 : root.nothingToDo ? qsTr("Uninstall")
                 : root.action === "hide" ? qsTr("Hide") : qsTr("Unhide")
             danger: root.removes || root.deletesFiles || root.deletesPrefix || root.removesShortcut
+                    || root.flatpak !== ""
             primary: !danger
-            enabled: !root.running && !root.nothingToDo
+            enabled: !root.running && !root.working && !root.nothingToDo
             onClicked: root.run(root.trashless !== "")
         }
     ]

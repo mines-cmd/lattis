@@ -154,7 +154,7 @@ A preset is a named combination of environment variable assignments (before `%co
 
 `LaunchOptions::isOn()` checks whether all of a preset's parts appear in a launch options string, at their expected positions. `turnOn()` adds what's missing; `turnOff()` removes the preset's parts and removes `%command%` too when nothing is left before it, so a round-trip gives back the original string.
 
-New Steam and Proton games start with `SteamSettings::defaultPresets` applied via `SteamSync::withDefaults()`, which takes the current launch options in Steam and turns on any missing defaults. Linux games skip the Proton-only presets.
+New Steam and Proton games start with `SteamSettings::defaultPresets` applied via `SteamSync::withDefaults()`, which takes the current launch options in Steam and turns on any missing defaults. Linux games skip the Proton-only presets, and Flatpak games also every wrapper but GameMode's (`SteamPreset::worksInFlatpak()`).
 
 ## Clips and screenshots
 
@@ -432,7 +432,7 @@ artSize, artModified  source file's size and mtime at write time
 | `SteamSync::sync(games, steam, record, shortcutGames)` | Compares every game with Steam and the record; returns the queue and copies |
 | `SteamSync::apply(steam, edits, backupDir, steamRunning, shortcuts)` | Writes the queue to Steam's files; returns what was applied and what was stale |
 | `SteamSync::compare(gameFile, steam, record)` | Which side changed one value: `InSync`, `Queued` or `FromSteam` |
-| `SteamSync::withDefaults(launchOptions, settings, forLinux)` | Turns on the default presets in a launch options string |
+| `SteamSync::withDefaults(launchOptions, settings, forLinux, forFlatpak)` | Turns on the default presets in a launch options string |
 | `SteamSync::readRecord(path, library, steamUser, warnings)` | Reads the record; empty when missing or a different library or Steam account's |
 | `SteamSync::writeRecord(path, record, dataDir, error)` | Writes the record atomically |
 | `SteamSync::recordOf(shortcut, proton)` | A `ShortcutRecord` from a current `SteamShortcut` |

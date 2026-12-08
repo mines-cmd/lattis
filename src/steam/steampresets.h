@@ -24,6 +24,8 @@ struct SteamPreset
     bool isEmpty() const { return env.isEmpty() && wrapper.isEmpty() && args.isEmpty(); }
     QString describe() const;
     bool protonOnly() const;
+    // A wrapper runs outside a Flatpak's sandbox: of those, only GameMode's reaches the game.
+    bool worksInFlatpak() const;
 
     bool operator==(const SteamPreset &) const = default;
 };

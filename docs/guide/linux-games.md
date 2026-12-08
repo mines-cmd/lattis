@@ -20,7 +20,9 @@ New Linux games aren't looked up by themselves. Use the dialog's **Look up in IG
 
 ## Flatpak games
 
-A game installed with Flatpak is a Linux game that names its app instead of a program. Add it from the [list of installed apps](adding-games.md#installed-apps); picking its launcher script (in Flatpak's `exports/bin` folder) with **Choose a file…** adds the same game. In its [game file](data-folder.md), `flatpak = "net.sourceforge.ExtremeTuxRacer"` takes the place of `exe`. Lattis runs it with `flatpak run`; Close and play time work as for other Linux games. Variables in the launch options reach the app. A wrapper before `%command%` runs outside the app's sandbox, so some, like `mangohud`, have no effect.
+A game installed with Flatpak is a Linux game that names its app instead of a program. Add it from the [list of installed apps](adding-games.md#installed-apps); picking its launcher script (in Flatpak's `exports/bin` folder) with **Choose a file…** adds the same game. In its [game file](data-folder.md), `flatpak = "net.sourceforge.ExtremeTuxRacer"` takes the place of `exe`. Lattis runs it with `flatpak run`; Close and play time work as for other Linux games. Variables in the launch options reach the app. A wrapper before `%command%` runs outside the app's sandbox, so some, like `mangohud`, have no effect. That is why the [presets](steam.md#presets) offered for a Flatpak game, and the default ones it starts with, are GameMode and those that only add variables or arguments.
+
+Where another Linux game's Properties have its install location and program, a Flatpak game's have its **App id**. Your system installs and updates the app, so there is no Updates card.
 
 When the app isn't installed, the game reads "Not installed"; it comes back by itself once you install the app again.
 
@@ -63,3 +65,5 @@ Each Linux game keeps its saves in its own place (`~/.local/share`, `~/.config`,
 ## Uninstalling
 
 **Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Then **Keep it**, **Keep it, hidden** or **Remove it from the library**. Deleted files go to the trash. Lattis never deletes Flatpak's own folders, even for a game you added by its launcher script in one of them.
+
+For a [Flatpak game](#flatpak-games), **Uninstall** removes the app (as `flatpak uninstall --user` does), then keeps, hides or removes the game as above. Its saves and settings in `~/.var/app/<app id>` stay. An app installed for the whole system has no Uninstall: remove it in your software center.
