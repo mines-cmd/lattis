@@ -276,7 +276,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | File | Responsibility |
 |---|---|
 | `applog.*` | `AppLog`: the log file of each start |
-| `flatpakid.h` | `Flatpak::validAppId()`: Flatpak's naming rules, checked before an app id reaches a command line or a path |
+| `flatpakid.h` | `Flatpak::validAppId()`: Flatpak's naming rules, checked before an app id reaches a command line or a path; `Flatpak::appDir()`: the app's `~/.var/app/<id>` |
 | `redact.h` | `Redact::text()` takes secrets out of text before it is logged; `Redact::mask()` overwrites them in place |
 | `gamelogs.*` | `GameLogs`: masking secrets in the game output files, trimming `steam.log` |
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |

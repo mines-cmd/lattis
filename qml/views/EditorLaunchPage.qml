@@ -131,6 +131,13 @@ ColumnLayout {
                     Layout.minimumHeight: Theme.controls.inputHeight
                     path: root.editor.flatpakId
                     fontSize: Theme.gameEditor.pathFontSize
+
+                    SettingsButton {
+                        visible: !root.editor.adding && (root.editor.game.installed ?? false)
+                        iconPath: Icons.folder
+                        tip: qsTr("Open the app's data folder")
+                        onClicked: root.editor.openFolder()
+                    }
                 }
                 EditorHint {
                     open: !root.editor.adding && root.editor.flatpakGame && !(root.editor.game.installed ?? true)

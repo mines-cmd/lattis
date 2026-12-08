@@ -247,6 +247,7 @@ private slots:
     void flatpakCommand();
     void flatpakGameSession();
     void flatpakGameRefused();
+    void flatpakFolders();
     void flatpakUninstall_data();
     void flatpakUninstall();
     void flatpakUninstallRefused();
@@ -887,6 +888,27 @@ void LaunchTest::flatpakGameRefused()
     QCOMPARE(m_runner->launch(kRacer), QStringLiteral("Racer isn't installed"));
     qunsetenv("LATTIS_FLATPAK");
     QVERIFY(m_runner->running().isEmpty());
+}
+
+void LaunchTest::flatpakFolders()
+{
+    const QByteArray path = qgetenv("PATH");
+    const auto restore = qScopeGuard([&path] { qputenv("PATH", path); });
+    const QString opened = m_dir->filePath(QStringLiteral("opened.txt"));
+    writeFile(fakeDir() + "/xdg-open", "#!/bin/sh\necho \"$1\" >> '" + QFile::encodeName(opened) + "'\n", true);
+    qputenv("PATH", QFile::encodeName(fakeDir()) + ':' + path);
+    QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("flatpak/app/org.example.Racer/current"))));
+    writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile + "save_paths = [\"~/.etr\"]\n");
+    openLibrary();
+
+    QCOMPARE(m_runner->openFolder(kRacer), QStringLiteral("Racer has no folder yet; it's made when the game first runs"));
+    QCOMPARE(m_runner->saveFolder(kRacer), QString());
+
+    const QString sandbox = m_dir->filePath(QStringLiteral("home/.var/app/org.example.Racer"));
+    QVERIFY(QDir().mkpath(sandbox + QStringLiteral("/.etr")));
+    QCOMPARE(m_runner->saveFolder(kRacer), sandbox + QStringLiteral("/.etr"));
+    QCOMPARE(m_runner->openFolder(kRacer), QString());
+    QTRY_COMPARE(readFile(opened).trimmed(), QUrl::fromLocalFile(sandbox).toEncoded());
 }
 
 void LaunchTest::flatpakUninstall_data()

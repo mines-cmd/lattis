@@ -31,6 +31,7 @@ struct Query
     QString prefix;     // its Wine prefix, the folder with drive_c; empty = it runs natively
     QString prefixFolder; // a Steam or Proton game's prefix folder, which a backup records for the paths in it
     QString wineUser;   // the prefix's user folder; empty = those it has (steamuser when none yet)
+    QString flatpak;    // a Flatpak game's app id: its saves are in the sandbox's folders, or the home
     QStringList savePaths; // the user's own, `~` allowed
     QStringList storeFolders; // the store's own save folders, absolute globs already expanded; used instead of the manifest
     // An Epic game run by Heroic: find() reads its prefix, user and Epic's folder from this root, where the

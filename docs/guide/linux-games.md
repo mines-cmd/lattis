@@ -24,6 +24,8 @@ A game installed with Flatpak is a Linux game that names its app instead of a pr
 
 Where another Linux game's Properties have its install location and program, a Flatpak game's have its **App id**. Your system installs and updates the app, so there is no Updates card.
 
+A Flatpak app keeps its files in `~/.var/app/<app id>`. **Open game folder**, and the folder button beside the App id, open it; it appears once the game has run. [Save backups](backups.md#automatic-save-backups) look for the game's saves there, and a save location that starts with `~` is looked for there and in your home folder, since some apps may use either. A backup takes what was found, and Restore puts it back in the same place.
+
 When the app isn't installed, the game reads "Not installed"; it comes back by itself once you install the app again.
 
 ## Launch options

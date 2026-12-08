@@ -1916,6 +1916,14 @@ QString GameRunner::openFolder(const QString &gameId)
         return tr("Opening the folder of %1 games is not implemented yet").arg(game->platformName);
     if (!game->installed)
         return proton ? missingProgram(*game) : steam ? tr("%1 isn't installed").arg(game->title) : missingRom(*game);
+    if (!game->flatpak.isEmpty()) {
+        const QString folder = Flatpak::appDir(m_library->store().installLocations().home, game->flatpak);
+        if (!QFileInfo(folder).isDir())
+            return tr("%1 has no folder yet; it's made when the game first runs").arg(game->title);
+        if (!::openUrl(QUrl::fromLocalFile(folder)))
+            return tr("Could not open %1").arg(folder);
+        return {};
+    }
     const QString folder = proton ? (!game->installDir.isEmpty() ? game->installDir : QFileInfo(game->exe).absolutePath())
                          : steam  ? game->installDir
                                   : QFileInfo(game->romPath).absolutePath();
@@ -1948,9 +1956,15 @@ QString GameRunner::ownSaveFolder(const QString &gameId) const
 {
     const LibraryStore &store = m_library->store();
     const QString home = store.installLocations().home;
+    // A Flatpak game's `~` is the sandbox's folder first, as the save finder looks in both.
+    QStringList homes{home};
+    if (const Game *game = m_library->game(gameId); game && !game->flatpak.isEmpty())
+        homes.prepend(Flatpak::appDir(home, game->flatpak));
     for (const QString &own : store.snapshot().content.games.value(gameId).savePaths) {
-        if (const QString folder = folderOf(resolveRomFolder(own, m_dataDir, home)); !folder.isEmpty())
-            return folder;
+        for (const QString &from : std::as_const(homes)) {
+            if (const QString folder = folderOf(resolveRomFolder(own, m_dataDir, from)); !folder.isEmpty())
+                return folder;
+        }
     }
     return {};
 }

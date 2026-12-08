@@ -1,5 +1,6 @@
 #include "savesfinder.h"
 
+#include "flatpakid.h"
 #include "gameprefix.h"
 #include "heroicsaves.h"
 #include "paths.h"
@@ -131,10 +132,20 @@ bool userFolderOrLinkOut(const QString &path, const Context &ctx)
     return !info.canonicalFilePath().startsWith(prefix);
 }
 
-bool tooBroad(const QString &path, const Env &env, const Context &ctx)
+QStringList broadFolders(const Env &env, const QString &sandbox)
+{
+    QStringList out{QStringLiteral("/"), env.home, env.xdgData, env.xdgConfig};
+    if (!sandbox.isEmpty()) {
+        for (const char *folder : {"", "/data", "/config", "/cache", "/.local/share", "/.config"})
+            out << sandbox + QLatin1String(folder);
+    }
+    return out;
+}
+
+bool tooBroad(const QString &path, const QStringList &broad, const Context &ctx)
 {
     const QString clean = QDir::cleanPath(path);
-    const QStringList roots{QStringLiteral("/"), env.home, env.xdgData, env.xdgConfig, ctx.drive, ctx.user};
+    const QStringList roots = broad + QStringList{ctx.drive, ctx.user};
     return std::any_of(roots.cbegin(), roots.cend(), [&](const QString &r) { return !r.isEmpty() && clean == r; })
            || userFolderOrLinkOut(clean, ctx);
 }
@@ -361,31 +372,47 @@ Found find(const Matcher &matcher, const QList<Query> &copies, const Env &env)
             if (users.isEmpty())
                 users = {kDefaultWineUser};
         }
+        // A Flatpak's XDG folders are the sandbox's own, but it may be allowed into the home too, so a
+        // path from the home is looked for in both.
+        const QString sandbox = !windows && Flatpak::validAppId(query.flatpak)
+            ? Flatpak::appDir(env.home, query.flatpak)
+            : QString();
+        QList<Env> places{env};
+        if (!sandbox.isEmpty()) {
+            Env inside = env;
+            inside.xdgData = sandbox + QStringLiteral("/data");
+            inside.xdgConfig = sandbox + QStringLiteral("/config");
+            places = {inside, inside};
+            places.first().home = sandbox;
+        }
+        const QStringList broad = broadFolders(env, sandbox);
         for (const QString &wineUser : std::as_const(users)) {
-            Context ctx{env, query, game, windows, drive, wineUser, {}};
-            if (windows)
-                ctx.user = GamePrefix::realPath(prefix, drive + QStringLiteral("/users/") + wineUser);
-            const auto add = [&](const QString &path, bool caseBlind) {
-                const QString real = windows ? GamePrefix::realPath(prefix, path) : path;
-                if (!tooBroad(real, env, ctx))
-                    addPaths(paths, real, caseBlind);
-            };
-            for (const QString &folder : query.storeFolders)
-                add(folder, windows);
-            if (game) {
-                for (const SavesPath &entry : game->paths) {
-                    const bool applies = entry.when.isEmpty()
-                        || std::any_of(entry.when.cbegin(), entry.when.cend(), [&](const SavesWhen &w) {
-                               return w.os.isEmpty() || w.os == (windows ? QLatin1String("windows") : QLatin1String("linux"));
-                           });
-                    if (!applies)
-                        continue;
-                    for (const QString &path : expand(entry.path, ctx))
-                        add(path, windows);
+            for (const Env &place : std::as_const(places)) {
+                Context ctx{place, query, game, windows, drive, wineUser, {}};
+                if (windows)
+                    ctx.user = GamePrefix::realPath(prefix, drive + QStringLiteral("/users/") + wineUser);
+                const auto add = [&](const QString &path, bool caseBlind) {
+                    const QString real = windows ? GamePrefix::realPath(prefix, path) : path;
+                    if (!tooBroad(real, broad, ctx))
+                        addPaths(paths, real, caseBlind);
+                };
+                for (const QString &folder : query.storeFolders)
+                    add(folder, windows);
+                if (game) {
+                    for (const SavesPath &entry : game->paths) {
+                        const bool applies = entry.when.isEmpty()
+                            || std::any_of(entry.when.cbegin(), entry.when.cend(), [&](const SavesWhen &w) {
+                                   return w.os.isEmpty() || w.os == (windows ? QLatin1String("windows") : QLatin1String("linux"));
+                               });
+                        if (!applies)
+                            continue;
+                        for (const QString &path : expand(entry.path, ctx))
+                            add(path, windows);
+                    }
                 }
+                for (const QString &path : query.savePaths)
+                    add(Paths::expandHome(path, place.home), false);
             }
-            for (const QString &path : query.savePaths)
-                add(Paths::expandHome(path, env.home), false);
         }
     }
     found.paths = withoutNested(paths);

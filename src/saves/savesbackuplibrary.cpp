@@ -88,6 +88,7 @@ QList<SavesFinder::Query> copiesOf(const Library &library, const LibrarySnapshot
         query.steamAppId = copy->platform == kSteamPlatform ? int(GameId::steamAppId(copy->id)) : 0;
         query.savesGame = gameFile.savesGame;
         query.baseDir = copy->installDir;
+        query.flatpak = copy->flatpak;
         query.savePaths = gameFile.savePaths;
         if (copy->platform == kProtonPlatform || query.steamAppId > 0) {
             query.prefixFolder = copy->platform == kProtonPlatform

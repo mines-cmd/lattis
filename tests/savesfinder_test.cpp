@@ -77,6 +77,7 @@ private slots:
     void doubleStarMatchesZeroOrMoreFolders();
     void parentTraversalAndBroadPathsAreRefused();
     void ownPathsStandAloneAndAddToAMatch();
+    void aFlatpakGameLooksInItsSandboxAndTheHome();
     void copiesAreOneGame();
     void noMatchNoPaths();
     void anEpicSaveFolderThatGoesUpIsRefused();
@@ -317,6 +318,37 @@ void SavesFinderTest::ownPathsStandAloneAndAddToAMatch()
     // An own path inside a found folder isn't taken twice.
     own.savePaths = {"~/.local/share/Celeste/Saves/0.celeste"};
     QCOMPARE(find(matcher, {own}, m_env).paths, QStringList{m_env.xdgData + "/Celeste/Saves"});
+}
+
+void SavesFinderTest::aFlatpakGameLooksInItsSandboxAndTheHome()
+{
+    SavesIndex index;
+    index.games << game("Racer", {"<home>/.etr", "<xdgData>/etr", "<xdgConfig>/etr", "<home>/.local/share", "<home>"});
+    const Matcher matcher(index);
+    const QString sandbox = m_env.home + "/.var/app/org.example.Racer";
+    touch(sandbox + "/.etr/save");
+    touch(sandbox + "/data/etr/save");
+    touch(sandbox + "/config/etr/save");
+    touch(sandbox + "/.local/share/other/a");
+    touch(m_env.home + "/.etr/save");
+    // The app's XDG folders are the sandbox's, so the home's aren't its.
+    touch(m_env.xdgData + "/etr/save");
+    touch(m_env.xdgConfig + "/etr/save");
+
+    Query q;
+    q.title = "Racer";
+    q.flatpak = "org.example.Racer";
+    QCOMPARE(find(matcher, {q}, m_env).paths,
+             (QStringList{m_env.home + "/.etr", sandbox + "/.etr", sandbox + "/config/etr", sandbox + "/data/etr"}));
+
+    Query own;
+    own.flatpak = q.flatpak;
+    own.savePaths = {"~/.etr/save", "~", "~/.var/app/org.example.Racer", "~/.var/app/org.example.Racer/data"};
+    QCOMPARE(find(matcher, {own}, m_env).paths, (QStringList{m_env.home + "/.etr/save", sandbox + "/.etr/save"}));
+
+    q.flatpak.clear();
+    QCOMPARE(find(matcher, {q}, m_env).paths,
+             (QStringList{m_env.home + "/.etr", m_env.xdgConfig + "/etr", m_env.xdgData + "/etr"}));
 }
 
 void SavesFinderTest::copiesAreOneGame()

@@ -13,4 +13,10 @@ inline bool validAppId(const QString &appId)
         QStringLiteral("\\A[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+\\.[A-Za-z_-][A-Za-z0-9_-]*\\z"));
     return appId.size() <= 255 && pattern.match(appId).hasMatch();
 }
+
+// Where the sandbox keeps an app's files: what it saves stays here after an uninstall.
+inline QString appDir(const QString &home, const QString &appId)
+{
+    return home + QStringLiteral("/.var/app/") + appId;
+}
 }

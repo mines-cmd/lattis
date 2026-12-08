@@ -223,6 +223,7 @@ private slots:
         QCoreApplication::installTranslator(new PluralFallback(qApp));
     }
 
+    void aFlatpakGamesSavesAreBackedUpFromItsSandbox();
     void aGameThatCantBeBackedUpShowsNothing();
     void renameAndRemoveRefuseABackupThatIsntTheGames();
     void aTrashThatRefusesKeepsTheBackup();
@@ -801,6 +802,22 @@ void GameSavesTest::savesBesideTheRomComeWithTheirEmulator()
     QCOMPARE(backedUp(saves, id), QStringLiteral("Backed up 2 files, 9 bytes."));
     QCOMPARE(SavesBackup::backups(m_home + QStringLiteral("/.local/share/lattis-saves"), QStringLiteral("emulator-melonds")).size(), 1);
     QCOMPARE(readFile(away + QStringLiteral("/Far Away.sav")), QByteArray("outside the home"));
+}
+
+void GameSavesTest::aFlatpakGamesSavesAreBackedUpFromItsSandbox()
+{
+    start();
+    writeFile(m_data + QStringLiteral("/library/games/linux-racer.toml"),
+              "title = \"Racer\"\nplatform = \"linux\"\nflatpak = \"org.example.Racer\"\nsave_paths = [\"~/.etr\"]\n");
+    QVERIFY(QDir().mkpath(m_installs.flatpakDirs.first() + QStringLiteral("/org.example.Racer/current")));
+    writeFile(m_home + QStringLiteral("/.var/app/org.example.Racer/.etr/save"), "etr");
+    auto library = openLibrary();
+
+    GameSaves saves(librarySetup(*library));
+    const QString id = QStringLiteral("linux-racer");
+    saves.open(id);
+    QCOMPARE(pathsOf(loaded(saves, id)), QStringList{QStringLiteral("~/.var/app/org.example.Racer/.etr")});
+    QCOMPARE(backedUp(saves, id), QStringLiteral("Backed up 1 file, 3 bytes."));
 }
 
 QTEST_MAIN(GameSavesTest)
