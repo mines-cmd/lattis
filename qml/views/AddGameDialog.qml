@@ -221,7 +221,7 @@ AppDialog {
     footerStart: [
         SettingsButton {
             text: qsTr("Choose a file…")
-            shortcut: "Ctrl+O"
+            iconPath: Icons.folder
             font.weight: Theme.gameEditor.appTitleWeight
             Keys.onPressed: event => root.typed(event)
             onClicked: root.chooseFile()

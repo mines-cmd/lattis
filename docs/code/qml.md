@@ -601,7 +601,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SettingRow.qml` | One labeled row in a settings card |
 | `settings/SettingRowMenu.qml` | A setting row's menu (its `⋯` button, or a right-click on the row), loaded on the row's first use: Revert, Remove from the file, Use default, Use own value, Follow again, Go to, Show followers; each shows only when it applies, with what it does on the right |
 | `settings/SettingTag.qml` | The small tag beside a setting's title (link, followers, own value); clickable when `clickable` |
-| `settings/SettingsButton.qml` | Button with `danger` style for destructive actions; `bordered` (off by default) draws the input outline on a plain button; `unavailable` looks disabled while the tip still shows (the caller ignores the click); `shortcut` shows the action's keys in a small cap after the label |
+| `settings/SettingsButton.qml` | Button with `danger` style for destructive actions; `bordered` (off by default) draws the input outline on a plain button; `unavailable` looks disabled while the tip still shows (the caller ignores the click) |
 | `settings/SettingsPage.qml` | The frame every Settings page is built on: the toolbar row, the error line and the scrolling column; see [Settings window](#settings-window) |
 | `settings/SettingsCard.qml` | Rounded card that groups a settings section |
 | `settings/RowCard.qml` | The flat card of rows (Emulators, Library and Mod managers pages, setup guide's Emulators step): padding `card_padding` only, so a row's hover reaches it, and no gradient outside the guide; the rows add their own margins, dividers and corner radii. `panel` takes the setup guide's panel colors |
