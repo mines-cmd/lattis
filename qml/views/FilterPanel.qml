@@ -263,25 +263,12 @@ MotionPopup {
                 Layout.fillWidth: true
                 spacing: Theme.layout.spacing
 
-                RowLayout {
+                PopoverHeading {
                     Layout.fillWidth: true
-
-                    PopoverHeading {
-                        Layout.fillWidth: true
-                        title: qsTr("Group by")
-                        opacity: General.view === "grid" ? Theme.filters.disabledOpacity : 1
-                    }
-                    Label {
-                        visible: General.view === "grid"
-                        text: qsTr("In list view only")
-                        color: Theme.filters.hintColor
-                        font.pixelSize: Theme.filters.headingFontSize
-                    }
+                    title: qsTr("Group by")
                 }
                 GridLayout {
                     Layout.fillWidth: true
-                    enabled: General.view !== "grid"
-                    opacity: enabled ? 1 : Theme.filters.disabledOpacity
                     columns: 3
                     rowSpacing: Theme.layout.spacingSmall
                     columnSpacing: Theme.layout.spacingSmall

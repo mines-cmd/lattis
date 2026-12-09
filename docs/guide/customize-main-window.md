@@ -126,7 +126,7 @@ The panel the filter button opens (sort, group by, show, tags, More filters) and
 - `platforms_alphabetical`: list the Platforms section alphabetically instead of in your library's order.
 - `text`: the panel's ordinary text.
 - `hint_color`: hints, like the line shown when there are no tags.
-- `disabled_opacity`: how faint a section that doesn't apply is (Group by in Grid view).
+- `disabled_opacity`: how faint a choice that doesn't apply is.
 - `match_height`: the height of the All filters / Any filter toggle, here and in Edit collection.
 
 ### Tags
@@ -289,10 +289,19 @@ The wall of covers, with the selected game's logo, Launch button and facts in a 
 - `edge_fade`, `edge_fade_top`: the fade where covers leave at the bottom while scrolling, and whether the top fades too.
 - `title_size`: the title under each cover, when Settings shows titles there.
 
+### Groups
+
+The headers above each group when the grid has a Group by. Each follows the list's setting of the same name (`[list]`) until you set it here.
+
+- `header_height`: the height of a header's line.
+- `group_gap`: extra space above each header after the first.
+- `header_text`, `header_hover_text`, `header_font_size`, `header_uppercase`: the header's text.
+- `show_counts`: show the number of games beside each header.
+
 ### Selection and hover
 
 - `ring_color`, `ring_width`, `ring_gap`: the ring around the current game's cover, and the gap between ring and cover.
-- `selected_opacity`: how strongly that ring shows on the other selected covers.
+- `selected_opacity`: how strongly that ring shows on the other selected covers, and on the other copies of the current game when it is in several groups.
 - `hover_overlay`, `hover_overlay_end`, `hover_gradient_direction`: the wash over the cover under the mouse.
 - `hover_zoom`: how far the cover's picture grows under the mouse. 1 = no zoom.
 

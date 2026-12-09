@@ -474,6 +474,7 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     m_showHidden = list.value.showHidden;
     m_showSortValue = list.value.showSortValue;
     m_groupBy = list.value.groupBy;
+    m_gridGroupBy = list.value.gridGroupBy;
     if (preload)
         reloadFromBuilt(std::move(preload->built));
     else
@@ -497,6 +498,7 @@ ListSettings Library::listSettings() const
             s.sort = m_held->list.sort;
             s.descending = m_held->list.descending;
             s.groupBy = m_held->list.groupBy;
+            s.gridGroupBy = m_held->list.gridGroupBy;
         }
         s.installedOnly = m_held->list.installedOnly;
         s.favoritesOnly = m_held->list.favoritesOnly;
@@ -544,6 +546,7 @@ ListSettings Library::workingSettings() const
     s.showHidden = m_showHidden;
     s.showSortValue = m_showSortValue;
     s.groupBy = m_groupBy;
+    s.gridGroupBy = m_gridGroupBy;
     return s;
 }
 
@@ -595,9 +598,11 @@ void Library::applyListSettings(const ListSettings &incoming)
             m_held->list.sort = s.sort;
             m_held->list.descending = s.descending;
             m_held->list.groupBy = s.groupBy;
+            m_held->list.gridGroupBy = s.gridGroupBy;
             s.sort = now.sort;
             s.descending = now.descending;
             s.groupBy = now.groupBy;
+            s.gridGroupBy = now.gridGroupBy;
         }
         m_held->list.installedOnly = s.installedOnly;
         m_held->list.favoritesOnly = s.favoritesOnly;
@@ -638,8 +643,10 @@ void Library::applyListSettings(const ListSettings &incoming)
         return;
     const bool sortDiffers = s.sort != now.sort || s.descending != now.descending;
     const bool hiddenDiffers = s.showHidden != now.showHidden;
-    const bool groupingDiffers = s.groupBy != now.groupBy;
+    const QString groupingBefore = activeGroupBy();
     m_groupBy = s.groupBy;
+    m_gridGroupBy = s.gridGroupBy;
+    const bool groupingDiffers = activeGroupBy() != groupingBefore;
     m_sort = s.sort;
     m_sortDescending = s.descending;
     m_installedOnly = s.installedOnly;
@@ -1780,9 +1787,9 @@ QVariant Library::data(const QModelIndex &index, int role) const
     case TitleRole:
         if (game)
             return game->title;
-        if (m_groupBy == QLatin1String("status"))
+        if (activeGroupBy() == QLatin1String("status"))
             return statusName(row.group);
-        if (m_groupBy == QLatin1String("collection")) {
+        if (activeGroupBy() == QLatin1String("collection")) {
             if (row.group == kNoCollectionGroup)
                 return tr("No collection");
             for (const Collection &c : m_store.collections()) {
@@ -1791,8 +1798,8 @@ QVariant Library::data(const QModelIndex &index, int role) const
             }
             return row.group;
         }
-        if (m_groupBy != QLatin1String("platform"))
-            return groupHeaderName(m_groupBy, row.group);
+        if (activeGroupBy() != QLatin1String("platform"))
+            return groupHeaderName(activeGroupBy(), row.group);
         for (const Platform &p : m_platforms) {
             if (p.id == row.group)
                 return p.name;
@@ -1952,20 +1959,24 @@ void Library::setSearch(const QString &search)
 
 void Library::setGroupBy(const QString &groupBy)
 {
-    if (m_groupBy == groupBy || !listGroupings().contains(groupBy))
+    if (activeGroupBy() == groupBy || !listGroupings().contains(groupBy))
         return;
-    m_groupBy = groupBy;
+    (m_gridView ? m_gridGroupBy : m_groupBy) = groupBy;
     emit groupByChanged();
     rebuild();
     saveListSettings();
 }
 
-void Library::setFlat(bool flat)
+void Library::setGridView(bool gridView)
 {
-    if (m_flat == flat)
+    if (m_gridView == gridView)
         return;
-    m_flat = flat;
-    emit flatChanged();
+    const QString before = activeGroupBy();
+    m_gridView = gridView;
+    emit gridViewChanged();
+    if (activeGroupBy() == before)
+        return;
+    emit groupByChanged();
     rebuild();
 }
 
@@ -2522,23 +2533,28 @@ void Library::applyCollectionView(const Collection &collection)
     const ListSettings &base = m_viewOverridden ? m_held->list : workingSettings();
     const QString sort = collection.sort.isEmpty() ? base.sort : collection.sort;
     const bool descending = collection.sort.isEmpty() ? base.descending : collection.sortDescending;
+    // A collection's grouping applies in both views; Keep current keeps each view's own.
     const QString groupBy = collection.groupBy.isEmpty() ? base.groupBy : collection.groupBy;
+    const QString gridGroupBy = collection.groupBy.isEmpty() ? base.gridGroupBy : collection.groupBy;
     if (overrides && !m_viewOverridden) {
         m_held->list.sort = m_sort;
         m_held->list.descending = m_sortDescending;
         m_held->list.groupBy = m_groupBy;
+        m_held->list.gridGroupBy = m_gridGroupBy;
     }
     m_viewOverridden = overrides;
-    applyView(sort, descending, groupBy);
+    applyView(sort, descending, groupBy, gridGroupBy);
 }
 
-void Library::applyView(const QString &sort, bool descending, const QString &groupBy)
+void Library::applyView(const QString &sort, bool descending, const QString &groupBy, const QString &gridGroupBy)
 {
     const bool sortDiffers = sort != m_sort || descending != m_sortDescending;
-    const bool groupDiffers = groupBy != m_groupBy;
+    const QString groupingBefore = activeGroupBy();
     m_sort = sort;
     m_sortDescending = descending;
     m_groupBy = groupBy;
+    m_gridGroupBy = gridGroupBy;
+    const bool groupDiffers = activeGroupBy() != groupingBefore;
     if (sortDiffers) {
         if (achievementsWanted())
             readAchievements();
@@ -2555,7 +2571,7 @@ void Library::leaveCollection(bool rebuildNow)
         return;
     const HeldFilters held = *m_held;
     if (m_viewOverridden)
-        applyView(held.list.sort, held.list.descending, held.list.groupBy);
+        applyView(held.list.sort, held.list.descending, held.list.groupBy, held.list.gridGroupBy);
     m_viewOverridden = false;
     m_held.reset();
     m_matcher.reset();
@@ -6041,8 +6057,8 @@ void Library::rebuild()
 
 QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled, bool expandAll) const
 {
-    const bool byPlatform = m_groupBy == QLatin1String("platform");
-    const bool grouped = !m_flat && m_groupBy != QLatin1String("none") && (!byPlatform || m_platformFilter.size() != 1);
+    const bool byPlatform = activeGroupBy() == QLatin1String("platform");
+    const bool grouped = activeGroupBy() != QLatin1String("none") && (!byPlatform || m_platformFilter.size() != 1);
     const FilterConditions filters = activeFilters();
     const QDateTime now = QDateTime::currentDateTimeUtc();
     *notInstalled = 0;
@@ -6071,13 +6087,13 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
     }
 
     const auto groupOf = [&](const Game &g) -> QString {
-        if (m_groupBy == QLatin1String("status"))
+        if (activeGroupBy() == QLatin1String("status"))
             return statusOf(g);
-        if (m_groupBy == QLatin1String("year"))
+        if (activeGroupBy() == QLatin1String("year"))
             return g.year > 0 ? QString::number(g.year) : QStringLiteral("none");
-        if (m_groupBy == QLatin1String("rating"))
+        if (activeGroupBy() == QLatin1String("rating"))
             return ratingGroup(g.rating);
-        if (m_groupBy == QLatin1String("last_played"))
+        if (activeGroupBy() == QLatin1String("last_played"))
             return lastPlayedGroup(g.groupLastPlayed, now);
         return g.platform;
     };
@@ -6088,7 +6104,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             groups.append(platform.id);
     }
     QHash<QString, QList<int>> matches;
-    const bool byCollection = m_groupBy == QLatin1String("collection");
+    const bool byCollection = activeGroupBy() == QLatin1String("collection");
     // A game in several collections is listed once in each; the matchers are built once for the whole pass.
     QList<std::pair<QString, CollectionMatcher>> matchers;
     if (byCollection) {
@@ -6129,10 +6145,10 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
 
     // Newest, highest or most recent first, unless the list is sorted the other way by that field; games with no
     // value stay last.
-    const bool reversed = m_sort == m_groupBy && !m_sortDescending;
-    if (m_groupBy == QLatin1String("status")) {
+    const bool reversed = m_sort == activeGroupBy() && !m_sortDescending;
+    if (activeGroupBy() == QLatin1String("status")) {
         groups = listStatuses();
-    } else if (m_groupBy == QLatin1String("year")) {
+    } else if (activeGroupBy() == QLatin1String("year")) {
         QList<int> years;
         for (auto it = matches.cbegin(); it != matches.cend(); ++it) {
             if (it.key() != QLatin1String("none"))
@@ -6143,14 +6159,14 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             groups.append(QString::number(year));
         groups.append(QStringLiteral("none"));
     } else if (!byPlatform && !byCollection) {
-        QStringList order = m_groupBy == QLatin1String("rating")
+        QStringList order = activeGroupBy() == QLatin1String("rating")
             ? QStringList{QStringLiteral("5"), QStringLiteral("4"), QStringLiteral("3"), QStringLiteral("under_3")}
             : QStringList{QStringLiteral("week"), QStringLiteral("month"), QStringLiteral("year"),
                           QStringLiteral("older")};
         if (reversed)
             std::reverse(order.begin(), order.end());
         groups = order;
-        groups.append(m_groupBy == QLatin1String("rating") ? QStringLiteral("unrated") : QStringLiteral("never"));
+        groups.append(activeGroupBy() == QLatin1String("rating") ? QStringLiteral("unrated") : QStringLiteral("never"));
     }
 
     const bool expanded = expandAll || expandsGroups();

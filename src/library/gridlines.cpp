@@ -255,6 +255,8 @@ QVariant GridLines::data(const QModelIndex &index, int role) const
         return line.firstRow;
     case CoversRole:
         return line.header ? QVariantList() : covers(line);
+    case PlaceRole:
+        return line.index;
     }
     return {};
 }
@@ -264,6 +266,7 @@ QHash<int, QByteArray> GridLines::roleNames() const
     return {
         {IsHeaderRole, "isHeader"}, {GroupRole, "group"},       {TitleRole, "title"},   {CountRole, "count"},
         {CollapsedRole, "collapsed"}, {FirstRowRole, "firstRow"}, {CoversRole, "covers"},
+        {PlaceRole, "place"},
     };
 }
 

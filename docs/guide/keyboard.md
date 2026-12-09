@@ -11,8 +11,8 @@ Typing in the main window starts a search, so the main window's shortcuts all us
 | Up / Down | Previous / next game (held down, the game page waits until you let go) |
 | Page Up / Page Down | Up / down a page |
 | Home / End | First / last game |
-| Left | Collapse the selected game's group |
-| Right | Expand the next collapsed group |
+| Left / Ctrl+Left | Collapse the selected game's group (in Grid view, Left moves to the cover before; use Ctrl+Left) |
+| Right / Ctrl+Right | Expand the next collapsed group (in Grid view, Right moves to the next cover; use Ctrl+Right) |
 | Ctrl+Up / Ctrl+Down | Previous / next group |
 | Shift+Up / Shift+Down | Select the game above / below too |
 | Ctrl+A | Select every listed game |

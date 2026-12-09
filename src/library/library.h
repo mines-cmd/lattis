@@ -79,7 +79,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QString onlyPlatform READ onlyPlatform NOTIFY platformFilterChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
     Q_PROPERTY(QString groupBy READ groupBy WRITE setGroupBy NOTIFY groupByChanged)
-    Q_PROPERTY(bool flat READ flat WRITE setFlat NOTIFY flatChanged)
+    Q_PROPERTY(bool gridView READ gridView WRITE setGridView NOTIFY gridViewChanged)
     Q_PROPERTY(QString sort READ sort WRITE setSort NOTIFY sortChanged)
     Q_PROPERTY(bool sortDescending READ sortDescending WRITE setSortDescending NOTIFY sortChanged)
     Q_PROPERTY(bool showSortValue READ showSortValue WRITE setShowSortValue NOTIFY showSortValueChanged)
@@ -191,11 +191,11 @@ public:
     QString search() const { return m_search; }
     void setSearch(const QString &search);
 
-    QString groupBy() const { return m_groupBy; }
+    QString groupBy() const { return activeGroupBy(); }
     void setGroupBy(const QString &groupBy);
 
-    bool flat() const { return m_flat; }
-    void setFlat(bool flat);
+    bool gridView() const { return m_gridView; }
+    void setGridView(bool gridView);
 
     QString sort() const { return m_sort; }
     void setSort(const QString &sort);
@@ -607,7 +607,7 @@ signals:
     void platformFilterChanged();
     void searchChanged();
     void groupByChanged();
-    void flatChanged();
+    void gridViewChanged();
     void sortChanged();
     void showSortValueChanged();
     void filtersChanged();
@@ -779,7 +779,8 @@ private:
         return !m_achievementFilter.isEmpty() || !m_excludedAchievements.isEmpty() || m_sort == QLatin1String("achievements") || collectionsWantAchievements();
     }
     bool collectionsWantAchievements() const;
-    QString collapseKey(const QString &group) const { return m_groupBy + u'/' + group; }
+    const QString &activeGroupBy() const { return m_gridView ? m_gridGroupBy : m_groupBy; }
+    QString collapseKey(const QString &group) const { return activeGroupBy() + u'/' + group; }
     bool expandsGroups() const { return !m_search.isEmpty() || filtersActive(); }
     QList<Row> computeRows(bool *showingGroups, int *notInstalled, bool expandAll = false) const;
     void reloadFromStore();
@@ -899,7 +900,7 @@ private:
     // The open collection sets its own sort or grouping; the held list has the ones to go back to.
     bool m_viewOverridden = false;
     void applyCollectionView(const Collection &collection);
-    void applyView(const QString &sort, bool descending, const QString &groupBy);
+    void applyView(const QString &sort, bool descending, const QString &groupBy, const QString &gridGroupBy);
     QString m_collectionId;
     std::optional<CollectionMatcher> m_matcher;
     QVariantList m_collections;
@@ -943,7 +944,8 @@ private:
     QVariantMap m_groupChange;
     QTimer m_groupChangeTimer;
     QString m_groupBy = QStringLiteral("platform");
-    bool m_flat = false;
+    QString m_gridGroupBy = QStringLiteral("none");
+    bool m_gridView = false;
     bool m_showingGroups = false;
 
     QString m_cacheDir;

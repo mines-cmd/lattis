@@ -76,6 +76,7 @@ private slots:
     void renamingATagKeepsItsGames();
     void openCollectionViewFollowsUndo();
     void openCollectionViewFollowsAHandEdit();
+    void collectionGroupingInBothViews();
     void editRulesAndExceptions();
     void countsMatchesOfUnsavedRules();
     void countIgnoresUnknownTags();
@@ -326,7 +327,7 @@ void LibraryCollectionsTest::listedAtoZWithCounts()
 void LibraryCollectionsTest::gridListsEachGameOnce()
 {
     auto library = openLibrary();
-    library->setFlat(false);
+    library->setGridView(false);
     Collection one = named(QStringLiteral("one"), QStringLiteral("One"));
     one.added = {"switch-pikmin-4"};
     Collection two = named(QStringLiteral("two"), QStringLiteral("Two"));
@@ -337,19 +338,24 @@ void LibraryCollectionsTest::gridListsEachGameOnce()
     const QString both = QStringLiteral("switch-pikmin-4");
     QCOMPARE(library->rowsOfGame(both).size(), 2);
 
-    // The grid has no groups, so a game in several collections is one cover there.
-    library->setFlat(true);
+    // The grid's own Group by starts at None, so a game in several collections is one cover there, until the grid
+    // is grouped by collection too.
+    library->setGridView(true);
     QCOMPARE(library->rowsOfGame(both).size(), 1);
     QCOMPARE(library->rowCount(), library->gameCount());
+    QCOMPARE(library->groupBy(), QStringLiteral("none"));
+    library->setGroupBy(QStringLiteral("collection"));
+    QCOMPARE(library->rowsOfGame(both).size(), 2);
+    library->setGroupBy(QStringLiteral("none"));
+    library->setGridView(false);
     QCOMPARE(library->groupBy(), QStringLiteral("collection"));
-    library->setFlat(false);
     QCOMPARE(library->rowsOfGame(both).size(), 2);
 }
 
 void LibraryCollectionsTest::groupByCollection()
 {
     auto library = openLibrary();
-    library->setFlat(false);
+    library->setGridView(false);
     const int games = library->gameCount();
     Collection zeta = named(QStringLiteral("zeta"), QStringLiteral("Zeta"));
     zeta.added = {"steam-1145360", "switch-pikmin-4"};
@@ -1146,6 +1152,46 @@ void LibraryCollectionsTest::openCollectionViewFollowsAHandEdit()
     library->store().reloadFiles({QStringLiteral("library/collections.toml")});
     QTRY_COMPARE(library->sort(), listSort);
     QCOMPARE(library->groupBy(), listGroup);
+}
+
+void LibraryCollectionsTest::collectionGroupingInBothViews()
+{
+    auto library = openLibrary();
+    library->setGroupBy(QStringLiteral("year"));
+    library->setGridView(true);
+    library->setGroupBy(QStringLiteral("rating"));
+    Collection grouped = named(QStringLiteral("grouped"), QStringLiteral("Grouped"));
+    grouped.added = {"steam-1145360", "switch-pikmin-4"};
+    grouped.groupBy = QStringLiteral("status");
+    QCOMPARE(library->store().setCollection(grouped), QString());
+    Collection kept = named(QStringLiteral("kept"), QStringLiteral("Kept"));
+    kept.added = {"steam-1145360"};
+    kept.sort = QStringLiteral("year");
+    QCOMPARE(library->store().setCollection(kept), QString());
+
+    // A collection's own Group by applies in both views.
+    library->openCollection(QStringLiteral("grouped"));
+    QCOMPARE(library->groupBy(), QStringLiteral("status"));
+    library->setGridView(false);
+    QCOMPARE(library->groupBy(), QStringLiteral("status"));
+
+    // Keep current keeps each view's own, also when coming from a collection that overrode them.
+    library->openCollection(QStringLiteral("kept"));
+    QCOMPARE(library->groupBy(), QStringLiteral("year"));
+    library->setGridView(true);
+    QCOMPARE(library->groupBy(), QStringLiteral("rating"));
+
+    // Leaving puts both back, and the file never saw the collection's grouping.
+    library->openCollection(QStringLiteral("grouped"));
+    QCOMPARE(library->groupBy(), QStringLiteral("status"));
+    library->closeCollection();
+    QCOMPARE(library->groupBy(), QStringLiteral("rating"));
+    library->setGridView(false);
+    QCOMPARE(library->groupBy(), QStringLiteral("year"));
+    const QByteArray settings = readFile(m_data + QStringLiteral("/settings.toml"));
+    QVERIFY(settings.contains("\ngroup_by = \"year\"\n"));
+    QVERIFY(settings.contains("grid_group_by = \"rating\"\n"));
+    QVERIFY(!settings.contains("group_by = \"status\""));
 }
 
 void LibraryCollectionsTest::editRulesAndExceptions()

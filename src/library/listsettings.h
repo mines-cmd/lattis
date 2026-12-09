@@ -22,6 +22,7 @@ struct ListSettings
     bool showHidden = false;
     bool showSortValue = true;
     QString groupBy = QStringLiteral("platform");
+    QString gridGroupBy = QStringLiteral("none");
     QStringList statuses;
     int yearFrom = 0; // 0 = no bound
     int yearTo = 0;

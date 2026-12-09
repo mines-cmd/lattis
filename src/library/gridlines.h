@@ -22,6 +22,7 @@ public:
         CollapsedRole,
         FirstRowRole,
         CoversRole,
+        PlaceRole,
     };
 
     explicit GridLines(QObject *parent = nullptr);

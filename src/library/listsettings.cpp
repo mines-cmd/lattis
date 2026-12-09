@@ -124,7 +124,8 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
                                QStringLiteral("tags"),           QStringLiteral("match_all_tags"),
                                QStringLiteral("statuses"),       QStringLiteral("show_hidden"),
                                QStringLiteral("show_sort_value"), QStringLiteral("group_by"),
-                               QStringLiteral("year_from"),      QStringLiteral("year_to"),
+                               QStringLiteral("grid_group_by"),
+                               QStringLiteral("year_from"),     QStringLiteral("year_to"),
                                QStringLiteral("min_rating"),     QStringLiteral("play_times"),
                                QStringLiteral("last_played"),    QStringLiteral("achievements"),
                                QStringLiteral("more_open"),      QStringLiteral("excluded_statuses"),
@@ -146,15 +147,16 @@ Parsed<ListSettings> parseListSettings(const QByteArray &bytes, const QString &d
         const QString key = toQString(k.str());
         if (key == QLatin1String("sort"))
             continue;
-        if (key == QLatin1String("group_by")) {
+        if (key == QLatin1String("group_by") || key == QLatin1String("grid_group_by")) {
+            const bool grid = key == QLatin1String("grid_group_by");
             const auto *s = node.as_string();
             const QString groupBy = s ? toQString(s->get()) : QString();
             if (listGroupings().contains(groupBy)) {
-                out.value.groupBy = groupBy;
-                groupBySet = true;
+                (grid ? out.value.gridGroupBy : out.value.groupBy) = groupBy;
+                groupBySet = groupBySet || !grid;
             } else {
-                out.warnings.append(QStringLiteral("%1: group_by must be %2%3")
-                                        .arg(section.where(node), quotedList(listGroupings()),
+                out.warnings.append(QStringLiteral("%1: %2 must be %3%4")
+                                        .arg(section.where(node), key, quotedList(listGroupings()),
                                              s ? suggestion(groupBy, listGroupings()) : QString()));
             }
         } else if (key == QLatin1String("statuses") || key == QLatin1String("excluded_statuses")) {
@@ -278,6 +280,8 @@ QList<std::pair<QString, QString>> listSettingsChanges(const ListSettings &from,
     add("group_by", from.groupBy != to.groupBy, to.groupBy == defaults.groupBy, tomlQuote(to.groupBy));
     // The old key goes with any change of the grouping, so it can't contradict group_by.
     add("group_by_platform", from.groupBy != to.groupBy, true, {});
+    add("grid_group_by", from.gridGroupBy != to.gridGroupBy, to.gridGroupBy == defaults.gridGroupBy,
+        tomlQuote(to.gridGroupBy));
     return out;
 }
 

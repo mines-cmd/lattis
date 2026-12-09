@@ -103,6 +103,7 @@ qt_add_qml_module(lattis
         qml/components/CheckList.qml
         qml/components/PickList.qml
         qml/components/CollapseHeading.qml
+        qml/components/GroupHeader.qml
         qml/components/Icon.qml
         qml/components/BusyIcon.qml
         qml/components/Spinner.qml

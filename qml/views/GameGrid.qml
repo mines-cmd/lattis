@@ -11,7 +11,7 @@ Item {
     property var currentGame: ({})
     // Set before Component.onCompleted picks a game, or the first game's backdrop flashes at startup.
     property string selectedId: WindowState.selectedGame()
-    readonly property bool allCollapsed: false
+    readonly property bool allCollapsed: grid.count > 0 && currentGame.id === undefined
 
     signal launchRequested()
     signal message(string text)
@@ -61,7 +61,8 @@ Item {
         }
     }
     // Where each cover in sight is drawn, by Library row: a cover that shows another game after the lines regroup
-    // slides from that game's old place, or fades in when it was on another line.
+    // slides from that game's old place, or fades in when it was on another line. A line is known by its group and
+    // its place there, as an earlier group gaining a line moves every index after it.
     property var places: ({})
     function notePlaces() {
         const noted = {}
@@ -73,7 +74,7 @@ Item {
             for (let column = 0; column < line.covers.length; ++column) {
                 const cover = line.coverAt(column)
                 if (cover !== null && cover.row >= 0)
-                    noted[cover.row] = { x: cover.x + cover.shiftX, y: line.y + cover.shiftY, line: line.index }
+                    noted[cover.row] = { x: cover.x + cover.shiftX, y: line.y + cover.shiftY, group: line.group, place: line.place }
             }
         }
         places = noted
@@ -305,17 +306,26 @@ Item {
         return next === id ? "" : next
     }
 
-    // Moves by lines: Up and Down keep the column, and a shorter line takes its last cover.
+    // Moves by lines of covers, past headers: Up and Down keep the column, and a shorter line takes its last cover.
     function rowBy(delta) {
         const current = root.currentRow
         const line = lines.lineOfRow(current)
         if (line < 0)
             return rowCount() > 0 ? current : -1
-        const target = line + delta
-        if (target >= 0 && target < grid.count)
-            return lines.rowAt(target, lines.columnOfRow(current))
-        if (delta > 0 && line < grid.count - 1)
-            return rowCount() - 1
+        const column = lines.columnOfRow(current)
+        const step = delta > 0 ? 1 : -1
+        let left = Math.abs(delta)
+        let reached = -1
+        for (let at = line + step; left > 0 && at >= 0 && at < grid.count; at += step) {
+            if (lines.rowAt(at, 0) < 0)
+                continue
+            reached = at
+            --left
+        }
+        if (left === 0)
+            return lines.rowAt(reached, column)
+        if (delta > 0 && reached >= 0)
+            return Library.nextGameRow(rowCount(), -1)
         return current
     }
 
@@ -329,7 +339,8 @@ Item {
             root.currentRow = row
     }
 
-    readonly property var navigationActions: ["previous_game", "next_game", "page_up", "page_down", "first_game", "last_game"]
+    readonly property var navigationActions: ["previous_game", "next_game", "page_up", "page_down", "first_game",
+                                              "last_game", "previous_group", "next_group", "collapse_group", "expand_group"]
 
     readonly property var coveredActions: navigationActions.concat(["extend_previous", "extend_next", "select_all", "clear_selection"])
 
@@ -352,6 +363,10 @@ Item {
         case "page_down": select(rowBy(pageSize())); break
         case "first_game": select(Library.nextGameRow(-1, 1)); break
         case "last_game": select(Library.nextGameRow(rowCount(), -1)); break
+        case "previous_group": select(Library.nextGroupRow(root.currentRow, -1)); break
+        case "next_group": select(Library.nextGroupRow(root.currentRow, 1)); break
+        case "collapse_group": select(Library.collapseGroupAt(root.currentRow)); break
+        case "expand_group": select(Library.expandGroupNear(root.currentRow)); break
         case "focus_search": searchRow.focusSearch(); break
         case "open_filters": searchRow.openFilters(); break
         case "open_collections": searchRow.openCollections(); break
@@ -612,7 +627,9 @@ Item {
         const item = grid.itemAtIndex(line)
         if (item === null)
             return
-        const top = item.y - grid.topMargin
+        // A group's first line brings its header into sight with it.
+        const above = line > 0 && lines.rowAt(line - 1, 0) < 0 ? grid.itemAtIndex(line - 1) : null
+        const top = (above !== null ? above.y : item.y) - grid.topMargin
         const bottom = item.y + item.height + grid.bottomMargin - grid.height
         const lowest = grid.originY - grid.topMargin
         const highest = Math.max(lowest, grid.contentHeight + grid.originY + grid.bottomMargin - grid.height)
@@ -765,12 +782,15 @@ Item {
                 onWheel: event => root.resize(event.angleDelta.y > 0 ? 1 : -1)
             }
 
+            // Left and Right move between covers here, ahead of the list's collapse_group and expand_group keys.
+            Keys.onShortcutOverride: event => event.accepted = (event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+                                                               && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             Keys.onPressed: event => {
                 const shift = (event.modifiers & Qt.ShiftModifier) !== 0
-                if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
-                    const step = event.key === Qt.Key_Left ? -1 : 1
-                    const row = root.currentRow + step
-                    if (row >= 0 && row < root.rowCount()) {
+                if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+                        && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                    const row = Library.nextGameRow(root.currentRow, event.key === Qt.Key_Left ? -1 : 1)
+                    if (row >= 0) {
                         if (shift)
                             root.extendTo(row)
                         else {
@@ -799,15 +819,62 @@ Item {
                 }
             }
 
-            // A line of covers; its covers keep their delegates while the games on them change.
+            // A group's header, or a line of covers; its covers keep their delegates while the games on them change.
             delegate: Item {
                 id: line
 
                 required property int index
                 required property var covers
+                required property bool isHeader
+                required property string group
+                required property int place
+                required property string title
+                required property int count
+                required property bool collapsed
 
+                readonly property real headerGap: isHeader && index > 0 ? Theme.grid.groupGap : 0
                 width: root.columns * root.cellW
-                height: root.cellH
+                height: isHeader ? Theme.grid.headerHeight + headerGap : root.cellH
+
+                // Off from when a line is pooled until it shows its new group, so its chevron doesn't turn from the old one.
+                property bool fading: false
+                function startFading() { fading = true }
+                Component.onCompleted: {
+                    fit()
+                    Qt.callLater(line.startFading)
+                }
+                onReused: Qt.callLater(line.startFading)
+                onPooled: fading = false
+
+                GroupHeader {
+                    visible: line.isHeader
+                    anchors.fill: parent
+                    anchors.topMargin: line.headerGap
+                    anchors.rightMargin: Theme.grid.gap
+                    title: line.title
+                    count: line.count
+                    collapsed: line.collapsed
+                    hovered: headerMouse.containsMouse
+                    animated: line.fading
+                    textColor: Theme.grid.headerText
+                    hoverTextColor: Theme.grid.headerHoverText
+                    fontSize: Theme.grid.headerFontSize
+                    uppercase: Theme.grid.headerUppercase
+                    showCount: Theme.grid.showCounts
+                }
+                MouseArea {
+                    id: headerMouse
+                    visible: line.isHeader
+                    anchors.fill: parent
+                    anchors.topMargin: line.headerGap
+                    anchors.rightMargin: Theme.grid.gap
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Library.toggleGroup(line.group)
+                        grid.forceActiveFocus()
+                    }
+                }
 
                 property bool inPool: false
                 signal pooled()
@@ -828,7 +895,6 @@ Item {
                         slots.remove(wanted, slots.count - wanted)
                 }
                 onCoversChanged: fit()
-                Component.onCompleted: fit()
 
                 Repeater {
                     id: coverRepeater
@@ -853,6 +919,8 @@ Item {
                         readonly property bool running: GameRunner.running.includes(gameId)
                         readonly property bool current: root.currentRow === row
                         readonly property bool selected: root.selection[gameId] === true
+                        // The current game's other copies, when it is listed in several groups.
+                        readonly property bool copy: gameId !== "" && gameId === root.selectedId
                         readonly property bool hovered: mouse.containsMouse || playMouse.containsMouse || root.menuRow === row
                         readonly property bool coverLoading: image.status === Image.Loading
 
@@ -912,7 +980,7 @@ Item {
                             if (!root.reflowing || !settled || was === undefined)
                                 return
                             slide.stop()
-                            if (was.line !== line.index) {
+                            if (was.group !== line.group || was.place !== line.place) {
                                 // Sliding from another line would cross the other covers on a diagonal.
                                 shiftX = 0
                                 shiftY = 0
@@ -1043,7 +1111,7 @@ Item {
                             }
 
                             Rectangle {
-                                visible: cell.current || cell.selected
+                                visible: cell.current || cell.selected || cell.copy
                                 anchors.fill: face
                                 anchors.margins: -(Theme.grid.ringGap + Theme.grid.ringWidth)
                                 radius: Theme.grid.radius + Theme.grid.ringGap + Theme.grid.ringWidth

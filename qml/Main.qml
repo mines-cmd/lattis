@@ -298,7 +298,7 @@ ApplicationWindow {
     readonly property bool pageCovering: statsCovering || galleryCovering || overviewCovering
     readonly property bool gridView: General.view === "grid"
     // Here rather than in GameGrid: a Binding destroyed with its Loader item doesn't restore the value.
-    Binding { target: Library; property: "flat"; value: window.gridView }
+    Binding { target: Library; property: "gridView"; value: window.gridView }
     readonly property Item browser: gridLoader.item ?? gameList
     readonly property string browserSelectedId: browser.selectedId
     onBrowserSelectedIdChanged: WindowState.setSelectedGame(browserSelectedId)

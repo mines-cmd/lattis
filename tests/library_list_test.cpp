@@ -33,7 +33,7 @@ private slots:
     void listSettingsRestoredAtStart();
     void listSettingsHandEdit();
     void groupBySetting();
-    void flatDropsTheGroups();
+    void gridGroupBySetting();
     void coverRole();
     void statusGroupsAndFilter();
     void listSettingsFollowTagChanges();
@@ -594,7 +594,7 @@ void LibraryListTest::collapseSendsOneRange()
 void LibraryListTest::gameInSeveralGroups()
 {
     auto library = openLibrary();
-    library->setFlat(true);
+    library->setGridView(true);
     const int games = library->rowCount();
     QVERIFY(games > 3);
 
@@ -1004,7 +1004,7 @@ void LibraryListTest::groupBySetting()
     QVERIFY(bad.warnings.first().contains("did you mean \"status\""));
 }
 
-void LibraryListTest::flatDropsTheGroups()
+void LibraryListTest::gridGroupBySetting()
 {
     const QString file = m_data + QStringLiteral("/settings.toml");
     auto library = openLibrary();
@@ -1015,41 +1015,74 @@ void LibraryListTest::flatDropsTheGroups()
         return n;
     };
     QVERIFY(headers() > 1);
-    QVERIFY(!library->flat());
+    QVERIFY(!library->gridView());
 
-    QSignalSpy flatChanged(library.get(), &Library::flatChanged);
-    library->setFlat(true);
-    QCOMPARE(flatChanged.count(), 1);
+    // The grid has its own Group by, None until set: the list's grouping doesn't reach it.
+    QSignalSpy gridViewChanged(library.get(), &Library::gridViewChanged);
+    QSignalSpy groupByChanged(library.get(), &Library::groupByChanged);
+    library->setGridView(true);
+    QCOMPARE(gridViewChanged.count(), 1);
+    QCOMPARE(groupByChanged.count(), 1);
+    QCOMPARE(library->groupBy(), QStringLiteral("none"));
     QCOMPARE(headers(), 0);
-    const QStringList flatOrder = gameIds(*library);
-    QCOMPARE(library->rowCount(), int(flatOrder.size()));
-    QCOMPARE(library->groupBy(), QStringLiteral("platform"));
-    QVERIFY(!readFile(file).contains("group_by"));
-    library->setFlat(true);
-    QCOMPARE(flatChanged.count(), 1);
+    library->setGridView(true);
+    QCOMPARE(gridViewChanged.count(), 1);
 
-    // Flat is the order with Group by None.
-    library->setFlat(false);
-    library->setGroupBy(QStringLiteral("none"));
-    const QStringList none = gameIds(*library);
-    library->setGroupBy(QStringLiteral("platform"));
-    library->setFlat(true);
-    QCOMPARE(gameIds(*library), none);
-
-    // Whatever Group by says, and searches and platform filters still apply.
+    // Group by in the grid changes and saves the grid's value only.
     library->setGroupBy(QStringLiteral("status"));
-    QCOMPARE(headers(), 0);
-    QCOMPARE(gameIds(*library), none);
-    library->setPlatformFilter({QStringLiteral("switch")});
-    QVERIFY(!gameIds(*library).isEmpty());
-    for (const QString &id : gameIds(*library))
-        QVERIFY(id.startsWith(QLatin1String("switch-")));
-    library->setPlatformFilter({});
-
-    library->setFlat(false);
-    QVERIFY(headers() > 1);
     QCOMPARE(library->groupBy(), QStringLiteral("status"));
-    QCOMPARE(flatChanged.count(), 4);
+    QVERIFY(headers() > 1);
+    QVERIFY(readFile(file).contains("grid_group_by = \"status\"\n"));
+    QVERIFY(!readFile(file).contains("\ngroup_by"));
+    library->setGridView(false);
+    QCOMPARE(library->groupBy(), QStringLiteral("platform"));
+    library->setGroupBy(QStringLiteral("year"));
+    library->setGridView(true);
+    QCOMPARE(library->groupBy(), QStringLiteral("status"));
+
+    // The same grouping in both views: switching keeps the rows as they are.
+    library->setGroupBy(QStringLiteral("year"));
+    QSignalSpy reset(library.get(), &QAbstractItemModel::modelReset);
+    groupByChanged.clear();
+    library->setGridView(false);
+    QCOMPARE(reset.count(), 0);
+    QCOMPARE(groupByChanged.count(), 0);
+    library->setGridView(true);
+
+    // Collapsed groups are kept per grouping, so both views share them.
+    const int rows = library->rowCount();
+    library->toggleGroup(library->data(library->index(0), Library::GroupRole).toString());
+    const int collapsed = library->rowCount();
+    QVERIFY(collapsed < rows);
+    library->setGridView(false);
+    QCOMPARE(library->rowCount(), collapsed);
+    QVERIFY(library->data(library->index(0), Library::CollapsedRole).toBool());
+    library->toggleGroup(library->data(library->index(0), Library::GroupRole).toString());
+    library->setGridView(true);
+
+    // Back to None, the key goes; a hand edit applies right away.
+    library->setGroupBy(QStringLiteral("none"));
+    QVERIFY(!readFile(file).contains("grid_group_by"));
+    QVERIFY(readFile(file).contains("group_by = \"year\"\n"));
+    writeFile(file, readFile(file) + "grid_group_by = \"rating\"\n");
+    QTRY_COMPARE_WITH_TIMEOUT(library->groupBy(), QStringLiteral("rating"), 5000);
+
+    // Read before the first rows, in either view.
+    library.reset();
+    Library again(m_data, m_cache);
+    QCOMPARE(again.groupBy(), QStringLiteral("year"));
+    again.setGridView(true);
+    QCOMPARE(again.groupBy(), QStringLiteral("rating"));
+
+    const auto parse = [](const char *text) { return parseListSettings(text, QStringLiteral("settings.toml")); };
+    QCOMPARE(parse("[list]\ngrid_group_by = \"platform\"\n").value.gridGroupBy, QStringLiteral("platform"));
+    QCOMPARE(parse("[list]\ngrid_group_by = \"platform\"\n").value.groupBy, QStringLiteral("platform"));
+    // The old group_by_platform = false is the list's alone.
+    QCOMPARE(parse("[list]\ngroup_by_platform = false\ngrid_group_by = \"year\"\n").value.groupBy, QStringLiteral("none"));
+    const Parsed<ListSettings> bad = parse("[list]\ngrid_group_by = \"genre\"\n");
+    QCOMPARE(bad.value.gridGroupBy, QStringLiteral("none"));
+    QCOMPARE(bad.warnings.size(), 1);
+    QVERIFY(bad.warnings.first().contains("grid_group_by must be"));
 }
 
 void LibraryListTest::coverRole()

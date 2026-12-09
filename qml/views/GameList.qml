@@ -819,41 +819,17 @@ Rectangle {
                 width: ListView.view.rowWidth
                 height: Theme.list.rowHeight + headerGap
 
-                property color headerColor: isHeader && mouse.containsMouse ? Theme.list.headerHoverText
-                                                                             : Theme.list.headerText
-                Behavior on headerColor { enabled: Motion.fades && row.fading; MotionColor {} }
-
-                RowLayout {
+                GroupHeader {
                     visible: row.isHeader
                     anchors.fill: parent
                     anchors.leftMargin: Theme.layout.spacingSmall
                     anchors.rightMargin: Theme.layout.spacing
                     anchors.topMargin: row.headerGap
-                    spacing: Theme.layout.spacingSmall
-
-                    Icon {
-                        path: Icons.chevronRight
-                        size: Theme.list.headerFontSize + 3
-                        color: row.headerColor
-                        rotation: row.collapsed ? 0 : 90
-
-                        // Not for a reused row taking another group's header.
-                        Behavior on rotation { enabled: Motion.on && row.fading; MotionNumber {} }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: Theme.list.headerUppercase ? row.title.toUpperCase() : row.title
-                        color: row.headerColor
-                        font.weight: Theme.font.strongWeight
-                        font.pixelSize: Theme.list.headerFontSize
-                        font.letterSpacing: Theme.list.headerUppercase ? 0.8 : 0
-                    }
-                    Label {
-                        visible: Theme.list.showCounts
-                        text: row.count
-                        color: row.headerColor
-                        font.pixelSize: Theme.list.headerFontSize
-                    }
+                    title: row.title
+                    count: row.count
+                    collapsed: row.collapsed
+                    hovered: row.isHeader && mouse.containsMouse
+                    animated: row.fading
                 }
 
                 Rectangle {

@@ -134,7 +134,7 @@ void compareFresh(const GridLines &lines, QAbstractItemModel *source)
     QCOMPARE(describe(lines), describe(fresh));
     for (int i = 0; i < lines.rowCount(); ++i) {
         for (int role : {int(GridLines::FirstRowRole), int(GridLines::CountRole), int(GridLines::CollapsedRole),
-                         int(GridLines::TitleRole)})
+                         int(GridLines::TitleRole), int(GridLines::PlaceRole)})
             QCOMPARE(lines.index(i).data(role), fresh.index(i).data(role));
     }
 }
@@ -217,6 +217,10 @@ void LibraryGridLinesTest::mapping()
     QCOMPARE(second.data(GridLines::GroupRole).toString(), QStringLiteral("a"));
     QCOMPARE(second.data(GridLines::FirstRowRole).toInt(), 4);
     QCOMPARE(second.data(GridLines::CountRole).toInt(), 2);
+    // Its place in its group, which a reflow keeps while the lines before the group come and go.
+    QCOMPARE(second.data(GridLines::PlaceRole).toInt(), 1);
+    QCOMPARE(first.data(GridLines::PlaceRole).toInt(), -1);
+    QCOMPARE(lines.index(4).data(GridLines::PlaceRole).toInt(), 0);
     const QVariantList covers = second.data(GridLines::CoversRole).toList();
     QCOMPARE(covers.size(), 2);
     QCOMPARE(covers.at(1).toMap().value(QStringLiteral("row")).toInt(), 5);
@@ -414,7 +418,7 @@ void LibraryGridLinesTest::updatesWithoutReset()
 void LibraryGridLinesTest::duplicatesFromGroupByCollection()
 {
     auto library = openLibrary();
-    library->setFlat(false);
+    library->setGridView(false);
     Collection one;
     one.id = QStringLiteral("one");
     one.name = QStringLiteral("One");
@@ -461,9 +465,9 @@ void LibraryGridLinesTest::duplicatesFromGroupByCollection()
     QVERIFY(lines.lineOfRow(copies.at(0)) != lines.lineOfRow(copies.at(1)));
     compareFresh(lines, library.get());
 
-    // Flat, each game is one cover; the lines follow without a reset.
+    // In the grid, at its own Group by None, each game is one cover; the lines follow without a reset.
     QSignalSpy reset(&lines, &QAbstractItemModel::modelReset);
-    library->setFlat(true);
+    library->setGridView(true);
     QCOMPARE(reset.count(), 0);
     QCOMPARE(coverCount(), library->gameCount());
     QCOMPARE(lines.rowCount(), (library->gameCount() + 3) / 4);
