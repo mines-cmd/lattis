@@ -23,7 +23,7 @@ AppDialog {
     readonly property bool progressing: busy || moved
     // Moving the data back from where the link leads, into the data folder itself: no folder to choose.
     property bool back: false
-    // Moving it again: it is already on another drive.
+    // Moving it again: it is already in another folder.
     readonly property bool again: !back && DataMove.movedTo !== ""
     property string folder
     property var result: ({})
@@ -196,7 +196,7 @@ AppDialog {
                 wrapMode: Text.WordWrap
                 color: Theme.gameEditor.leadColor
                 text: root.back
-                      ? qsTr("Back to the default folder, without the link. The copy on the other drive goes to the trash once the new one is checked.")
+                      ? qsTr("Back to the default folder, without the link. The copy in the other folder goes to the trash once the new one is checked.")
                       : root.again
                         ? qsTr("The old folder goes to the trash once the new copy is checked.")
                         : qsTr("Moves Lattis’s own data (settings, themes, art, game info) to a folder you choose. Your games and ROMs stay where they are.")

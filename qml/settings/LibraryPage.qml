@@ -272,7 +272,7 @@ SettingsPage {
             spacing: 0
 
             Label {
-                text: root.dataMovedTo !== "" ? qsTr("Stored on another drive") : qsTr("Location")
+                text: root.dataMovedTo !== "" ? qsTr("Stored in another folder") : qsTr("Location")
                 color: Theme.controls.labelColor
                 font.pixelSize: Theme.controls.labelFontSize
             }
