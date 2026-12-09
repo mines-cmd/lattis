@@ -55,8 +55,17 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
     for (const QString &line : moved)
         qCInfo(lcStartup).noquote() << "old name:" << line;
 
-    const QString dataDir = AppPaths::dataDir();
-    QDir().mkpath(dataDir);
+    // A data dir that is a link to a drive that isn't connected: the run goes on a scratch library, and the
+    // window asks once it is up. The link is never touched.
+    QString dataDir = AppPaths::dataDir();
+    const QString missing = AppPaths::missingTarget(dataDir);
+    if (missing.isEmpty()) {
+        QDir().mkpath(dataDir);
+    } else {
+        qCWarning(lcStartup).noquote() << "the data dir" << dataDir << "is a link to" << missing << "which isn't there";
+        dataDir = AppPaths::temporaryLibrary(missing);
+        AppPaths::useTemporaryLibrary(dataDir, missing);
+    }
     qCInfo(lcStartup).noquote() << "data dir:" << dataDir;
 
     SingleInstance instance(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation),
@@ -71,6 +80,12 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
         }
         qCCritical(lcStartup) << "another copy of Lattis holds this data dir but doesn't answer";
         return 1;
+    }
+
+    // After the lock: another copy on the same scratch library would lose its files.
+    if (!missing.isEmpty()) {
+        QDir(dataDir).removeRecursively();
+        QDir().mkpath(dataDir);
     }
 
     Services services(dataDir, arguments);

@@ -24,6 +24,8 @@ You can put art in `art/<game>/` yourself, as `hero`, `cover`, `logo` or `icon` 
 
 It won't start while a game is running or an install, update, Steam library sync or prefix move is: close it or wait. Once it's moved, the card reads "Stored in" with the new place, and **Move again…** moves it once more. The cache and the logs stay where they are. If Lattis runs on a data folder set with the `LATTIS_DATA` environment variable, the button is off: move that folder by hand.
 
+If the drive it was moved to isn't connected when Lattis starts, the window opens with "Your library is on <folder>, which isn't connected." It has two buttons: **Quit**, so you can connect the drive and start Lattis again, and **Use a new empty library for now**, which runs Lattis on an empty library that is thrown away when it closes. Your real library and the link to it aren't touched either way, and the next start finds the library again once the drive is back. Moving the data folder is off while Lattis runs on the temporary library.
+
 Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/lattis/` (safe to delete; it holds the library's startup snapshot and display copies of hero art, which decode faster, made again when missing), and in `~/.local/state/lattis/` things about this computer, such as window sizes and the [logs](#logs).
 
 ## Logs

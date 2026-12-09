@@ -533,6 +533,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `views/UnsureDlcDialog.qml` | "Are any of these DLC?" after a scan that found files it can't tell apart (`Library.unsureRoms`), a `CheckList` with the likely ones ticked. Main opens it, and not again this run for files put off with Not now. |
 | `views/StartingNote.qml` | The accent line under the game page's hero and above the Launch button (and the grid panel's) while `GameRunner.starting` holds the game: umu is downloading Proton and its runtime |
 | `views/QuitPrompt.qml` | "Quit Lattis?" dialog while a game runs or Legendary is updating one (`ask(titles, jobs, uninstalls)`; Quit stops the job, which resumes next time, and the dialog reads "Stopping downloads…" until Legendary's group is gone: `stopping`), from Quit and the window's close; lazy |
+| `views/MissingLibraryPrompt.qml` | "Your library isn't connected" dialog on the first frame when the data dir is a link to a drive that isn't there (`ask(shownTarget)`; `quitRequested`, `continued`; no other way to close it); lazy |
 | `views/SteamLaunchPrompt.qml` | "Restart Steam and launch?" dialog; lazy |
 | `views/WaitingUndoPrompt.qml` | "Undo the changes waiting for Steam / Heroic?" dialog; lazy |
 | `views/SteamUninstallPrompt.qml` | "Uninstall \<game\>?" for Steam games; lazy |

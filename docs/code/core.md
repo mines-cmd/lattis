@@ -269,6 +269,8 @@ The data dir can live on another drive without anything learning of it, because 
 
 `DataMove` (`datamove.*`) is what Settings → Library's Data folder card and `DataMoveDialog` talk to, a QML singleton made on first use (`Backups`' way: `DataMove::setup()` at startup, `Services` passing the data dir, the home folder and three functions). It adds what the app knows to `DataMover`: why a move can't happen at all (`lockedText`: `LATTIS_DATA` is set, or the data dir is a mount point), whether it already is a link (`movedTo`, the folder it leads to, as shown), what it holds (`measure()` adds it up in the background; `bytes`), and what a target would meet (`check(folder)` runs `DataMover::check()` off the main thread and answers with `checked(folder, result)`: `ok`, `text`, `noRoom`, `holdsLibrary`, `target`, `bytes`, `needed`, `free`, `sameDrive`). `start(folder)` refuses while `busy()` says a game, an install or update (`Installer::anyBusy()`; a check for updates doesn't count), the Steam library sync or a prefix move is running ("Close or wait for X first"), then quiesces the way Import does (`hold(true)`: `LibraryStore::hold()`, which stops the scan and the save timers), runs `DataMover::move()` on a worker thread and reports its stage and bytes (`progressChanged`, at most every 100 ms while copying). `finished(error, leftAt)` ends it: after an error or a cancel (`error` empty) `hold(false)` lets the library go on; after a move that is done the `restart` function starts the app again on the link and quits this copy. `cancel()` sets the flag `move()` reads.
 
+When the drive a link leads to isn't connected, the link dangles and startup runs on a temporary library behind a dialog instead (see [`src/app`](app.md#a-missing-data-dir)); `lockedText` then says the run is temporary and no move starts.
+
 A cancel (the `cancel` flag, checked between pieces of a file) removes the partial copy and leaves the data dir alone; it is honoured until the copy is renamed into place. Everything that touches a drive goes through `DataMover::Files`, which tests subclass to fail a step (`datamover_test`: same and other drive, `EXDEV`, a corrupted copy, a failing link, a cancel, no room, the refusals, moving again). Restarting afterwards (`Restart::start()`, as after an Import) is the caller's.
 
 ## Removing folders
@@ -404,6 +406,8 @@ Items are found in the main window and in any other visible window (Settings); t
 | `stateDir()` | `~/.local/state/lattis` |
 | `toolsDir()` | `<stateDir>/tools`: programs Lattis downloaded for itself (ffmpeg). Outside the data dir, so backups and exports don't carry it |
 | `dataDirKey(dataDir)` | First 12 hex digits of SHA-1 of the absolute path |
+| `missingTarget(dataDir)` | Where the data dir, a dangling symlink, leads to; empty for a folder or a working link ([startup](app.md#a-missing-data-dir)) |
+| `temporaryLibrary(missing)`, `useTemporaryLibrary(dir, missing)`, `missingLibrary()` | The scratch library for a run whose data dir is missing; after `useTemporaryLibrary()`, `dataDir()` answers it |
 
 ### Autostart
 

@@ -50,9 +50,11 @@ public:
         std::function<void(bool)> hold;
         // Starts the app again on the moved data, and quits this copy.
         std::function<void()> restart;
+        // This run is on a temporary library, as the real one's drive isn't connected.
+        bool temporary = false;
     };
     // Called once at startup; nothing is made until QML uses it.
-    static void setup(const Setup &setup) { s_setup = setup; }
+    static void setup(const Setup &setup);
     static DataMove *instance();
     static DataMove *create(QQmlEngine *, QJSEngine *) { return instance(); }
 
@@ -109,6 +111,5 @@ private:
     QFutureWatcher<qint64> m_measure;
     QFutureWatcher<QVariantMap> m_check;
 
-    static inline Setup s_setup;
     static inline DataMove *s_instance = nullptr;
 };

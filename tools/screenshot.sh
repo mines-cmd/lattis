@@ -28,7 +28,8 @@ if [ "$1" = "--demo" ]; then
     cp -r "$tools/demo-linked/." "$1/"
 fi
 
-data=$(realpath "$1")
+# -s: a data dir that is a link stays the link (a dangling one shows the unmounted-drive dialog).
+data=$(realpath -s "$1")
 out=$(realpath "$2")
 delay=${3:-2500}
 app=$(realpath "${LATTIS_BINARY:-$tools/../build/lattis}")

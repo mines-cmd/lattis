@@ -23,6 +23,9 @@ class General : public QObject
 
     Q_PROPERTY(bool startFullscreen READ startFullscreen NOTIFY settingsChanged)
     Q_PROPERTY(bool startedFullscreen READ startedFullscreen CONSTANT)
+    // Where the library is missing from, as shown, when this run is on a temporary one (the data dir is a link
+    // to a drive that isn't connected); empty otherwise.
+    Q_PROPERTY(QString missingLibrary READ missingLibrary CONSTANT)
     Q_PROPERTY(bool downloadBarCollapsed READ downloadBarCollapsed NOTIFY settingsChanged)
     Q_PROPERTY(bool systemLocale READ systemLocale NOTIFY systemLocaleChanged)
     Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY reduceMotionChanged)
@@ -91,6 +94,8 @@ public:
 
     bool startFullscreen() const { return m_settings.startFullscreen; }
     bool startedFullscreen() const { return m_startedFullscreen; }
+    QString missingLibrary() const { return m_missingLibrary; }
+    void setMissingLibrary(const QString &shown) { m_missingLibrary = shown; }
     bool downloadBarCollapsed() const { return m_settings.downloadBarCollapsed; }
     bool systemLocale() const { return m_settings.systemLocale; }
     bool reduceMotion() const { return m_settings.reduceMotion; }
@@ -232,6 +237,7 @@ private:
 
     QString m_dataDir;
     bool m_startedFullscreen = false;
+    QString m_missingLibrary;
     GeneralSettings m_settings;
     GamePageSettings m_gamePage;
     GallerySettings m_gallery;

@@ -252,6 +252,7 @@ qt_add_qml_module(lattis
         qml/setup/SetupDone.qml
         qml/setup/FindRomFoldersDialog.qml
         qml/views/QuitPrompt.qml
+        qml/views/MissingLibraryPrompt.qml
         qml/views/SteamLaunchPrompt.qml
         qml/views/WaitingUndoPrompt.qml
         qml/views/ForceClosePrompt.qml

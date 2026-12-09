@@ -87,10 +87,19 @@ QVariantMap checkMap(const DataMover::Check &c)
 }
 }
 
+namespace {
+DataMove::Setup g_setup;
+}
+
+void DataMove::setup(const Setup &setup)
+{
+    g_setup = setup;
+}
+
 DataMove *DataMove::instance()
 {
     if (!s_instance) {
-        s_instance = new DataMove(s_setup, QCoreApplication::instance());
+        s_instance = new DataMove(g_setup, QCoreApplication::instance());
         QJSEngine::setObjectOwnership(s_instance, QJSEngine::CppOwnership);
     }
     return s_instance;
@@ -131,6 +140,8 @@ DataMove::~DataMove()
 
 QString DataMove::lockReason() const
 {
+    if (m_setup.temporary)
+        return tr("This copy runs on a temporary library, as your drive isn't connected. Connect it and start Lattis again.");
     if (envLocks())
         return tr("This copy runs on a data folder set by LATTIS_DATA; move it by hand.");
     const QFileInfo info(m_setup.dataDir);

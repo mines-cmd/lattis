@@ -555,6 +555,15 @@ ApplicationWindow {
     onStartedUpChanged: {
         if (!startedUp)
             return
+        if (General.missingLibrary !== "") {
+            missingLibraryPrompt.active = true
+            missingLibraryPrompt.item.ask(General.missingLibrary)
+        } else {
+            afterStartUp()
+        }
+    }
+
+    function afterStartUp() {
         if (Library.setupPending)
             openSetup()
         else if (AppUpdate.whatsNewVersion !== "")
@@ -1263,6 +1272,20 @@ ApplicationWindow {
     Connections {
         target: updatesDialog.item
         function onClosed() { browser.focusList() }
+    }
+
+    Loader {
+        id: missingLibraryPrompt
+        active: false
+        source: "views/MissingLibraryPrompt.qml"
+    }
+    Connections {
+        target: missingLibraryPrompt.item
+        function onQuitRequested() {
+            window.quitConfirmed = true
+            Qt.quit()
+        }
+        function onContinued() { window.afterStartUp() }
     }
 
     Loader {

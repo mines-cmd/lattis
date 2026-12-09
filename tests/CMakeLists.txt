@@ -217,6 +217,7 @@ lattis_test(managericon_test OFFSCREEN
     SOURCES ../src/library/managericon.h ../src/library/managericon.cpp
     LIBS Qt6::Gui)
 lattis_test(paths_test SOURCES ../src/core/paths.h)
+lattis_test(apppaths_test SOURCES ../src/core/apppaths.h ../src/core/apppaths.cpp)
 lattis_test(pathinput_test SOURCES ../src/core/pathinput.h ../src/core/pathinput.cpp ../src/core/paths.h)
 lattis_test(qrcode_test
     SOURCES ../src/core/qrcode.h ../src/core/qrcode.cpp

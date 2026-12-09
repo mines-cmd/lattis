@@ -7,6 +7,12 @@ What starts the app and puts it together. `main()` (`src/main.cpp`) sets up the 
 | `services.*` | `Services`: the objects the app is built from, and what connects them |
 | `testhooks.*` | what the `LATTIS_*` variables ask of a run: a UI script, screenshots, and the hooks that put the app in a state first |
 
+## A missing data dir
+
+A data dir moved to another drive is a symlink ([the move](core.md)), which dangles when the drive isn't connected. `run()` asks `AppPaths::missingTarget(dataDir)` before anything else: one `lstat` for a folder, plus a `stat` for a link, so a healthy link costs microseconds. A dangling one makes the run use a scratch library, `AppPaths::temporaryLibrary()` (in the runtime dir, named by the missing place's key), which is emptied after the instance lock is taken, so a second copy started meanwhile finds the lock instead of wiping the first one's files. `AppPaths::useTemporaryLibrary()` makes `AppPaths::dataDir()` answer it for the code that doesn't take the dir as an argument (the metadata client, the log's first line), and `missingLibrary()` the place it stands in for. The link and the real library are never written.
+
+Nothing is asked before the first frame. `General.missingLibrary` (set by `Services`) is what `Main.qml` reads when `startedUp` turns true: if it is not empty, it loads `views/MissingLibraryPrompt.qml` (lazily, so a normal start never parses it) in place of the setup guide and the What's new note. **Quit** quits; **Use a new empty library for now** closes it and goes on to what a first start does, on the empty library. It can't be closed any other way, as nothing behind it is the user's library. `DataMove` is told (`Setup::temporary`) and refuses a move on a temporary library.
+
 ## Services
 
 Most of the app's classes don't know each other. The library doesn't know how a game is started, and the backup code asks for a list of what to save through a function it is given. `Services` is where those functions are written, so the file reads as the list of who needs what from whom.
