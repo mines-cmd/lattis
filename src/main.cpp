@@ -63,8 +63,9 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
         QDir().mkpath(dataDir);
     } else {
         qCWarning(lcStartup).noquote() << "the data dir" << dataDir << "is a link to" << missing << "which isn't there";
+        const QString link = dataDir;
         dataDir = AppPaths::temporaryLibrary(missing);
-        AppPaths::useTemporaryLibrary(dataDir, missing);
+        AppPaths::useTemporaryLibrary(dataDir, missing, link);
     }
     qCInfo(lcStartup).noquote() << "data dir:" << dataDir;
 

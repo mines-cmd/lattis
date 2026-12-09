@@ -10,8 +10,11 @@ QString dataDir();
 QString missingTarget(const QString &dataDir);
 // A scratch library in the runtime dir for a run whose data dir is missing; `missing` names the place it stands in for.
 QString temporaryLibrary(const QString &missing);
-// From here on dataDir() answers `dir`, and missingLibrary() `missing`. Only for a run on a temporary library.
-void useTemporaryLibrary(const QString &dir, const QString &missing);
+// From here on dataDir() answers `dir`, and missingLibrary() `missing`. Only for a run on a temporary library;
+// `link` is the data dir that led nowhere, which libraryConnected() looks at again.
+void useTemporaryLibrary(const QString &dir, const QString &missing, const QString &link);
+// Whether the link that led nowhere at startup works now (its drive is connected). False on a normal run.
+bool libraryConnected();
 // The place the library is missing from, when this run is on a temporary one; empty otherwise.
 QString missingLibrary();
 QString cacheDir();

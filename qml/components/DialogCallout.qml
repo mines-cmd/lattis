@@ -1,0 +1,66 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+// See docs/code/qml.md.
+Rectangle {
+    id: root
+
+    // "warning" (what stops something) or "safe" (what is kept safe or done).
+    property string kind: "warning"
+    // The first words, in bold; then the rest.
+    property string lead
+    property string text
+    // Hiding fades it out; it keeps what it said meanwhile.
+    property bool shown: true
+
+    property string heldLead
+    property string heldText
+    Binding { target: root; property: "heldLead"; value: root.lead; when: root.shown }
+    Binding { target: root; property: "heldText"; value: root.text; when: root.shown }
+
+    readonly property bool safe: kind === "safe"
+    readonly property color tint: safe ? Theme.gameEditor.calloutSafeColor : Theme.gameEditor.calloutWarningColor
+
+    // The text is drawn as styled text for its bold start, so what came from outside (a game's title) is escaped.
+    function escaped(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    }
+
+    Layout.fillWidth: true
+    visible: shown || opacity > 0
+    opacity: shown ? 1 : 0
+    implicitHeight: row.implicitHeight + 2 * Theme.gameEditor.calloutPaddingY
+    radius: Theme.gameEditor.calloutRadius
+    color: Qt.alpha(tint, Theme.gameEditor.calloutFillOpacity)
+    border.color: Qt.alpha(tint, Theme.gameEditor.calloutBorderOpacity)
+    border.width: Theme.layout.hairlineWidth
+
+    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+
+    RowLayout {
+        id: row
+        anchors.fill: parent
+        anchors.leftMargin: Theme.gameEditor.calloutPaddingX
+        anchors.rightMargin: Theme.gameEditor.calloutPaddingX
+        anchors.topMargin: Theme.gameEditor.calloutPaddingY
+        anchors.bottomMargin: Theme.gameEditor.calloutPaddingY
+        spacing: Theme.gameEditor.calloutGap
+
+        Icon {
+            Layout.alignment: Qt.AlignTop
+            path: root.safe ? Icons.shieldCheckLine : Icons.alertTriangleLine
+            size: Theme.controls.iconSize
+            color: root.tint
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            textFormat: Text.StyledText
+            color: root.safe ? Theme.gameEditor.calloutSafeText : Theme.gameEditor.calloutWarningText
+            text: (root.heldLead === "" ? "" : "<font color=\"" + Theme.gameEditor.calloutStrongColor + "\"><b>"
+                   + root.escaped(root.heldLead) + "</b></font> ") + root.escaped(root.heldText)
+        }
+    }
+}

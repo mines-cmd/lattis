@@ -205,22 +205,19 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                         QCoreApplication::quit();
                     }});
     DataMove::setup({dataDir, QDir::homePath(),
-                     [&library, &runner]() -> QString {
-                         const auto say = [](const QString &what) {
-                             return QCoreApplication::translate("DataMove", "Close or wait for %1 first.").arg(what);
-                         };
-                         QStringList titles;
+                     [&library, &runner]() -> DataMove::Busy {
+                         DataMove::Busy busy;
                          for (const QString &id : runner.running())
-                             titles.append(runner.runningTitle(id));
-                         if (!titles.isEmpty())
-                             return say(QLocale().createSeparatedList(titles));
+                             busy.games.append(runner.runningTitle(id));
+                         if (!busy.games.isEmpty())
+                             return busy;
                          if (Installer::anyBusy())
-                             return say(QCoreApplication::translate("DataMove", "the install or update that is running"));
-                         if (SteamLibrarySync::instance()->state() == SteamLibrarySync::State::Syncing)
-                             return say(QCoreApplication::translate("DataMove", "the Steam library sync"));
-                         if (library.movingPrefixes())
-                             return say(QCoreApplication::translate("DataMove", "the prefix move"));
-                         return {};
+                             busy.job = DataMove::Busy::Job::Install;
+                         else if (SteamLibrarySync::instance()->state() == SteamLibrarySync::State::Syncing)
+                             busy.job = DataMove::Busy::Job::SteamSync;
+                         else if (library.movingPrefixes())
+                             busy.job = DataMove::Busy::Job::PrefixMove;
+                         return busy;
                      },
                      [&library](bool on) { library.store().hold(on); },
                      [&library, arguments] {

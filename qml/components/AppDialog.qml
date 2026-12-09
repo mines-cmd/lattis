@@ -11,7 +11,10 @@ MotionPopup {
     property string size: "small"
     required property bool carded
     readonly property bool windowLike: size !== "small"
-    readonly property int sizeWidth: size === "large" ? Theme.gameEditor.width
+    // A width of its own (a theme setting), where none of the sizes fits what the dialog shows.
+    property int ownWidth: 0
+    readonly property int sizeWidth: ownWidth > 0 ? ownWidth
+                                   : size === "large" ? Theme.gameEditor.width
                                    : size === "medium" ? Theme.gameEditor.backupWidth
                                    : Theme.gameEditor.confirmWidth
 
@@ -40,6 +43,33 @@ MotionPopup {
             closeRequested()
         else
             close()
+    }
+    // For a dialog that changes state in place (a folder chosen, a stage done): the whole content fades in and
+    // rises a little, as if it had been swapped. A change while the dialog is closed does nothing.
+    function swapContent() {
+        if (opened && Motion.fades)
+            swapAnimation.restart()
+    }
+    ParallelAnimation {
+        id: swapAnimation
+        NumberAnimation {
+            target: dialogContent
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.fadeDuration(Theme.gameEditor.swapDuration)
+            easing.type: Motion.easingType
+            easing.bezierCurve: Motion.easingCurve
+        }
+        NumberAnimation {
+            target: contentLift
+            property: "y"
+            from: Theme.gameEditor.swapLift
+            to: 0
+            duration: Motion.duration(Theme.gameEditor.swapDuration)
+            easing.type: Motion.easingType
+            easing.bezierCurve: Motion.easingCurve
+        }
     }
 
     parent: Overlay.overlay
@@ -72,7 +102,9 @@ MotionPopup {
     }
 
     contentItem: ColumnLayout {
+        id: dialogContent
         spacing: root.sectionSpacing
+        transform: Translate { id: contentLift }
         Keys.onEscapePressed: event => {
             if (root.guarded)
                 root.closeRequested()

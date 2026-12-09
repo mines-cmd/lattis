@@ -149,6 +149,11 @@ qt_add_qml_module(lattis
         qml/components/DialogHeading.qml
         qml/components/DialogHint.qml
         qml/components/DialogPathHint.qml
+        qml/components/DialogFacts.qml
+        qml/components/DialogCallout.qml
+        qml/components/StageSteps.qml
+        qml/components/AnimatedHeight.qml
+        qml/components/TailPath.qml
         qml/components/SettingsGroupHeading.qml
         qml/components/SettingsSectionHeader.qml
         qml/components/SettingsLabeledRow.qml

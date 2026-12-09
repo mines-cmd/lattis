@@ -26,6 +26,8 @@ class General : public QObject
     // Where the library is missing from, as shown, when this run is on a temporary one (the data dir is a link
     // to a drive that isn't connected); empty otherwise.
     Q_PROPERTY(QString missingLibrary READ missingLibrary CONSTANT)
+    // The screenshot hook LATTIS_MISSING_LIBRARY: the state the dialog about it starts in (checking, still, found).
+    Q_PROPERTY(QString missingLibraryStaged READ missingLibraryStaged CONSTANT)
     Q_PROPERTY(bool downloadBarCollapsed READ downloadBarCollapsed NOTIFY settingsChanged)
     Q_PROPERTY(bool systemLocale READ systemLocale NOTIFY systemLocaleChanged)
     Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY reduceMotionChanged)
@@ -96,6 +98,7 @@ public:
     bool startedFullscreen() const { return m_startedFullscreen; }
     QString missingLibrary() const { return m_missingLibrary; }
     void setMissingLibrary(const QString &shown) { m_missingLibrary = shown; }
+    QString missingLibraryStaged() const { return qEnvironmentVariable("LATTIS_MISSING_LIBRARY"); }
     bool downloadBarCollapsed() const { return m_settings.downloadBarCollapsed; }
     bool systemLocale() const { return m_settings.systemLocale; }
     bool reduceMotion() const { return m_settings.reduceMotion; }

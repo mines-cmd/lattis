@@ -252,6 +252,31 @@ Result verify(const fs::path &source, const fs::path &copy, std::vector<Entry> s
 }
 }
 
+void Rate::add(qint64 ms, qint64 done)
+{
+    m_samples.push_back({ms, done});
+    const auto old = std::find_if(m_samples.begin(), m_samples.end(), [ms](const Sample &s) { return ms - s.ms <= kWindowMs; });
+    m_samples.erase(m_samples.begin(), old);
+}
+
+qint64 Rate::perSecond() const
+{
+    if (m_samples.size() < 2)
+        return -1;
+    const Sample &first = m_samples.front();
+    const Sample &last = m_samples.back();
+    const qint64 span = last.ms - first.ms;
+    return span < kMinSpanMs ? -1 : (last.done - first.done) * 1000 / span;
+}
+
+qint64 Rate::secondsLeft(qint64 done, qint64 total) const
+{
+    const qint64 rate = perSecond();
+    if (rate <= 0 || total <= 0)
+        return -1;
+    return (qMax<qint64>(total - done, 0) + rate - 1) / rate;
+}
+
 bool Files::sameDrive(const fs::path &from, const fs::path &folder) const
 {
     struct stat a;

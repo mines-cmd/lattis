@@ -3,9 +3,11 @@
 #include "datamover.h"
 #include "paths.h"
 
+#include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <QtQmlIntegration>
 
@@ -37,15 +39,29 @@ class DataMove : public QObject
     Q_PROPERTY(qint64 done READ done NOTIFY progressChanged)
     Q_PROPERTY(qint64 total READ total NOTIFY progressChanged)
     Q_PROPERTY(QString file READ file NOTIFY progressChanged)
+    // Bytes a second, and seconds to go, from the last few seconds of the copy; -1 while unknown.
+    Q_PROPERTY(qint64 bytesPerSecond READ bytesPerSecond NOTIFY progressChanged)
+    Q_PROPERTY(qint64 secondsLeft READ secondsLeft NOTIFY progressChanged)
+    // Whether Cancel still stops the move: not once it is switching to the new folder.
+    Q_PROPERTY(bool cancellable READ cancellable NOTIFY progressChanged)
 
 public:
+    // What keeps a move from starting: games running, or one of the app's own jobs.
+    struct Busy
+    {
+        enum class Job { None, Install, SteamSync, PrefixMove };
+        QStringList games; // titles
+        Job job = Job::None;
+        bool any() const { return !games.isEmpty() || job != Job::None; }
+    };
+
     struct Setup
     {
         // The path the app uses.
         QString dataDir;
         QString home;
-        // Why a move can't start now (a game, an install or a sync is running), or empty.
-        std::function<QString()> busy;
+        // What keeps a move from starting now (a game, an install or a sync is running).
+        std::function<Busy()> busy;
         // The app stops writing to the data dir while a move runs (true) and goes on after a failure (false).
         std::function<void(bool)> hold;
         // Starts the app again on the moved data, and quits this copy.
@@ -71,10 +87,15 @@ public:
     qint64 done() const { return m_progress.done; }
     qint64 total() const { return m_progress.total; }
     QString file() const { return m_progress.file; }
+    qint64 bytesPerSecond() const { return m_rate.perSecond(); }
+    qint64 secondsLeft() const;
+    bool cancellable() const;
 
     // Adds up what the data dir holds (bytesChanged).
     Q_INVOKABLE void measure();
-    // Why a move can't start now, or empty.
+    // Why a move can't start now, or empty: {lead, advice} ("Hades is running." and "Close it, then try again.").
+    Q_INVOKABLE QVariantMap busy() const;
+    // The same as one sentence, or empty.
     Q_INVOKABLE QString busyText() const;
     // What a move into `folder` would meet (checked(): ok, text, reason, target, bytes, needed, free, sameDrive).
     Q_INVOKABLE void check(const QString &folder);
@@ -90,12 +111,17 @@ public:
     Q_INVOKABLE QString shown(const QString &path) const { return Paths::tilde(path, m_setup.home); }
     // What the LATTIS_DATA_MOVE_TO and _START hooks ask for, once: {folder, start}.
     Q_INVOKABLE QVariantMap screenshotMove() const;
+    // On a temporary library: whether the drive the real one is on is connected now (libraryChecked).
+    Q_INVOKABLE void checkLibrary();
+    // Starts the app again, which finds the real library. Only after libraryChecked(true).
+    Q_INVOKABLE void reopen();
 
 signals:
     void bytesChanged();
     void runningChanged();
     void progressChanged();
     void checked(const QString &folder, const QVariantMap &result);
+    void libraryChecked(bool connected);
     // `error` is empty after a move that is done: the app restarts then. `leftAt` is the old data, when the
     // trash wouldn't take it.
     void finished(const QString &error, const QString &leftAt);
@@ -112,10 +138,13 @@ private:
     QString m_movedTo;
     qint64 m_bytes = -1;
     DataMover::Progress m_progress;
+    DataMover::Rate m_rate;
+    QElapsedTimer m_clock;
     std::atomic_bool m_cancel = false;
     QFutureWatcher<DataMover::Result> m_watcher;
     QFutureWatcher<qint64> m_measure;
     QFutureWatcher<QVariantMap> m_check;
+    QFutureWatcher<bool> m_library;
 
     static inline DataMove *s_instance = nullptr;
 };

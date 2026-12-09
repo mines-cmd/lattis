@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <system_error>
+#include <vector>
 
 // See docs/code/core.md.
 namespace DataMover {
@@ -63,6 +64,8 @@ struct Check
     qint64 free = -1; // free there; -1 when unknown
     bool sameDrive = false; // a rename moves it
     bool ok() const { return reason == Reason::None; }
+    // How much more room the drive needs: needed - free for NoRoom, else 0.
+    qint64 shortBy() const { return reason == Reason::NoRoom && free >= 0 ? qMax<qint64>(needed - free, 0) : 0; }
 };
 
 enum class Stage { Copying, Verifying, Switching };
@@ -76,6 +79,30 @@ struct Progress
     QString file; // the one being copied, relative to the data dir
 };
 using Report = std::function<void(const Progress &)>;
+
+// How fast bytes are going, over the last few seconds, for the "time left" of a copy. Samples are (ms, bytes
+// done so far); the rate is unknown until they span `kMinSpanMs`.
+class Rate
+{
+public:
+    static constexpr qint64 kWindowMs = 5000;
+    static constexpr qint64 kMinSpanMs = 1000;
+
+    void add(qint64 ms, qint64 done);
+    void clear() { m_samples.clear(); }
+    // Bytes per second, or -1 while unknown.
+    qint64 perSecond() const;
+    // Seconds until `total` bytes are done, or -1 while the rate is unknown or nothing moves.
+    qint64 secondsLeft(qint64 done, qint64 total) const;
+
+private:
+    struct Sample
+    {
+        qint64 ms;
+        qint64 done;
+    };
+    std::vector<Sample> m_samples;
+};
 
 struct Size
 {

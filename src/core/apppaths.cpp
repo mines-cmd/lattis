@@ -9,6 +9,7 @@ namespace AppPaths {
 namespace {
 QString s_temporaryDir;
 QString s_missing;
+QString s_link;
 }
 
 QString missingTarget(const QString &dataDir)
@@ -28,10 +29,16 @@ QString temporaryLibrary(const QString &missing)
     return base + QStringLiteral("/lattis-temporary-library-") + dataDirKey(missing);
 }
 
-void useTemporaryLibrary(const QString &dir, const QString &missing)
+void useTemporaryLibrary(const QString &dir, const QString &missing, const QString &link)
 {
     s_temporaryDir = dir;
     s_missing = missing;
+    s_link = link;
+}
+
+bool libraryConnected()
+{
+    return !s_link.isEmpty() && QFileInfo(s_link).exists();
 }
 
 QString missingLibrary()

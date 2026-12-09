@@ -267,63 +267,120 @@ SettingsPage {
     SettingsCard {
         visible: root.dataShown
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            Label {
+                text: root.dataMovedTo !== "" ? qsTr("Stored on another drive") : qsTr("Location")
+                color: Theme.controls.labelColor
+                font.pixelSize: Theme.controls.labelFontSize
+            }
+            RowLayout {
+                visible: root.dataMovedTo !== ""
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                spacing: 0
+
+                SettingsNote { text: qsTr("Linked from "); Layout.fillWidth: false }
+                PlainLabel {
+                    elide: Text.ElideMiddle
+                    text: root.dataPath
+                    color: Theme.controls.descriptionColor
+                    font.family: Theme.font.monoFamily
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.layout.spacing
+                spacing: Theme.layout.spacing
+
+                PathField {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    path: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
+                    keepTail: true
+                    copyable: false
+                    iconPath: Icons.hardDrive2Line
+                    trailingText: root.dataBytes >= 0 ? DataMove.sizeText(root.dataBytes) : ""
+                }
+                SettingsButton {
+                    Layout.alignment: Qt.AlignTop
+                    text: root.dataMovedTo !== "" ? qsTr("Move again…") : qsTr("Move data folder…")
+                    iconPath: Icons.folder
+                    unavailable: root.dataLocked !== ""
+                    tip: root.dataLocked
+                    onClicked: if (root.dataLocked === "") root.moveData("", false)
+                }
+            }
+            RowLayout {
+                visible: root.dataLocked !== ""
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.layout.spacingSmall + 2
+                spacing: Theme.layout.spacing
+
+                Icon {
+                    Layout.alignment: Qt.AlignTop
+                    path: Icons.lock
+                    size: Theme.controls.descriptionFontSize + 2
+                    color: Theme.controls.descriptionColor
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    // The reasons are the app's own words; only the variable's name is set in monospace.
+                    textFormat: Text.RichText
+                    color: Theme.gameEditor.leadColor
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                    text: root.dataLocked.replace("LATTIS_DATA", "<span style=\"font-family:" + Theme.font.monoFamily
+                                                                 + "\">LATTIS_DATA</span>")
+                }
+            }
+        }
+        SettingsDivider {
+            visible: root.dataMovedTo !== ""
+            outset: true
+        }
         RowLayout {
+            visible: root.dataMovedTo !== ""
             Layout.fillWidth: true
             spacing: Theme.layout.spacing
 
             ColumnLayout {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 spacing: 2
+
                 Label {
-                    text: root.dataMovedTo !== "" ? qsTr("Stored in") : qsTr("Stored at")
+                    text: qsTr("Bring it back")
                     color: Theme.controls.labelColor
                     font.pixelSize: Theme.controls.labelFontSize
                 }
-                PlainLabel {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
-                    color: Theme.controls.inputText
-                    font.family: Theme.font.monoFamily
-                    font.pixelSize: Theme.controls.pathFontSize
-                    elide: Text.ElideMiddle
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    visible: root.dataMovedTo !== ""
-                    text: qsTr("%1 is a link to it.").arg(root.dataPath)
-                    textFormat: Text.PlainText
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    visible: root.dataBytes >= 0
-                    text: qsTr("%1: games, art, themes and settings.").arg(DataMove.sizeText(root.dataBytes))
-                }
-                TextLink {
-                    visible: root.dataMovedTo !== "" && root.dataLocked === ""
-                    padding: 0
-                    leftPadding: 0
-                    rightPadding: 0
-                    topPadding: Theme.layout.spacing / 2
-                    font.pixelSize: Theme.controls.labelFontSize
-                    text: qsTr("Move back to default")
-                    underlined: true
-                    underlineColor: textColor
-                    onClicked: root.moveDataBack(false)
+                    spacing: 0
+
+                    SettingsNote { text: qsTr("Back to "); Layout.fillWidth: false }
+                    PlainLabel {
+                        elide: Text.ElideMiddle
+                        text: root.dataPath
+                        color: Theme.controls.descriptionColor
+                        font.family: Theme.font.monoFamily
+                        font.pixelSize: Theme.controls.descriptionFontSize
+                    }
+                    SettingsNote { text: qsTr(", without the link."); Layout.fillWidth: false }
                 }
             }
             SettingsButton {
-                text: root.dataMovedTo !== "" ? qsTr("Move again…") : qsTr("Move data folder…")
-                iconPath: Icons.folder
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                text: qsTr("Move back…")
                 unavailable: root.dataLocked !== ""
                 tip: root.dataLocked
-                onClicked: if (root.dataLocked === "") root.moveData("", false)
+                onClicked: if (root.dataLocked === "") root.moveDataBack(false)
             }
-        }
-        SettingsNote {
-            Layout.fillWidth: true
-            visible: root.dataLocked !== ""
-            text: root.dataLocked
-            textFormat: Text.PlainText
         }
     }
 

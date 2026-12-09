@@ -21,6 +21,11 @@ ColumnLayout {
     property bool editable: false
     property string kind: "folder"
     property bool mayBeMissing: false
+    // Cuts the front of a long path, never its last two folders (the ones that name it).
+    property bool keepTail: false
+    // At the left inside the box (an Icons path), and a muted note at the right (a size).
+    property string iconPath
+    property string trailingText
     default property alias actions: row.data
 
     spacing: Theme.layout.spacingSmall
@@ -87,6 +92,10 @@ ColumnLayout {
     }
 
     onEditPathChanged: revert()
+
+    readonly property string home: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+                                       .toString().replace(/^file:\/\//, "")
+    readonly property string shownPath: path.startsWith(home + "/") ? "~" + path.slice(home.length) : path
 
     component CopyButton: AbstractButton {
         id: copyButton
@@ -246,15 +255,43 @@ ColumnLayout {
                         anchors.margins: box.border.width
                         spacing: 0
 
+                        Icon {
+                            visible: root.iconPath !== ""
+                            Layout.rightMargin: Theme.layout.spacing
+                            path: root.iconPath
+                            size: Theme.controls.iconSize
+                            color: Theme.controls.descriptionColor
+                        }
+                        TailPath {
+                            id: keptPath
+                            visible: root.keepTail
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.rightMargin: Theme.layout.spacing
+                            text: root.shownPath
+                            pixelSize: root.fontSize
+
+                            HoverHandler { id: keptHover }
+                            ToolTip.visible: keptHover.hovered && keptPath.truncated
+                            ToolTip.delay: Theme.tooltip.delay
+                            ToolTip.text: root.path
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: root.editable
+                                visible: root.editable
+                                cursorShape: Qt.IBeamCursor
+                                onClicked: root.edit()
+                            }
+                        }
                         Label {
                             id: pathLabel
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.rightMargin: Theme.layout.spacing
                             verticalAlignment: Text.AlignVCenter
-                            readonly property string home: StandardPaths.writableLocation(StandardPaths.HomeLocation)
-                                                               .toString().replace(/^file:\/\//, "")
-                            text: root.path.startsWith(home + "/") ? "~" + root.path.slice(home.length) : root.path
+                            visible: !root.keepTail
+                            text: root.shownPath
                             color: Theme.controls.inputText
                             font.family: Theme.font.monoFamily
                             font.pixelSize: root.fontSize
@@ -274,6 +311,13 @@ ColumnLayout {
                                 cursorShape: Qt.IBeamCursor
                                 onClicked: root.edit()
                             }
+                        }
+                        Label {
+                            visible: root.trailingText !== ""
+                            Layout.rightMargin: Theme.layout.spacing
+                            text: root.trailingText
+                            color: Theme.controls.descriptionColor
+                            font.pixelSize: Theme.controls.descriptionFontSize
                         }
                         Rectangle {
                             visible: root.copyable

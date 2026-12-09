@@ -573,6 +573,47 @@ private slots:
         verifyMoved(m_data, m_target + u"/lattis"_s);
     }
 
+    void rateNeedsASecondOfSamples()
+    {
+        DataMover::Rate rate;
+        QCOMPARE(rate.perSecond(), qint64(-1));
+        rate.add(0, 0);
+        rate.add(500, 5'000'000);
+        QCOMPARE(rate.perSecond(), qint64(-1));
+        QCOMPARE(rate.secondsLeft(5'000'000, 100'000'000), qint64(-1));
+        rate.add(1000, 10'000'000);
+        QCOMPARE(rate.perSecond(), qint64(10'000'000));
+        QCOMPARE(rate.secondsLeft(10'000'000, 100'000'000), qint64(9));
+        QCOMPARE(rate.secondsLeft(100'000'000, 100'000'000), qint64(0));
+        QCOMPARE(rate.secondsLeft(0, 0), qint64(-1));
+    }
+
+    void rateForgetsWhatIsOlderThanItsWindow()
+    {
+        DataMover::Rate rate;
+        rate.add(0, 0);
+        rate.add(1000, 100'000'000); // a fast start
+        rate.add(10'000, 101'000'000);
+        rate.add(11'000, 102'000'000);
+        QCOMPARE(rate.perSecond(), qint64(1'000'000));
+        rate.clear();
+        QCOMPARE(rate.perSecond(), qint64(-1));
+    }
+
+    void noRoomIsShortByWhatIsMissing()
+    {
+        DataMover::Check c;
+        c.reason = DataMover::Reason::NoRoom;
+        c.needed = 1100;
+        c.free = 640;
+        QCOMPARE(c.shortBy(), qint64(460));
+        c.free = -1;
+        QCOMPARE(c.shortBy(), qint64(0));
+        c.reason = DataMover::Reason::None;
+        c.free = 10;
+        QCOMPARE(c.shortBy(), qint64(0));
+    }
+
     void measureCountsFilesAndBytes()
     {
         const DataMover::Size size = DataMover::measure(m_data);

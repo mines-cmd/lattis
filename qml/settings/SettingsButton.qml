@@ -14,6 +14,10 @@ AbstractButton {
     property bool bordered: false
     property bool primary: false
     property bool danger: false
+    // A quiet extra action: no fill, muted text that lights up under the pointer, aligned to its left edge.
+    property bool ghost: false
+    // A spinner in place of the icon, for a button whose action is under way (the caller disables it).
+    property bool busy: false
     property color fillOverride: "transparent"
     property string tip
     // Looks disabled and doesn't press, but still shows its tip; the caller ignores the click.
@@ -23,13 +27,15 @@ AbstractButton {
     property int borderWidth: Theme.controls.inputBorderWidth
 
     readonly property color foreground: primary ? Theme.controls.buttonPrimaryText
-                                        : danger ? Theme.controls.buttonDangerText : Theme.controls.buttonText
+                                        : danger ? Theme.controls.buttonDangerText
+                                        : ghost ? (lit ? Theme.gameEditor.headingColor : Theme.gameEditor.hintColor)
+                                        : Theme.controls.buttonText
     readonly property bool filled: primary || danger
     property color textColor: foreground
 
     implicitHeight: text === "" ? Theme.controls.inputHeight : Theme.controls.buttonHeight
     implicitWidth: content.implicitWidth + leftPadding + rightPadding
-    leftPadding: 2 * Theme.layout.spacing
+    leftPadding: ghost ? 0 : 2 * Theme.layout.spacing
     rightPadding: 2 * Theme.layout.spacing
 
     ToolTip.visible: tip !== "" && hovered
@@ -55,8 +61,14 @@ AbstractButton {
             anchors.centerIn: parent
             spacing: root.iconSpacing
 
+            Spinner {
+                visible: root.busy
+                size: root.iconSize
+                color: root.textColor
+                ringColor: Qt.alpha(root.textColor, 0.33)
+            }
             Icon {
-                visible: root.iconPath !== ""
+                visible: root.iconPath !== "" && !root.busy
                 path: root.iconPath
                 size: root.iconSize
                 color: root.textColor
@@ -78,13 +90,13 @@ AbstractButton {
     background: Surface {
         scale: root.dip
         radius: root.cornerRadius
-        fill: root.flat ? "transparent"
+        fill: root.flat || root.ghost ? "transparent"
             : root.fillOverride.a > 0 ? root.fillOverride
             : root.primary ? Theme.controls.buttonPrimaryBackground
             : root.danger ? Theme.controls.buttonDangerBackground
             : root.lit ? Theme.controls.buttonHoverBackground
             : Theme.controls.buttonBackground
-        fillEnd: root.flat ? "transparent"
+        fillEnd: root.flat || root.ghost ? "transparent"
                : root.fillOverride.a > 0 ? root.fillOverride
                : root.primary ? Theme.controls.buttonPrimaryBackgroundEnd
                : root.danger ? Theme.controls.buttonDangerBackground
@@ -92,7 +104,7 @@ AbstractButton {
                : Theme.controls.buttonBackgroundEnd
         direction: Theme.controls.gradientDirection
         border.color: root.borderColor
-        border.width: root.filled || root.flat || !root.bordered ? 0 : root.borderWidth
+        border.width: root.filled || root.flat || root.ghost || !root.bordered ? 0 : root.borderWidth
 
         Behavior on fill { enabled: Motion.fades; MotionColor {} }
         Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }

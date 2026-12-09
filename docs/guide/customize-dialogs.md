@@ -219,6 +219,24 @@ The dialog that moves Windows games' prefixes into the default folder, before, d
 - `prefix_result_icon_size`, `prefix_result_warning_icon_size`, `prefix_result_small_icon_size`: the folder, open and copy icons, the warning icon, and the smaller arrow and **Open prefix** icons.
 - `prefix_result_detail_bar_opacity`, `prefix_result_open_duration`, `prefix_result_close_duration`: the line beside an opened row's details, and how long they take to open and close.
 
+### Moving the data folder
+
+The dialog that moves the data folder (Settings → Library) and the one that asks about a library that isn't connected.
+
+- `move_width`: the dialog's width. The one about a library that isn't connected uses `confirm_width`.
+- `move_region_height`: the least height of the area under the folder field, so that choosing a folder doesn't resize the dialog.
+- `lead_color`: the sentence under the title and the names of the fields.
+- `swap_duration`, `swap_lift`: how long the dialog's content takes to fade in when it changes to another state, and how far it rises meanwhile.
+- `facts_background`, `facts_border`, `facts_radius`, `facts_padding_x`, `facts_padding_y`, `facts_row_gap`, `facts_column_gap`: the table of the new place and the space the move needs.
+- `facts_bar_height`: the bar under it showing how much of the drive's free room the move takes (it takes the warning color when there isn't enough).
+- `callout_warning_color`, `callout_warning_text`, `callout_safe_color`, `callout_safe_text`, `callout_strong_color`: the boxed notes that say what stops the move and what is safe; the first words are in the strong color.
+- `callout_padding_x`, `callout_padding_y`, `callout_gap`, `callout_radius`, `callout_fill_opacity`, `callout_border_opacity`: their shape and how strongly the color tints them.
+- `stage_bar_height`, `stage_gap`, `stage_color_duration`: the four stages (Copy, Check, Switch, Restart) over the progress bar.
+- `move_bar_height`, `move_bar_tick`, `move_slide_duration`: the progress bar, how long it takes to reach each new reading, and how long its sliding part takes to cross while the check can't say how far it is.
+- `move_copy_share`, `move_switch_share`: how much of the progress bar the copy fills, and how full it is while the move switches to the new folder.
+- `facts_bar_minimum`: the least the bar under the table fills.
+- `check_min_duration`: the least time **Check again** shows its spinner, and how long "Found it" shows before Lattis opens the library.
+
 ### Lookup
 
 - `lookup_background`, `lookup_text`, `lookup_padding`, `lookup_radius`: the row under the title showing a lookup's progress.

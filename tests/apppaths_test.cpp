@@ -62,6 +62,20 @@ private slots:
         QVERIFY(AppPaths::missingTarget(dir.filePath("lattis")).isEmpty());
     }
 
+    void libraryIsConnectedOnceItsDriveIsBack()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(!AppPaths::libraryConnected());
+        const QString target = dir.filePath("drive/lattis");
+        QVERIFY(QFile::link(target, dir.filePath("lattis")));
+        AppPaths::useTemporaryLibrary(dir.filePath("scratch"), target, dir.filePath("lattis"));
+        QCOMPARE(AppPaths::missingLibrary(), target);
+        QVERIFY(!AppPaths::libraryConnected());
+        QVERIFY(QDir().mkpath(target));
+        QVERIFY(AppPaths::libraryConnected());
+    }
+
     void temporaryLibraryDependsOnTheMissingPlace()
     {
         QVERIFY(AppPaths::temporaryLibrary("/mnt/a/lattis") != AppPaths::temporaryLibrary("/mnt/b/lattis"));

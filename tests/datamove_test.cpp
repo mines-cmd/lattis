@@ -1,3 +1,4 @@
+#include "apppaths.h"
 #include "datamove.h"
 #include "testfiles.h"
 
@@ -11,7 +12,7 @@ using namespace Qt::StringLiterals;
 namespace {
 struct Calls
 {
-    QString busy;
+    DataMove::Busy busy;
     QList<bool> holds;
     int restarts = 0;
 };
@@ -67,11 +68,96 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         Calls calls;
-        calls.busy = u"Close or wait for Hades first."_s;
+        calls.busy.games = {u"Hades"_s};
         DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
-        QCOMPARE(move.start(dir.path()), calls.busy);
+        QCOMPARE(move.start(dir.path()), u"Hades is running. Close it, then try again."_s);
         QVERIFY(calls.holds.isEmpty());
         QVERIFY(!move.running());
+    }
+
+    void busyNamesWhatRunsAndWhatToDo()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QVERIFY(move.busy().isEmpty());
+        QVERIFY(move.busyText().isEmpty());
+
+        calls.busy.games = {u"Hades"_s};
+        QCOMPARE(move.busy().value(u"lead"_s).toString(), u"Hades is running."_s);
+        QCOMPARE(move.busy().value(u"advice"_s).toString(), u"Close it, then try again."_s);
+
+        calls.busy.games = {u"Hades"_s, u"Celeste"_s};
+        QVERIFY(move.busy().value(u"lead"_s).toString().endsWith(u" are running."_s));
+        QCOMPARE(move.busy().value(u"advice"_s).toString(), u"Close them, then try again."_s);
+
+        const QList<std::pair<DataMove::Busy::Job, QString>> jobs{
+            {DataMove::Busy::Job::Install, u"An install or update is running."_s},
+            {DataMove::Busy::Job::SteamSync, u"The Steam library sync is running."_s},
+            {DataMove::Busy::Job::PrefixMove, u"A prefix move is running."_s}};
+        calls.busy.games.clear();
+        for (const auto &[job, lead] : jobs) {
+            calls.busy.job = job;
+            QCOMPARE(move.busy().value(u"lead"_s).toString(), lead);
+            QCOMPARE(move.busy().value(u"advice"_s).toString(), u"Wait for it to finish, then try again."_s);
+        }
+    }
+
+    void noRoomSaysHowMuchIsShort()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.path() + u"/data/library/library.toml"_s, QByteArray(1000, 'x'));
+        QVERIFY(QDir().mkpath(dir.path() + u"/target"_s));
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        // The hook: the target drive has 100 bytes free, another drive from the data dir's.
+        qputenv("LATTIS_FREE_SPACE", "100");
+        qputenv("LATTIS_DATA_MOVE_SLOW", "1");
+        QSignalSpy spy(&move, &DataMove::checked);
+        move.check(dir.path() + u"/target"_s);
+        QVERIFY(spy.wait(5000));
+        qunsetenv("LATTIS_FREE_SPACE");
+        qunsetenv("LATTIS_DATA_MOVE_SLOW");
+        const QVariantMap result = spy.first().at(1).toMap();
+        QVERIFY(result.value(u"noRoom"_s).toBool());
+        QCOMPARE(result.value(u"needed"_s).toLongLong(), qint64(1100));
+        QCOMPARE(result.value(u"free"_s).toLongLong(), qint64(100));
+        QCOMPARE(result.value(u"shortBy"_s).toLongLong(), qint64(1000));
+    }
+
+    void checkLibraryAnswersOnceTheDriveIsBack()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString target = dir.path() + u"/drive/lattis"_s;
+        QVERIFY(QFile::link(target, dir.path() + u"/lattis"_s));
+        AppPaths::useTemporaryLibrary(dir.path() + u"/scratch"_s, target, dir.path() + u"/lattis"_s);
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/scratch"_s, &calls));
+        QSignalSpy spy(&move, &DataMove::libraryChecked);
+        move.checkLibrary();
+        QVERIFY(spy.wait(5000));
+        QVERIFY(!spy.takeFirst().at(0).toBool());
+        QVERIFY(QDir().mkpath(target));
+        move.checkLibrary();
+        QVERIFY(spy.wait(5000));
+        QVERIFY(spy.takeFirst().at(0).toBool());
+        QCOMPARE(calls.restarts, 0);
+        move.reopen();
+        QCOMPARE(calls.restarts, 1);
+    }
+
+    void anIdleMoveHasNothingToCancelOrWaitFor()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        Calls calls;
+        const DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QVERIFY(!move.cancellable());
+        QCOMPARE(move.bytesPerSecond(), qint64(-1));
+        QCOMPARE(move.secondsLeft(), qint64(-1));
     }
 
     void checkAnswersWithTheTarget()
@@ -172,9 +258,9 @@ private slots:
         QVERIFY(QDir().mkpath(dir.path() + u"/elsewhere/lattis"_s));
         QVERIFY(QFile::link(dir.path() + u"/elsewhere/lattis"_s, dir.path() + u"/data"_s));
         Calls calls;
-        calls.busy = u"Close or wait for Hades first."_s;
+        calls.busy.games = {u"Hades"_s};
         DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
-        QCOMPARE(move.startBack(), calls.busy);
+        QCOMPARE(move.startBack(), u"Hades is running. Close it, then try again."_s);
         QVERIFY(calls.holds.isEmpty());
     }
 

@@ -557,7 +557,7 @@ ApplicationWindow {
             return
         if (General.missingLibrary !== "") {
             missingLibraryPrompt.active = true
-            missingLibraryPrompt.item.ask(General.missingLibrary)
+            missingLibraryPrompt.item.ask(General.missingLibrary, General.missingLibraryStaged)
         } else {
             afterStartUp()
         }
