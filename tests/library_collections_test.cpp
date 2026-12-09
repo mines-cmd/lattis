@@ -46,6 +46,7 @@ private slots:
     void missingGamesStay();
     void listedAtoZWithCounts();
     void groupByCollection();
+    void gridListsEachGameOnce();
     void openShowsOnlyItsGames();
     void filtersNarrowWithinAndClearReturns();
     void leavingBringsTheOldFiltersBack();
@@ -320,6 +321,29 @@ void LibraryCollectionsTest::listedAtoZWithCounts()
     QCOMPARE(list.at(1).toMap().value("id").toString(), QStringLiteral("mix"));
     QCOMPARE(list.at(1).toMap().value("count").toInt(), 3);
     QCOMPARE(list.at(0).toMap().value("count").toInt(), 0);
+}
+
+void LibraryCollectionsTest::gridListsEachGameOnce()
+{
+    auto library = openLibrary();
+    library->setFlat(false);
+    Collection one = named(QStringLiteral("one"), QStringLiteral("One"));
+    one.added = {"switch-pikmin-4"};
+    Collection two = named(QStringLiteral("two"), QStringLiteral("Two"));
+    two.added = {"switch-pikmin-4"};
+    QCOMPARE(library->store().setCollection(one), QString());
+    QCOMPARE(library->store().setCollection(two), QString());
+    library->setGroupBy(QStringLiteral("collection"));
+    const QString both = QStringLiteral("switch-pikmin-4");
+    QCOMPARE(library->rowsOfGame(both).size(), 2);
+
+    // The grid has no groups, so a game in several collections is one cover there.
+    library->setFlat(true);
+    QCOMPARE(library->rowsOfGame(both).size(), 1);
+    QCOMPARE(library->rowCount(), library->gameCount());
+    QCOMPARE(library->groupBy(), QStringLiteral("collection"));
+    library->setFlat(false);
+    QCOMPARE(library->rowsOfGame(both).size(), 2);
 }
 
 void LibraryCollectionsTest::groupByCollection()
