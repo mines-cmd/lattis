@@ -111,4 +111,4 @@ Steam games come back as not installed until Steam installs them; their launch o
 
 ## Backing up by hand
 
-The data folder is all there is to back up: copying `~/.local/share/lattis/` somewhere safe and back works too. The backup files are ordinary archives, so `tar --zstd -xf <file>` opens them; `manifest.toml` inside says where everything came from.
+The data folder is all there is to back up: copying `~/.local/share/lattis/` somewhere safe and back works too. (To keep the library on another drive, see [Moving it to another drive](data-folder.md#moving-it-to-another-drive); a copy of `~/.local/share/lattis/` then has to follow the link.) The backup files are ordinary archives, so `tar --zstd -xf <file>` opens them; `manifest.toml` inside says where everything came from.

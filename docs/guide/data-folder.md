@@ -1,6 +1,6 @@
 # Your data folder
 
-Everything Lattis keeps lives in one folder, `~/.local/share/lattis/`. **Open** beside "Data folder" on Settings → General opens it. Copy it and you have a complete backup.
+Everything Lattis keeps lives in one folder, `~/.local/share/lattis/`. **Open** beside "Data folder" on Settings → General opens it. Copy it and you have a complete backup (see also [Backups](backups.md)), or [move it to another drive](#moving-it-to-another-drive).
 
 | Path | What's in it |
 |---|---|
@@ -20,11 +20,11 @@ You can put art in `art/<game>/` yourself, as `hero`, `cover`, `logo` or `icon` 
 
 ## Moving it to another drive
 
-**Move data folder…** in the Data folder card on Settings → Library moves the whole folder to a folder you choose, on another drive, say. Choose the folder to move it into: your library ends up in a folder called `lattis` there, and `~/.local/share/lattis` becomes a link to it, so nothing else needs to know. The dialog shows what the move needs and what the drive has free, and a bar while it copies. Lattis checks the copy against the original before it changes anything; the old folder goes to the trash only after that, and Cancel (or any error) leaves your library where it was. Lattis restarts when it's done.
+**Move data folder…** in the Data folder card on Settings → Library moves the whole folder to a folder you choose, on another drive, say. Choose the folder to move it into: your library ends up in a folder called `lattis` there, and `~/.local/share/lattis` becomes a link to it, so everything that looks there, your backups and a Start at login entry included, goes on working. The dialog shows what the move needs and what the drive has free, and a bar while it copies. Lattis checks the copy against the original before it changes anything; the old folder goes to the trash only after that, and Cancel (or any error) leaves your library where it was. Lattis restarts when it's done.
 
 It won't start while a game is running or an install, update, Steam library sync or prefix move is: close it or wait. Once it's moved, the card reads "Stored in" with the new place, and **Move again…** moves it once more: choose another folder, and what was stored in the old one goes to the trash once the new copy is checked. A folder that already holds a `lattis` folder is refused, so a library is never replaced by another.
 
-**Move back to default** under it brings the library home: Lattis copies it from the other drive into a real `~/.local/share/lattis` (checking the copy the same way), takes the link away, puts the old copy in the trash and restarts. It needs room for the library on the drive of your home folder. The cache and the logs stay where they are. If Lattis runs on a data folder set with the `LATTIS_DATA` environment variable, the button is off: move that folder by hand.
+**Move back to default** under it brings the library home: Lattis copies it from the other drive into a real `~/.local/share/lattis` (checking the copy the same way), takes the link away, puts the old copy in the trash and restarts. It needs room for the library on the drive of your home folder. The cache and the logs stay where they are. If Lattis runs on a data folder set with the `LATTIS_DATA` environment variable (see [Another library](#another-library)), both buttons are off: move that folder by hand. 
 
 If the drive it was moved to isn't connected when Lattis starts, the window opens with "Your library is on <folder>, which isn't connected." It has two buttons: **Quit**, so you can connect the drive and start Lattis again, and **Use a new empty library for now**, which runs Lattis on an empty library that is thrown away when it closes. Your real library and the link to it aren't touched either way, and the next start finds the library again once the drive is back. Moving the data folder is off while Lattis runs on the temporary library.
 

@@ -69,7 +69,7 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 | Game page | What the game's page shows and in what order: the chips beside Launch (the eye beside a chip hides or shows its icon), the buttons, the panels beside the description (the info panel, Friends and Achievements: drag to reorder, switch to hide), the info panel rows (the same entries as the chips, Steam ones and Last backup included; drag a row by its dots to move it; holding it near the top or bottom of the page scrolls it), how play time is written ("206,7 hours" or "206h 42m"), the period Recent play time counts, and which of the description, tags and media (Steam clips and screenshots, an emulator's screenshots) show and in what order, and whether the media shows screenshots and video |
 | Appearance | The theme in use: pick one, or mix colors and a style, and save the pair as a theme |
 | Customize | Every color and style setting, by part of the window, with the colors and style in use |
-| Library | Backups, hidden games, tags and their colors, and problems found in your library |
+| Library | The data folder (move it to another drive), backups, hidden games, tags and their colors, and problems found in your library |
 | Platforms | Your platforms, their emulators and their ROM folders |
 | Emulators | The emulators Lattis knows, where each is installed, and their arguments; add your own |
 | Steam | Steam's folder and account, presets, and changes waiting for Steam to close |
