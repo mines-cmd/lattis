@@ -581,6 +581,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/DragGrip.qml` | The handle a settings row is dragged by |
 | `settings/DragReorder.qml` | A drag that reorders a card's rows: offsets, drop line, settling |
 | `settings/HelpSectionHeader.qml` | Section header with a help link |
+| `settings/DataMoveDialog.qml` | Move data folder (Settings → Library's Data folder card, loaded on first use): the target (`PathField` with a folder picker), what it needs and has free, the progress bar while copying (`InstallProgress`), the refusals while a game, install or sync runs, "Moved. Restarting…" |
 | `settings/ImportDialog.qml` | Import: file picker, backup plan (library, saves or a game's saves), progress, restart |
 | `settings/InstallButton.qml` | Install for an emulator that can be installed from Lattis: a click takes the first route, the arrow (with two routes) opens a menu naming each by its source. Not used on the Emulators page, whose card has a tile per route; the game page uses it |
 | `settings/KeyboardPage.qml` | Keyboard shortcuts, generated from ActionSchema |

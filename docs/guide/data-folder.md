@@ -18,6 +18,12 @@ Everything Lattis keeps lives in one folder, `~/.local/share/lattis/`. **Open** 
 
 You can put art in `art/<game>/` yourself, as `hero`, `cover`, `logo` or `icon` in PNG, JPEG or WebP. Art larger than Lattis ever shows is shrunk in place in the background (heroes to 3840 px, covers to 1800, logos to 1280, icons to 512), however it got there, and the larger file is not kept. If you want the full-size original, keep a copy somewhere else. The game you're looking at is shrunk once you move to another.
 
+## Moving it to another drive
+
+**Move data folder…** in the Data folder card on Settings → Library moves the whole folder to a folder you choose, on another drive, say. Choose the folder to move it into: your library ends up in a folder called `lattis` there, and `~/.local/share/lattis` becomes a link to it, so nothing else needs to know. The dialog shows what the move needs and what the drive has free, and a bar while it copies. Lattis checks the copy against the original before it changes anything; the old folder goes to the trash only after that, and Cancel (or any error) leaves your library where it was. Lattis restarts when it's done.
+
+It won't start while a game is running or an install, update, Steam library sync or prefix move is: close it or wait. Once it's moved, the card reads "Stored in" with the new place, and **Move again…** moves it once more. The cache and the logs stay where they are. If Lattis runs on a data folder set with the `LATTIS_DATA` environment variable, the button is off: move that folder by hand.
+
 Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/lattis/` (safe to delete; it holds the library's startup snapshot and display copies of hero art, which decode faster, made again when missing), and in `~/.local/state/lattis/` things about this computer, such as window sizes and the [logs](#logs).
 
 ## Logs

@@ -3,6 +3,8 @@
 #include <QCoreApplication>
 #include <QJSEngine>
 
+#include <algorithm>
+
 Installer::Setup Installer::s_setup;
 
 namespace {
@@ -26,6 +28,18 @@ Installer *s_made = nullptr;
 bool Installer::gameUpdating(const QString &gameId)
 {
     return s_made && s_made->m_gameUpdater.updating(gameId);
+}
+
+bool Installer::anyBusy()
+{
+    if (!s_made)
+        return false;
+    const auto &jobs = s_made->m_jobs.jobs;
+    return std::any_of(jobs.cbegin(), jobs.cend(), [](const InstallJobs::Job &j) {
+        // A check only reads the network; it writes nothing into the data dir.
+        return j.state == InstallJobs::State::Downloading || j.state == InstallJobs::State::Extracting
+            || j.state == InstallJobs::State::Installing || j.state == InstallJobs::State::Removing;
+    });
 }
 
 Installer::Installer(const Setup &setup, QObject *parent)

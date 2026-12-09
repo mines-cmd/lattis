@@ -38,6 +38,8 @@ public:
     static Installer *instance();
     // True while the game's AppImage is being replaced; false without making the Installer.
     static bool gameUpdating(const QString &gameId);
+    // True while any install, update, uninstall or check is running; false without making the Installer.
+    static bool anyBusy();
     static Installer *create(QQmlEngine *, QJSEngine *) { return instance(); }
 
     explicit Installer(const Setup &setup, QObject *parent = nullptr);

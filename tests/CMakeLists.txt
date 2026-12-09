@@ -683,6 +683,11 @@ lattis_test(prefixcheck_test
 lattis_test(datamover_test
     SOURCES ../src/core/datamover.h ../src/core/datamover.cpp
             ../src/core/uninstall.h ../src/core/uninstall.cpp)
+lattis_test(datamove_test
+    SOURCES ../src/core/datamove.h ../src/core/datamove.cpp
+            ../src/core/datamover.h ../src/core/datamover.cpp
+            ../src/core/uninstall.h ../src/core/uninstall.cpp
+    LIBS Qt6::Concurrent)
 lattis_test(prefixmove_test
     SOURCES ../src/library/prefixmove.h ../src/library/prefixmove.cpp
             ../src/core/uninstall.h ../src/core/uninstall.cpp)

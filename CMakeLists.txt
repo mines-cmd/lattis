@@ -393,6 +393,7 @@ qt_add_qml_module(lattis
         qml/settings/SteamWholeLibrary.qml
         qml/settings/BackupDialog.qml
         qml/settings/ImportDialog.qml
+        qml/settings/DataMoveDialog.qml
         qml/settings/InstallButton.qml
         qml/settings/EmulatorInstallTop.qml
         qml/settings/KeyRow.qml
@@ -449,6 +450,7 @@ qt_add_qml_module(lattis
         src/app/testhooks.h src/app/testhooks.cpp
         src/core/applog.h src/core/applog.cpp
         src/core/apppaths.h src/core/apppaths.cpp
+        src/core/datamove.h src/core/datamove.cpp
         src/core/datamover.h src/core/datamover.cpp
         src/core/dateformat.h src/core/dateformat.cpp
         src/core/flatpakid.h

@@ -41,6 +41,13 @@ SettingsPage {
         search.clear()
         return true
     }
+    readonly property bool dataShown: matches(qsTr("Data folder"), qsTr("Move data folder"), qsTr("Move again"))
+    // DataMove is made on first use: not before this page is shown.
+    readonly property string dataPath: visible ? DataMove.path : ""
+    readonly property string dataMovedTo: visible ? DataMove.movedTo : ""
+    readonly property string dataLocked: visible ? DataMove.lockedText : ""
+    readonly property real dataBytes: visible ? DataMove.bytes : -1
+    onVisibleChanged: if (visible && dataShown) DataMove.measure()
     readonly property bool backupShown: matches(qsTr("Backup"), qsTr("Back up library"), qsTr("Back up saves"),
                                                 qsTr("Import"), qsTr("Moved aside"))
     // Backups is made on first use: not before this page is shown.
@@ -70,8 +77,18 @@ SettingsPage {
             id: importDialog
             active: false
             sourceComponent: ImportDialog { hostWindow: importDialog.Window.window }
+        },
+        Loader {
+            id: dataMoveDialog
+            active: false
+            sourceComponent: DataMoveDialog {}
         }
     ]
+
+    function moveData(folder, startNow) {
+        dataMoveDialog.active = true
+        dataMoveDialog.item.ask(folder, startNow)
+    }
 
     function backUp(kind) {
         backupDialog.active = true
@@ -91,7 +108,13 @@ SettingsPage {
             importBackup()
             item = "backup"
         }
-        const header = { tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
+        if (item === "data_move") {
+            // For screenshots: LATTIS_DATA_MOVE_TO names the folder to check, _START moves into it.
+            const hook = DataMove.screenshotMove()
+            moveData(hook.folder ?? "", hook.start ?? false)
+            item = "data"
+        }
+        const header = { data: dataHeader, tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined)
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(header.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -226,9 +249,61 @@ SettingsPage {
     ]
 
     SettingsNote {
-        visible: root.searching && root.tags.length + root.hiddenGames.length + root.problems.length === 0 && !root.backupShown
+        visible: root.searching && root.tags.length + root.hiddenGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
+    }
+
+    SettingsSectionHeader { id: dataHeader; visible: root.dataShown; text: qsTr("Data folder") }
+    SettingsCard {
+        visible: root.dataShown
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.layout.spacing
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Label {
+                    text: root.dataMovedTo !== "" ? qsTr("Stored in") : qsTr("Stored at")
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                }
+                PlainLabel {
+                    Layout.fillWidth: true
+                    text: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
+                    color: Theme.controls.inputText
+                    font.family: Theme.font.monoFamily
+                    font.pixelSize: Theme.controls.pathFontSize
+                    elide: Text.ElideMiddle
+                }
+                SettingsNote {
+                    Layout.fillWidth: true
+                    visible: root.dataMovedTo !== ""
+                    text: qsTr("%1 is a link to it.").arg(root.dataPath)
+                    textFormat: Text.PlainText
+                }
+                SettingsNote {
+                    Layout.fillWidth: true
+                    visible: root.dataBytes >= 0
+                    text: qsTr("%1: games, art, themes and settings.").arg(DataMove.sizeText(root.dataBytes))
+                }
+            }
+            SettingsButton {
+                text: root.dataMovedTo !== "" ? qsTr("Move again…") : qsTr("Move data folder…")
+                iconPath: Icons.folder
+                unavailable: root.dataLocked !== ""
+                tip: root.dataLocked
+                onClicked: if (root.dataLocked === "") root.moveData("", false)
+            }
+        }
+        SettingsNote {
+            Layout.fillWidth: true
+            visible: root.dataLocked !== ""
+            text: root.dataLocked
+            textFormat: Text.PlainText
+        }
     }
 
     SettingsSectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }

@@ -1,6 +1,7 @@
 #include "app/services.h"
 
 #include "core/dateformat.h"
+#include "core/datamove.h"
 #include "core/applog.h"
 #include "core/apppaths.h"
 #include "core/gamepagemigration.h"
@@ -202,6 +203,34 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                             qCCritical(lcStartup).noquote() << "can't start the app again after the import:" << error;
                         QCoreApplication::quit();
                     }});
+    DataMove::setup({dataDir, QDir::homePath(),
+                     [&library, &runner]() -> QString {
+                         const auto say = [](const QString &what) {
+                             return QCoreApplication::translate("DataMove", "Close or wait for %1 first.").arg(what);
+                         };
+                         QStringList titles;
+                         for (const QString &id : runner.running())
+                             titles.append(runner.runningTitle(id));
+                         if (!titles.isEmpty())
+                             return say(QLocale().createSeparatedList(titles));
+                         if (Installer::anyBusy())
+                             return say(QCoreApplication::translate("DataMove", "the install or update that is running"));
+                         if (SteamLibrarySync::instance()->state() == SteamLibrarySync::State::Syncing)
+                             return say(QCoreApplication::translate("DataMove", "the Steam library sync"));
+                         if (library.movingPrefixes())
+                             return say(QCoreApplication::translate("DataMove", "the prefix move"));
+                         return {};
+                     },
+                     [&library](bool on) { library.store().hold(on); },
+                     [&library, arguments] {
+                         library.store().forgetCache();
+                         QString error;
+                         if (Restart::start(arguments, &error))
+                             qCInfo(lcStartup) << "restarting on the moved data folder";
+                         else
+                             qCCritical(lcStartup).noquote() << "can't start the app again after the move:" << error;
+                         QCoreApplication::quit();
+                     }});
     SavesBackup::Service &savesBackup = m_savesBackup.emplace(
         [&library, &dataDir](const QString &id) {
             return SavesBackup::inputFor(library, id, dataDir, QStringLiteral(LATTIS_VERSION));
