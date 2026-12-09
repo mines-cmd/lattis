@@ -81,6 +81,7 @@ Rectangle {
         const id = Library.gameIdAt(list.currentIndex)
         if (id === "")
             return
+        Library.setCurrentRow(list.currentIndex)
         selectedId = id
         if (detailsHeld) {
             anchorId = id

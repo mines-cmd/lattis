@@ -21,6 +21,7 @@ private slots:
     void favoritesAndTagFilters();
     void filtersAndGroups();
     void collapseSendsOneRange();
+    void gameInSeveralGroups();
     void renameSendsAMove();
     void twoChangesReset();
     void clearFilters();
@@ -588,6 +589,64 @@ void LibraryListTest::collapseSendsOneRange()
     library->toggleGroup(QStringLiteral("switch"));
     QCOMPARE(searchedRemoved.count(), 0);
     QCOMPARE(searchedReset.count(), 0);
+}
+
+void LibraryListTest::gameInSeveralGroups()
+{
+    auto library = openLibrary();
+    library->setFlat(true);
+    const int games = library->rowCount();
+    QVERIFY(games > 3);
+
+    // Grouping by collection will list a game once per collection; until it does, set the rows it would make.
+    const Library::Row second = library->m_rows.at(1);
+    const QString id = library->gameIdAt(1);
+    QList<Library::Row> rows = library->m_rows;
+    Library::Row copy = second;
+    copy.group = QStringLiteral("elsewhere");
+    rows.insert(3, copy);
+    library->beginResetModel();
+    library->m_rows = rows;
+    library->endResetModel();
+
+    QCOMPARE(library->rowsOfGame(id), (QList<int>{1, 3}));
+    QCOMPARE(library->gameIdAt(3), id);
+    QVERIFY(library->rowKey(library->m_rows.at(1)) != library->rowKey(library->m_rows.at(3)));
+
+    // Which copy a game is found at: the asked group, else the current row's, else the first.
+    QCOMPARE(library->rowOfGame(id), 1);
+    QCOMPARE(library->rowOfGame(id, QStringLiteral("elsewhere")), 3);
+    QCOMPARE(library->rowOfGame(id, QStringLiteral("nowhere")), 1);
+    library->setCurrentRow(3);
+    QCOMPARE(library->rowOfGame(id), 3);
+    QCOMPARE(library->rowOfGame(id, second.group), 1);
+    QCOMPARE(library->groupAt(3), QStringLiteral("elsewhere"));
+    QCOMPARE(library->rowOfGame(library->gameIdAt(0)), 0); // another game is unaffected
+
+    // One copy leaving removes that row, not the first match.
+    QStringList before;
+    for (const Library::Row &row : std::as_const(library->m_rows))
+        before.append(library->rowKey(row));
+    QList<Library::Row> without = library->m_rows;
+    without.removeAt(3);
+    QStringList after;
+    for (const Library::Row &row : std::as_const(without))
+        after.append(library->rowKey(row));
+    QSignalSpy removed(library.get(), &QAbstractItemModel::rowsRemoved);
+    QSignalSpy reset(library.get(), &QAbstractItemModel::modelReset);
+    QVERIFY(library->applyRowChanges(without, before, after));
+    QCOMPARE(removed.count(), 1);
+    QCOMPARE(removed.constFirst().at(1).toInt(), 3);
+    QCOMPARE(reset.count(), 0);
+    QCOMPARE(library->rowsOfGame(id), (QList<int>{1}));
+    QCOMPARE(library->rowOfGame(id), 1); // the current copy is gone, so the first one
+
+    // A copy appearing is an insert at its place.
+    QSignalSpy inserted(library.get(), &QAbstractItemModel::rowsInserted);
+    QVERIFY(library->applyRowChanges(rows, after, before));
+    QCOMPARE(inserted.count(), 1);
+    QCOMPARE(inserted.constFirst().at(1).toInt(), 3);
+    QCOMPARE(library->rowsOfGame(id), (QList<int>{1, 3}));
 }
 
 void LibraryListTest::renameSendsAMove()

@@ -1747,7 +1747,8 @@ QString Library::rowKey(const Row &row) const
 {
     if (row.game < 0)
         return QStringLiteral("#%1:%2").arg(row.group).arg(row.count);
-    return m_games.at(row.game).id;
+    // A game listed in several groups has a row in each; the id has no \x1f, so the pair is unambiguous.
+    return QStringLiteral("@%1\x1f%2").arg(m_games.at(row.game).id, row.group);
 }
 
 Library *Library::create(QQmlEngine *, QJSEngine *)
@@ -3622,14 +3623,44 @@ int Library::expandToGame(const QString &id)
     return -1;
 }
 
-int Library::rowOfGame(const QString &id) const
+int Library::rowOfGame(const QString &id, const QString &group) const
 {
+    const QString *wanted = !group.isEmpty() ? &group : id == m_currentGame ? &m_currentGroup : nullptr;
+    int first = -1;
+    for (int i = 0; i < m_rows.size(); ++i) {
+        const int game = m_rows.at(i).game;
+        if (game < 0 || m_games.at(game).id != id)
+            continue;
+        if (!wanted || m_rows.at(i).group == *wanted)
+            return i;
+        if (first < 0)
+            first = i;
+    }
+    return first;
+}
+
+QList<int> Library::rowsOfGame(const QString &id) const
+{
+    QList<int> rows;
     for (int i = 0; i < m_rows.size(); ++i) {
         const int game = m_rows.at(i).game;
         if (game >= 0 && m_games.at(game).id == id)
-            return i;
+            rows.append(i);
     }
-    return -1;
+    return rows;
+}
+
+void Library::setCurrentRow(int row)
+{
+    if (row < 0 || row >= m_rows.size() || m_rows.at(row).game < 0)
+        return;
+    m_currentGame = m_games.at(m_rows.at(row).game).id;
+    m_currentGroup = m_rows.at(row).group;
+}
+
+QString Library::groupAt(int row) const
+{
+    return row >= 0 && row < m_rows.size() ? m_rows.at(row).group : QString();
 }
 
 QString Library::removeArt(const QString &id, const QString &kind)
@@ -5877,8 +5908,7 @@ void Library::heroCopyFinished()
     }
     if (!result.path.isEmpty()) {
         m_heroFiles.insert(m_heroCopyStem, result.path);
-        const int row = rowOfGame(m_heroCopyId);
-        if (row >= 0)
+        for (const int row : rowsOfGame(m_heroCopyId))
             emit dataChanged(index(row), index(row));
     }
     makeNextHeroCopy();

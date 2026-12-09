@@ -143,6 +143,7 @@ Item {
         const id = Library.gameIdAt(grid.currentIndex)
         if (id === "")
             return
+        Library.setCurrentRow(grid.currentIndex)
         selectedId = id
         currentGame = Library.gameAt(grid.currentIndex)
         Library.copyHeroesNear(grid.currentIndex)

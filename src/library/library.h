@@ -62,6 +62,7 @@ struct LibraryPreload
 class Library : public QAbstractListModel
 {
     Q_OBJECT
+    friend class LibraryListTest; // sets rows a grouping of one game in several places will make
     QML_ELEMENT
     QML_SINGLETON
 
@@ -288,7 +289,12 @@ public:
     Q_INVOKABLE void toggleGroup(const QString &group);
     Q_INVOKABLE bool matchesSearch(const QString &text, const QString &search) const;
     Q_INVOKABLE int nextGameRow(int from, int step) const;
-    Q_INVOKABLE int rowOfGame(const QString &id) const;
+    // The row of a game that may be listed more than once: the copy in `group`, else the current row's copy, else the first.
+    Q_INVOKABLE int rowOfGame(const QString &id, const QString &group = {}) const;
+    Q_INVOKABLE QList<int> rowsOfGame(const QString &id) const;
+    // The row the user is on, so a rebuild keeps them on the same copy of a game listed in several groups.
+    Q_INVOKABLE void setCurrentRow(int row);
+    Q_INVOKABLE QString groupAt(int row) const;
     Q_INVOKABLE int nextGroupRow(int from, int step) const;
     Q_INVOKABLE int collapseGroupAt(int row);
     Q_INVOKABLE int expandGroupNear(int row);
@@ -823,6 +829,8 @@ private:
     QStringList m_foldedTitles;
     QList<int> m_order;
     QList<Row> m_rows;
+    QString m_currentGame;
+    QString m_currentGroup;
     std::function<QString()> m_backupFolder;
     std::function<QHash<qint64, QString>(const QList<qint64> &)> m_protonTiers;
     std::function<QList<qint64>(const QList<qint64> &)> m_protonUnfresh;
