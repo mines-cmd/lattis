@@ -266,6 +266,8 @@ QString ratingGroup(double rating)
     return QStringLiteral("under_3");
 }
 
+const QString kNoCollectionGroup = QStringLiteral("\x1f" "none");
+
 QString groupHeaderName(const QString &grouping, const QString &group)
 {
     if (grouping == QLatin1String("year"))
@@ -1780,6 +1782,15 @@ QVariant Library::data(const QModelIndex &index, int role) const
             return game->title;
         if (m_groupBy == QLatin1String("status"))
             return statusName(row.group);
+        if (m_groupBy == QLatin1String("collection")) {
+            if (row.group == kNoCollectionGroup)
+                return tr("No collection");
+            for (const Collection &c : m_store.collections()) {
+                if (c.id == row.group)
+                    return c.name;
+            }
+            return row.group;
+        }
         if (m_groupBy != QLatin1String("platform"))
             return groupHeaderName(m_groupBy, row.group);
         for (const Platform &p : m_platforms) {
@@ -6077,12 +6088,43 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             groups.append(platform.id);
     }
     QHash<QString, QList<int>> matches;
+    const bool byCollection = m_groupBy == QLatin1String("collection");
+    // A game in several collections is listed once in each; the matchers are built once for the whole pass.
+    QList<std::pair<QString, CollectionMatcher>> matchers;
+    if (byCollection) {
+        const QCollator collator = titleCollator();
+        QList<const Collection *> sorted;
+        for (const Collection &c : m_store.collections()) {
+            if (c.id != kNoCollectionGroup)
+                sorted.append(&c);
+        }
+        std::stable_sort(sorted.begin(), sorted.end(),
+                         [&](const Collection *a, const Collection *b) { return collator.compare(a->name, b->name) < 0; });
+        for (const Collection *c : std::as_const(sorted)) {
+            matchers.append({c->id, matcherOf(*c)});
+            groups.append(c->id);
+        }
+        groups.append(kNoCollectionGroup);
+    }
     for (int i : m_order) {
         const Game &g = m_games.at(i);
         if (byPlatform && !groups.contains(g.platform))
             continue;
-        if (listed(i))
+        if (!listed(i))
+            continue;
+        if (!byCollection) {
             matches[groupOf(g)].append(i);
+            continue;
+        }
+        bool inAny = false;
+        for (const auto &[id, matcher] : matchers) {
+            if (matcher.isMember(g)) {
+                matches[id].append(i);
+                inAny = true;
+            }
+        }
+        if (!inAny)
+            matches[kNoCollectionGroup].append(i);
     }
 
     // Newest, highest or most recent first, unless the list is sorted the other way by that field; games with no
@@ -6100,7 +6142,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
         for (int year : years)
             groups.append(QString::number(year));
         groups.append(QStringLiteral("none"));
-    } else if (!byPlatform) {
+    } else if (!byPlatform && !byCollection) {
         QStringList order = m_groupBy == QLatin1String("rating")
             ? QStringList{QStringLiteral("5"), QStringLiteral("4"), QStringLiteral("3"), QStringLiteral("under_3")}
             : QStringList{QStringLiteral("week"), QStringLiteral("month"), QStringLiteral("year"),

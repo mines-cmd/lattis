@@ -45,6 +45,7 @@ private slots:
     void undoCoversTheFile();
     void missingGamesStay();
     void listedAtoZWithCounts();
+    void groupByCollection();
     void openShowsOnlyItsGames();
     void filtersNarrowWithinAndClearReturns();
     void leavingBringsTheOldFiltersBack();
@@ -319,6 +320,68 @@ void LibraryCollectionsTest::listedAtoZWithCounts()
     QCOMPARE(list.at(1).toMap().value("id").toString(), QStringLiteral("mix"));
     QCOMPARE(list.at(1).toMap().value("count").toInt(), 3);
     QCOMPARE(list.at(0).toMap().value("count").toInt(), 0);
+}
+
+void LibraryCollectionsTest::groupByCollection()
+{
+    auto library = openLibrary();
+    library->setFlat(false);
+    const int games = library->gameCount();
+    Collection zeta = named(QStringLiteral("zeta"), QStringLiteral("Zeta"));
+    zeta.added = {"steam-1145360", "switch-pikmin-4"};
+    Collection alpha = named(QStringLiteral("alpha"), QStringLiteral("alpha"));
+    alpha.added = {"switch-pikmin-4", "switch-metroid-dread"};
+    QCOMPARE(library->store().setCollection(zeta), QString());
+    QCOMPARE(library->store().setCollection(alpha), QString());
+    QCOMPARE(library->store().setCollection(named(QStringLiteral("empty"), QStringLiteral("Empty"))), QString());
+    library->setGroupBy(QStringLiteral("collection"));
+
+    const auto headers = [&] {
+        QStringList out;
+        for (int i = 0; i < library->rowCount(); ++i) {
+            const QModelIndex index = library->index(i);
+            if (index.data(Library::IsHeaderRole).toBool())
+                out.append(QStringLiteral("%1:%2").arg(index.data(Library::TitleRole).toString(),
+                                                      index.data(Library::CountRole).toString()));
+        }
+        return out;
+    };
+    // A to Z, the empty collection left out, the games in none last.
+    QCOMPARE(headers(), (QStringList{"alpha:2", "Zeta:2", QStringLiteral("No collection:%1").arg(games - 3)}));
+
+    // A game in two collections has a row in each, but is one game.
+    const QString both = QStringLiteral("switch-pikmin-4");
+    QCOMPARE(library->rowsOfGame(both).size(), 2);
+    QCOMPARE(library->gameCount(), games);
+    const int inAlpha = library->rowOfGame(both, QStringLiteral("alpha"));
+    const int inZeta = library->rowOfGame(both, QStringLiteral("zeta"));
+    QVERIFY(inAlpha >= 0 && inZeta > inAlpha);
+    QCOMPARE(library->groupAt(inZeta), QStringLiteral("zeta"));
+
+    // A rebuild stays on the copy the user is on.
+    library->setCurrentRow(inZeta);
+    QCOMPARE(library->rowOfGame(both), inZeta);
+    QCOMPARE(addCollection(*library, QStringLiteral("Mid"), {"switch-metroid-dread"}), QString());
+    QCOMPARE(library->groupAt(library->rowOfGame(both)), QStringLiteral("zeta"));
+
+    // Membership changes rebuild the list.
+    const QString dread = QStringLiteral("switch-metroid-dread");
+    QCOMPARE(library->rowsOfGame(dread).size(), 2); // alpha and mid
+    QCOMPARE(library->setCollectionMembers({both}, QStringLiteral("mid"), true), QString());
+    QCOMPARE(library->rowsOfGame(both).size(), 3);
+    QCOMPARE(library->setCollectionMembers({both}, QStringLiteral("zeta"), false), QString());
+    QCOMPARE(library->rowsOfGame(both).size(), 2);
+    QCOMPARE(library->gameCount(), games);
+
+    // Collapsing one group hides only that copy.
+    library->collapseGroupAt(library->rowOfGame(dread, QStringLiteral("alpha")));
+    QCOMPARE(library->rowsOfGame(dread).size(), 1);
+    QCOMPARE(library->groupAt(library->rowOfGame(dread)), QStringLiteral("mid"));
+
+    // A game in no collection is under "No collection".
+    const QString hades = QStringLiteral("steam-1145360");
+    QCOMPARE(library->rowsOfGame(hades).size(), 1);
+    QCOMPARE(library->groupAt(library->rowOfGame(hades)), QStringLiteral("\x1f" "none"));
 }
 
 void LibraryCollectionsTest::openShowsOnlyItsGames()

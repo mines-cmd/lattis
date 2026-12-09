@@ -812,6 +812,8 @@ Rectangle {
                 readonly property bool running: !isHeader && GameRunner.running.includes(gameId)
                 readonly property bool current: ListView.isCurrentItem
                 readonly property bool selected: !isHeader && root.selection[gameId] === true
+                // The other copies of the current game, when it is listed in several groups
+                readonly property bool copy: !isHeader && gameId === root.selectedId
                 readonly property int headerGap: isHeader && index > 0 ? Theme.list.groupGap : 0
 
                 width: ListView.view.rowWidth
@@ -860,7 +862,7 @@ Rectangle {
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
                     radius: Theme.list.rowRadius
-                    color: row.current || row.selected ? Theme.list.rowSelected
+                    color: row.current || row.selected || row.copy ? Theme.list.rowSelected
                          : Qt.alpha(Theme.list.rowSelected, 0)
 
                     Behavior on color { enabled: Motion.fades && row.fading; MotionColor {} }
