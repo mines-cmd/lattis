@@ -449,6 +449,7 @@ qt_add_qml_module(lattis
         src/app/testhooks.h src/app/testhooks.cpp
         src/core/applog.h src/core/applog.cpp
         src/core/apppaths.h src/core/apppaths.cpp
+        src/core/datamover.h src/core/datamover.cpp
         src/core/dateformat.h src/core/dateformat.cpp
         src/core/flatpakid.h
         src/core/gameid.h src/core/gameid.cpp

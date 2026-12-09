@@ -255,6 +255,20 @@ A game's id is lowercase ASCII (`a-z`, `0-9`, `-`) because it names files, which
 
 `SearchText::fold()` strips case, accents and punctuation from a title or a search, `words()` splits a search into folded words, and `matches(foldedTitle, words)` is true when every word appears in the title, in any order. The list, the saves finder and the name matching of lookups all compare text this way.
 
+## Moving the data folder
+
+The data dir can live on another drive without anything learning of it, because it moves behind a symlink: the default path (`~/.local/share/lattis`) becomes a link to `<chosen folder>/lattis`. Every value keyed by that path (the cache file, the single-instance lock, `AppPaths::dataDirKey()`'s state files, the autostart entry, Steam sync records) keeps working, as `dataDirKey()` hashes `QDir::absolutePath()`, which doesn't resolve links. Nothing else reads a setting or resolves a path. The cache and state dirs aren't moved: the cache is cheaper to rebuild than to copy, and the state is small and keyed by the unchanged path.
+
+`DataMover` (`datamover.*`) is the mover, with no UI and no knowledge of the app: the data dir and the folder to move into are parameters (the caller passes the default data dir now; moving again and back only change what it passes). `move()` blocks, so a worker thread runs it, and it reports `Progress` (copying: bytes; verifying: files; switching) from that thread. What it does, in order:
+
+1. **`check()`** (also what a dialog shows before the user commits): the data dir is a folder, or a link to one (a library that was moved before); the target folder exists and is writable and isn't inside the data dir; `<target>/lattis` doesn't exist (`Reason::HoldsLibrary` when it holds a `library/library.toml`, so a caller can offer to use it instead of refusing); and, when it has to copy, the drive has room for the data plus 10% (`needed`, `free`). `Check::sameDrive` says a rename will do, and then no room is needed.
+2. **Quiescing** is the caller's: flush every pending write first (what Import does before it replaces the dir), and keep the app from writing. The single-instance lock stays held.
+3. **Same drive:** the folder is renamed to `<target>/lattis`. If the rename answers `EXDEV` (a bind mount or another subvolume looks like the same drive), it falls back to a copy, after checking room.
+4. **Another drive:** the data is copied into `<target>/lattis.copying` (a leftover of a killed move is removed first), with modification times and permissions, symlinks kept as links. **Verify** compares the copy with the original: the same entries and kinds, sizes and link targets, and a SHA-256 of `settings.toml` and `credentials.toml`. A mismatch removes the copy and stops. Only then is the copy renamed to `lattis`.
+5. **Switch:** the data dir is renamed to `<data dir>.moving-<date>`, the link made, and the renamed folder given to the `trash` function (`Uninstall::systemTrash` in the app). If the link can't be made the data dir is renamed back and the copy removed, so the library is as it was. If there is no trash for that drive, the old folder stays and `Result::leftAt` says where. When the data dir was already a link, the old link is replaced and the folder it led to is trashed.
+
+A cancel (the `cancel` flag, checked between pieces of a file) removes the partial copy and leaves the data dir alone; it is honoured until the copy is renamed into place. Everything that touches a drive goes through `DataMover::Files`, which tests subclass to fail a step (`datamover_test`: same and other drive, `EXDEV`, a corrupted copy, a failing link, a cancel, no room, the refusals, moving again). Restarting afterwards (`Restart::start()`, as after an Import) is the caller's.
+
 ## Removing folders
 
 `Uninstall` is what stands between an Uninstall button and the user's files. `refusal(folder, places)` says why a folder may not be deleted, or nothing; `places` lists what has to survive (the home folder and its user folders, the data dir, Steam and its libraries, other games' files, and Flatpak's user and system folders: nothing in them, and nothing holding them, is deleted), and may name one folder, `ownPrefix`, allowed outside the home folder and Steam's libraries (a game's chosen prefix, once the library has checked what's in it). `holder(folder, places)` names the first of the other games whose files are the folder or inside it. `remove(folder, permanent, trash)` moves it to the trash, and says `needsPermanent` where there is none; it deletes for good only when asked. `systemTrash()` and `systemCanTrash()` are the real trash, and tests pass their own. What the library refuses and what it does afterwards is in [Uninstalling](library.md#uninstalling).
@@ -276,6 +290,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | File | Responsibility |
 |---|---|
 | `applog.*` | `AppLog`: the log file of each start |
+| `datamover.*` | `DataMover`: moving the data dir to another folder behind a symlink: checks, rename or copy, verify, switch |
 | `flatpakid.h` | `Flatpak::validAppId()`: Flatpak's naming rules, checked before an app id reaches a command line or a path; `Flatpak::appDir()`: the app's `~/.var/app/<id>` |
 | `redact.h` | `Redact::text()` takes secrets out of text before it is logged; `Redact::mask()` overwrites them in place |
 | `gamelogs.*` | `GameLogs`: masking secrets in the game output files, trimming `steam.log` |

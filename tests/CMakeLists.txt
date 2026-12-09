@@ -680,6 +680,9 @@ lattis_test(prefixcheck_test
             ../src/library/gameprefix.h ../src/library/gameprefix.cpp
             ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
             ../src/core/gameid.h ../src/core/gameid.cpp)
+lattis_test(datamover_test
+    SOURCES ../src/core/datamover.h ../src/core/datamover.cpp
+            ../src/core/uninstall.h ../src/core/uninstall.cpp)
 lattis_test(prefixmove_test
     SOURCES ../src/library/prefixmove.h ../src/library/prefixmove.cpp
             ../src/core/uninstall.h ../src/core/uninstall.cpp)
