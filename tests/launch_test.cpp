@@ -1014,6 +1014,7 @@ void LaunchTest::flatpakGameSession()
     qputenv("LATTIS_FLATPAK", QFile::encodeName(fakeDir() + "/flatpak.sh"));
     const auto unset = qScopeGuard([] { qunsetenv("LATTIS_FLATPAK"); });
     QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("flatpak/app/org.example.Racer/current"))));
+    QVERIFY(QDir().mkpath(m_dir->filePath(QStringLiteral("home")))); // where flatpak run starts
     writeFile(m_data + "/library/games/linux-racer.toml", kRacerFile + "launch_options = \"A=1 %command% --fast\"\n");
     openLibrary("[launch]\nmin_session_seconds = 0\n");
     QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
