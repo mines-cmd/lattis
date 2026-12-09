@@ -85,6 +85,7 @@ set(LIBRARY_FILE_SOURCES
 set(LIBRARY_SOURCES
     ${HTTP_SOURCES}
     ../src/library/library.h ../src/library/library.cpp
+    ../src/library/gridlines.h ../src/library/gridlines.cpp
     ../src/library/managericon.h ../src/library/managericon.cpp
     ../src/library/installedapps.h ../src/library/installedapps.cpp
     ../src/library/romdbfetch.h ../src/library/romdbfetch.cpp
@@ -432,7 +433,7 @@ target_include_directories(library_objects PUBLIC ${TEST_INCLUDES})
 target_link_libraries(library_objects PUBLIC ${LIBRARY_LIBS})
 
 # One test per area, on the fixture in librarytestbase.h.
-foreach(area list edit tags collections rom emulators platforms version steamimport steamlibrary heroic steamsync modmanagers programs prefix uninstall undo hero art media writes)
+foreach(area list edit tags collections gridlines rom emulators platforms version steamimport steamlibrary heroic steamsync modmanagers programs prefix uninstall undo hero art media writes)
     lattis_test(library_${area}_test PRESETS
         SOURCES librarytestbase.h librarytestbase.cpp
         LIBS library_objects

@@ -537,6 +537,7 @@ qt_add_qml_module(lattis
         src/library/romdbfetch.h src/library/romdbfetch.cpp
         src/library/listsettings.h src/library/listsettings.cpp
         src/library/library.h src/library/library.cpp
+        src/library/gridlines.h src/library/gridlines.cpp
         src/library/playhistory.h src/library/playhistory.cpp
         src/library/libraryoverview.h src/library/libraryoverview.cpp
         src/launch/launchsettings.h src/launch/launchsettings.cpp

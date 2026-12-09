@@ -150,6 +150,22 @@ The sort, the filters (`year_from`, `year_to`, `min_rating`, `play_times`, `last
 
 When the games are reloaded from disk but the rows stay the same (a description was edited), the rows update in place so nothing moves. When a few games came or went and nothing else moved (at most six, the rest of the rows in the same order), the rows are inserted or removed, so the list can animate them. When exactly one game moved (a rename, a new platform, a sort that now puts it elsewhere) and nothing else changed, it is one `rowsMoved`. Collapsing or expanding a group (`toggleGroup`, `collapseGroupAt`, `expandGroupNear`) is one `rowsRemoved` or `rowsInserted` for the group's games, however many there are, and a `dataChanged` for its header's `collapsed`. `groupChange` (`{start, rows}`: the first changed row, and the count, negative when removed) tells the view which rows a collapse or expand just removed or inserted so it can animate them; it is empty a moment later. Any other change resets the model and emits `reloaded()`, so the view keeps its scroll position rather than jumping to the top as it does for a new search.
 
+### Grid lines
+
+A grid can't lay `Library`'s rows out itself: a header has to span the grid's width, and the covers after it start a new line. `GridLines` (`gridlines.*`, a QML element) is a list model over `Library`, or any model with its role names, whose rows are the grid's lines: a header line for each header row, and cover lines holding up to `columns` games of one group. A group's last line can be short; a collapsed group is its header line alone. Lines are built from the source's rows only (`isHeader`, `group`, `count`, `collapsed`, `title`, `gameId`), so a game listed in several groups (grouping by collection) is a cover in each group's lines, each copy its own row.
+
+A cover delegate can't read `Library`'s roles by row, so a cover line hands its covers over in the `covers` role: one map per cover with its `row` and the fields a cover shows (`gameId`, `title`, `installed`, `hidden`, `updating`, `favorite`, `hue`, `coverUrl`, `platformIcon`; those the source has).
+
+The model never resets, so the view keeps its place and its delegates. A line is known by its group and its place in it (the third line of Zeta), not by the games on it. On any change of the source's rows, and when `columns` changes, the lines are built again and compared with the old ones in order: lines known on both sides stay (a `dataChanged` when what is on them changed) and the rest are removed or inserted, so a narrower grid inserts a line at the end of each group rather than moving every cover. A source `dataChanged` reaches only the lines holding those rows. After a source reset every line also gets a `dataChanged`, since anything on it may differ.
+
+| Property, role or method | |
+|---|---|
+| `source`, `columns` | The model the lines are made of, and the covers on a full line (at least 1) |
+| `isHeader`, `group`, `title`, `count`, `collapsed` | A header line's group id, name, game count and collapsed state. A cover line has its group's id, `count` is the covers on it, and `title` is empty |
+| `firstRow`, `covers` | The source row of the line's first cover (a header's own row), and the covers' maps (empty on a header) |
+| `lineOfRow(row)`, `columnOfRow(row)` | The line a source row is on, and its column there; −1 for a row with no line, and a header's column is −1 |
+| `rowAt(line, column)` | The source row at that place, with the column clamped to the line's last cover, so moving down onto a short line lands on its last cover; −1 for a header line or a line that doesn't exist |
+
 ## ROM folders
 
 The ROM scan (`romscan.*`) walks each platform's ROM folders, recursively. It skips hidden files and doesn't enter symlinked folders. It picks up files with one of the platform's emulators' extensions for that platform (`EmulatorDef::extensionsFor(platform id)`: its `platform_extensions` entry when it has one, else `extensions`), or matching one of their `files` (`eboot.bin` for PS4, `code/*.rpx` for Wii U; `Emulators::matchesFile`). A known file costs one stat. Files new to the index are also opened for the name inside them (see **Names from the file**).
@@ -645,6 +661,7 @@ It runs when the dialog opens, when Uninstall is pressed, and again with nothing
 | File | Contents |
 |---|---|
 | `library.*` | `Library`: the list model and QML singleton |
+| `gridlines.*` | `GridLines`: `Library`'s rows as a grid's lines, headers spanning the width ([Grid lines](#grid-lines)) |
 | `librarystore.*` | `LibraryStore`: scanning, writing, watching, the cache; `scanLibrary()` |
 | `libraryundo.*` | `LibraryUndo`: recent changes' files, kept to put back |
 | `librarycache.*` | `LibrarySnapshot`, the binary cache, file change detection |
