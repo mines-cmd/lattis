@@ -302,6 +302,27 @@ SettingsMenu {
         visible: !root.multi && GameRunner.saveFolder(root.game.id ?? "") !== ""
         text: qsTr("Open save folder")
     }
+    Instantiator {
+        model: {
+            GameRunner.running
+            return root.multi ? [] : GameRunner.programsIn(root.game.id ?? "")
+        }
+        delegate: SettingsMenuItem {
+            required property var modelData
+            iconPath: Icons.shutDownLine
+            text: qsTr("Force close %1").arg(modelData.name)
+            onTriggered: GameRunner.forceClose(modelData.id)
+        }
+        onObjectAdded: (index, object) => {
+            for (let i = 0; i < root.count; ++i) {
+                if (root.itemAt(i) === runEntry) {
+                    root.insertItem(i, object)
+                    break
+                }
+            }
+        }
+        onObjectRemoved: (index, object) => root.removeItem(object)
+    }
     Entry {
         id: runEntry
         actionName: "run_in_prefix"

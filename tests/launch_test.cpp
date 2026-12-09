@@ -801,6 +801,7 @@ void LaunchTest::programRunsInPrefix()
     const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
     const QString prefix = m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV"));
     QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    QVERIFY(QFile::link(QStringLiteral("."), prefix + QStringLiteral("/pfx")));
     QCOMPARE(m_library->saveGame(kDiablo, {{"prefix_dir", prefix}}), QString());
     const QString tool = m_dir->filePath(QStringLiteral("home/Tools/tool.exe"));
     writeFile(tool, "MZ");
@@ -816,6 +817,8 @@ void LaunchTest::programRunsInPrefix()
     QVERIFY(key.startsWith(QStringLiteral("prefix-run:")));
     QCOMPARE(m_runner->running(), QStringList{key});
     QVERIFY(sessionStarted.isEmpty()); // not play: nothing minimizes for it
+    QCOMPARE(m_runner->programsIn(kDiablo), (QVariantList{QVariantMap{{"id", key}, {"name", "tool.exe"}}}));
+    QVERIFY(m_runner->waiting().isEmpty());
     QCOMPARE(m_runner->uninstallProton(kDiablo, false, false, false, QStringLiteral("keep"), false).value("error").toString(),
              QStringLiteral("tool.exe is running; close it first"));
 
@@ -824,12 +827,15 @@ void LaunchTest::programRunsInPrefix()
     QCOMPARE(m_runner->launch(kDiablo), QString());
     QVERIFY(!messages.isEmpty());
     QCOMPARE(messages.at(0).at(0).toString(), QStringLiteral("Diablo IV starts once tool.exe closes"));
+    QCOMPARE(m_runner->waiting(), (QVariantMap{{kDiablo, QStringLiteral("tool.exe")}}));
 
     QFile::remove(held);
     QVERIFY(programEnded.wait(10000));
     QCOMPARE(programEnded.at(0).at(1).toString(), QStringLiteral("tool.exe finished"));
     QCOMPARE(programEnded.at(0).at(3).toString(), QStringLiteral("success"));
     QTRY_VERIFY_WITH_TIMEOUT(m_runner->running().isEmpty(), 10000);
+    QVERIFY(m_runner->waiting().isEmpty());
+    QVERIFY(m_runner->programsIn(kDiablo).isEmpty());
 
     QCOMPARE(m_runner->runInPrefix(kDiablo, tool + QStringLiteral(".gone")).value("title").toString(),
              QStringLiteral("Couldn't run tool.exe.gone"));
@@ -842,6 +848,7 @@ void LaunchTest::umuGameEndsBeforeAProgramThatJoined()
     const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
     const QString prefix = m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV"));
     QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    QVERIFY(QFile::link(QStringLiteral("."), prefix + QStringLiteral("/pfx")));
     QCOMPARE(m_library->saveGame(kDiablo, {{"prefix_dir", prefix}}), QString());
     const QString tool = m_dir->filePath(QStringLiteral("home/Tools/tool.exe"));
     writeFile(tool, "MZ");
@@ -865,7 +872,7 @@ void LaunchTest::umuGameEndsBeforeAProgramThatJoined()
     const QString key = m_runner->runInPrefix(kDiablo, tool).value("id").toString();
     QVERIFY(!key.isEmpty());
     QSignalSpy ended(m_runner.get(), &GameRunner::sessionEnded);
-    QTest::qWait(500);
+    QTest::qWait(1500); // past a poll, which has to see the game before it can miss it
     QVERIFY(ended.isEmpty());
 
     // The game closes; its umu-run stays for the program.
@@ -918,6 +925,7 @@ void LaunchTest::modManagersRunWithUmu()
     QCOMPARE(m_runner->launchModManager(QStringLiteral("shared")),
              QStringLiteral("Run Diablo IV once first, so Proton creates its prefix"));
     QVERIFY(QDir().mkpath(prefix + QStringLiteral("/drive_c")));
+    QVERIFY(QFile::link(QStringLiteral("."), prefix + QStringLiteral("/pfx")));
     const QString held = hold(QStringLiteral("manager"));
     qputenv("FAKE_HOLD", QFile::encodeName(held));
     QCOMPARE(m_runner->launchModManager(QStringLiteral("shared")), QString());

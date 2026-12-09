@@ -76,9 +76,9 @@ A trainer, a patch, a DLC or redistributable installer, a mod's installer or a s
 
 It is there for Windows games in Lattis and for Steam games that run with Proton. A Windows game from Steam that has no Proton version of its own set in Steam, and has never run, has no prefix yet and nothing to tell it apart from a Linux game: it gets the entry after its first run.
 
-It needs [umu-launcher](#installing-umu-launcher), also for games that Steam runs, and it needs the prefix to exist: run the game once first. A message shows while the program runs, with **Force close**, and another when it finishes; **Open log** there shows its output if it ended with an error code. As on [a first run](#the-first-run), umu-launcher may have to download Proton or its runtime before the program starts.
+It needs [umu-launcher](#installing-umu-launcher), also for games that Steam runs, and it needs the prefix to exist: run the game once first. A message shows while the program runs, with **Force close**, and another when it finishes; **Open log** there shows its output if it ended with an error code. If you dismiss the first message, **Force close** with the program's name stays in the game's menu until the program ends. As on [a first run](#the-first-run), umu-launcher may have to download Proton or its runtime before the program starts.
 
-The program can run while the game does. The other way round it can't: a game launched while the program is still open starts only once you close the program. A game or its prefix can't be uninstalled or moved meanwhile. Lattis records no play time for the program, but for a game Steam runs, Steam goes on showing the game as running until the program is closed too.
+The program can run while the game does. The other way round it can't: a game launched while the program is still open starts only once you close the program, and its page says what it is waiting for. A game or its prefix can't be uninstalled or moved meanwhile. Lattis records no play time for the program, but for a game Steam runs, Steam goes on showing the game as running until the program is closed too.
 
 ## Properties
 

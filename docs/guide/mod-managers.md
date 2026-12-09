@@ -54,7 +54,7 @@ On Settings → Mod managers each row shows the manager's own icon. A Windows ma
 
 If the manager uses a game's prefix and the game has never been run, Lattis says "Run <game> once first, so Proton creates its prefix" (for an Epic game, "so Heroic creates its prefix") and offers **Launch**. It never lets the manager create a fresh prefix in the game's place. If the game's prefix is in a folder you chose and that folder [isn't there](windows-games.md#a-folder-that-isnt-there) (its drive isn't mounted), Lattis says so instead of opening the manager.
 
-The game's Launch still works while a manager runs, since a manager often starts the game itself. With umu-launcher, a game you launch while a manager is open in its prefix starts only once the manager closes, and Lattis says so. Lattis never counts the manager's time as play; for a game Steam runs, though, Steam goes on showing it as running until a manager in its prefix is closed too. A game can't be uninstalled while one of its managers is running (Epic games included), and the prefix of a game can't be changed while a manager in it runs.
+The game's Launch still works while a manager runs, since a manager often starts the game itself. With umu-launcher, a game you launch while a manager is open in its prefix starts only once the manager closes, and its page says so. Lattis never counts the manager's time as play; for a game Steam runs, though, Steam goes on showing it as running until a manager in its prefix is closed too. A game can't be uninstalled while one of its managers is running (Epic games included), and the prefix of a game can't be changed while a manager in it runs.
 
 ## When the game's prefix changes
 

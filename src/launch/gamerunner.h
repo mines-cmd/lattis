@@ -46,6 +46,7 @@ class GameRunner : public QObject
     Q_PROPERTY(QStringList runningManagers READ runningManagers NOTIFY runningChanged)
     // Running games that are still getting ready: umu-launcher is downloading Proton and its runtime (first run).
     Q_PROPERTY(QStringList starting READ starting NOTIFY startingChanged)
+    Q_PROPERTY(QVariantMap waiting READ waiting NOTIFY runningChanged)
     Q_PROPERTY(bool minimizeWhileRunning READ minimizeWhileRunning NOTIFY settingsChanged)
     Q_PROPERTY(int minSessionSeconds READ minSessionSeconds NOTIFY settingsChanged)
     Q_PROPERTY(QStringList problems READ problems NOTIFY settingsChanged)
@@ -107,6 +108,8 @@ public:
     Q_INVOKABLE QVariantMap prefixRunPlan(const QString &gameId) const;
     // {id (the session's key), program} once it runs, else the refusal; programEnded follows.
     Q_INVOKABLE QVariantMap runInPrefix(const QString &gameId, const QString &program);
+    // The programs running in the game's prefix, as {id, name}.
+    Q_INVOKABLE QVariantList programsIn(const QString &gameId) const;
     // What a running id is called: a game's title, or a manager's or program's name.
     Q_INVOKABLE QString runningTitle(const QString &id) const;
     Q_INVOKABLE QString missingEmulator(const QString &gameId) const;
@@ -161,6 +164,8 @@ public:
     Q_INVOKABLE QString setLaunchValue(const QString &key, const QString &value);
 
     QStringList starting() const;
+    // The games started but not playing yet, by id: what has to close first.
+    QVariantMap waiting() const;
     QStringList running() const { return m_sessions.keys() + m_steamSessions.keys() + m_heroicSessions.keys(); }
     QString runningIn(const QString &emulatorName) const
     {
@@ -283,8 +288,11 @@ private:
     QString runningProgramFor(const QString &gameId, const QString &folder) const;
     // The manager or program that keeps a game from being uninstalled, or empty.
     QString runningInside(const QString &gameId) const;
+    void dropEndedWaits();
     // "<game> starts once <program> closes", when a program runs in the prefix it is being started in.
     void noteWaitingForProgram(const QString &gameId, const QString &folder);
+    // Games waiting for their prefix to be free, by id, with that prefix folder.
+    QHash<QString, QString> m_waiting;
     PrefixRun::Target prefixTarget(const Game &game) const;
     // Marks the umu games running in that prefix as no longer alone in it.
     void joinPrefix(const QString &gameId, const QString &folder);

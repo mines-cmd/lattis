@@ -626,8 +626,40 @@ QString GameRunner::runningInside(const QString &gameId) const
 void GameRunner::noteWaitingForProgram(const QString &gameId, const QString &folder)
 {
     // Proton starts a game only once everything else in its prefix has closed.
-    if (const QString program = runningProgramFor(gameId, folder); !program.isEmpty())
+    if (const QString program = runningProgramFor(gameId, folder); !program.isEmpty()) {
+        m_waiting.insert(gameId, folder);
+        emit runningChanged();
         emit message(tr("%1 starts once %2 closes").arg(runningTitle(gameId), program), {});
+    }
+}
+
+QVariantMap GameRunner::waiting() const
+{
+    QVariantMap out;
+    for (auto it = m_waiting.cbegin(); it != m_waiting.cend(); ++it)
+        out.insert(it.key(), runningProgramFor(it.key(), it.value()));
+    return out;
+}
+
+// Or a program started later would count as waited for.
+void GameRunner::dropEndedWaits()
+{
+    const QStringList ids = running();
+    m_waiting.removeIf([&](const auto &it) {
+        return !ids.contains(it.key()) || runningProgramFor(it.key(), it.value()).isEmpty();
+    });
+}
+
+QVariantList GameRunner::programsIn(const QString &gameId) const
+{
+    const QString folder = m_library->protonPrefix(gameId);
+    QVariantList out;
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (it.key().startsWith(PrefixRun::kKeyPrefix)
+            && (it->programIn == gameId || (!folder.isEmpty() && it->prefixFolder == folder)))
+            out.append(QVariantMap{{QStringLiteral("id"), it.key()}, {QStringLiteral("name"), it->emulatorName}});
+    }
+    return out;
 }
 
 PrefixRun::Target GameRunner::prefixTarget(const Game &game) const
@@ -1284,6 +1316,8 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
           this)
 {
     s_instance = this;
+    // Connected first, so QML never reads a wait that has ended.
+    connect(this, &GameRunner::runningChanged, this, &GameRunner::dropEndedWaits);
     m_library->setPrefixGuard([this](const QString &gameId) {
         if (const QString busy = prefixBusy(gameId); !busy.isEmpty())
             return busy;
@@ -1771,6 +1805,7 @@ void GameRunner::pollUmuStart()
 {
     bool waiting = false;
     bool changed = false;
+    bool freed = false;
     QStringList ended;
     for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
         Session &session = *it;
@@ -1783,6 +1818,8 @@ void GameRunner::pollUmuStart()
             if (session.held && (present || runningProgramFor(it.key(), session.prefixFolder).isEmpty())) {
                 session.held = false;
                 session.timer.start();
+                if (m_waiting.remove(it.key()))
+                    freed = true;
             }
             if (present) {
                 session.gameSeen = true;
@@ -1830,6 +1867,8 @@ void GameRunner::pollUmuStart()
         m_umuPoll.stop();
     if (changed)
         emit startingChanged();
+    if (freed)
+        emit runningChanged();
     for (const QString &id : std::as_const(ended))
         endUmuGame(id);
 }
