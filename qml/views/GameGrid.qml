@@ -174,7 +174,17 @@ Item {
     // Instant: keys repeat too often to animate a scroll.
     onCurrentRowChanged: {
         updateCurrent()
-        showIndex(currentRow)
+        if (!keepScroll)
+            showIndex(currentRow)
+    }
+    // A header click moves the current game's row without moving the game: the view stays on the clicked group, as the list's does.
+    property bool keepScroll: false
+    function toggleGroupInPlace(group: string) {
+        startReveal = false
+        keepScroll = true
+        Library.toggleGroup(group)
+        // Queued after the syncSelection that the row changes queued.
+        Qt.callLater(() => { keepScroll = false })
     }
 
     function rowCount(): int { return Library.rowCount() }
@@ -871,7 +881,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        Library.toggleGroup(line.group)
+                        root.toggleGroupInPlace(line.group)
                         grid.forceActiveFocus()
                     }
                 }
