@@ -114,4 +114,17 @@ struct Result
 // pending write, keeping the app from writing) is the caller's.
 Result move(Files &files, const QString &dataDir, const QString &targetParent, const std::atomic_bool &cancel,
             const Report &report, const Uninstall::Trash &trash);
+
+// What moveBack() would meet: `dataDir` must be a link to a folder. `source` is that folder, `target` the data
+// dir, which becomes a real folder.
+Check checkBack(const Files &files, const QString &dataDir);
+
+// Moves the data back: `dataDir` (a link) becomes a real folder holding what the link led to.
+//  - the same drive: the folder is renamed into the link's place;
+//  - another: copied beside the link, compared with the source and renamed over the link, and then the old
+//    folder (the one the link led to) is given to `trash`.
+// As move(): blocks, `report` is called from the worker thread, a failure or a cancel before the switch leaves the
+// link as it was.
+Result moveBack(Files &files, const QString &dataDir, const std::atomic_bool &cancel, const Report &report,
+                const Uninstall::Trash &trash);
 }

@@ -399,8 +399,14 @@ Check check(const Files &files, const QString &dataDir, const QString &targetPar
     if (within(parent, source))
         return refuse(Reason::Inside, tr("The target can't be inside the data folder."));
     if (present(target)) {
+        std::error_code same;
+        if (fs::equivalent(target, source, same))
+            return refuse(Reason::Taken, tr("Your library is stored in %1 already.").arg(c.target));
+        // Never used or replaced: which of the two libraries wins is for the user to say, by moving one away.
         if (isFolder(target) && present(target / "library.toml"))
-            return refuse(Reason::HoldsLibrary, tr("%1 already holds a library.").arg(c.target));
+            return refuse(Reason::HoldsLibrary,
+                          tr("%1 already holds a library. Choose another folder, or move or remove that one first.")
+                              .arg(c.target));
         return refuse(Reason::Taken, tr("%1 already exists.").arg(c.target));
     }
 
@@ -535,6 +541,130 @@ Result move(Files &files, const QString &dataDir, const QString &targetParent, c
     QString error;
     if (!trash(toString(old), &error))
         result.leftAt = toString(old);
+    return result;
+}
+
+Check checkBack(const Files &files, const QString &dataDir)
+{
+    Check c;
+    const auto refuse = [&c](Reason reason, const QString &text) {
+        c.reason = reason;
+        c.text = text;
+        return c;
+    };
+    const fs::path data = toPath(dataDir);
+    c.target = dataDir;
+    if (!isLink(data))
+        return refuse(Reason::NoSource, tr("%1 isn't a link: the library is there already.").arg(dataDir));
+    std::error_code ec;
+    const fs::path source = fs::canonical(data, ec);
+    if (ec || !isFolder(source))
+        return refuse(Reason::NoSource, tr("%1 leads nowhere.").arg(dataDir));
+    c.source = toString(source);
+
+    const fs::path parent = data.parent_path();
+    if (!isFolder(parent) || ::access(parent.c_str(), W_OK | X_OK) != 0)
+        return refuse(Reason::NotWritable, tr("Lattis can't write to %1.").arg(toString(parent)));
+
+    const Size size = measure(c.source);
+    if (!size.error.isEmpty())
+        return refuse(Reason::CopyFailed, size.error);
+    c.bytes = size.bytes;
+    c.files = size.files;
+    c.sameDrive = files.sameDrive(source, parent);
+    c.free = files.freeSpace(parent);
+    if (!c.sameDrive) {
+        c.needed = c.bytes + c.bytes / 10;
+        if (c.free >= 0 && c.free < c.needed)
+            return refuse(Reason::NoRoom, tr("There isn't enough room: %1 bytes are needed, %2 free.")
+                                              .arg(c.needed)
+                                              .arg(c.free));
+    }
+    return c;
+}
+
+Result moveBack(Files &files, const QString &dataDir, const std::atomic_bool &cancel, const Report &report,
+                const Uninstall::Trash &trash)
+{
+    Check c = checkBack(files, dataDir);
+    if (!c.ok())
+        return failed(c.reason, c.text);
+
+    const fs::path data = toPath(dataDir);
+    const fs::path source = toPath(c.source);
+    Result result;
+    result.target = dataDir;
+
+    // The link goes aside and the folder takes its place; the link comes back if that can't be done.
+    const auto swap = [&](const fs::path &folder, const std::function<void()> &undo) -> Result {
+        report({Stage::Switching, 0, 0, {}});
+        const fs::path aside = asideName(data);
+        if (const std::error_code ec = files.rename(data, aside)) {
+            undo();
+            return failed(Reason::SwitchFailed,
+                          tr("Couldn't replace %1: %2.").arg(dataDir, QString::fromStdString(ec.message())));
+        }
+        if (const std::error_code ec = files.rename(folder, data)) {
+            files.rename(aside, data);
+            undo();
+            return failed(Reason::SwitchFailed,
+                          tr("Couldn't put the folder back at %1: %2.").arg(dataDir, QString::fromStdString(ec.message())));
+        }
+        files.removeLink(aside);
+        return {};
+    };
+
+    if (c.sameDrive) {
+        // Beside the link first, so that the link is replaced in one rename.
+        const fs::path moved = asideName(data.parent_path() / (data.filename().string() + ".back"));
+        const std::error_code ec = files.rename(source, moved);
+        if (!ec) {
+            if (Result r = swap(moved, [&] { files.rename(moved, source); }); !r.ok())
+                return r;
+            return result;
+        }
+        if (ec.value() != EXDEV)
+            return failed(Reason::SwitchFailed,
+                          tr("Couldn't move the folder: %1.").arg(QString::fromStdString(ec.message())));
+        const qint64 needed = c.bytes + c.bytes / 10;
+        const qint64 free = files.freeSpace(data.parent_path());
+        if (free >= 0 && free < needed)
+            return failed(Reason::NoRoom, tr("There isn't enough room: %1 bytes are needed, %2 free.")
+                                              .arg(needed)
+                                              .arg(free));
+    }
+
+    result.copied = true;
+    const fs::path copy = data.parent_path() / (data.filename().string() + ".copying");
+    if (present(copy))
+        files.removeTree(copy);
+    const auto discard = [&] { files.removeTree(copy); };
+
+    std::vector<Entry> entries;
+    if (const QString why = walk(source, &cancel, &entries); !why.isEmpty())
+        return failed(Reason::CopyFailed, why);
+    if (cancel.load())
+        return cancelled();
+    if (Result r = copyTree(files, source, copy, entries, c.bytes, cancel, report); !r.ok()) {
+        discard();
+        return r;
+    }
+    if (Result r = verify(source, copy, entries, cancel, report); !r.ok()) {
+        discard();
+        return r;
+    }
+    if (cancel.load()) {
+        discard();
+        return cancelled();
+    }
+
+    // From here the move can't be cancelled.
+    if (Result r = swap(copy, discard); !r.ok())
+        return r;
+    report({Stage::Switching, 0, 0, {}});
+    QString error;
+    if (!trash(c.source, &error))
+        result.leftAt = c.source;
     return result;
 }
 }

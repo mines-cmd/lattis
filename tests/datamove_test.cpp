@@ -114,6 +114,70 @@ private slots:
         QVERIFY(QFileInfo::exists(dir.path() + u"/target/lattis/settings.toml"_s));
     }
 
+    void movingBackNeedsAMovedLibrary()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.path() + u"/data/library/library.toml"_s, "x"_ba);
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QVERIFY(move.movedTo().isEmpty());
+        QVERIFY(!move.startBack().isEmpty());
+        QVERIFY(calls.holds.isEmpty());
+        QVERIFY(!move.running());
+    }
+
+    void checkBackAnswersWithTheData()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.path() + u"/elsewhere/lattis/library/library.toml"_s, "x"_ba);
+        QVERIFY(QFile::link(dir.path() + u"/elsewhere/lattis"_s, dir.path() + u"/data"_s));
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QSignalSpy spy(&move, &DataMove::checked);
+        move.checkBack();
+        QVERIFY(spy.wait(5000));
+        QCOMPARE(spy.first().at(0).toString(), QString());
+        const QVariantMap result = spy.first().at(1).toMap();
+        QVERIFY(result.value(u"ok"_s).toBool());
+        QCOMPARE(result.value(u"bytes"_s).toLongLong(), qint64(1));
+    }
+
+    void movesBackHoldsAndRestarts()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeFile(dir.path() + u"/elsewhere/lattis/library/library.toml"_s, "x"_ba);
+        writeFile(dir.path() + u"/elsewhere/lattis/settings.toml"_s, "y"_ba);
+        QVERIFY(QFile::link(dir.path() + u"/elsewhere/lattis"_s, dir.path() + u"/data"_s));
+        Calls calls;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QCOMPARE(move.movedTo(), dir.path() + u"/elsewhere/lattis"_s);
+        QSignalSpy finished(&move, &DataMove::finished);
+        QVERIFY(move.startBack().isEmpty());
+        QVERIFY(finished.wait(10000));
+        QCOMPARE(finished.first().at(0).toString(), QString());
+        QCOMPARE(calls.holds, QList<bool>{true});
+        QCOMPARE(calls.restarts, 1);
+        QVERIFY(!QFileInfo(dir.path() + u"/data"_s).isSymLink());
+        QVERIFY(QFileInfo(dir.path() + u"/data"_s).isDir());
+        QVERIFY(QFileInfo::exists(dir.path() + u"/data/settings.toml"_s));
+    }
+
+    void movingBackRefusesWhileSomethingRuns()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir().mkpath(dir.path() + u"/elsewhere/lattis"_s));
+        QVERIFY(QFile::link(dir.path() + u"/elsewhere/lattis"_s, dir.path() + u"/data"_s));
+        Calls calls;
+        calls.busy = u"Close or wait for Hades first."_s;
+        DataMove move(setupFor(dir.path() + u"/data"_s, &calls));
+        QCOMPARE(move.startBack(), calls.busy);
+        QVERIFY(calls.holds.isEmpty());
+    }
+
     void failureLetsTheLibraryGoOn()
     {
         QTemporaryDir dir;

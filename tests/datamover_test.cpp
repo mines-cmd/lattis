@@ -23,6 +23,7 @@ public:
     bool exdev = false; // renaming the data dir says "another drive" after all
     bool failLink = false;
     bool corrupt = false; // the copy of settings.toml has one byte changed
+    bool failPlace = false; // a copy can't be renamed over the data dir (moving back)
     qint64 free = -2; // -2: the real one
 
     bool sameDrive(const fs::path &from, const fs::path &folder) const override
@@ -34,6 +35,8 @@ public:
     {
         if (exdev && from.filename() == "data" && to.filename() == "lattis")
             return {EXDEV, std::generic_category()};
+        if (failPlace && from.filename() == "data.copying" && to.filename() == "data")
+            return {EACCES, std::generic_category()};
         return Files::rename(from, to);
     }
     std::error_code makeLink(const fs::path &target, const fs::path &at) override
@@ -61,6 +64,22 @@ struct Trashed
 {
     QStringList paths;
     bool refuse = false;
+    bool trashFn(const QString &path, QString *error)
+    {
+        if (refuse) {
+            *error = QStringLiteral("no trash");
+            return false;
+        }
+        paths.append(path);
+        return QDir(path).removeRecursively() || QFile::remove(path);
+    }
+    DataMover::Result back(FakeFiles &files, const QString &data,
+                           const std::atomic_bool &cancel = std::atomic_bool(false),
+                           const DataMover::Report &report = [](const DataMover::Progress &) {})
+    {
+        return DataMover::moveBack(files, data, cancel, report,
+                                   [this](const QString &path, QString *error) { return trashFn(path, error); });
+    }
     DataMover::Result run(FakeFiles &files, const QString &data, const QString &parent,
                           const std::atomic_bool &cancel = std::atomic_bool(false),
                           const DataMover::Report &report = [](const DataMover::Progress &) {})
@@ -365,6 +384,193 @@ private slots:
         // Nothing left beside the link.
         QCOMPARE(QDir(QFileInfo(m_data).absolutePath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
                  QStringList{u"data"_s});
+    }
+
+    // The data dir is a real folder again, and nothing is left beside it.
+    void verifyBack()
+    {
+        QVERIFY(!QFileInfo(m_data).isSymLink());
+        QVERIFY(QFileInfo(m_data).isDir());
+        QCOMPARE(readFile(m_data + u"/settings.toml"_s), QByteArray("[general]\nstart_fullscreen = true\n"));
+        QCOMPARE(readFile(m_data + u"/credentials.toml"_s), QByteArray("[steamgriddb]\nkey = \"k\"\n"));
+        QCOMPARE(QFileInfo(m_data + u"/art/a/hero.bin"_s).size(), qint64(3 * 1024 * 1024 + 17));
+        QVERIFY(QFileInfo(m_data + u"/empty"_s).isDir());
+        QVERIFY(QFileInfo(m_data + u"/run.sh"_s).isExecutable());
+        QVERIFY(QFileInfo(m_data + u"/link"_s).isSymLink());
+        QCOMPARE(QDir(at(QString::number(m_n) + u"/home"_s)).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"data"_s});
+    }
+
+    void movingBackCopiesAndTrashesTheTarget_data()
+    {
+        QTest::addColumn<bool>("otherDrive");
+        QTest::newRow("rename") << false;
+        QTest::newRow("copy") << true;
+    }
+    void movingBackCopiesAndTrashesTheTarget()
+    {
+        QFETCH(bool, otherDrive);
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        trash.paths.clear();
+
+        FakeFiles files;
+        files.otherDrive = otherDrive;
+        const DataMover::Check c = DataMover::checkBack(files, m_data);
+        QVERIFY2(c.ok(), qPrintable(c.text));
+        QCOMPARE(c.source, m_target + u"/lattis"_s);
+        QCOMPARE(c.sameDrive, !otherDrive);
+        QCOMPARE(c.needed > 0, otherDrive);
+
+        QList<DataMover::Stage> stages;
+        const DataMover::Result r = trash.back(files, m_data, std::atomic_bool(false),
+                                               [&](const DataMover::Progress &p) { stages.append(p.stage); });
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.copied, otherDrive);
+        QVERIFY(r.leftAt.isEmpty());
+        verifyBack();
+        if (otherDrive) {
+            QCOMPARE(trash.paths, QStringList{m_target + u"/lattis"_s});
+            QVERIFY(stages.contains(DataMover::Stage::Verifying));
+        } else {
+            QVERIFY(trash.paths.isEmpty());
+        }
+        QVERIFY(!QFileInfo::exists(m_target + u"/lattis"_s));
+        // The chosen folder itself stays.
+        QVERIFY(QFileInfo(m_target).isDir());
+    }
+
+    void movingBackAfterMovingAgain()
+    {
+        FakeFiles files;
+        files.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(files, m_data, m_target).ok());
+        const QString second = at(u"second"_s + QString::number(m_n));
+        QVERIFY(QDir().mkpath(second));
+        QVERIFY(trash.run(files, m_data, second).ok());
+        QVERIFY(trash.back(files, m_data).ok());
+        verifyBack();
+        QVERIFY(!QFileInfo::exists(second + u"/lattis"_s));
+    }
+
+    void movingBackRefusesAFolder()
+    {
+        FakeFiles files;
+        QCOMPARE(DataMover::checkBack(files, m_data).reason, DataMover::Reason::NoSource);
+        Trashed trash;
+        QCOMPARE(trash.back(files, m_data).reason, DataMover::Reason::NoSource);
+        QVERIFY(QFileInfo(m_data).isDir() && !QFileInfo(m_data).isSymLink());
+    }
+
+    void movingBackRefusesADanglingLink()
+    {
+        QDir(m_data).removeRecursively();
+        QVERIFY(QFile::link(m_target + u"/gone"_s, m_data));
+        FakeFiles files;
+        QCOMPARE(DataMover::checkBack(files, m_data).reason, DataMover::Reason::NoSource);
+        QVERIFY(QFileInfo(m_data).isSymLink());
+    }
+
+    void movingBackNeedsRoomOnTheDefaultDrive()
+    {
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        FakeFiles files;
+        files.otherDrive = true;
+        files.free = 1024;
+        QCOMPARE(DataMover::checkBack(files, m_data).reason, DataMover::Reason::NoRoom);
+        QCOMPARE(trash.back(files, m_data).reason, DataMover::Reason::NoRoom);
+        QVERIFY(QFileInfo(m_data).isSymLink());
+        QVERIFY(QFileInfo::exists(m_target + u"/lattis/settings.toml"_s));
+    }
+
+    void aFailingVerifyWhenMovingBackKeepsTheLink()
+    {
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        FakeFiles files;
+        files.otherDrive = true;
+        files.corrupt = true;
+        const DataMover::Result r = trash.back(files, m_data);
+        QCOMPARE(r.reason, DataMover::Reason::VerifyFailed);
+        verifyMoved(m_data, m_target + u"/lattis"_s);
+        QVERIFY(trash.paths.size() == 1); // only the first move's old folder
+        QCOMPARE(QDir(at(QString::number(m_n) + u"/home"_s)).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"data"_s});
+    }
+
+    void aFailingSwitchWhenMovingBackPutsTheLinkBack()
+    {
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        trash.paths.clear();
+        FakeFiles files;
+        files.otherDrive = true;
+        files.failPlace = true;
+        const DataMover::Result r = trash.back(files, m_data);
+        QCOMPARE(r.reason, DataMover::Reason::SwitchFailed);
+        verifyMoved(m_data, m_target + u"/lattis"_s);
+        QVERIFY(trash.paths.isEmpty());
+        QCOMPARE(QDir(at(QString::number(m_n) + u"/home"_s)).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"data"_s});
+    }
+
+    void cancellingMovingBackKeepsTheLink()
+    {
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        trash.paths.clear();
+        FakeFiles files;
+        files.otherDrive = true;
+        std::atomic_bool cancel(false);
+        const DataMover::Result r = trash.back(files, m_data, cancel, [&](const DataMover::Progress &p) {
+            if (p.stage == DataMover::Stage::Copying)
+                cancel = true;
+        });
+        QVERIFY(r.cancelled());
+        verifyMoved(m_data, m_target + u"/lattis"_s);
+        QVERIFY(trash.paths.isEmpty());
+        QCOMPARE(QDir(at(QString::number(m_n) + u"/home"_s)).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"data"_s});
+    }
+
+    void aTrashThatRefusesWhenMovingBackSaysWhere()
+    {
+        FakeFiles first;
+        first.otherDrive = true;
+        Trashed trash;
+        QVERIFY(trash.run(first, m_data, m_target).ok());
+        trash.refuse = true;
+        FakeFiles files;
+        files.otherDrive = true;
+        const DataMover::Result r = trash.back(files, m_data);
+        QVERIFY2(r.ok(), qPrintable(r.error));
+        QCOMPARE(r.leftAt, m_target + u"/lattis"_s);
+        verifyBack();
+        QVERIFY(QFileInfo::exists(m_target + u"/lattis/settings.toml"_s));
+    }
+
+    void movingAgainIntoTheFolderItIsInIsRefused()
+    {
+        FakeFiles files;
+        Trashed trash;
+        QVERIFY(trash.run(files, m_data, m_target).ok());
+        const DataMover::Check c = DataMover::check(files, m_data, m_target);
+        QCOMPARE(c.reason, DataMover::Reason::Taken);
+        QVERIFY(c.text.contains(u"stored in"_s));
+        QCOMPARE(trash.run(files, m_data, m_target).reason, DataMover::Reason::Taken);
+        verifyMoved(m_data, m_target + u"/lattis"_s);
     }
 
     void measureCountsFilesAndBytes()

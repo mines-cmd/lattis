@@ -41,7 +41,7 @@ SettingsPage {
         search.clear()
         return true
     }
-    readonly property bool dataShown: matches(qsTr("Data folder"), qsTr("Move data folder"), qsTr("Move again"))
+    readonly property bool dataShown: matches(qsTr("Data folder"), qsTr("Move data folder"), qsTr("Move again"), qsTr("Move back to default"))
     // DataMove is made on first use: not before this page is shown.
     readonly property string dataPath: visible ? DataMove.path : ""
     readonly property string dataMovedTo: visible ? DataMove.movedTo : ""
@@ -90,6 +90,11 @@ SettingsPage {
         dataMoveDialog.item.ask(folder, startNow)
     }
 
+    function moveDataBack(startNow) {
+        dataMoveDialog.active = true
+        dataMoveDialog.item.askBack(startNow)
+    }
+
     function backUp(kind) {
         backupDialog.active = true
         backupDialog.item.ask(kind)
@@ -112,6 +117,10 @@ SettingsPage {
             // For screenshots: LATTIS_DATA_MOVE_TO names the folder to check, _START moves into it.
             const hook = DataMove.screenshotMove()
             moveData(hook.folder ?? "", hook.start ?? false)
+            item = "data"
+        }
+        if (item === "data_move_back") {
+            moveDataBack(DataMove.screenshotMove().start ?? false)
             item = "data"
         }
         const header = { data: dataHeader, tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
@@ -288,6 +297,18 @@ SettingsPage {
                     Layout.fillWidth: true
                     visible: root.dataBytes >= 0
                     text: qsTr("%1: games, art, themes and settings.").arg(DataMove.sizeText(root.dataBytes))
+                }
+                TextLink {
+                    visible: root.dataMovedTo !== "" && root.dataLocked === ""
+                    padding: 0
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: Theme.layout.spacing / 2
+                    font.pixelSize: Theme.controls.labelFontSize
+                    text: qsTr("Move back to default")
+                    underlined: true
+                    underlineColor: textColor
+                    onClicked: root.moveDataBack(false)
                 }
             }
             SettingsButton {

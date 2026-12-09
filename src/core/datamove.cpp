@@ -189,7 +189,40 @@ void DataMove::check(const QString &folder)
     }));
 }
 
+void DataMove::checkBack()
+{
+    if (m_check.isRunning())
+        m_check.waitForFinished();
+    const QString dataDir = m_setup.dataDir;
+    m_check.setFuture(QtConcurrent::run([dataDir] {
+        const std::unique_ptr<DataMover::Files> files = makeFiles();
+        QVariantMap map = checkMap(DataMover::checkBack(*files, dataDir));
+        map.insert(QStringLiteral("folder"), QString());
+        return map;
+    }));
+}
+
 QString DataMove::start(const QString &folder)
+{
+    const QString target = Paths::expandHome(folder, m_setup.home);
+    return run([target](DataMover::Files &files, const QString &dataDir, const std::atomic_bool &cancel,
+                        const DataMover::Report &report) {
+        return DataMover::move(files, dataDir, target, cancel, report, Uninstall::systemTrash);
+    });
+}
+
+QString DataMove::startBack()
+{
+    if (m_movedTo.isEmpty())
+        return tr("The data folder isn't moved.");
+    return run([](DataMover::Files &files, const QString &dataDir, const std::atomic_bool &cancel,
+                  const DataMover::Report &report) {
+        return DataMover::moveBack(files, dataDir, cancel, report, Uninstall::systemTrash);
+    });
+}
+
+QString DataMove::run(const std::function<DataMover::Result(DataMover::Files &, const QString &, const std::atomic_bool &,
+                                                            const DataMover::Report &)> &job)
 {
     if (running())
         return tr("A move is running already.");
@@ -202,9 +235,8 @@ QString DataMove::start(const QString &folder)
     m_cancel = false;
     m_progress = {};
     const QString dataDir = m_setup.dataDir;
-    const QString target = Paths::expandHome(folder, m_setup.home);
     auto timer = std::make_shared<QElapsedTimer>();
-    m_watcher.setFuture(QtConcurrent::run([this, dataDir, target, timer] {
+    m_watcher.setFuture(QtConcurrent::run([this, job, dataDir, timer] {
         const std::unique_ptr<DataMover::Files> files = makeFiles();
         const auto report = [this, timer](const DataMover::Progress &progress) {
             // A change of stage always shows; the byte counts come often.
@@ -217,7 +249,7 @@ QString DataMove::start(const QString &folder)
                 emit progressChanged();
             }, Qt::QueuedConnection);
         };
-        return DataMover::move(*files, dataDir, target, m_cancel, report, Uninstall::systemTrash);
+        return job(*files, dataDir, m_cancel, report);
     }));
     emit runningChanged();
     emit progressChanged();
@@ -255,9 +287,9 @@ QString DataMove::sizeText(qint64 bytes) const
 QVariantMap DataMove::screenshotMove() const
 {
     const QString folder = qEnvironmentVariable("LATTIS_DATA_MOVE_TO");
-    if (folder.isEmpty())
-        return {};
     const bool start = qEnvironmentVariableIntValue("LATTIS_DATA_MOVE_START") == 1;
+    if (folder.isEmpty() && !start)
+        return {};
     // Once: the copy a move restarts has the same environment.
     qunsetenv("LATTIS_DATA_MOVE_TO");
     qunsetenv("LATTIS_DATA_MOVE_START");

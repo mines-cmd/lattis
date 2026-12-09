@@ -9,20 +9,35 @@ AppDialog {
 
     carded: false
     size: "medium"
-    title: qsTr("Move data folder")
+    title: back ? qsTr("Move back to default") : qsTr("Move data folder")
     closable: !busy && !moved
     closePolicy: busy || moved ? Popup.NoAutoClose : Popup.CloseOnEscape
 
     readonly property bool busy: DataMove.running
     property bool moved: false
+    // Moving the data back from where the link leads, into the data folder itself: no folder to choose.
+    property bool back: false
     property string folder
     property var result: ({})
     property string error
     readonly property string blocked: (GameRunner.running, DataMove.busyText())
-    readonly property bool checking: folder !== "" && result.folder !== folder
-    readonly property bool ready: folder !== "" && !checking && result.ok === true
+    readonly property bool checking: back ? result.ok === undefined : folder !== "" && result.folder !== folder
+    readonly property bool ready: (back || folder !== "") && !checking && result.ok === true
+
+    function askBack(startNow) {
+        back = true
+        moved = false
+        error = ""
+        leftAt = ""
+        autoStart = startNow ?? false
+        folder = ""
+        result = ({})
+        DataMove.checkBack()
+        open()
+    }
 
     function ask(folderToCheck, startNow) {
+        back = false
         moved = false
         error = ""
         leftAt = ""
@@ -39,7 +54,7 @@ AppDialog {
     }
 
     function begin() {
-        error = DataMove.start(folder)
+        error = back ? DataMove.startBack() : DataMove.start(folder)
     }
 
     Connections {
@@ -90,7 +105,10 @@ AppDialog {
     DialogHint {
         indented: false
         visible: !root.busy && !root.moved
-        text: root.blocked !== "" || DataMove.movedTo === ""
+        text: root.back
+              ? qsTr("Copies your library from %1 back to %2. What is stored in %1 goes to the trash once the copy is checked, and Lattis restarts.")
+                    .arg(DataMove.movedTo).arg(DataMove.path)
+              : root.blocked !== "" || DataMove.movedTo === ""
               ? qsTr("Moves your games, art, themes and settings to a folder you choose, on another drive, say. "
                      + "Lattis restarts when it's done, and what was there goes to the trash once the new copy is checked.")
               : qsTr("Moves the library again. What is stored in %1 goes to the trash once the new copy is checked, and Lattis restarts.")
@@ -102,9 +120,10 @@ AppDialog {
         Layout.fillWidth: true
         spacing: Theme.layout.spacing / 2
 
-        DialogFieldLabel { text: qsTr("Move to") }
+        DialogFieldLabel { visible: !root.back; text: qsTr("Move to") }
         PathField {
             id: field
+            visible: !root.back
             Layout.fillWidth: true
             path: root.folder
             editable: true
@@ -121,7 +140,7 @@ AppDialog {
         }
         DialogPathHint {
             indented: false
-            visible: root.ready
+            visible: root.ready && !root.back
             text: qsTr("Stored in %1").arg(DataMove.shown(root.result.target ?? ""))
         }
         DialogHint {
@@ -136,7 +155,7 @@ AppDialog {
         }
         DialogHint {
             indented: false
-            visible: root.checking
+            visible: root.checking && (root.back || root.folder !== "")
             text: qsTr("Checking…")
         }
     }
@@ -187,10 +206,10 @@ AppDialog {
         textFormat: Text.PlainText
         text: root.error !== "" ? root.error
             : root.blocked !== "" ? root.blocked
-            : root.folder !== "" && !root.checking && root.result.noRoom
+            : (root.back || root.folder !== "") && !root.checking && root.result.noRoom
               ? qsTr("There isn't enough room on that drive: %1 needed, %2 free.")
                     .arg(DataMove.sizeText(root.result.needed ?? 0)).arg(DataMove.sizeText(root.result.free ?? 0))
-            : root.folder !== "" && !root.checking && root.result.ok === false ? (root.result.text ?? "") : ""
+            : (root.back || root.folder !== "") && !root.checking && root.result.ok === false ? (root.result.text ?? "") : ""
     }
 
     footer: [
@@ -210,7 +229,7 @@ AppDialog {
         SettingsButton {
             visible: !root.moved && !root.busy
             primary: true
-            text: qsTr("Move and restart")
+            text: root.back ? qsTr("Move back and restart") : qsTr("Move and restart")
             enabled: root.ready && root.blocked === "" && !root.busy
             onClicked: root.begin()
         }

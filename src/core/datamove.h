@@ -80,6 +80,10 @@ public:
     Q_INVOKABLE void check(const QString &folder);
     // Moves the data into <folder>/lattis. Returns why it can't start, or empty; finished() tells the end.
     Q_INVOKABLE QString start(const QString &folder);
+    // What moving back to a real data dir would meet: checked("", result), as check() answers.
+    Q_INVOKABLE void checkBack();
+    // Moves the data back from where the link leads into the data dir. Returns why it can't start, or empty.
+    Q_INVOKABLE QString startBack();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE QString sizeText(qint64 bytes) const;
     // A path as shown: the home folder as "~".
@@ -98,6 +102,8 @@ signals:
 
 private:
     void onFinished();
+    QString run(const std::function<DataMover::Result(DataMover::Files &, const QString &, const std::atomic_bool &,
+                                                      const DataMover::Report &)> &job);
     QString lockReason() const;
 
     Setup m_setup;
