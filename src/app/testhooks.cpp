@@ -188,6 +188,8 @@ QVariantList bulkChoices()
 //     LATTIS_PREFIX_HOLD, _FAIL and _ONLY (library/prefixmovejob.cpp, which reads LATTIS_FREE_SPACE too),
 //     LATTIS_NO_TRASH (core/uninstall.cpp)
 const Hook kHooks[] = {
+    // Switches to the grid and groups it, and may collapse groups. Before the rows that select a game.
+    {"LATTIS_GRID_GROUPS", {2}, "gridGroupsForScreenshot"},
     // Starts moving these games' prefixes to the default folder, with no dialog: before the launch it refuses.
     {"LATTIS_PREFIX_BATCH", {2}, "prefixBatchForScreenshot"},
     // Selects the game and launches it, as a click would.

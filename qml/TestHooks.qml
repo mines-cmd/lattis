@@ -110,6 +110,25 @@ Item {
             statsPage.item.pickerPending = true
     }
 
+    // "<group by>" groups the grid; "/collapse=<group>[,<group>]" collapses those groups, as a header click would.
+    function gridGroupsForScreenshot(spec) {
+        const [grouping, ...options] = spec.split("/")
+        // Set straight away rather than through switchView, whose snapshot fade would still show in the screenshot.
+        if (!window.gridView)
+            General.setView("grid")
+        Library.groupBy = grouping
+        const collapse = options.find(option => option.startsWith("collapse="))?.slice("collapse=".length) ?? ""
+        for (const group of collapse.split(",").filter(group => group !== "")) {
+            // Through the group's first game, not toggleGroup: a group the data dir kept collapsed stays collapsed.
+            for (let row = 0; row < Library.rowCount(); ++row) {
+                if (Library.groupAt(row) === group) {
+                    Library.collapseGroupAt(row + 1)
+                    break
+                }
+            }
+        }
+    }
+
     function selectGame(id) {
         window.browser.selectGame(id)
     }
