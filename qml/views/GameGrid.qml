@@ -41,8 +41,43 @@ Item {
     // The scrollbar sits in the right margin, centered in it, so it touches neither the covers nor the panel.
     readonly property real barGap: Math.max(0, (Theme.grid.margin - gridBar.thickness) / 2)
     readonly property real usable: grid.width - leftEdge - (Theme.grid.margin - barGap) + Theme.grid.gap
-    readonly property int columns: Math.max(1, Math.floor(usable / (coverWidth + Theme.grid.gap)))
-    readonly property real cellW: snap(usable / columns)
+    readonly property int wantedColumns: Math.max(1, Math.floor(usable / (coverWidth + Theme.grid.gap)))
+    readonly property real wantedCellW: snap(usable / wantedColumns)
+    // The layout the covers are drawn at, taken from the wanted one in one step (applyLayout), so a reflow can note
+    // where each cover was before the lines regroup. The initial bindings give way to applyLayout at completion.
+    property int columns: wantedColumns
+    property real cellW: wantedCellW
+    onWantedColumnsChanged: Qt.callLater(applyLayout)
+    onWantedCellWChanged: Qt.callLater(applyLayout)
+    property bool keepCurrent: false
+    function applyLayout() {
+        if (reflowing && columns !== wantedColumns)
+            notePlaces()
+        cellW = wantedCellW
+        columns = wantedColumns
+        if (keepCurrent) {
+            keepCurrent = false
+            showIndex(currentRow)
+        }
+    }
+    // Where each cover in sight is drawn, by Library row: a cover that shows another game after the lines regroup
+    // slides from that game's old place, or fades in when it was on another line.
+    property var places: ({})
+    function notePlaces() {
+        const noted = {}
+        const shown = grid.contentItem.children
+        for (let i = 0; i < shown.length; ++i) {
+            const line = shown[i]
+            if (line.coverAt === undefined || line.inPool)
+                continue
+            for (let column = 0; column < line.covers.length; ++column) {
+                const cover = line.coverAt(column)
+                if (cover !== null && cover.row >= 0)
+                    noted[cover.row] = { x: cover.x + cover.shiftX, y: line.y + cover.shiftY, line: line.index }
+            }
+        }
+        places = noted
+    }
     readonly property real coverW: cellW - Theme.grid.gap
     readonly property real coverH: Math.round(coverW * 1.5 * dpr) / dpr
     // Decoded at the exact size on screen, or the GPU shrinks it and blurs it; while shown covers
@@ -80,11 +115,15 @@ Item {
     function coversLoaded(): bool {
         const top = grid.contentY
         const bottom = top + grid.height
-        const cells = grid.contentItem.children
-        for (let i = 0; i < cells.length; ++i) {
-            const cell = cells[i]
-            if (cell.coverLoading === true && cell.visible && cell.y + cell.height > top && cell.y < bottom)
-                return false
+        const shown = grid.contentItem.children
+        for (let i = 0; i < shown.length; ++i) {
+            const line = shown[i]
+            if (line.coverAt === undefined || !line.visible || line.y + line.height <= top || line.y >= bottom)
+                continue
+            for (let column = 0; column < line.covers.length; ++column) {
+                if (line.coverAt(column)?.coverLoading === true)
+                    return false
+            }
         }
         return true
     }
@@ -123,14 +162,35 @@ Item {
     Timer {
         id: reflowTimer
         interval: Motion.duration(Motion.speedMs("normal"))
-        onTriggered: root.reflowing = false
+        onTriggered: {
+            root.reflowing = false
+            root.places = ({})
+        }
     }
+
+    // The current game's Library row; covers, selection and clicks are all in Library rows, not lines.
+    property int currentRow: -1
+    // Instant: keys repeat too often to animate a scroll.
+    onCurrentRowChanged: {
+        updateCurrent()
+        showIndex(currentRow)
+    }
+
+    function rowCount(): int { return Library.rowCount() }
+
+    // The cover of a Library row, or null when its line has no delegate.
+    function coverItem(row: int): Item {
+        const line = lineItem(lines.lineOfRow(row))
+        return line === null ? null : line.coverAt(lines.columnOfRow(row))
+    }
+    // Untyped, as itemAtIndex() gives a plain Item, which has no coverAt.
+    function lineItem(index) { return grid.itemAtIndex(index) }
 
     function syncSelection() {
         let row = Library.rowOfGame(selectedId)
         if (row < 0)
             row = Library.nextGameRow(-1, 1)
-        grid.currentIndex = row
+        currentRow = row
         if (row < 0)
             currentGame = ({})
         else
@@ -140,13 +200,13 @@ Item {
     }
 
     function updateCurrent() {
-        const id = Library.gameIdAt(grid.currentIndex)
+        const id = Library.gameIdAt(root.currentRow)
         if (id === "")
             return
-        Library.setCurrentRow(grid.currentIndex)
+        Library.setCurrentRow(root.currentRow)
         selectedId = id
-        currentGame = Library.gameAt(grid.currentIndex)
-        Library.copyHeroesNear(grid.currentIndex)
+        currentGame = Library.gameAt(root.currentRow)
+        Library.copyHeroesNear(root.currentRow)
         if (selectionCount === 0)
             anchorId = id
     }
@@ -184,7 +244,7 @@ Item {
 
     function anchorRow() {
         const row = Library.rowOfGame(anchorId)
-        return row >= 0 ? row : grid.currentIndex
+        return row >= 0 ? row : root.currentRow
     }
 
     function clickRow(row, modifiers) {
@@ -194,7 +254,7 @@ Item {
         if ((modifiers & Qt.ShiftModifier) !== 0) {
             const from = anchorRow()
             const fromId = Library.gameIdAt(from)
-            grid.currentIndex = row
+            root.currentRow = row
             setSelection(idsBetween(from, row).concat(ctrl ? base : []))
             anchorId = fromId
         } else if (ctrl && base.includes(id)) {
@@ -202,26 +262,26 @@ Item {
                 return
             const rest = base.filter(other => other !== id)
             if (id === selectedId)
-                grid.currentIndex = rest.map(other => Library.rowOfGame(other)).reduce((a, b) => Math.abs(b - row) < Math.abs(a - row) ? b : a)
+                root.currentRow = rest.map(other => Library.rowOfGame(other)).reduce((a, b) => Math.abs(b - row) < Math.abs(a - row) ? b : a)
             setSelection(rest)
             anchorId = id
         } else if (ctrl) {
-            grid.currentIndex = row
+            root.currentRow = row
             setSelection(base.concat([id]))
             anchorId = id
         } else {
             clearSelection()
-            grid.currentIndex = row
+            root.currentRow = row
             anchorId = id
         }
     }
 
     function extendTo(row) {
-        if (row < 0 || row === grid.currentIndex)
+        if (row < 0 || row === root.currentRow)
             return
         const from = anchorRow()
         const fromId = Library.gameIdAt(from)
-        grid.currentIndex = row
+        root.currentRow = row
         setSelection(idsBetween(from, row))
         anchorId = fromId
     }
@@ -245,27 +305,28 @@ Item {
         return next === id ? "" : next
     }
 
-    // Up and Down keep the column; a shorter last row takes the last cover.
+    // Moves by lines: Up and Down keep the column, and a shorter line takes its last cover.
     function rowBy(delta) {
-        const count = grid.count
-        const current = grid.currentIndex
-        if (count === 0)
-            return -1
-        const target = current + delta
-        if (target >= 0 && target < count)
-            return target
-        if (delta > 0 && Math.floor(current / columns) < Math.floor((count - 1) / columns))
-            return count - 1
+        const current = root.currentRow
+        const line = lines.lineOfRow(current)
+        if (line < 0)
+            return rowCount() > 0 ? current : -1
+        const target = line + delta
+        if (target >= 0 && target < grid.count)
+            return lines.rowAt(target, lines.columnOfRow(current))
+        if (delta > 0 && line < grid.count - 1)
+            return rowCount() - 1
         return current
     }
 
+    // In lines.
     function pageSize() {
-        return Math.max(1, Math.floor(grid.height / cellH)) * columns
+        return Math.max(1, Math.floor(grid.height / cellH))
     }
 
     function select(row) {
         if (row >= 0)
-            grid.currentIndex = row
+            root.currentRow = row
     }
 
     readonly property var navigationActions: ["previous_game", "next_game", "page_up", "page_down", "first_game", "last_game"]
@@ -278,19 +339,19 @@ Item {
             clearSelection()
         }
         switch (name) {
-        case "extend_previous": focusList(); extendTo(rowBy(-columns)); break
-        case "extend_next": focusList(); extendTo(rowBy(columns)); break
+        case "extend_previous": focusList(); extendTo(rowBy(-1)); break
+        case "extend_next": focusList(); extendTo(rowBy(1)); break
         case "select_all":
             focusList()
-            setSelection(idsBetween(0, grid.count - 1))
+            setSelection(idsBetween(0, rowCount() - 1))
             break
         case "clear_selection": clearSelection(); break
-        case "previous_game": select(rowBy(-columns)); break
-        case "next_game": select(rowBy(columns)); break
+        case "previous_game": select(rowBy(-1)); break
+        case "next_game": select(rowBy(1)); break
         case "page_up": select(rowBy(-pageSize())); break
         case "page_down": select(rowBy(pageSize())); break
         case "first_game": select(Library.nextGameRow(-1, 1)); break
-        case "last_game": select(Library.nextGameRow(grid.count, -1)); break
+        case "last_game": select(Library.nextGameRow(rowCount(), -1)); break
         case "focus_search": searchRow.focusSearch(); break
         case "open_filters": searchRow.openFilters(); break
         case "open_collections": searchRow.openCollections(); break
@@ -332,7 +393,9 @@ Item {
     // The view keeps the current game on screen while the cells change size under it.
     onCoverWidthChanged: {
         reflow()
-        Qt.callLater(() => root.showIndex(grid.currentIndex))
+        // After the new layout is applied, or the current cover would be found at its old place.
+        keepCurrent = true
+        Qt.callLater(applyLayout)
     }
 
     Timer {
@@ -353,7 +416,7 @@ Item {
     function selectGame(id) {
         selectedId = id
         syncSelection()
-        root.showIndex(grid.currentIndex)
+        root.showIndex(root.currentRow)
     }
 
     function revealGame(id) {
@@ -414,7 +477,7 @@ Item {
         let below
         if (x === undefined) {
             root.showIndex(row)
-            const item = grid.itemAtIndex(row)
+            const item = root.coverItem(row)
             if (item === null)
                 return
             gameMenu.under = item
@@ -523,6 +586,7 @@ Item {
     }
 
     Component.onCompleted: {
+        applyLayout()
         // A size known at creation sends no change signal.
         settleDecode()
         syncSelection()
@@ -534,15 +598,18 @@ Item {
     // reload), so the restored game is scrolled into view again on each change until the user scrolls.
     property bool startReveal: true
     function revealStart() {
-        if (startReveal && cellH > 0 && grid.height > 0 && grid.currentIndex >= 0)
-            showIndex(grid.currentIndex)
+        if (startReveal && cellH > 0 && grid.height > 0 && root.currentRow >= 0)
+            showIndex(root.currentRow)
     }
 
-    // GridView.Contain ignores topMargin and bottomMargin: it scrolls a first-row cover up into the
+    // ListView.Contain ignores topMargin and bottomMargin: it scrolls a first-line cover up into the
     // top margin and lets a cover end under the zoom pill.
-    function showIndex(index) {
-        grid.positionViewAtIndex(index, GridView.Contain)
-        const item = grid.itemAtIndex(index)
+    function showIndex(row) {
+        const line = lines.lineOfRow(row)
+        if (line < 0)
+            return
+        grid.positionViewAtIndex(line, ListView.Contain)
+        const item = grid.itemAtIndex(line)
         if (item === null)
             return
         const top = item.y - grid.topMargin
@@ -577,11 +644,11 @@ Item {
         }
         function onDataChanged(topLeft, bottomRight) {
             const row = Library.rowOfGame(root.selectedId)
-            if (row >= 0 && row !== grid.currentIndex) {
-                grid.currentIndex = row
+            if (row >= 0 && row !== root.currentRow) {
+                root.currentRow = row
                 return
             }
-            if (grid.currentIndex >= topLeft.row && grid.currentIndex <= bottomRight.row)
+            if (root.currentRow >= topLeft.row && root.currentRow <= bottomRight.row)
                 root.updateCurrent()
         }
         function onSearchChanged() { root.clearSelection() }
@@ -613,7 +680,7 @@ Item {
         color: Theme.palette.textMuted
     }
 
-    // Outside the GridView, whose declared children scroll with its content.
+    // Outside the ListView, whose declared children scroll with its content.
     Rectangle {
         id: gridFadeMask
         visible: false
@@ -637,20 +704,27 @@ Item {
         height: root.height
         clip: root.slide > 0 && root.slide < 1
 
-        GridView {
+        GridLines {
+            id: lines
+            columns: root.columns
+            // No lines until the grid has a width: lines of no height at one column each would have the view make a
+            // delegate for every game at startup.
+            source: root.cellW > 0 ? Library : null
+        }
+
+        ListView {
             id: grid
 
             y: searchRow.y + searchRow.height
             width: root.width - gridClip.x - (root.panelWanted ? Theme.grid.panelWidth + Theme.grid.panelMargin : 0) - root.barGap
             height: root.height - y - Theme.grid.panelMargin
             clip: true
-            model: Library
+            model: lines
             reuseItems: true
             keyNavigationEnabled: false
-            highlightMoveDuration: 0
+            // The current game is root.currentRow; the view's own current line would only scroll it.
+            currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
-            cellWidth: root.cellW
-            cellHeight: root.cellH
             leftMargin: root.leftEdge
             rightMargin: Theme.grid.margin - root.barGap - Theme.grid.gap
             topMargin: Math.max(0, root.contentTop - y)
@@ -681,11 +755,6 @@ Item {
                 onPressedChanged: if (pressed) root.startReveal = false
             }
 
-            // Instant: keys repeat too often to animate a scroll.
-            onCurrentIndexChanged: {
-                root.updateCurrent()
-                root.showIndex(currentIndex)
-            }
             onHeightChanged: Qt.callLater(root.revealStart)
             onTopMarginChanged: Qt.callLater(root.revealStart)
             onContentHeightChanged: Qt.callLater(root.revealStart)
@@ -700,13 +769,13 @@ Item {
                 const shift = (event.modifiers & Qt.ShiftModifier) !== 0
                 if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
                     const step = event.key === Qt.Key_Left ? -1 : 1
-                    const row = grid.currentIndex + step
-                    if (row >= 0 && row < grid.count) {
+                    const row = root.currentRow + step
+                    if (row >= 0 && row < root.rowCount()) {
                         if (shift)
                             root.extendTo(row)
                         else {
                             root.clearSelection()
-                            grid.currentIndex = row
+                            root.currentRow = row
                         }
                     }
                     event.accepted = true
@@ -730,346 +799,400 @@ Item {
                 }
             }
 
+            // A line of covers; its covers keep their delegates while the games on them change.
             delegate: Item {
-                id: cell
+                id: line
 
                 required property int index
-                required property string gameId
-                required property string title
-                required property bool installed
-                required property bool hidden
-                required property bool updating
-                required property bool favorite
-                required property string platformIcon
-                required property real hue
-                required property url coverUrl
+                required property var covers
 
-                readonly property bool running: GameRunner.running.includes(gameId)
-                readonly property bool current: GridView.isCurrentItem
-                readonly property bool selected: root.selection[gameId] === true
-                readonly property bool hovered: mouse.containsMouse || playMouse.containsMouse || root.menuRow === index
-                readonly property bool coverLoading: image.status === Image.Loading
+                width: root.columns * root.cellW
+                height: root.cellH
 
-                width: GridView.view.cellWidth
-                height: GridView.view.cellHeight
+                property bool inPool: false
+                signal pooled()
+                signal reused()
+                ListView.onPooled: { inPool = true; pooled() }
+                ListView.onReused: { inPool = false; reused() }
 
-                // A cell the view just created or reused takes its first position without sliding there.
-                property bool settled: false
-                // A method, not an arrow function: callLater() drops a call to a destroyed object's method.
-                function settle() { settled = true }
-                Component.onCompleted: Qt.callLater(cell.settle)
-                GridView.onPooled: {
-                    settled = false
-                    slide.stop()
-                    grow.stop()
-                    arrive.stop()
-                    enterScale = 1
-                    shiftX = 0
-                    shiftY = 0
-                    growFrom = 1
-                    opacity = 1
+                function coverAt(column: int): Item { return coverRepeater.itemAt(column) }
+
+                // A count as the model would remake every cover when the line grows or shrinks; this adds or
+                // removes only the covers at its end, so the others slide to their new games in a reflow.
+                ListModel { id: slots }
+                function fit() {
+                    const wanted = covers.length
+                    while (slots.count < wanted)
+                        slots.append({ slot: slots.count })
+                    if (slots.count > wanted)
+                        slots.remove(wanted, slots.count - wanted)
                 }
-                GridView.onReused: Qt.callLater(cell.settle)
+                onCoversChanged: fit()
+                Component.onCompleted: fit()
 
-                // The view places cells from C++, which a Behavior on x or y never sees: a cell that
-                // moves while the layout changes size is drawn at its old place and slides to the new one.
-                property real shownX: 0
-                property real shownY: 0
-                property real shiftX: 0
-                property real shiftY: 0
-                function follow(dx: real, dy: real) {
-                    if (!root.reflowing || !settled)
-                        return
-                    slide.stop()
-                    shiftX += dx
-                    shiftY += dy
-                    slide.restart()
-                }
-                property int shownRow: 0
-                // The view moves a cell's x before its y, so a row change can still cancel the x slide.
-                onXChanged: { follow(shownX - x, 0); shownX = x }
-                onYChanged: {
-                    const row = root.cellH > 0 ? Math.round(y / root.cellH) : 0
-                    if (row !== shownRow && root.reflowing && settled) {
-                        // Sliding to another row would cross the other covers on a diagonal.
-                        slide.stop()
-                        shiftX = 0
-                        shiftY = 0
-                        arrive.restart()
-                    } else {
-                        follow(0, shownY - y)
-                    }
-                    shownY = y
-                    shownRow = row
-                }
-                // Moving to another row: grows from motion.reflow_scale about its centre as it fades in.
-                property real enterScale: 1
-                ParallelAnimation {
-                    id: arrive
-                    MotionNumber { target: cell; property: "opacity"; from: 0; to: 1; fade: true; speed: "normal" }
-                    MotionNumber { target: cell; property: "enterScale"; from: Theme.motion.reflowScale; to: 1; speed: "normal" }
-                }
-                ParallelAnimation {
-                    id: slide
-                    MotionNumber { target: cell; property: "shiftX"; to: 0; speed: "normal" }
-                    MotionNumber { target: cell; property: "shiftY"; to: 0; speed: "normal" }
-                }
+                Repeater {
+                    id: coverRepeater
+                    model: slots
 
-                // Starts drawn at the old cover size and grows or shrinks to the new one as it slides.
-                // Scaling the whole cell keeps the Play button, badges and title on the cover.
-                property real growFrom: 1
-                transform: [
-                    Scale { origin.x: cell.width / 2; origin.y: cell.height / 2; xScale: cell.enterScale; yScale: cell.enterScale },
-                    Scale { xScale: cell.growFrom; yScale: cell.growFrom },
-                    Translate { x: cell.shiftX; y: cell.shiftY }
-                ]
-                MotionNumber { id: grow; target: cell; property: "growFrom"; to: 1; speed: "normal" }
-                Connections {
-                    target: root
-                    function onCoversResized(ratio) {
-                        if (!cell.settled)
-                            return
-                        grow.stop()
-                        // From the size on screen, so a toggle mid-animation doesn't jump.
-                        cell.growFrom *= ratio
-                        grow.restart()
-                    }
-                }
+                    delegate: Item {
+                        id: cell
 
-                Item {
-                    id: card
-                    width: root.coverW
-                    height: root.coverH + root.titleH
-                    scale: mouse.pressed ? Theme.motion.pressScale : 1
-                    Behavior on scale { enabled: Motion.on; MotionNumber {} }
+                        required property int index
+                        readonly property var info: line.covers[index] ?? ({})
+                        readonly property int row: info.row ?? -1
+                        readonly property string gameId: info.gameId ?? ""
+                        readonly property string title: info.title ?? ""
+                        readonly property bool installed: info.installed ?? false
+                        readonly property bool hidden: info.hidden ?? false
+                        readonly property bool updating: info.updating ?? false
+                        readonly property bool favorite: info.favorite ?? false
+                        readonly property string platformIcon: info.platformIcon ?? ""
+                        readonly property real hue: info.hue ?? 0
+                        readonly property url coverUrl: info.coverUrl ?? ""
 
-                    Item {
-                        id: face
-                        width: parent.width
-                        height: root.coverH
-                        opacity: cell.installed && !cell.hidden ? 1 : Theme.list.uninstalledOpacity
+                        readonly property bool running: GameRunner.running.includes(gameId)
+                        readonly property bool current: root.currentRow === row
+                        readonly property bool selected: root.selection[gameId] === true
+                        readonly property bool hovered: mouse.containsMouse || playMouse.containsMouse || root.menuRow === row
+                        readonly property bool coverLoading: image.status === Image.Loading
+
+                        x: index * root.cellW
+                        width: root.cellW
+                        height: root.cellH
+
+                        // A cover the view just created or reused takes its first position without sliding there.
+                        property bool settled: false
+                        // A method, not an arrow function: callLater() drops a call to a destroyed object's method.
+                        function settle() { settled = true }
+                        Component.onCompleted: {
+                            shownX = x
+                            shownY = lineY
+                            // A cover made for a regrouped line fades in, as its game came from another line.
+                            if (root.reflowing && root.places[row] !== undefined)
+                                arrive.restart()
+                            Qt.callLater(cell.settle)
+                        }
+                        Connections {
+                            target: line
+                            function onPooled() {
+                                cell.settled = false
+                                slide.stop()
+                                grow.stop()
+                                arrive.stop()
+                                cell.enterScale = 1
+                                cell.shiftX = 0
+                                cell.shiftY = 0
+                                cell.growFrom = 1
+                                cell.opacity = 1
+                            }
+                            function onReused() { Qt.callLater(cell.settle) }
+                        }
+
+                        // The view places lines from C++, which a Behavior on y never sees: a cover that moves while the
+                        // layout changes size is drawn at its old place and slides to the new one.
+                        readonly property real lineY: line.y
+                        property real shownX: 0
+                        property real shownY: 0
+                        property real shiftX: 0
+                        property real shiftY: 0
+                        function follow(dx: real, dy: real) {
+                            if (!root.reflowing || !settled || arrive.running)
+                                return
+                            slide.stop()
+                            shiftX += dx
+                            shiftY += dy
+                            slide.restart()
+                        }
+                        onXChanged: { follow(shownX - x, 0); shownX = x }
+                        onLineYChanged: { follow(0, shownY - lineY); shownY = lineY }
+                        // A reflow regroups the lines: this cover now shows another game, which slides from where it was
+                        // drawn on this line, or fades in when it comes from another line.
+                        onRowChanged: {
+                            const was = root.places[row]
+                            if (!root.reflowing || !settled || was === undefined)
+                                return
+                            slide.stop()
+                            if (was.line !== line.index) {
+                                // Sliding from another line would cross the other covers on a diagonal.
+                                shiftX = 0
+                                shiftY = 0
+                                arrive.restart()
+                            } else {
+                                shiftX = was.x - shownX
+                                shiftY = was.y - shownY
+                                slide.restart()
+                            }
+                        }
+                        // Moving to another line: grows from motion.reflow_scale about its centre as it fades in.
+                        property real enterScale: 1
+                        ParallelAnimation {
+                            id: arrive
+                            MotionNumber { target: cell; property: "opacity"; from: 0; to: 1; fade: true; speed: "normal" }
+                            MotionNumber { target: cell; property: "enterScale"; from: Theme.motion.reflowScale; to: 1; speed: "normal" }
+                        }
+                        ParallelAnimation {
+                            id: slide
+                            MotionNumber { target: cell; property: "shiftX"; to: 0; speed: "normal" }
+                            MotionNumber { target: cell; property: "shiftY"; to: 0; speed: "normal" }
+                        }
+
+                        // Starts drawn at the old cover size and grows or shrinks to the new one as it slides.
+                        // Scaling the whole cell keeps the Play button, badges and title on the cover.
+                        property real growFrom: 1
+                        transform: [
+                            Scale { origin.x: cell.width / 2; origin.y: cell.height / 2; xScale: cell.enterScale; yScale: cell.enterScale },
+                            Scale { xScale: cell.growFrom; yScale: cell.growFrom },
+                            Translate { x: cell.shiftX; y: cell.shiftY }
+                        ]
+                        MotionNumber { id: grow; target: cell; property: "growFrom"; to: 1; speed: "normal" }
+                        Connections {
+                            target: root
+                            function onCoversResized(ratio) {
+                                if (!cell.settled)
+                                    return
+                                grow.stop()
+                                // From the size on screen, so a toggle mid-animation doesn't jump.
+                                cell.growFrom *= ratio
+                                grow.restart()
+                            }
+                        }
 
                         Item {
-                            id: art
-                            anchors.fill: parent
-                            layer.enabled: true
-                            // The default texture comes out short of the device pixels and blurs the cover.
-                            layer.textureSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: artMask
-                                maskThresholdMin: 0.5
-                                maskSpreadAtMin: 1.0
-                            }
+                            id: card
+                            width: root.coverW
+                            height: root.coverH + root.titleH
+                            scale: mouse.pressed ? Theme.motion.pressScale : 1
+                            Behavior on scale { enabled: Motion.on; MotionNumber {} }
 
-                            // The picture grows inside the cover's clip, so the cell, ring and badges stay put.
                             Item {
-                                anchors.fill: parent
-                                scale: cell.hovered && Motion.on ? Theme.grid.hoverZoom : 1
-                                Behavior on scale { enabled: Motion.on; MotionNumber { speed: "normal" } }
+                                id: face
+                                width: parent.width
+                                height: root.coverH
+                                opacity: cell.installed && !cell.hidden ? 1 : Theme.list.uninstalledOpacity
 
-                                ArtPlaceholder {
+                                Item {
+                                    id: art
                                     anchors.fill: parent
-                                    hue: cell.hue
-                                    visible: image.status !== Image.Ready || image.arriving
+                                    layer.enabled: true
+                                    // The default texture comes out short of the device pixels and blurs the cover.
+                                    layer.textureSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
+                                    layer.effect: MultiEffect {
+                                        maskEnabled: true
+                                        maskSource: artMask
+                                        maskThresholdMin: 0.5
+                                        maskSpreadAtMin: 1.0
+                                    }
 
-                                    Label {
+                                    // The picture grows inside the cover's clip, so the cell, ring and badges stay put.
+                                    Item {
                                         anchors.fill: parent
-                                        anchors.margins: Theme.layout.spacing
-                                        // Only for a game without a cover: a loading one would flash its title.
-                                        visible: cell.coverUrl.toString() === "" || image.status === Image.Error
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        wrapMode: Text.Wrap
-                                        elide: Text.ElideRight
-                                        text: cell.title
-                                        color: Theme.palette.text
-                                        font.pixelSize: Theme.grid.titleSize
-                                        font.weight: Theme.font.strongWeight
+                                        scale: cell.hovered && Motion.on ? Theme.grid.hoverZoom : 1
+                                        Behavior on scale { enabled: Motion.on; MotionNumber { speed: "normal" } }
+
+                                        ArtPlaceholder {
+                                            anchors.fill: parent
+                                            hue: cell.hue
+                                            visible: image.status !== Image.Ready || image.arriving
+
+                                            Label {
+                                                anchors.fill: parent
+                                                anchors.margins: Theme.layout.spacing
+                                                // Only for a game without a cover: a loading one would flash its title.
+                                                visible: cell.coverUrl.toString() === "" || image.status === Image.Error
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                                wrapMode: Text.Wrap
+                                                elide: Text.ElideRight
+                                                text: cell.title
+                                                color: Theme.palette.text
+                                                font.pixelSize: Theme.grid.titleSize
+                                                font.weight: Theme.font.strongWeight
+                                            }
+                                        }
+
+                                        FadeImage {
+                                            id: image
+                                            anchors.fill: parent
+                                            source: root.coversArmed ? cell.coverUrl : ""
+                                            sourceSize: root.coverDecode
+                                            fillMode: Image.PreserveAspectCrop
+                                            smooth: true
+                                            cache: true
+                                            retainOnResize: true
+                                            fades: root.coverFades
+                                        }
+                                    }
+
+                                    Surface {
+                                        anchors.fill: parent
+                                        fill: Theme.grid.hoverOverlay
+                                        fillEnd: Theme.grid.hoverOverlayEnd
+                                        direction: Theme.grid.hoverGradientDirection
+                                        opacity: cell.hovered ? 1 : 0
+                                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                                     }
                                 }
 
-                                FadeImage {
-                                    id: image
+                                Rectangle {
+                                    id: artMask
                                     anchors.fill: parent
-                                    source: root.coversArmed ? cell.coverUrl : ""
-                                    sourceSize: root.coverDecode
-                                    fillMode: Image.PreserveAspectCrop
-                                    smooth: true
-                                    cache: true
-                                    retainOnResize: true
-                                    fades: root.coverFades
+                                    radius: Theme.grid.radius
+                                    visible: false
+                                    layer.enabled: true
                                 }
                             }
 
-                            Surface {
-                                anchors.fill: parent
-                                fill: Theme.grid.hoverOverlay
-                                fillEnd: Theme.grid.hoverOverlayEnd
-                                direction: Theme.grid.hoverGradientDirection
-                                opacity: cell.hovered ? 1 : 0
-                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                            }
-                        }
-
-                        Rectangle {
-                            id: artMask
-                            anchors.fill: parent
-                            radius: Theme.grid.radius
-                            visible: false
-                            layer.enabled: true
-                        }
-                    }
-
-                    Rectangle {
-                        visible: cell.current || cell.selected
-                        anchors.fill: face
-                        anchors.margins: -(Theme.grid.ringGap + Theme.grid.ringWidth)
-                        radius: Theme.grid.radius + Theme.grid.ringGap + Theme.grid.ringWidth
-                        color: "transparent"
-                        border.width: Theme.grid.ringWidth
-                        border.color: Theme.grid.ringColor
-                        opacity: cell.current ? 1 : Theme.grid.selectedOpacity
-                    }
-
-                    Badge {
-                        id: platformBadge
-                        visible: Theme.grid.platformIcon !== "off" && opacity > 0
-                        opacity: Theme.grid.platformIcon === "always" || cell.hovered ? face.opacity : 0
-                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                        anchors.top: face.top
-                        anchors.left: face.left
-                        anchors.margins: Theme.grid.platformIconMargin
-                        width: Theme.grid.platformIconSize
-                        iconPath: Icons.forPlatform(cell.platformIcon)
-                    }
-
-                    Row {
-                        anchors.top: face.top
-                        anchors.right: face.right
-                        anchors.margins: Theme.grid.badgeMargin
-                        spacing: Theme.layout.spacingSmall
-                        layoutDirection: Qt.RightToLeft
-
-                        Badge {
-                            visible: cell.favorite
-                            iconPath: Icons.star
-                        }
-                        Badge {
-                            visible: cell.updating
-                            iconPath: Icons.arrowDown
-                        }
-                        Badge {
-                            visible: cell.running
                             Rectangle {
-                                anchors.centerIn: parent
-                                width: parent.width / 3
-                                height: width
-                                radius: width / 2
-                                color: Theme.list.runningColor
+                                visible: cell.current || cell.selected
+                                anchors.fill: face
+                                anchors.margins: -(Theme.grid.ringGap + Theme.grid.ringWidth)
+                                radius: Theme.grid.radius + Theme.grid.ringGap + Theme.grid.ringWidth
+                                color: "transparent"
+                                border.width: Theme.grid.ringWidth
+                                border.color: Theme.grid.ringColor
+                                opacity: cell.current ? 1 : Theme.grid.selectedOpacity
+                            }
+
+                            Badge {
+                                id: platformBadge
+                                visible: Theme.grid.platformIcon !== "off" && opacity > 0
+                                opacity: Theme.grid.platformIcon === "always" || cell.hovered ? face.opacity : 0
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                                anchors.top: face.top
+                                anchors.left: face.left
+                                anchors.margins: Theme.grid.platformIconMargin
+                                width: Theme.grid.platformIconSize
+                                iconPath: Icons.forPlatform(cell.platformIcon)
+                            }
+
+                            Row {
+                                anchors.top: face.top
+                                anchors.right: face.right
+                                anchors.margins: Theme.grid.badgeMargin
+                                spacing: Theme.layout.spacingSmall
+                                layoutDirection: Qt.RightToLeft
+
+                                Badge {
+                                    visible: cell.favorite
+                                    iconPath: Icons.star
+                                }
+                                Badge {
+                                    visible: cell.updating
+                                    iconPath: Icons.arrowDown
+                                }
+                                Badge {
+                                    visible: cell.running
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: parent.width / 3
+                                        height: width
+                                        radius: width / 2
+                                        color: Theme.list.runningColor
+                                    }
+                                }
+                            }
+
+                            Label {
+                                visible: General.gridShowTitles
+                                anchors.top: face.bottom
+                                anchors.topMargin: Theme.layout.spacingSmall
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                text: cell.title
+                                color: Theme.list.text
+                                font.pixelSize: Theme.grid.titleSize
+                                opacity: face.opacity
                             }
                         }
-                    }
 
-                    Label {
-                        visible: General.gridShowTitles
-                        anchors.top: face.bottom
-                        anchors.topMargin: Theme.layout.spacingSmall
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: cell.title
-                        color: Theme.list.text
-                        font.pixelSize: Theme.grid.titleSize
-                        opacity: face.opacity
-                    }
-                }
+                        Surface {
+                            id: playButton
+                            z: 1
+                            readonly property bool shown: Theme.grid.playButton !== "off" && cell.hovered && !cell.running
+                            visible: opacity > 0
+                            opacity: shown ? 1 : 0
+                            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                            x: card.x + (Theme.grid.playButton === "center" ? (root.coverW - width) / 2
+                                                                            : root.coverW - width - Theme.grid.playButtonMargin)
+                            y: Theme.grid.playButton === "center" ? (root.coverH - height) / 2
+                                                                  : root.coverH - height - Theme.grid.playButtonMargin
+                            width: Theme.grid.playButtonLabel === "" ? height : playRow.implicitWidth + height / 2
+                            height: Theme.grid.playButtonSize
+                            radius: height / 2
+                            fill: Theme.grid.playButtonBackground
+                            fillEnd: Theme.grid.playButtonBackgroundEnd
+                            direction: Theme.layout.gradientDirection
+                            scale: playMouse.pressed ? Theme.motion.pressScale : 1
+                            Behavior on scale { enabled: Motion.on; MotionNumber {} }
 
-                Surface {
-                    id: playButton
-                    z: 1
-                    readonly property bool shown: Theme.grid.playButton !== "off" && cell.hovered && !cell.running
-                    visible: opacity > 0
-                    opacity: shown ? 1 : 0
-                    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                    x: card.x + (Theme.grid.playButton === "center" ? (root.coverW - width) / 2
-                                                                    : root.coverW - width - Theme.grid.playButtonMargin)
-                    y: Theme.grid.playButton === "center" ? (root.coverH - height) / 2
-                                                          : root.coverH - height - Theme.grid.playButtonMargin
-                    width: Theme.grid.playButtonLabel === "" ? height : playRow.implicitWidth + height / 2
-                    height: Theme.grid.playButtonSize
-                    radius: height / 2
-                    fill: Theme.grid.playButtonBackground
-                    fillEnd: Theme.grid.playButtonBackgroundEnd
-                    direction: Theme.layout.gradientDirection
-                    scale: playMouse.pressed ? Theme.motion.pressScale : 1
-                    Behavior on scale { enabled: Motion.on; MotionNumber {} }
+                            Row {
+                                id: playRow
+                                anchors.centerIn: parent
+                                spacing: Theme.layout.spacingSmall
 
-                    Row {
-                        id: playRow
-                        anchors.centerIn: parent
-                        spacing: Theme.layout.spacingSmall
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    path: Icons.playFill
+                                    size: playButton.height * 0.5
+                                    color: Theme.grid.playButtonIconColor
+                                }
+                                Label {
+                                    visible: text !== ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Theme.grid.playButtonLabel
+                                    color: Theme.grid.playButtonIconColor
+                                    font.pixelSize: Theme.grid.playButtonFontSize
+                                    font.bold: Theme.launchButton.bold
+                                }
+                            }
 
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            path: Icons.playFill
-                            size: playButton.height * 0.5
-                            color: Theme.grid.playButtonIconColor
+                            MouseArea {
+                                id: playMouse
+                                anchors.fill: parent
+                                enabled: playButton.shown
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.clickRow(cell.row, 0)
+                                    grid.forceActiveFocus()
+                                    root.launchRequested()
+                                }
+                            }
                         }
-                        Label {
-                            visible: text !== ""
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Theme.grid.playButtonLabel
-                            color: Theme.grid.playButtonIconColor
-                            font.pixelSize: Theme.grid.playButtonFontSize
-                            font.bold: Theme.launchButton.bold
-                        }
-                    }
 
-                    MouseArea {
-                        id: playMouse
-                        anchors.fill: parent
-                        enabled: playButton.shown
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.clickRow(cell.index, 0)
-                            grid.forceActiveFocus()
-                            root.launchRequested()
-                        }
-                    }
-                }
+                        MouseArea {
+                            id: mouse
+                            x: card.x
+                            width: root.coverW
+                            height: root.coverH + root.titleH
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-                MouseArea {
-                    id: mouse
-                    x: card.x
-                    width: root.coverW
-                    height: root.coverH + root.titleH
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            ToolTip.visible: containsMouse && !General.gridShowTitles
+                            ToolTip.delay: Theme.tooltip.delay
+                            ToolTip.text: cell.title
 
-                    ToolTip.visible: containsMouse && !General.gridShowTitles
-                    ToolTip.delay: Theme.tooltip.delay
-                    ToolTip.text: cell.title
-
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton) {
-                            const p = mapToItem(grid, mouse.x, mouse.y)
-                            root.openMenu(cell.index, p.x, p.y)
-                            return
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton) {
+                                    const p = mapToItem(grid, mouse.x, mouse.y)
+                                    root.openMenu(cell.row, p.x, p.y)
+                                    return
+                                }
+                                root.clickRow(cell.row, mouse.modifiers)
+                                grid.forceActiveFocus()
+                                if (!General.gridPanel && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
+                                    const error = General.setGridPanel(true)
+                                    if (error !== "")
+                                        root.failed(qsTr("Couldn't save the setting"), error)
+                                }
+                            }
+                            onDoubleClicked: mouse => {
+                                if (mouse.button === Qt.LeftButton && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
+                                    root.launchRequested()
+                            }
                         }
-                        root.clickRow(cell.index, mouse.modifiers)
-                        grid.forceActiveFocus()
-                        if (!General.gridPanel && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
-                            const error = General.setGridPanel(true)
-                            if (error !== "")
-                                root.failed(qsTr("Couldn't save the setting"), error)
-                        }
-                    }
-                    onDoubleClicked: mouse => {
-                        if (mouse.button === Qt.LeftButton && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
-                            root.launchRequested()
                     }
                 }
             }
