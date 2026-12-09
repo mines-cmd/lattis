@@ -159,7 +159,7 @@ QString DataMove::lockReason() const
     if (envLocks())
         return tr("Set by LATTIS_DATA. Unset it, or move the folder by hand.");
     const QFileInfo info(m_setup.dataDir);
-    if (!info.isSymLink() && QStorageInfo(m_setup.dataDir).rootPath() == QDir(m_setup.dataDir).absolutePath())
+    if (info.isDir() && !info.isSymLink() && QStorageInfo(m_setup.dataDir).rootPath() == QDir(m_setup.dataDir).absolutePath())
         return tr("The data folder is a mount point, which can't be replaced by a link; move it by hand.");
     return {};
 }

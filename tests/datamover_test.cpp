@@ -145,7 +145,7 @@ class DataMoverTest : public QObject
         QCOMPARE(readFile(m_data + u"/credentials.toml"_s), QByteArray("[steamgriddb]\nkey = \"k\"\n"));
         QCOMPARE(QFileInfo(m_data + u"/art/a/hero.bin"_s).size(), qint64(3 * 1024 * 1024 + 17));
         QVERIFY(QDir(m_target).isEmpty());
-        QStringList beside = QDir(at(u"home"_s)).entryList(QDir::AllEntries | QDir::NoDotAndDotDot);
+        QStringList beside = QDir(QFileInfo(m_data).absolutePath()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot);
         QCOMPARE(beside, QStringList{u"data"_s});
     }
 

@@ -428,7 +428,7 @@ Check check(const Files &files, const QString &dataDir, const QString &targetPar
         if (fs::equivalent(target, source, same))
             return refuse(Reason::Taken, tr("Your library is stored in %1 already.").arg(c.target));
         // Never used or replaced: which of the two libraries wins is for the user to say, by moving one away.
-        if (isFolder(target) && present(target / "library.toml"))
+        if (isFolder(target) && present(target / "library" / "library.toml"))
             return refuse(Reason::HoldsLibrary,
                           tr("%1 already holds a library. Choose another folder, or move or remove that one first.")
                               .arg(c.target));
