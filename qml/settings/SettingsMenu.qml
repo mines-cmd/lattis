@@ -81,6 +81,15 @@ Menu {
     // A press outside closes the menu before the click on its button lands, so the button would reopen
     // it at once; closedAt lets toggle() tell that click from a real one.
     property double closedAt: 0
+    // Sits above its parent, `button_gap` clear of it: popup() is given y = 0 and the height, which an unshown
+    // menu doesn't have yet, moves it up once the entries are laid out.
+    property bool above: false
+    function placeAbove() {
+        if (above && visible)
+            y = -height - Theme.menu.buttonGap
+    }
+    onHeightChanged: placeAbove()
+    onVisibleChanged: placeAbove()
     function toggle(anchor, x, y) {
         if (visible) {
             close()

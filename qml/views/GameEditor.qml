@@ -1576,7 +1576,7 @@ Item {
                 iconRotation: removeMenu.showing ? 180 : 0
                 onClicked: {
                     if (root.uninstallable)
-                        removeMenu.toggle(removeButton, 0, -removeMenu.implicitHeight - Theme.menu.buttonGap)
+                        removeMenu.toggle(removeButton, 0, 0)
                     else
                         confirmRemove.ask(root.game, root.nextGame())
                 }
@@ -1585,6 +1585,7 @@ Item {
                     id: removeMenu
                     pops: true
                     popDirection: "up"
+                    above: true
 
                     SettingsMenuItem {
                         iconPath: Icons.minusCircle
