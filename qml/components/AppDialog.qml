@@ -27,6 +27,8 @@ MotionPopup {
     property Component subheader: null
     property int sectionSpacing: Theme.gameEditor.rowSpacing
     property bool scrim: true
+    // Dims only this item (a dialog this one opens over, by its `background`) instead of the whole window.
+    property Item scrimTarget: null
     // False for a dialog that has a toast stack of its own, which would sit under the window's.
     property bool liftsToasts: true
     // False while the dialog does something its Escape would not interrupt: the ✕ goes too.
@@ -90,7 +92,11 @@ MotionPopup {
         function onAboutToShow() { if (root.liftsToasts) OpenDialogs.enter(root.parent) }
         function onClosed() { OpenDialogs.leave(root.parent) }
     }
-    Overlay.modal: Scrim { color: root.scrim ? Theme.gameEditor.scrim : "transparent" }
+    Overlay.modal: Scrim {
+        target: root.scrim ? root.scrimTarget : null
+        targetRadius: Theme.gameEditor.radius
+        color: target ? "transparent" : root.scrim ? Theme.gameEditor.scrim : "transparent"
+    }
 
     background: Surface {
         radius: Theme.gameEditor.radius

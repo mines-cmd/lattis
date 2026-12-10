@@ -1623,6 +1623,7 @@ Item {
             id: confirmHide
 
             carded: false
+            scrimTarget: dialog.background
             title: qsTr("Hide %1?").arg(root.game.title ?? "")
             onOpened: hideCancel.forceActiveFocus()
 
@@ -1653,6 +1654,7 @@ Item {
 
     RemoveGameDialog {
         id: confirmRemove
+        scrimTarget: dialog.background
         onFailed: text => error.text = text
         onRemoved: next => {
             dialog.close()
@@ -1672,7 +1674,7 @@ Item {
         }
 
         carded: false
-        scrim: false
+        scrimTarget: dialog.background
         title: qsTr("Discard your changes?")
         onOpened: keepEditing.forceActiveFocus()
 
@@ -1729,6 +1731,7 @@ Item {
 
     SteamUninstallPrompt {
         id: confirmUninstall
+        scrimTarget: dialog.background
         onFailed: (title, text) => error.text = text
         onDone: removedGame => {
             dialog.close()
@@ -1742,6 +1745,7 @@ Item {
         property string next: ""
         active: false
         sourceComponent: EpicUninstall {
+            scrimTarget: dialog.background
             onDone: removedGame => {
                 dialog.close()
                 if (removedGame)
@@ -1755,6 +1759,7 @@ Item {
         property string next: ""
         active: false
         sourceComponent: RomUninstall {
+            scrimTarget: dialog.background
             onDone: removedGame => {
                 dialog.close()
                 if (removedGame)
@@ -1776,6 +1781,7 @@ Item {
         property string next: ""
         active: false
         sourceComponent: ProtonUninstall {
+            scrimTarget: dialog.background
             onDone: removedGame => {
                 dialog.close()
                 if (removedGame)
