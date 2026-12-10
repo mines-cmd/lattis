@@ -323,14 +323,14 @@ void LibraryListTest::searchMatchesEveryWord()
     library->setSearch(QStringLiteral("zelda: t"));
     QCOMPARE(reset.count(), 1);
 
-    // Searching expands a collapsed group, even for a search with no words yet.
+    // Starting a search expands a collapsed group, even one with no words yet; it stays open when cleared.
     library->setSearch({});
     library->toggleGroup(QStringLiteral("switch"));
     QVERIFY(!gameIds(*library).contains(QStringLiteral("switch-pikmin-4")));
     library->setSearch(QStringLiteral("-"));
     QCOMPARE(gameIds(*library).size(), library->gameCount() - library->notInstalledHidden());
     library->setSearch({});
-    QVERIFY(!gameIds(*library).contains(QStringLiteral("switch-pikmin-4")));
+    QVERIFY(gameIds(*library).contains(QStringLiteral("switch-pikmin-4")));
 }
 
 void LibraryListTest::sortOrders()
@@ -521,16 +521,17 @@ void LibraryListTest::filtersAndGroups()
     library->toggleGroup(QStringLiteral("switch"));
     QVERIFY(!gameIds(*library).contains(QStringLiteral("switch-mario-kart-8-deluxe")));
 
-    // Headers count the filtered games; empty groups are left out; a filter expands groups.
+    // Headers count the filtered games; empty groups are left out; adding a filter expands groups.
     library->setTagFilter({QStringLiteral("Party")});
     QCOMPARE(library->rowCount(), 3);
     QCOMPARE(library->data(library->index(0), Library::GroupRole).toString(), QStringLiteral("switch"));
     QCOMPARE(library->data(library->index(0), Library::CountRole).toInt(), 2);
     QCOMPARE(gameIds(*library), (QStringList{"switch-mario-kart-8-deluxe", "switch-super-smash-bros-ultimate"}));
-    // Collapsing does nothing while filtering, like while searching.
-    QCOMPARE(library->collapseGroupAt(1), 1);
+    // Groups can be collapsed while filtering; the header stays and the filter keeps the group.
+    QCOMPARE(library->collapseGroupAt(1), -1);
+    QVERIFY(gameIds(*library).isEmpty());
 
-    // Off again, the group is collapsed as it was.
+    // Clearing the filter leaves the group as it is.
     library->setTagFilter({});
     QVERIFY(!gameIds(*library).contains(QStringLiteral("switch-mario-kart-8-deluxe")));
 }
@@ -582,12 +583,12 @@ void LibraryListTest::collapseSendsOneRange()
     QCOMPARE(library->rowCount(), rows);
     QCOMPARE(reset.count(), 0);
 
-    // While searching, groups are expanded already: nothing to insert or remove.
+    // While searching, groups collapse like any other time.
     library->setSearch(QStringLiteral("-"));
     QSignalSpy searchedRemoved(library.get(), &QAbstractItemModel::rowsRemoved);
     QSignalSpy searchedReset(library.get(), &QAbstractItemModel::modelReset);
     library->toggleGroup(QStringLiteral("switch"));
-    QCOMPARE(searchedRemoved.count(), 0);
+    QCOMPARE(searchedRemoved.count(), 1);
     QCOMPARE(searchedReset.count(), 0);
 }
 

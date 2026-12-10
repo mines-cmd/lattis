@@ -1946,12 +1946,18 @@ void Library::setSearch(const QString &search)
     const QString trimmed = search.trimmed();
     if (m_search == trimmed)
         return;
-    const bool expanded = expandsGroups();
+    const bool wasEmpty = m_search.isEmpty();
     m_search = trimmed;
     emit searchChanged();
     QStringList words = SearchText::words(trimmed);
+    // Starting a search opens every group so its matches show; they can be collapsed again.
+    const bool expand = wasEmpty && !m_collapsed.isEmpty();
+    if (expand) {
+        m_collapsed.clear();
+        m_viewStateTimer.start();
+    }
     // Typing a space or punctuation after a word doesn't change the rows.
-    if (words == m_searchWords && expanded == expandsGroups())
+    if (words == m_searchWords && !expand)
         return;
     m_searchWords = std::move(words);
     rebuild();
@@ -2357,7 +2363,12 @@ void Library::setShowSortValue(bool show)
 bool Library::filtersActive() const
 {
     // Installed off is how a collection starts, so there it's Installed on that counts as a filter.
-    return m_installedOnly == bool(m_held) || m_favoritesOnly || m_showHidden || !effectiveTags().isEmpty()
+    return m_installedOnly == bool(m_held) || narrowingFiltersActive();
+}
+
+bool Library::narrowingFiltersActive() const
+{
+    return m_favoritesOnly || m_showHidden || !effectiveTags().isEmpty()
         || m_matchAny || !m_statusFilter.isEmpty() || !m_steamFilter.isEmpty() || m_yearFrom > 0 || m_yearTo > 0 || m_minRating >= 0
         || !m_playTimeFilter.isEmpty() || !m_lastPlayedFilter.isEmpty() || !m_achievementFilter.isEmpty()
         || exclusionsActive();
@@ -3267,6 +3278,10 @@ QVariantMap Library::importSteamCollections(const QString &accountId, const QStr
 
 void Library::filtersEdited()
 {
+    if (narrowingFiltersActive() && !m_collapsed.isEmpty()) {
+        m_collapsed.clear();
+        m_viewStateTimer.start();
+    }
     emit filtersChanged();
     rebuild();
     saveListSettings();
@@ -3589,7 +3604,7 @@ int Library::nextGroupRow(int from, int step) const
 
 int Library::collapseGroupAt(int row)
 {
-    if (!m_showingGroups || expandsGroups() || row < 0 || row >= m_rows.size() || m_rows.at(row).game < 0)
+    if (!m_showingGroups || row < 0 || row >= m_rows.size() || m_rows.at(row).game < 0)
         return row;
     const QString group = m_rows.at(row).group;
     m_collapsed.insert(collapseKey(group));
@@ -6169,7 +6184,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
         groups.append(activeGroupBy() == QLatin1String("rating") ? QStringLiteral("unrated") : QStringLiteral("never"));
     }
 
-    const bool expanded = expandAll || expandsGroups();
+    const bool expanded = expandAll;
     for (const QString &group : std::as_const(groups)) {
         const QList<int> games = matches.value(group);
         if (games.isEmpty())

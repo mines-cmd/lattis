@@ -252,6 +252,7 @@ public:
     bool showSortValue() const { return m_showSortValue; }
     void setShowSortValue(bool show);
     bool filtersActive() const;
+    bool narrowingFiltersActive() const;
     int notInstalledHidden() const { return m_notInstalledHidden; }
     Q_INVOKABLE void clearFilters();
     QVariantList collections() const { return m_collections; }
@@ -781,7 +782,6 @@ private:
     bool collectionsWantAchievements() const;
     const QString &activeGroupBy() const { return m_gridView ? m_gridGroupBy : m_groupBy; }
     QString collapseKey(const QString &group) const { return activeGroupBy() + u'/' + group; }
-    bool expandsGroups() const { return !m_search.isEmpty() || filtersActive(); }
     QList<Row> computeRows(bool *showingGroups, int *notInstalled, bool expandAll = false) const;
     void reloadFromStore();
     void reloadFromBuilt(BuiltLibrary built);
