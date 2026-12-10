@@ -342,7 +342,7 @@ void LibraryCollectionsTest::gridListsEachGameOnce()
     // is grouped by collection too.
     library->setGridView(true);
     QCOMPARE(library->rowsOfGame(both).size(), 1);
-    QCOMPARE(library->rowCount(), library->gameCount());
+    QCOMPARE(library->rowCount(), library->gameCount() - library->notInstalledHidden());
     QCOMPARE(library->groupBy(), QStringLiteral("none"));
     library->setGroupBy(QStringLiteral("collection"));
     QCOMPARE(library->rowsOfGame(both).size(), 2);
@@ -377,7 +377,7 @@ void LibraryCollectionsTest::groupByCollection()
         return out;
     };
     // A to Z, the empty collection left out, the games in none last.
-    QCOMPARE(headers(), (QStringList{"alpha:2", "Zeta:2", QStringLiteral("No collection:%1").arg(games - 3)}));
+    QCOMPARE(headers(), (QStringList{"alpha:2", "Zeta:2", QStringLiteral("No collection:%1").arg(games - 3 - library->notInstalledHidden())}));
 
     // A game in two collections has a row in each, but is one game.
     const QString both = QStringLiteral("switch-pikmin-4");
@@ -408,10 +408,10 @@ void LibraryCollectionsTest::groupByCollection()
     QCOMPARE(library->rowsOfGame(dread).size(), 1);
     QCOMPARE(library->groupAt(library->rowOfGame(dread)), QStringLiteral("mid"));
 
-    // A game in no collection is under "No collection".
-    const QString hades = QStringLiteral("steam-1145360");
-    QCOMPARE(library->rowsOfGame(hades).size(), 1);
-    QCOMPARE(library->groupAt(library->rowOfGame(hades)), QStringLiteral("\x1f" "none"));
+    // A game in no collection is under "No collection", the last group.
+    const QString loose = library->gameIdAt(library->rowCount() - 1);
+    QCOMPARE(library->rowsOfGame(loose).size(), 1);
+    QCOMPARE(library->groupAt(library->rowOfGame(loose)), QStringLiteral("\x1f" "none"));
 }
 
 void LibraryCollectionsTest::openShowsOnlyItsGames()

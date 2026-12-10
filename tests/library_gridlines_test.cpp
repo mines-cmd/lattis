@@ -371,7 +371,7 @@ void LibraryGridLinesTest::updatesWithoutReset()
     };
     QVERIFY(changedLines().contains(1));
     QVERIFY(changedLines().contains(0));
-    QVERIFY(!changedLines().contains(4)); // b's line didn't change
+    QVERIFY(changedLines().contains(4)); // b's line moved down a row
     compareFresh(lines, &rows);
 
     // It leaving again.
@@ -444,7 +444,7 @@ void LibraryGridLinesTest::duplicatesFromGroupByCollection()
     for (int row = 0; row < library->rowCount(); ++row)
         gameRows += library->index(row).data(Library::IsHeaderRole).toBool() ? 0 : 1;
     QCOMPARE(coverCount(), gameRows);
-    QCOMPARE(gameRows, library->gameCount() + 1);
+    QCOMPARE(gameRows, library->gameCount() - library->notInstalledHidden() + 1);
 
     // The game in both collections is a cover in each group's lines, each mapping back to its own row.
     const QString both = QStringLiteral("switch-pikmin-4");
@@ -469,8 +469,8 @@ void LibraryGridLinesTest::duplicatesFromGroupByCollection()
     QSignalSpy reset(&lines, &QAbstractItemModel::modelReset);
     library->setGridView(true);
     QCOMPARE(reset.count(), 0);
-    QCOMPARE(coverCount(), library->gameCount());
-    QCOMPARE(lines.rowCount(), (library->gameCount() + 3) / 4);
+    QCOMPARE(coverCount(), library->gameCount() - library->notInstalledHidden());
+    QCOMPARE(lines.rowCount(), (library->gameCount() - library->notInstalledHidden() + 3) / 4);
     QCOMPARE(lines.lineOfRow(library->rowsOfGame(both).constFirst()) >= 0, true);
     compareFresh(lines, library.get());
 }
