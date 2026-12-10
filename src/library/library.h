@@ -479,8 +479,6 @@ public:
     Q_INVOKABLE QString unhideGame(const QString &id);
     // Whether the ROM folder scan made the game, which is what Remove from library works on.
     Q_INVOKABLE bool isScannedRom(const QString &id) const { return !m_store.indexPlatformOf(id).isEmpty(); }
-    // Lets the scan find a removed ROM game's file again; it comes back as a new game.
-    Q_INVOKABLE QString restoreIgnoredRom(const QString &platform, const QString &path);
     // Puts a removed game back: `key` is a ROM's path or a store game's id, as in removedGames. A ROM is found by the
     // next scan, a store game by the next sync.
     Q_INVOKABLE QString restoreRemovedGame(const QString &platform, const QString &key);

@@ -1722,7 +1722,8 @@ void Library::reloadFromBuilt(BuiltLibrary built)
         for (auto game = it->cbegin(); game != it->cend(); ++game) {
             everything.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("store")},
                                           {QStringLiteral("platform"), it.key()},
-                                          {QStringLiteral("platformName"), platform != m_allPlatforms.cend() ? platform->name : it.key()},
+                                          {QStringLiteral("platformName"), platform != m_allPlatforms.cend() ? platform->name
+                                                                      : it.key() == kEpicPlatform ? QStringLiteral("Epic") : it.key()},
                                           {QStringLiteral("key"), game.key()},
                                           {QStringLiteral("title"), game.value().isEmpty() ? game.key() : game.value()}});
         }
@@ -7227,11 +7228,6 @@ QString Library::answerUnsureRoms(const QStringList &asked, const QStringList &d
 QString Library::unhideGame(const QString &id)
 {
     return m_store.setGameValues(id, {{QStringLiteral("hidden"), false}});
-}
-
-QString Library::restoreIgnoredRom(const QString &platform, const QString &path)
-{
-    return m_store.restoreRom(platform, path);
 }
 
 QString Library::restoreRemovedGame(const QString &platform, const QString &key)

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("Backups, hidden games, tags, and anything wrong in the library's files.")
+    readonly property string description: qsTr("Backups, hidden and removed games, tags, and anything wrong in the library's files.")
 
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool searching: query !== ""
@@ -16,7 +16,7 @@ SettingsPage {
     }
     readonly property var tags: Library.tags.filter(t => matches(t.name))
     readonly property var hiddenGames: Library.hiddenGames.filter(g => matches(g.title, g.platformName))
-    readonly property var ignoredRoms: Library.ignoredRoms.filter(r => matches(r.path, r.platformName))
+    readonly property var removedGames: Library.removedGames.filter(g => matches(g.title, g.platformName))
     readonly property var libraryProblems: Problems.entries.filter(p => p.sources.includes("library")).map(p => p.message)
     readonly property var problems: libraryProblems.filter(p => matches(p))
 
@@ -124,7 +124,7 @@ SettingsPage {
             moveDataBack(DataMove.screenshotMove().start ?? false)
             item = "data"
         }
-        const header = { data: dataHeader, tags: tagsHeader, hidden: hiddenHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
+        const header = { data: dataHeader, tags: tagsHeader, hidden: hiddenHeader, removed: removedHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined)
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(header.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -249,7 +249,7 @@ SettingsPage {
         SettingsSearchField {
             id: search
             Layout.fillWidth: true
-            placeholderText: qsTr("Search tags, hidden games and problems")
+            placeholderText: qsTr("Search tags, hidden and removed games and problems")
         },
         ProblemsButton {
             sources: ["library"]
@@ -259,7 +259,7 @@ SettingsPage {
     ]
 
     SettingsNote {
-        visible: root.searching && root.tags.length + root.hiddenGames.length + root.ignoredRoms.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
+        visible: root.searching && root.tags.length + root.hiddenGames.length + root.removedGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
@@ -676,26 +676,28 @@ SettingsPage {
         }
     }
 
-    SettingsSectionHeader { id: ignoredHeader; visible: root.ignoredRoms.length > 0; text: qsTr("Removed ROMs") }
+    SettingsSectionHeader { id: removedHeader; visible: !root.searching || root.removedGames.length > 0; text: qsTr("Removed games") }
     SettingsNote {
-        visible: root.ignoredRoms.length > 0
+        visible: !root.searching
         Layout.fillWidth: true
-        text: qsTr("Games you removed from the library. The scan skips their ROM files; Restore brings one back as a new game.")
+        text: Library.removedGames.length === 0
+              ? qsTr("No removed games. \"Remove from Lattis\" in a game's menu takes it out for good.")
+              : qsTr("Games you removed from Lattis. Scans and syncs skip them. Put back lets the next scan find a ROM file again (a ROM is skipped by its path) and the next sync a store game; either comes back as a new game.")
     }
     RowCard {
-        visible: root.ignoredRoms.length > 0
+        visible: root.removedGames.length > 0
 
         Repeater {
-            model: root.ignoredRoms
+            model: root.removedGames
 
             ColumnLayout {
-                id: ignoredRow
+                id: removedRow
                 required property var modelData
                 required property int index
                 Layout.fillWidth: true
                 spacing: 0
 
-                SettingsDivider { visible: ignoredRow.index > 0 && Theme.settingsWindow.rowDividers }
+                SettingsDivider { visible: removedRow.index > 0 && Theme.settingsWindow.rowDividers }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -704,14 +706,14 @@ SettingsPage {
 
                     PlainLabel {
                         Layout.fillWidth: true
-                        text: ignoredRow.modelData.path
+                        text: removedRow.modelData.title
                         color: Theme.controls.labelColor
-                        elide: Text.ElideMiddle
+                        elide: removedRow.modelData.kind === "rom" ? Text.ElideMiddle : Text.ElideRight
                     }
-                    SettingsNote { text: ignoredRow.modelData.platformName }
+                    SettingsNote { text: removedRow.modelData.platformName }
                     SettingsButton {
-                        text: qsTr("Restore")
-                        onClicked: root.errorText = Library.restoreIgnoredRom(ignoredRow.modelData.platform, ignoredRow.modelData.path)
+                        text: qsTr("Put back")
+                        onClicked: root.errorText = Library.restoreRemovedGame(removedRow.modelData.platform, removedRow.modelData.key)
                     }
                 }
             }
