@@ -8,7 +8,6 @@ AppDialog {
 
     carded: false
     size: "small"
-    scrim: false
     title: trashless !== "" ? qsTr("Delete it permanently?") : qsTr("Uninstall %1?").arg(game.title ?? "")
 
     property var game: ({})

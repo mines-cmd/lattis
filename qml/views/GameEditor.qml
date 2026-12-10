@@ -1623,7 +1623,6 @@ Item {
             id: confirmHide
 
             carded: false
-            scrim: false
             title: qsTr("Hide %1?").arg(root.game.title ?? "")
             onOpened: hideCancel.forceActiveFocus()
 
@@ -1743,7 +1742,6 @@ Item {
         property string next: ""
         active: false
         sourceComponent: EpicUninstall {
-            scrim: false
             onDone: removedGame => {
                 dialog.close()
                 if (removedGame)

@@ -34,7 +34,6 @@ AppDialog {
     }
 
     carded: false
-    scrim: false
     title: qsTr("Uninstall %1?").arg(game.title ?? "")
 
     onOpened: cancelButton.forceActiveFocus()

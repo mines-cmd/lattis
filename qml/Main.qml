@@ -1255,7 +1255,6 @@ ApplicationWindow {
         property string next: ""
         active: false
         source: "views/EpicUninstall.qml"
-        onLoaded: item.scrim = true
     }
     Connections {
         target: epicUninstall.item
@@ -1270,7 +1269,6 @@ ApplicationWindow {
         property string next: ""
         active: false
         source: "views/SteamUninstallPrompt.qml"
-        onLoaded: item.scrim = true
     }
     Connections {
         target: steamUninstall.item
@@ -1286,7 +1284,6 @@ ApplicationWindow {
         property string next: ""
         active: false
         source: "views/RomUninstall.qml"
-        onLoaded: item.scrim = true
     }
     Connections {
         target: romUninstall.item
@@ -1300,7 +1297,6 @@ ApplicationWindow {
         id: removeDialog
         active: false
         source: "views/RemoveGameDialog.qml"
-        onLoaded: item.scrim = true
     }
     Connections {
         target: removeDialog.item
@@ -1416,7 +1412,6 @@ ApplicationWindow {
         property string next: ""
         active: false
         source: "views/ProtonUninstall.qml"
-        onLoaded: item.scrim = true
     }
     Connections {
         target: protonUninstall.item

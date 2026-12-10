@@ -9,7 +9,6 @@ AppDialog {
     id: root
 
     carded: false
-    scrim: false
     title: qsTr("Remove %1?").arg(game.title ?? "")
 
     property var game: ({})
