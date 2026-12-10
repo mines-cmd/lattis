@@ -39,6 +39,7 @@ private slots:
     void romChangeHasNoUndo();
     void deleteGameFileOnly();
     void deleteIndexedGame();
+    void deleteIndexedGameWithoutItsFile();
     void deleteTagPutsItBack();
     void movePlatform();
     void differentGamesUndoInEitherOrder_data();
@@ -282,6 +283,52 @@ void LibraryUndoTest::deleteIndexedGame()
     QCOMPARE(readFile(index), indexBefore);
     QTRY_VERIFY(library->rowOfGame(id) >= 0);
     QVERIFY(library->ignoredRoms().isEmpty());
+}
+
+void LibraryUndoTest::deleteIndexedGameWithoutItsFile()
+{
+    auto library = openLibrary();
+    const QString folder = m_data + QStringLiteral("/roms/switch/");
+    const QString id = QStringLiteral("switch-pikmin-4");
+    const QString oldName = QStringLiteral("Pikmin 4 [0100B7C00933A000][v0].nsp");
+    const QString index = m_data + QStringLiteral("/library/roms/switch.toml");
+    QVERIFY(QFile::exists(folder + oldName));
+
+    // The 1.7.0 case: the file is replaced by a differently named one, and the scan makes a second
+    // entry because nothing ties the new file to the old entry.
+    QVERIFY(QFile::remove(folder + oldName));
+    const QString newName = QStringLiteral("Zzz Renamed Game.nsp");
+    writeFile(folder + newName, "x");
+    library->scanNow();
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    const QString second = QStringLiteral("switch-zzz-renamed-game");
+    QTRY_VERIFY(library->isScannedRom(second));
+    QVERIFY(library->isScannedRom(id));
+    QVERIFY(library->rowOfGame(id) >= 0);
+
+    QCOMPARE(library->removeGame(id, true), QString());
+    QVERIFY(!QFileInfo::exists(gamePath(id)));
+    QCOMPARE(library->rowOfGame(id), -1);
+    QVERIFY(!library->isScannedRom(id));
+    QVERIFY(readFile(index).contains(oldName.toUtf8()));
+    QVERIFY(readFile(index).contains("ignored = ["));
+    QVERIFY(library->isScannedRom(second));
+
+    // The scan doesn't bring the gone file's entry back, and the renamed file keeps its own.
+    library->scanNow();
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QCOMPARE(library->rowOfGame(id), -1);
+    QVERIFY(library->rowOfGame(second) >= 0);
+
+    QCOMPARE(library->removeGame(second, true), QString());
+    QCOMPARE(library->rowOfGame(second), -1);
+    library->scanNow();
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QCOMPARE(library->rowOfGame(second), -1);
+    QCOMPARE(library->ignoredRoms().size(), 2);
 }
 
 void LibraryUndoTest::deleteTagPutsItBack()
