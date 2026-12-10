@@ -229,6 +229,14 @@ public:
     QString answerUnsureRoms(const QSet<QString> &asked, const QSet<QString> &dlc);
     void reloadFiles(const QStringList &relatives);
     QString removeGameFile(const QString &id, bool withArt);
+    // Takes a Steam or Epic game out of its index and lists its store id as removed, so no sync adds it back.
+    // The game's own file and art are the caller's.
+    QString removeStoreGame(const QString &id);
+    // Takes a store id off the removed list; the game comes back with the next sync (an Epic game at once if it is
+    // still in heroic.toml, which only Remove deletes from).
+    QString restoreStoreGame(const QString &platform, const QString &storeId);
+    // Whether the game is a Steam or Epic one that Remove can take off the list.
+    bool isStoreGame(const QString &id) const;
     struct AddedModManager
     {
         QString id;

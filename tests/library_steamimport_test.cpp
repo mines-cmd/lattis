@@ -9,6 +9,7 @@ private slots:
     void steamImportAddsGames();
     void steamImportFollowsSteam();
     void steamImportOff();
+    void aRemovedSteamGameStaysRemoved();
     void steamReadOnlyWritesNothing();
     void steamGamesInList();
     void steamOffNotInstalled();
@@ -95,6 +96,65 @@ void LibrarySteamImportTest::steamImportOff()
     writeFile(m_data + QStringLiteral("/settings.toml"), "[steam]\nenable = false\n");
     QTRY_VERIFY_WITH_TIMEOUT(readFile(steamIndexPath()).contains("2231450"), 5000);
     QTRY_VERIFY_WITH_TIMEOUT(anyContains(library->problems(), QStringLiteral("unknown key enable")), 5000);
+}
+
+void LibrarySteamImportTest::aRemovedSteamGameStaysRemoved()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    const QString id = QStringLiteral("steam-2231450");
+    const QString removedPath = m_data + QStringLiteral("/library/removed.toml");
+    const QByteArray indexBefore = readFile(steamIndexPath());
+    QVERIFY(indexBefore.contains("2231450 = \"Pizza Tower\""));
+    QVERIFY(library->rowOfGame(id) >= 0);
+    QVERIFY(library->removedGames().isEmpty());
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+
+    QCOMPARE(library->removeGame(id, true), QString());
+    QCOMPARE(library->rowOfGame(id), -1);
+    QVERIFY(!readFile(steamIndexPath()).contains("2231450"));
+    QCOMPARE(readFile(removedPath), "# Steam and Epic games removed from Lattis, as store id = title (a Steam app ID, an Epic app name).\n"
+                                    "# A sync doesn't add them back; put one back from Settings > Library > Removed games.\n"
+                                    "[steam]\n\"2231450\" = \"Pizza Tower\"\n");
+    QCOMPARE(library->removedGames().size(), 1);
+    const QVariantMap listed = library->removedGames().first().toMap();
+    QCOMPARE(listed.value("kind").toString(), QStringLiteral("store"));
+    QCOMPARE(listed.value("platform").toString(), QStringLiteral("steam"));
+    QCOMPARE(listed.value("key").toString(), QStringLiteral("2231450"));
+    QCOMPARE(listed.value("title").toString(), QStringLiteral("Pizza Tower"));
+
+    // The next sync, and the next start from the cache, leave it out.
+    library->store().refresh();
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QCOMPARE(library->rowOfGame(id), -1);
+    QVERIFY(!readFile(steamIndexPath()).contains("2231450"));
+    library.reset();
+    library = openLibrary();
+    QCOMPARE(library->rowOfGame(id), -1);
+    QCOMPARE(library->removedGames().size(), 1);
+
+    // A ROM and a store game both list.
+    QSignalSpy romOffered(library.get(), &Library::undoOffered);
+    QCOMPARE(library->removeGame(QStringLiteral("switch-pikmin-4"), true), QString());
+    QCOMPARE(library->removedGames().size(), 2);
+    QStringList kinds;
+    for (const QVariant &row : library->removedGames())
+        kinds.append(row.toMap().value("kind").toString());
+    kinds.sort();
+    QCOMPARE(kinds, (QStringList{QStringLiteral("rom"), QStringLiteral("store")}));
+    QVERIFY(!romOffered.isEmpty());
+    QCOMPARE(library->undo(romOffered.last().at(0).value<quint64>()), QString());
+    QTRY_COMPARE(library->removedGames().size(), 1);
+
+    // Putting it back: the next sync adds it again.
+    QCOMPARE(library->restoreRemovedGame(QStringLiteral("steam"), QStringLiteral("2231450")), QString());
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    QTRY_VERIFY_WITH_TIMEOUT(library->rowOfGame(id) >= 0, 5000);
+    QTRY_VERIFY(library->removedGames().isEmpty());
+    QVERIFY(readFile(steamIndexPath()).contains("2231450 = \"Pizza Tower\""));
+    QVERIFY(!offered.isEmpty());
 }
 
 void LibrarySteamImportTest::steamReadOnlyWritesNothing()

@@ -65,6 +65,7 @@ private slots:
     void mergeNeverRemovesALine();
     void mergeWaitsWhileTheIndexIsBroken();
     void firstImportFillsTheIndex();
+    void aRemovedEpicGameStaysRemoved();
     void anUnchangedScanWritesNothing();
     void aGameLeavingTheCacheDropsOutAndComesBack();
     void aFileOfAGoneGameStaysHidden();
@@ -296,6 +297,42 @@ void LibraryHeroicTest::firstImportFillsTheIndex()
     QVERIFY(epic != snapshot.content.platforms.cend());
     QCOMPARE(igdbPlatformIds(*epic), QList<int>{6});
     QVERIFY(!anyContains(library->store().snapshot().warnings(), u"heroic"_s));
+}
+
+void LibraryHeroicTest::aRemovedEpicGameStaysRemoved()
+{
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({u"FezApp"_s}));
+    auto library = openLibrary();
+    const QString id = u"epic-fez"_s;
+    QVERIFY(library->game(id));
+    QSignalSpy offered(library.get(), &Library::undoOffered);
+    const QByteArray indexBefore = readFile(heroicIndexPath());
+
+    QCOMPARE(library->removeGame(id, true), QString());
+    QVERIFY(!library->game(id));
+    QVERIFY(!readFile(heroicIndexPath()).contains("FezApp"));
+    QVERIFY(readFile(m_data + u"/library/removed.toml"_s).contains("[epic]\nFezApp = \"Fez\"\n"));
+    QCOMPARE(library->removedGames().size(), 1);
+    QCOMPARE(library->removedGames().first().toMap().value("key").toString(), u"FezApp"_s);
+
+    // A sync doesn't add it back, nor count its play time into a new file.
+    writePlayTime(30);
+    rescan(*library);
+    QVERIFY(!library->game(id));
+    QVERIFY(!readFile(heroicIndexPath()).contains("FezApp"));
+    QVERIFY(!QFileInfo::exists(m_data + u"/library/games/epic-fez.toml"_s));
+
+    QCOMPARE(library->undo(offered.last().at(0).value<quint64>()), QString());
+    QTRY_VERIFY(library->game(id));
+    QCOMPARE(readFile(heroicIndexPath()), indexBefore);
+    QTRY_VERIFY(library->removedGames().isEmpty());
+
+    QCOMPARE(library->removeGame(id, true), QString());
+    QCOMPARE(library->restoreRemovedGame(u"epic"_s, u"FezApp"_s), QString());
+    rescan(*library);
+    QTRY_VERIFY(library->game(id));
+    QTRY_VERIFY(library->removedGames().isEmpty());
 }
 
 void LibraryHeroicTest::anUnchangedScanWritesNothing()

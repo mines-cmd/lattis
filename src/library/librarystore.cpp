@@ -63,6 +63,7 @@ const QString kCollections = QStringLiteral("library/collections.toml");
 const QString kSteamIndex = QStringLiteral("library/steam.toml");
 const QString kHeroicIndex = QStringLiteral("library/heroic.toml");
 const QString kEmulators = QStringLiteral("library/emulators.toml");
+const QString kRemovedStore = QStringLiteral("library/removed.toml");
 const QString kGamesPrefix = QStringLiteral("library/games/");
 const QString kRomsPrefix = QStringLiteral("library/roms/");
 const QString &kModManagersPrefix = ModManagers::kFolder;
@@ -136,6 +137,10 @@ const QString kSteamIndexHeader = QStringLiteral(
     "# Steam games found by the import, kept when uninstalled, as app ID = title. Written by\n"
     "# the Steam import, which adds games and never renames one: you can fix a title here.\n");
 
+const QString kRemovedStoreHeader = QStringLiteral(
+    "# Steam and Epic games removed from Lattis, as store id = title (a Steam app ID, an Epic app name).\n"
+    "# A sync doesn't add them back; put one back from Settings > Library > Removed games.\n");
+
 const QString kHeroicIndexHeader = QStringLiteral(
     "# Games found in Heroic, kept when uninstalled or gone from Heroic's list. Written by the\n"
     "# Heroic import, which adds games and never renames one: you can fix a title here.\n");
@@ -178,7 +183,7 @@ QHash<QString, FileStamp> listLibraryFiles(const QString &dataDir)
 {
     QHash<QString, FileStamp> out;
     const QDir root(dataDir);
-    for (const QString &path : {kLibraryInfo, kPlatforms, kTags, kCollections, kSteamIndex, kHeroicIndex, kEmulators}) {
+    for (const QString &path : {kLibraryInfo, kPlatforms, kTags, kCollections, kSteamIndex, kHeroicIndex, kEmulators, kRemovedStore}) {
         const QFileInfo info(root.filePath(path));
         if (info.isFile())
             out.insert(path, stampOf(info));
@@ -288,6 +293,12 @@ bool parseInto(LibrarySnapshot &s, const QString &path, const QByteArray &bytes,
         if (r.ok)
             s.content.heroic = r.value;
         return r.ok;
+    } else if (path == kRemovedStore) {
+        const auto r = parseRemovedStore(bytes, path);
+        *warnings = r.warnings;
+        if (r.ok)
+            s.content.removedStore = r.value;
+        return r.ok;
     } else if (path == kEmulators) {
         const auto r = Emulators::parseFile(bytes, path);
         *warnings = r.warnings;
@@ -353,6 +364,8 @@ void forget(LibrarySnapshot &s, const QString &path)
         s.content.steam.clear();
     else if (path == kHeroicIndex)
         s.content.heroic.clear();
+    else if (path == kRemovedStore)
+        s.content.removedStore.clear();
     else if (path == kEmulators)
         s.content.emulators.clear();
     else if (path.startsWith(kRomsPrefix)) {
@@ -726,6 +739,8 @@ void scanHeroic(LibrarySnapshot &s, ScanResult &out, const QByteArray &settings,
         in.state = &s.heroicScan;
         in.wholeLibrary = parsed.value.wholeLibrary;
         in.canAdd = s.files.value(kHeroicIndex).ok;
+        const QMap<QString, QString> removedEpic = s.content.removedStore.value(kEpicPlatform);
+        in.removed = QSet<QString>(removedEpic.keyBegin(), removedEpic.keyEnd());
         in.taken = takenIds(s.content);
         for (auto it = s.art.cbegin(); it != s.art.cend(); ++it)
             in.taken.insert(it.key());
@@ -792,7 +807,11 @@ void diffSteamPlay(const LibrarySnapshot &s, ScanResult &out, const QString &dat
     out.steamDiffed = true;
 
     QList<PlayHistory::SteamPlayed> played;
+    const QMap<QString, QString> &removed = s.content.removedStore.value(kSteamPlatform);
     for (const SteamApp &app : s.steam.games()) {
+        // Its history file would bring the game back.
+        if (removed.contains(QString::number(app.appId)))
+            continue;
         const auto config = s.steam.apps.constFind(app.appId);
         played.append({GameId::forSteamApp(app.appId), config != s.steam.apps.cend() ? config->playMinutes : -1,
                        config != s.steam.apps.cend() ? config->lastPlayed : 0});
@@ -955,8 +974,9 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
         QSet<qint64> known;
         for (const IndexEntry &e : std::as_const(s.content.steam))
             known.insert(e.appId);
+        const QMap<QString, QString> &removed = s.content.removedStore.value(kSteamPlatform);
         for (const SteamApp &app : s.steam.games()) {
-            if (!known.contains(app.appId))
+            if (!known.contains(app.appId) && !removed.contains(QString::number(app.appId)))
                 out.steamWrites.append({app.appId, app.name.isEmpty() ? QStringLiteral("App %1").arg(app.appId) : app.name});
         }
         s.content.steam += out.steamWrites;
@@ -964,11 +984,14 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
             out.steamWrites.clear();
     }
     if (s.steam.install.found() && !options.setup && !options.steamWebCache.isEmpty()) {
+        const QMap<QString, QString> &removedSteam = s.content.removedStore.value(kSteamPlatform);
         SteamWebApi::Cache cache;
         SteamWebMerge::Input in;
         in.index = s.content.steam;
         in.steamId = s.steam.install.activeSteamId64();
         in.wholeLibrary = steamSettings.value.wholeLibrary;
+        for (auto it = removedSteam.cbegin(); it != removedSteam.cend(); ++it)
+            in.removed.insert(it.key().toLongLong());
         for (const SteamManifest &m : std::as_const(s.steam.manifests)) {
             if (m.ok && m.app.installed)
                 in.installed.insert(m.app.appId);
@@ -2881,6 +2904,89 @@ QString LibraryStore::ignoreRom(const QString &id)
         return {};
     }
     return tr("Unknown game");
+}
+
+bool LibraryStore::isStoreGame(const QString &id) const
+{
+    const LibraryContent &c = m_snapshot.content;
+    if (std::any_of(c.steam.cbegin(), c.steam.cend(), [&](const IndexEntry &e) { return GameId::forSteamApp(e.appId) == id; }))
+        return true;
+    return std::any_of(c.heroic.cbegin(), c.heroic.cend(),
+                       [&](const HeroicEntry &e) { return e.id == id && e.store == kEpicPlatform; });
+}
+
+QString LibraryStore::removeStoreGame(const QString &id)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    const LibraryContent &content = m_snapshot.content;
+    QString platform;
+    QString storeId;
+    QString title;
+    QList<IndexEntry> steam = content.steam;
+    QList<HeroicEntry> heroic = content.heroic;
+    if (const auto at = std::find_if(steam.cbegin(), steam.cend(), [&](const IndexEntry &e) { return GameId::forSteamApp(e.appId) == id; });
+        at != steam.cend()) {
+        platform = kSteamPlatform;
+        storeId = QString::number(at->appId);
+        title = at->title;
+        steam.erase(at);
+    } else if (const auto at = std::find_if(heroic.cbegin(), heroic.cend(),
+                                            [&](const HeroicEntry &e) { return e.id == id && e.store == kEpicPlatform; });
+               at != heroic.cend()) {
+        platform = kEpicPlatform;
+        storeId = at->appName;
+        title = at->title;
+        heroic.erase(at);
+    } else {
+        return tr("Unknown game");
+    }
+    const QString index = platform == kSteamPlatform ? kSteamIndex : kHeroicIndex;
+    for (const QString &relative : {index, kRemovedStore}) {
+        if (m_snapshot.files.contains(relative) && !m_snapshot.files.value(relative).ok)
+            return tr("%1 has an error, so the change wasn't saved").arg(relative);
+    }
+
+    const QMap<QString, QMap<QString, QString>> before = content.removedStore;
+    QMap<QString, QMap<QString, QString>> removed = before;
+    removed[platform].insert(storeId, title);
+    const auto writeRemoved = [&](const QMap<QString, QMap<QString, QString>> &list) {
+        return patchAndLoad(kRemovedStore, kRemovedStoreHeader, [&](const QString &text) {
+            return TomlPatch::Result{true, formatRemovedStore(removedStorePrefix(text), list), {}};
+        });
+    };
+    if (const QString error = writeRemoved(removed); !error.isEmpty())
+        return error;
+    const QString error = patchAndLoad(index, platform == kSteamPlatform ? kSteamIndexHeader : kHeroicIndexHeader,
+                                       [&](const QString &text) {
+        const QString prefix = steamIndexPrefix(text);
+        return TomlPatch::Result{true, platform == kSteamPlatform ? formatSteamIndex(prefix, steam)
+                                                                  : formatHeroicIndex(prefix, heroic), {}};
+    });
+    if (!error.isEmpty()) {
+        writeRemoved(before);
+        return error;
+    }
+    changedHere();
+    return {};
+}
+
+QString LibraryStore::restoreStoreGame(const QString &platform, const QString &storeId)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    QMap<QString, QMap<QString, QString>> removed = m_snapshot.content.removedStore;
+    if (!removed.value(platform).contains(storeId))
+        return {};
+    removed[platform].remove(storeId);
+    const QString error = patchAndLoad(kRemovedStore, kRemovedStoreHeader, [&](const QString &text) {
+        return TomlPatch::Result{true, formatRemovedStore(removedStorePrefix(text), removed), {}};
+    });
+    if (!error.isEmpty())
+        return error;
+    changedHere();
+    refresh();
+    return {};
 }
 
 QString LibraryStore::restoreRom(const QString &platform, const QString &path)

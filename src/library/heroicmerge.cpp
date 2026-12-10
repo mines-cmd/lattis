@@ -23,7 +23,7 @@ Result merge(const Input &in)
     QSet<QString> listed;
     const QList<HeroicGame> games = in.state->games();
     for (const HeroicGame &game : games) {
-        if (!in.wholeLibrary && !game.installed)
+        if (in.removed.contains(game.appName) || (!in.wholeLibrary && !game.installed))
             continue;
         QString id = ids.value(game.appName);
         if (id.isEmpty()) {

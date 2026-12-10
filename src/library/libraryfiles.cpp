@@ -414,6 +414,60 @@ Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString
     return out;
 }
 
+Parsed<QMap<QString, QMap<QString, QString>>> parseRemovedStore(const QByteArray &bytes, const QString &displayPath)
+{
+    Parsed<QMap<QString, QMap<QString, QString>>> out;
+    toml::table root;
+    if (!parseToml(bytes, displayPath, &root, &out.warnings))
+        return out;
+    out.ok = true;
+
+    const QStringList stores = {kSteamPlatform, kEpicPlatform};
+    for (auto &&[k, node] : root) {
+        const QString key = toQString(k.str());
+        const toml::table *games = node.as_table();
+        if (!stores.contains(key) || !games) {
+            out.warnings.append(QStringLiteral("%1: unknown key %2; removed games go in a [steam] or [epic] section%3")
+                                    .arg(tomlWhere(displayPath, node), key, suggestion(key, stores)));
+            continue;
+        }
+        for (auto &&[idKey, title] : *games) {
+            const QString id = toQString(idKey.str());
+            const auto *text = title.as_string();
+            if (!text || id.isEmpty()) {
+                out.warnings.append(QStringLiteral("%1: the title of \"%2\" must be text in quotes; skipped")
+                                        .arg(tomlWhere(displayPath, title), id));
+                continue;
+            }
+            out.value[key].insert(id, toQString(text->get()));
+        }
+    }
+    return out;
+}
+
+QString removedStorePrefix(const QString &text)
+{
+    static const QRegularExpression section(QStringLiteral("^\\[(steam|epic)\\]"), QRegularExpression::MultilineOption);
+    const auto m = section.match(text);
+    return m.hasMatch() ? text.left(m.capturedStart()) : text;
+}
+
+QString formatRemovedStore(const QString &prefix, const QMap<QString, QMap<QString, QString>> &removed)
+{
+    QString out = prefix;
+    if (!out.isEmpty() && !out.endsWith(u'\n'))
+        out += u'\n';
+    for (const QString &store : {kSteamPlatform, kEpicPlatform}) {
+        const QMap<QString, QString> games = removed.value(store);
+        if (games.isEmpty())
+            continue;
+        out += QStringLiteral("[%1]\n").arg(store);
+        for (auto it = games.cbegin(); it != games.cend(); ++it)
+            out += QStringLiteral("%1 = %2\n").arg(tomlString(it.key()), tomlString(it.value()));
+    }
+    return out;
+}
+
 Parsed<QList<HeroicEntry>> parseHeroicIndex(const QByteArray &bytes, const QString &displayPath)
 {
     Parsed<QList<HeroicEntry>> out;

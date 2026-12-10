@@ -19,6 +19,8 @@ struct Input
     QSet<qint64> installed;
     // [steam] whole_library
     bool wholeLibrary = true;
+    // App IDs the user removed: never added.
+    QSet<qint64> removed;
 };
 
 struct Result

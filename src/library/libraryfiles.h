@@ -121,6 +121,11 @@ QList<int> igdbPlatformIds(const Platform &platform);
 Parsed<QList<TagDef>> parseTags(const QByteArray &bytes, const QString &displayPath);
 Parsed<QList<IndexEntry>> parseSteamIndex(const QByteArray &bytes, const QString &displayPath);
 Parsed<QList<HeroicEntry>> parseHeroicIndex(const QByteArray &bytes, const QString &displayPath);
+// removed.toml: a [steam] and an [epic] section of store id = title, the games a sync must not bring back.
+Parsed<QMap<QString, QMap<QString, QString>>> parseRemovedStore(const QByteArray &bytes, const QString &displayPath);
+QString formatRemovedStore(const QString &prefix, const QMap<QString, QMap<QString, QString>> &removed);
+// The text of a removed.toml before its first section.
+QString removedStorePrefix(const QString &text);
 // `dlc` holds the paths the user said are DLC, and `ignored` the ones of games the user removed from the
 // library; the scan leaves both out.
 Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath, QStringList *dlc = nullptr,
@@ -215,6 +220,8 @@ struct LibraryContent
     QMap<QString, QList<RomEntry>> roms;
     QMap<QString, QStringList> romDlc;
     QMap<QString, QStringList> romIgnored;
+    // Store games the user removed, by platform (steam, epic) then the store's id (app ID, Epic app name) = title.
+    QMap<QString, QMap<QString, QString>> removedStore;
     QList<EmulatorEntry> emulators;
     QMap<QString, GameFile> games;
     QMap<QString, ModManager> modManagers;

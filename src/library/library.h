@@ -130,6 +130,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QStringList missingDefaultTags READ missingDefaultTags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList hiddenGames READ hiddenGames NOTIFY hiddenGamesChanged)
     Q_PROPERTY(QVariantList ignoredRoms READ ignoredRoms NOTIFY ignoredRomsChanged)
+    Q_PROPERTY(QVariantList removedGames READ removedGames NOTIFY removedGamesChanged)
     Q_PROPERTY(QVariantMap steam READ steam NOTIFY steamChanged)
     Q_PROPERTY(PrefixMoveJob *prefixMove READ prefixMove CONSTANT)
     Q_PROPERTY(PrefixBatch *prefixBatch READ prefixBatch CONSTANT)
@@ -474,6 +475,9 @@ public:
     Q_INVOKABLE bool isScannedRom(const QString &id) const { return !m_store.indexPlatformOf(id).isEmpty(); }
     // Lets the scan find a removed ROM game's file again; it comes back as a new game.
     Q_INVOKABLE QString restoreIgnoredRom(const QString &platform, const QString &path);
+    // Puts a removed game back: `key` is a ROM's path or a store game's id, as in removedGames. A ROM is found by the
+    // next scan, a store game by the next sync.
+    Q_INVOKABLE QString restoreRemovedGame(const QString &platform, const QString &key);
     Q_INVOKABLE QString setGamesValue(const QStringList &ids, const QString &key, const QVariant &value);
     Q_INVOKABLE QString retagGames(const QStringList &ids, const QStringList &add, const QStringList &remove);
 
@@ -535,6 +539,8 @@ public:
     QStringList missingDefaultTags() const { return m_missingDefaultTags; }
     QVariantList hiddenGames() const { return m_hiddenGames; }
     QVariantList ignoredRoms() const { return m_ignoredRoms; }
+    // Every removed game, ROMs and store games: {kind: "rom"|"store", platform, platformName, key, title}.
+    QVariantList removedGames() const { return m_removedGames; }
     Q_INVOKABLE QString addTag(const QString &name, int color) { return m_store.addTag(name, color); }
     Q_INVOKABLE QString addDefaultTags() { return m_store.addDefaultTags(); }
     Q_INVOKABLE QString setTagColor(const QString &name, int color) { return m_store.setTagColor(name, color); }
@@ -638,6 +644,7 @@ signals:
     void tagsChanged();
     void hiddenGamesChanged();
     void ignoredRomsChanged();
+    void removedGamesChanged();
     void steamChanged();
     void heroicChanged();
     void steamWaitingChanged();
@@ -863,6 +870,7 @@ private:
     QStringList m_missingDefaultTags;
     QVariantList m_hiddenGames;
     QVariantList m_ignoredRoms;
+    QVariantList m_removedGames;
     QHash<QString, QList<PlatformProblem>> m_platformProblems;
     QStringList m_problems;
     QStringList m_seriousProblems; // those of m_problems, but the list settings', that light the app menu's dot

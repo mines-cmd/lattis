@@ -102,6 +102,8 @@ Result merge(const Input &in)
         const Wanted &w = it.value();
         if (SteamScan::isBlocked(appId, w.name))
             continue;
+        if (in.removed.contains(appId))
+            continue;
         if (const auto at = position.constFind(appId); at != position.cend()) {
             IndexEntry &e = out.index[*at];
             const IndexEntry before = e;

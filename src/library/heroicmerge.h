@@ -19,6 +19,8 @@ struct Input
     // False while heroic.toml has an error: an id that can't be saved would change at the next start.
     bool canAdd = true;
     QSet<QString> taken;
+    // Epic app names the user removed: never added.
+    QSet<QString> removed;
 };
 
 struct Result

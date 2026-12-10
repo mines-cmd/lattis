@@ -1705,6 +1705,32 @@ void Library::reloadFromBuilt(BuiltLibrary built)
         m_ignoredRoms = std::move(removed);
         emit ignoredRomsChanged();
     }
+
+    QVariantList everything;
+    for (const QVariant &rom : std::as_const(m_ignoredRoms)) {
+        QVariantMap row = rom.toMap();
+        const QString path = row.value(QStringLiteral("path")).toString();
+        row.insert(QStringLiteral("kind"), QStringLiteral("rom"));
+        row.insert(QStringLiteral("key"), path);
+        row.insert(QStringLiteral("title"), QFileInfo(path).fileName());
+        everything.append(row);
+    }
+    const auto &removedStore = m_store.snapshot().content.removedStore;
+    for (auto it = removedStore.cbegin(); it != removedStore.cend(); ++it) {
+        const auto platform = std::find_if(m_allPlatforms.cbegin(), m_allPlatforms.cend(),
+                                           [&](const Platform &p) { return p.id == it.key(); });
+        for (auto game = it->cbegin(); game != it->cend(); ++game) {
+            everything.append(QVariantMap{{QStringLiteral("kind"), QStringLiteral("store")},
+                                          {QStringLiteral("platform"), it.key()},
+                                          {QStringLiteral("platformName"), platform != m_allPlatforms.cend() ? platform->name : it.key()},
+                                          {QStringLiteral("key"), game.key()},
+                                          {QStringLiteral("title"), game.value().isEmpty() ? game.key() : game.value()}});
+        }
+    }
+    if (everything != m_removedGames) {
+        m_removedGames = std::move(everything);
+        emit removedGamesChanged();
+    }
     makeNextHeroCopy();
 }
 
@@ -7015,19 +7041,26 @@ QString Library::removeGame(const QString &id, bool wipe)
     const QString title = game(id) ? game(id)->title : id;
     // A scanned ROM game is the same, once its ROM is on the platform's ignored list: the scan has nothing to bring it back with.
     const QString romPlatform = wipe ? m_store.indexPlatformOf(id) : QString();
-    const bool fileOnly = wipe && (!m_store.inIndex(id) || !romPlatform.isEmpty());
+    // A Steam or Epic game is the same, once its store id is on the removed list: no sync brings it back.
+    const bool storeGame = wipe && m_store.isStoreGame(id);
+    const bool fileOnly = wipe && (!m_store.inIndex(id) || !romPlatform.isEmpty() || storeGame);
     m_undo.start(id);
     m_undo.keepCopy(gameFileOf(id));
     if (fileOnly)
         m_undo.keepCopy(QStringLiteral("library/history/%1.toml").arg(id));
     if (!romPlatform.isEmpty())
         m_undo.keepCopy(QStringLiteral("library/roms/%1.toml").arg(romPlatform));
+    if (storeGame) {
+        m_undo.keepCopy(QStringLiteral("library/removed.toml"));
+        m_undo.keepCopy(m_store.snapshot().content.games.value(id).platform == kEpicPlatform
+                            ? QStringLiteral("library/heroic.toml") : QStringLiteral("library/steam.toml"));
+    }
     // The art goes into the undo folder only once the game file has changed, so a change that
     // fails leaves the art where it is.
     const QString artFolder = QStringLiteral("art/") + id;
     const auto done = [&](const QString &error) {
         if (error.isEmpty())
-            commitUndo(!romPlatform.isEmpty() ? tr("%1 removed from the library").arg(title)
+            commitUndo(!romPlatform.isEmpty() || storeGame ? tr("%1 removed from the library").arg(title)
                        : wipe        ? tr("%1 deleted").arg(title)
                                      : tr("%1 is hidden").arg(title));
         else
@@ -7037,6 +7070,10 @@ QString Library::removeGame(const QString &id, bool wipe)
     if (fileOnly) {
         if (!romPlatform.isEmpty()) {
             if (const QString error = m_store.ignoreRom(id); !error.isEmpty())
+                return done(error);
+        }
+        if (storeGame) {
+            if (const QString error = m_store.removeStoreGame(id); !error.isEmpty())
                 return done(error);
         }
         if (const QString error = m_store.removeGameFile(id, false); !error.isEmpty())
@@ -7160,6 +7197,13 @@ QString Library::unhideGame(const QString &id)
 QString Library::restoreIgnoredRom(const QString &platform, const QString &path)
 {
     return m_store.restoreRom(platform, path);
+}
+
+QString Library::restoreRemovedGame(const QString &platform, const QString &key)
+{
+    if (platform == kSteamPlatform || platform == kEpicPlatform)
+        return m_store.restoreStoreGame(platform, key);
+    return m_store.restoreRom(platform, key);
 }
 
 QString Library::editGames(const QStringList &ids, const QString &text,
