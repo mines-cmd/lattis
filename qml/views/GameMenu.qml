@@ -427,6 +427,13 @@ SettingsMenu {
         text: (root.multi ? !root.anyVisible : (root.game.hidden ?? false)) ? qsTr("Unhide") : qsTr("Hide")
     }
     Entry {
+        actionName: "remove_game"
+        iconPath: Icons.deleteBin6Line
+        visible: !root.multi && Library.isScannedRom(root.game.id)
+        text: qsTr("Remove from library")
+        danger: true
+    }
+    Entry {
         actionName: "uninstall_game"
         iconPath: Icons.deleteBin6Line
         visible: !root.multi && (root.game.platform === "steam" ? (root.game.steamUninstallable ?? false)

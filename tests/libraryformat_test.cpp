@@ -807,6 +807,15 @@ void LibraryFormatTest::romIndex()
     QVERIFY(withDlc.ok && withDlc.warnings.isEmpty());
     QCOMPARE(withDlc.value, r.value);
     QCOMPARE(dlc, QStringList{"A \"b\" DLC.nsp"});
+
+    QStringList removed;
+    dlc.clear();
+    const auto withIgnored = parseRomIndex(formatRomIndex("Switch", r.value, {"d.nsp"}, {"Removed \"x\".nsp"}).toUtf8(),
+                                           "again", &dlc, &removed);
+    QVERIFY(withIgnored.ok && withIgnored.warnings.isEmpty());
+    QCOMPARE(withIgnored.value, r.value);
+    QCOMPARE(dlc, QStringList{"d.nsp"});
+    QCOMPARE(removed, QStringList{"Removed \"x\".nsp"});
 }
 
 void LibraryFormatTest::romIndexInvalidEntries()

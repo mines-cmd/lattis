@@ -29,7 +29,7 @@ A game is identified by an **id**, a lowercase ASCII slug like `switch-metroid-d
 
 A game can be known from two kinds of file, and is usually known from both:
 
-- **Source indexes** are written by the app as it discovers games. `library/roms/<platform>.toml` lists the ROMs a folder scan found, keyed by path. `library/steam.toml` lists the Steam games the import found, keyed by app ID. `library/heroic.toml` lists the games found in Heroic, keyed by game id. An index entry holds only what discovery knows: an id and a title (and for ROMs a Switch title ID and a size). A ROM index may also have `dlc`, the paths the user said are DLC.
+- **Source indexes** are written by the app as it discovers games. `library/roms/<platform>.toml` lists the ROMs a folder scan found, keyed by path. `library/steam.toml` lists the Steam games the import found, keyed by app ID. `library/heroic.toml` lists the games found in Heroic, keyed by game id. An index entry holds only what discovery knows: an id and a title (and for ROMs a Switch title ID and a size). A ROM index may also have `dlc`, the paths the user said are DLC. It may also have `ignored`, the paths of games the user removed from the library; the scan skips them (`LibraryContent::romIgnored`, `LibraryStore::ignoreRom` and `restoreRom`) and Settings → Library lists them as `Library.ignoredRoms`.
 - **Game files** (`library/games/<id>.toml`) hold everything the user or a lookup decided: description, tags, favorite, play time, launch options, art choices. For an indexed game the file holds only these changes, and deleting it simply forgets them. A game added by hand with "+" (a ROM outside the ROM folders, a Windows program, a Linux program) has no index entry, so its file also says what the game is: its `rom` or `exe`, title and platform.
 
 `buildLibrary()` merges the two by id, the file's values winning over the entry's. Either one alone is a game. The result is a list of `Game`s: what the UI shows, with platform names, tag colors and art URLs resolved, and with what no file says filled in from the system (whether it's installed, its size, Steam's play time).
@@ -740,6 +740,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `tags` | `{name, color, games, listed}`: tags.toml's in file order, then those only games use |
 | `missingDefaultTags` | Default tags the library has no tag for |
 | `hiddenGames` | `{id, title, platformName}`, by title |
+| `ignoredRoms` | `{platform, platformName, path}`: the files removed from the library |
 | `emulators` | Every emulator, for Settings → Emulators (below) |
 | `platformSettings` | Every platform, for Settings → Platforms (below) |
 | `steam` | Settings → Steam and Settings → Proton (below) |

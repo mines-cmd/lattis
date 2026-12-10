@@ -367,6 +367,13 @@ void RomScanTest::indexAsksAboutDlcWithoutId()
         asked << e.path;
     QCOMPARE(asked, unsure);
 
+    // A file the user removed from the library is skipped, and not asked about.
+    QSet<QString> takenIgnored;
+    const RomIndexUpdate skipped = updateRomIndex("switch", {}, {"Gone.nsp", "Kept.nsp"}, &takenIgnored, {}, {}, {}, {}, {"Gone.nsp"});
+    QCOMPARE(skipped.ignored, 1);
+    QCOMPARE(skipped.added, 1);
+    QCOMPARE(skipped.entries.first().path, QStringLiteral("Kept.nsp"));
+
     QVERIFY(RomName::looksLikeDlc("Megadimension DLC [v0].nsp"));
     QVERIFY(!RomName::looksLikeDlc("Zelda + DLC.xci"));
     QVERIFY(!RomName::looksLikeDlc("DLC Quest.nsp"));

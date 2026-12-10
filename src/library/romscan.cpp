@@ -443,7 +443,7 @@ RomPick inspectRomPick(const QString &path, const QList<Platform> &platforms, co
 RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &index, const QStringList &found,
                               QSet<QString> *taken, const QSet<QString> &folderGameFiles,
                               const QHash<QString, qint64> &sizes, const QHash<QString, RomInfo> &fromFiles,
-                              const QSet<QString> &knownDlc)
+                              const QSet<QString> &knownDlc, const QSet<QString> &ignored)
 {
     RomIndexUpdate out;
     for (const RomEntry &e : index) {
@@ -492,6 +492,10 @@ RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &in
     }
     std::sort(newFiles.begin(), newFiles.end(), [](const NewFile &a, const NewFile &b) { return a.path < b.path; });
     newFiles.removeIf([&](const NewFile &f) {
+        if (ignored.contains(f.path)) {
+            ++out.ignored;
+            return true;
+        }
         if (f.info.kind == RomName::Kind::Update || isFolderUpdate(f.path, folderGameFiles)) {
             ++out.updates;
             return true;
@@ -659,7 +663,8 @@ QString missingRomFolderText(const QString &folder)
 RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<EmulatorDef> &emulators,
                              const QMap<QString, QList<RomEntry>> &indexes, QSet<QString> taken,
                              const QString &dataDir, const QString &home, const QSet<QString> &claimed,
-                             const RomDbOptions &romDbOptions, const QMap<QString, QStringList> &dlc)
+                             const RomDbOptions &romDbOptions, const QMap<QString, QStringList> &dlc,
+                             const QMap<QString, QStringList> &ignoredPaths)
 {
     RomScanResult out;
     RomDb romDb(romDbOptions);
@@ -752,9 +757,11 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
             indexed.insert(e.path);
         const QStringList listed = dlc.value(platform.id);
         const QSet<QString> knownDlc(listed.cbegin(), listed.cend());
+        const QStringList removed = ignoredPaths.value(platform.id);
+        const QSet<QString> ignored(removed.cbegin(), removed.cend());
         QHash<QString, RomInfo> fromFiles;
         for (const QString &path : std::as_const(found)) {
-            if (indexed.contains(path) || knownDlc.contains(path) || isFolderUpdate(path, names))
+            if (indexed.contains(path) || knownDlc.contains(path) || ignored.contains(path) || isFolderUpdate(path, names))
                 continue;
             if (stopped())
                 return out;
@@ -767,7 +774,7 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
                 fromFiles.insert(path, inside);
         }
 
-        const RomIndexUpdate update = updateRomIndex(platform.id, index, found, &taken, names, sizes, fromFiles, knownDlc);
+        const RomIndexUpdate update = updateRomIndex(platform.id, index, found, &taken, names, sizes, fromFiles, knownDlc, ignored);
         if (update.changed)
             out.indexes.insert(platform.id, update.entries);
         if (!update.addedIds.isEmpty())

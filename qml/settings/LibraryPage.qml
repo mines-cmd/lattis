@@ -16,6 +16,7 @@ SettingsPage {
     }
     readonly property var tags: Library.tags.filter(t => matches(t.name))
     readonly property var hiddenGames: Library.hiddenGames.filter(g => matches(g.title, g.platformName))
+    readonly property var ignoredRoms: Library.ignoredRoms.filter(r => matches(r.path, r.platformName))
     readonly property var libraryProblems: Problems.entries.filter(p => p.sources.includes("library")).map(p => p.message)
     readonly property var problems: libraryProblems.filter(p => matches(p))
 
@@ -258,7 +259,7 @@ SettingsPage {
     ]
 
     SettingsNote {
-        visible: root.searching && root.tags.length + root.hiddenGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
+        visible: root.searching && root.tags.length + root.hiddenGames.length + root.ignoredRoms.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
@@ -637,7 +638,7 @@ SettingsPage {
     SettingsNote {
         visible: !root.searching && Library.hiddenGames.length === 0
         Layout.fillWidth: true
-        text: qsTr("No hidden games. \"Remove from library\" in a game's settings hides it.")
+        text: qsTr("No hidden games. \"Hide game\" in a game's settings hides it.")
     }
     RowCard {
         visible: root.hiddenGames.length > 0
@@ -669,6 +670,48 @@ SettingsPage {
                     SettingsButton {
                         text: qsTr("Unhide")
                         onClicked: root.errorText = Library.unhideGame(hiddenRow.modelData.id)
+                    }
+                }
+            }
+        }
+    }
+
+    SettingsSectionHeader { id: ignoredHeader; visible: root.ignoredRoms.length > 0; text: qsTr("Removed ROMs") }
+    SettingsNote {
+        visible: root.ignoredRoms.length > 0
+        Layout.fillWidth: true
+        text: qsTr("Games you removed from the library. The scan skips their ROM files; Restore brings one back as a new game.")
+    }
+    RowCard {
+        visible: root.ignoredRoms.length > 0
+
+        Repeater {
+            model: root.ignoredRoms
+
+            ColumnLayout {
+                id: ignoredRow
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                spacing: 0
+
+                SettingsDivider { visible: ignoredRow.index > 0 && Theme.settingsWindow.rowDividers }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: Theme.settingsWindow.rowPadding
+                    spacing: Theme.layout.spacing
+
+                    PlainLabel {
+                        Layout.fillWidth: true
+                        text: ignoredRow.modelData.path
+                        color: Theme.controls.labelColor
+                        elide: Text.ElideMiddle
+                    }
+                    SettingsNote { text: ignoredRow.modelData.platformName }
+                    SettingsButton {
+                        text: qsTr("Restore")
+                        onClicked: root.errorText = Library.restoreIgnoredRom(ignoredRow.modelData.platform, ignoredRow.modelData.path)
                     }
                 }
             }

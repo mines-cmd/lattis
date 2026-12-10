@@ -582,7 +582,8 @@ void LibraryEditTest::editorApi()
     QCOMPARE(dread.value("tags").toList().size(), 2);
     QVERIFY(dread.value("rom").toBool());
     QVERIFY(!dread.value("romKey").toBool());
-    QVERIFY(!dread.value("removeDeletes").toBool()); // in the ROM index: removing hides it
+    QVERIFY(dread.value("romScanned").toBool()); // in the ROM index: removing lists its file as ignored
+    QVERIFY(dread.value("removeDeletes").toBool());
     QCOMPARE(dread.value("defaultEmulator").toString(), QStringLiteral("Ryubing"));
     const QVariantMap ryubing = dread.value("emulators").toList().first().toMap();
     QCOMPARE(ryubing.value("id").toString(), QStringLiteral("ryubing"));

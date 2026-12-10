@@ -263,14 +263,25 @@ void LibraryUndoTest::deleteIndexedGame()
     auto library = openLibrary();
     const QString id = QStringLiteral("switch-pikmin-4");
     const QString file = m_data + QStringLiteral("/library/games/") + id + QStringLiteral(".toml");
+    const QString index = m_data + QStringLiteral("/library/roms/switch.toml");
     const QByteArray before = readFile(file);
-    QVERIFY(!before.isEmpty());
+    const QByteArray indexBefore = readFile(index);
+    QVERIFY(!before.isEmpty() && indexBefore.contains(id.toUtf8()));
     QSignalSpy offered(library.get(), &Library::undoOffered);
 
+    // A scanned ROM game goes for good: nothing is left hidden, and the scan is told to skip its file.
     QCOMPARE(library->removeGame(id, true), QString());
-    QVERIFY(readFile(file) != before);
+    QVERIFY(!QFileInfo::exists(file));
+    QVERIFY(!readFile(index).contains(id.toUtf8()));
+    QVERIFY(readFile(index).contains("ignored = ["));
+    QCOMPARE(library->ignoredRoms().size(), 1);
+    QCOMPARE(library->rowOfGame(id), -1);
+
     QCOMPARE(library->undo(lastToken(offered)), QString());
     QCOMPARE(readFile(file), before);
+    QCOMPARE(readFile(index), indexBefore);
+    QTRY_VERIFY(library->rowOfGame(id) >= 0);
+    QVERIFY(library->ignoredRoms().isEmpty());
 }
 
 void LibraryUndoTest::deleteTagPutsItBack()

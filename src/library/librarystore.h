@@ -215,9 +215,16 @@ public:
     quint32 shortcutWithProgram(const QString &exePath) const;
     QString writtenPath(const QString &path) const;
     bool inIndex(const QString &id) const;
+    // The platform whose ROM index has the game; empty for a game the scan didn't make.
+    QString indexPlatformOf(const QString &id) const;
     QString gameWithRom(const QString &romPath) const;
     QString relocateRom(const QString &id, const QString &romPath);
     QString setRomEntries(const QString &platform, const QList<RomEntry> &entries);
+    // Takes a scanned ROM game out of its platform's index and lists its file as ignored, so the scan skips it.
+    // The game's own file and art are the caller's.
+    QString ignoreRom(const QString &id);
+    // Takes `path` off the platform's ignored list; the next scan finds the file as a new game.
+    QString restoreRom(const QString &platform, const QString &path);
     // Both sets hold "<platform>/<path>" of the snapshot's romUnsure: those asked about, and those that are DLC.
     QString answerUnsureRoms(const QSet<QString> &asked, const QSet<QString> &dlc);
     void reloadFiles(const QStringList &relatives);

@@ -1689,6 +1689,22 @@ void Library::reloadFromBuilt(BuiltLibrary built)
         m_hiddenGames = std::move(hidden);
         emit hiddenGamesChanged();
     }
+
+    QVariantList removed;
+    const auto &ignored = m_store.snapshot().content.romIgnored;
+    for (auto it = ignored.cbegin(); it != ignored.cend(); ++it) {
+        const auto platform = std::find_if(m_allPlatforms.cbegin(), m_allPlatforms.cend(),
+                                           [&](const Platform &p) { return p.id == it.key(); });
+        for (const QString &path : it.value()) {
+            removed.append(QVariantMap{{QStringLiteral("platform"), it.key()},
+                                           {QStringLiteral("platformName"), platform != m_allPlatforms.cend() ? platform->name : it.key()},
+                                           {QStringLiteral("path"), path}});
+        }
+    }
+    if (removed != m_ignoredRoms) {
+        m_ignoredRoms = std::move(removed);
+        emit ignoredRomsChanged();
+    }
     makeNextHeroCopy();
 }
 
@@ -6335,6 +6351,7 @@ QVariantMap Library::gameForEditing(const QString &id) const
     }
     const QVariantMap steam =
         g->platform == kSteamPlatform || g->platform == kProtonPlatform ? steamChoices() : QVariantMap();
+    const bool romScanned = !m_store.indexPlatformOf(id).isEmpty();
     return {
         {QStringLiteral("id"), g->id},
         {QStringLiteral("title"), g->title},
@@ -6402,7 +6419,8 @@ QVariantMap Library::gameForEditing(const QString &id) const
                                             {QStringLiteral("logo"), url(g->logoUrl)},
                                             {QStringLiteral("icon"), url(g->iconUrl)},
                                             {QStringLiteral("cover"), url(g->coverUrl)}}},
-        {QStringLiteral("removeDeletes"), !m_store.inIndex(id)},
+        {QStringLiteral("removeDeletes"), !m_store.inIndex(id) || romScanned},
+        {QStringLiteral("romScanned"), romScanned},
         {QStringLiteral("hidden"), g->hidden},
         {QStringLiteral("hasArt"), m_store.snapshot().art.contains(id)},
         {QStringLiteral("emulators"), emulators.value(QStringLiteral("choices"))},
@@ -6995,22 +7013,32 @@ QString Library::removeGame(const QString &id, bool wipe)
         return tr("A Proton game is removed with Uninstall");
     // A game only its file makes has nothing to bring it back, so wiping it deletes it.
     const QString title = game(id) ? game(id)->title : id;
-    const bool fileOnly = wipe && !m_store.inIndex(id);
+    // A scanned ROM game is the same, once its ROM is on the platform's ignored list: the scan has nothing to bring it back with.
+    const QString romPlatform = wipe ? m_store.indexPlatformOf(id) : QString();
+    const bool fileOnly = wipe && (!m_store.inIndex(id) || !romPlatform.isEmpty());
     m_undo.start(id);
     m_undo.keepCopy(gameFileOf(id));
     if (fileOnly)
         m_undo.keepCopy(QStringLiteral("library/history/%1.toml").arg(id));
+    if (!romPlatform.isEmpty())
+        m_undo.keepCopy(QStringLiteral("library/roms/%1.toml").arg(romPlatform));
     // The art goes into the undo folder only once the game file has changed, so a change that
     // fails leaves the art where it is.
     const QString artFolder = QStringLiteral("art/") + id;
     const auto done = [&](const QString &error) {
         if (error.isEmpty())
-            commitUndo(wipe ? tr("%1 deleted").arg(title) : tr("%1 is hidden").arg(title));
+            commitUndo(!romPlatform.isEmpty() ? tr("%1 removed from the library").arg(title)
+                       : wipe        ? tr("%1 deleted").arg(title)
+                                     : tr("%1 is hidden").arg(title));
         else
             m_undo.discard();
         return error;
     };
     if (fileOnly) {
+        if (!romPlatform.isEmpty()) {
+            if (const QString error = m_store.ignoreRom(id); !error.isEmpty())
+                return done(error);
+        }
         if (const QString error = m_store.removeGameFile(id, false); !error.isEmpty())
             return done(error);
         m_undo.keepMove(artFolder);
@@ -7127,6 +7155,11 @@ QString Library::answerUnsureRoms(const QStringList &asked, const QStringList &d
 QString Library::unhideGame(const QString &id)
 {
     return m_store.setGameValues(id, {{QStringLiteral("hidden"), false}});
+}
+
+QString Library::restoreIgnoredRom(const QString &platform, const QString &path)
+{
+    return m_store.restoreRom(platform, path);
 }
 
 QString Library::editGames(const QStringList &ids, const QString &text,

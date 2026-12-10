@@ -1067,6 +1067,7 @@ ApplicationWindow {
         case "game_settings":
         case "play_history":
         case "steam_properties":
+        case "remove_game":
         case "uninstall_game":
             runOn(name, browser.currentGame)
             break
@@ -1179,6 +1180,7 @@ ApplicationWindow {
             showError(qsTr("Couldn't verify %1").arg(game.title), GameRunner.verifyEpic(game.id))
             break
         case "uninstall_game": uninstallGame(game); break
+        case "remove_game": removeGame(game); break
         }
     }
 
@@ -1199,6 +1201,13 @@ ApplicationWindow {
             break
         }
         }
+    }
+
+    // Properties, on the question that hides or removes a scanned ROM game.
+    function removeGame(game) {
+        editorLoader.active = true
+        editorLoader.item.openFor(game.id)
+        editorLoader.item.askRemove()
     }
 
     function hideGame(game) {

@@ -1200,6 +1200,14 @@ Item {
             failed(qsTr("Couldn't open the folder"), e)
     }
 
+    // The game menu's Remove from library: the same question as the footer's, with removing ticked.
+    function askRemove() {
+        if (adding || (game.hidden ?? false))
+            return
+        wipe.checked = true
+        confirmRemove.open()
+    }
+
     function unhide() {
         const e = Library.unhideGame(game.id)
         if (e !== "") {
@@ -1529,7 +1537,7 @@ Item {
             SettingsButton {
                 id: removeButton
                 visible: !root.adding
-                text: (root.game.hidden ?? false) ? qsTr("Unhide") : qsTr("Hide game")
+                text: (root.game.hidden ?? false) ? qsTr("Unhide") : (root.game.romScanned ?? false) ? qsTr("Remove game") : qsTr("Hide game")
                 onClicked: {
                     if (root.game.hidden ?? false) {
                         root.unhide()
@@ -1569,9 +1577,10 @@ Item {
 
             carded: false
             scrim: false
-            title: qsTr("Hide %1?").arg(root.game.title ?? "")
+            title: (root.game.romScanned ?? false) ? qsTr("Remove %1?").arg(root.game.title ?? "") : qsTr("Hide %1?").arg(root.game.title ?? "")
 
             readonly property bool wipeDeletes: root.game.removeDeletes ?? false
+            readonly property bool romScanned: root.game.romScanned ?? false
             readonly property bool proton: root.game.platform === "proton"
 
             Label {
@@ -1581,6 +1590,9 @@ Item {
                 text: confirmRemove.proton
                       ? qsTr("It leaves the game list until you unhide it in Settings → Library. It stays in "
                              + "Steam. To remove it or its files, use Uninstall.")
+                      : confirmRemove.romScanned
+                        ? qsTr("Hide it to keep its info: it leaves the game list until you unhide it in Settings → Library. "
+                               + "Or remove it from the library for good.")
                       : qsTr("It leaves the game list until you unhide it in Settings → Library.")
             }
             AbstractButton {
@@ -1604,13 +1616,15 @@ Item {
                         spacing: 2
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Also delete its info and art")
+                            text: confirmRemove.romScanned ? qsTr("Remove it from the library") : qsTr("Also delete its info and art")
                             color: Theme.gameEditor.headingColor
                         }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            text: confirmRemove.wipeDeletes
+                            text: confirmRemove.romScanned
+                                  ? qsTr("Its info, play time and images are deleted for good and the scan skips the ROM. The ROM file stays; bring the game back in Settings → Library.")
+                                  : confirmRemove.wipeDeletes
                                   ? qsTr("Its game file and images are deleted for good: it can't be unhidden. The game's own files stay.")
                                   : qsTr("Play time, description, tags, rating and images go; unhiding brings it back fresh. The game's own files stay.")
                             color: Theme.gameEditor.hintColor
@@ -1626,7 +1640,7 @@ Item {
                     onClicked: confirmRemove.close()
                 },
                 SettingsButton {
-                    text: !wipe.checked ? qsTr("Hide") : confirmRemove.wipeDeletes ? qsTr("Delete") : qsTr("Hide and delete")
+                    text: !wipe.checked ? qsTr("Hide") : confirmRemove.romScanned ? qsTr("Remove") : confirmRemove.wipeDeletes ? qsTr("Delete") : qsTr("Hide and delete")
                     primary: !wipe.checked
                     danger: wipe.checked
                     onClicked: {

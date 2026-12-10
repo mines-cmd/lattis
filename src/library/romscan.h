@@ -62,6 +62,8 @@ struct RomIndexUpdate
     int renamed = 0;
     int updates = 0;
     int dlc = 0;
+    // Files the user removed from the library.
+    int ignored = 0;
     // New files to ask the user about, without an id yet.
     QList<RomEntry> unsure;
     int dropped = 0;
@@ -73,7 +75,8 @@ RomIndexUpdate updateRomIndex(const QString &platform, const QList<RomEntry> &in
                               QSet<QString> *taken, const QSet<QString> &folderGameFiles = {},
                               const QHash<QString, qint64> &sizes = {},
                               const QHash<QString, RomInfo> &fromFiles = {},
-                              const QSet<QString> &knownDlc = {});
+                              const QSet<QString> &knownDlc = {},
+                              const QSet<QString> &ignored = {});
 
 // The "Update names from the files" action: which games to read, what they said, what changes.
 struct RomNameJob
@@ -127,4 +130,5 @@ RomScanResult scanRomFolders(const QList<Platform> &platforms, const QList<Emula
                              const QMap<QString, QList<RomEntry>> &indexes, QSet<QString> taken,
                              const QString &dataDir, const QString &home, const QSet<QString> &claimed = {},
                              const RomDbOptions &romDb = {},
-                             const QMap<QString, QStringList> &dlc = {});
+                             const QMap<QString, QStringList> &dlc = {},
+                             const QMap<QString, QStringList> &ignored = {});

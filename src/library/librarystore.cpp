@@ -296,11 +296,13 @@ bool parseInto(LibrarySnapshot &s, const QString &path, const QByteArray &bytes,
         return r.ok;
     } else if (path.startsWith(kRomsPrefix)) {
         QStringList dlc;
-        const auto r = parseRomIndex(bytes, path, &dlc);
+        QStringList ignored;
+        const auto r = parseRomIndex(bytes, path, &dlc, &ignored);
         *warnings = r.warnings;
         if (r.ok) {
             s.content.roms.insert(romPlatformOf(path), r.value);
             s.content.romDlc.insert(romPlatformOf(path), dlc);
+            s.content.romIgnored.insert(romPlatformOf(path), ignored);
         }
         else if (s.content.roms.contains(romPlatformOf(path)))
             warnings->append(QStringLiteral("%1: showing the last version that loaded").arg(path));
@@ -356,6 +358,7 @@ void forget(LibrarySnapshot &s, const QString &path)
     else if (path.startsWith(kRomsPrefix)) {
         s.content.roms.remove(romPlatformOf(path));
         s.content.romDlc.remove(romPlatformOf(path));
+        s.content.romIgnored.remove(romPlatformOf(path));
     }
     else if (path.startsWith(kModManagersPrefix))
         s.content.modManagers.remove(modManagerIdOf(path));
@@ -906,7 +909,7 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
             RomScanResult roms = scanRomFolders(s.content.platforms, out.emulators, s.content.roms,
                                                 takenIds(s.content), dataDir, options.installs.home,
                                                 claimedRoms(s.romGameFiles), romDbOptions(dataDir, options.cacheDir, options.cancel),
-                                                s.content.romDlc);
+                                                s.content.romDlc, s.content.romIgnored);
             for (auto it = roms.indexes.cbegin(); it != roms.indexes.cend(); ++it) {
                 s.content.roms.insert(it.key(), it.value());
                 const QString path = kRomsPrefix + it.key() + QStringLiteral(".toml");
@@ -1443,7 +1446,8 @@ QString LibraryStore::writeRomIndex(const QString &platform, const QList<RomEntr
     }
     const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
     const QString path = m_dataDir + u'/' + relative;
-    if (const QString error = writeAtomically(path, formatRomIndex(name, entries, m_snapshot.content.romDlc.value(platform)).toUtf8()); !error.isEmpty())
+    if (const QString error = writeAtomically(path, formatRomIndex(name, entries, m_snapshot.content.romDlc.value(platform),
+                                                                    m_snapshot.content.romIgnored.value(platform)).toUtf8()); !error.isEmpty())
         return noted(path, tr("Could not save %1: %2").arg(relative, error));
     noted(path, {});
     // Record the new stamp, so the watcher's scan sees the file as already up to date.
@@ -2800,11 +2804,17 @@ bool LibraryStore::inIndex(const QString &id) const
         return true;
     if (std::any_of(c.heroic.cbegin(), c.heroic.cend(), [&](const HeroicEntry &e) { return e.id == id; }))
         return true;
-    for (const QList<RomEntry> &index : c.roms) {
-        if (std::any_of(index.cbegin(), index.cend(), [&](const RomEntry &e) { return e.id == id; }))
-            return true;
+    return !indexPlatformOf(id).isEmpty();
+}
+
+QString LibraryStore::indexPlatformOf(const QString &id) const
+{
+    const auto &roms = m_snapshot.content.roms;
+    for (auto it = roms.cbegin(); it != roms.cend(); ++it) {
+        if (std::any_of(it->cbegin(), it->cend(), [&](const RomEntry &e) { return e.id == id; }))
+            return it.key();
     }
-    return false;
+    return {};
 }
 
 QString LibraryStore::gameWithRom(const QString &romPath) const
@@ -2838,6 +2848,57 @@ QString LibraryStore::setRomEntries(const QString &platform, const QList<RomEntr
         return problem;
     m_snapshot.content.roms.insert(platform, entries);
     changedHere();
+    return {};
+}
+
+QString LibraryStore::ignoreRom(const QString &id)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    const LibraryContent &content = m_snapshot.content;
+    for (auto it = content.roms.cbegin(); it != content.roms.cend(); ++it) {
+        const auto entry = std::find_if(it->cbegin(), it->cend(), [&](const RomEntry &e) { return e.id == id; });
+        if (entry == it->cend())
+            continue;
+        const QString platform = it.key();
+        const QString relative = kRomsPrefix + platform + QStringLiteral(".toml");
+        if (!m_snapshot.files.value(relative).ok)
+            return tr("%1 has an error, so the change wasn't saved").arg(relative);
+        QList<RomEntry> entries = *it;
+        const QString path = entry->path;
+        entries.removeIf([&](const RomEntry &e) { return e.id == id; });
+        const QStringList before = content.romIgnored.value(platform);
+        QStringList ignored = before;
+        if (!ignored.contains(path))
+            ignored.append(path);
+        m_snapshot.content.romIgnored.insert(platform, ignored);
+        if (const QString error = writeRomIndex(platform, entries); !error.isEmpty()) {
+            m_snapshot.content.romIgnored.insert(platform, before);
+            return error;
+        }
+        m_snapshot.content.roms.insert(platform, entries);
+        changedHere();
+        return {};
+    }
+    return tr("Unknown game");
+}
+
+QString LibraryStore::restoreRom(const QString &platform, const QString &path)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not saved: %1").arg(m_versionStatus.reason);
+    const QStringList before = m_snapshot.content.romIgnored.value(platform);
+    if (!before.contains(path))
+        return {};
+    QStringList ignored = before;
+    ignored.removeAll(path);
+    m_snapshot.content.romIgnored.insert(platform, ignored);
+    if (const QString error = writeRomIndex(platform, m_snapshot.content.roms.value(platform)); !error.isEmpty()) {
+        m_snapshot.content.romIgnored.insert(platform, before);
+        return error;
+    }
+    changedHere();
+    scanRoms();
     return {};
 }
 

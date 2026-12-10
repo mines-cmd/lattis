@@ -532,7 +532,8 @@ QString formatSteamIndex(const QString &prefix, QList<IndexEntry> entries)
     return out;
 }
 
-Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath, QStringList *dlc)
+Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &displayPath, QStringList *dlc,
+                                      QStringList *ignored)
 {
     Parsed<QList<RomEntry>> out;
     toml::table root;
@@ -545,15 +546,16 @@ Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &di
     QSet<QString> ids;
     for (auto &&[k, node] : root) {
         const QString key = toQString(k.str());
-        if (key == QLatin1String("dlc")) {
+        if (key == QLatin1String("dlc") || key == QLatin1String("ignored")) {
             const toml::array *paths = node.as_array();
             if (!paths) {
-                out.warnings.append(QStringLiteral("%1: dlc must be a list of file paths").arg(tomlWhere(displayPath, node)));
+                out.warnings.append(QStringLiteral("%1: %2 must be a list of file paths").arg(tomlWhere(displayPath, node), key));
                 continue;
             }
+            QStringList *list = key == QLatin1String("dlc") ? dlc : ignored;
             for (const toml::node &path : *paths) {
-                if (const auto *s = path.as_string(); s && dlc)
-                    dlc->append(toQString(s->get()));
+                if (const auto *s = path.as_string(); s && list)
+                    list->append(toQString(s->get()));
             }
             continue;
         }
@@ -615,7 +617,8 @@ Parsed<QList<RomEntry>> parseRomIndex(const QByteArray &bytes, const QString &di
     return out;
 }
 
-QString formatRomIndex(const QString &platformName, QList<RomEntry> entries, const QStringList &dlc)
+QString formatRomIndex(const QString &platformName, QList<RomEntry> entries, const QStringList &dlc,
+                       const QStringList &ignored)
 {
     std::sort(entries.begin(), entries.end(), [](const RomEntry &a, const RomEntry &b) { return a.path < b.path; });
     QString out = QStringLiteral(
@@ -626,6 +629,13 @@ QString formatRomIndex(const QString &platformName, QList<RomEntry> entries, con
     if (!dlc.isEmpty()) {
         out += QStringLiteral("# Files you said are DLC. Delete one to be asked about it again.\ndlc = [\n");
         for (const QString &path : dlc)
+            out += QStringLiteral("    %1,\n").arg(tomlString(path));
+        out += QStringLiteral("]\n");
+    }
+    if (!ignored.isEmpty()) {
+        out += QStringLiteral("# Games you removed from the library. The scan skips these files. Delete one to get it back.\n"
+                              "ignored = [\n");
+        for (const QString &path : ignored)
             out += QStringLiteral("    %1,\n").arg(tomlString(path));
         out += QStringLiteral("]\n");
     }
