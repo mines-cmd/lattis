@@ -680,9 +680,10 @@ SettingsPage {
     SettingsNote {
         visible: !root.searching
         Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
         text: Library.removedGames.length === 0
               ? qsTr("No removed games. \"Remove from Lattis\" in a game's menu takes it out for good.")
-              : qsTr("Games you removed from Lattis. Scans and syncs skip them. Put back lets the next scan find a ROM file again (a ROM is skipped by its path) and the next sync a store game; either comes back as a new game.")
+              : qsTr("Scans and syncs skip these. Put back lets the next scan or sync find one again.")
     }
     RowCard {
         visible: root.removedGames.length > 0
