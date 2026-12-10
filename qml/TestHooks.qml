@@ -335,6 +335,11 @@ Item {
         editorLoader.item?.lookUp()
     }
 
+    // "hide" and "remove" open those dialogs of Properties, "menu" its Remove button's menu.
+    function removeInEditor(what) {
+        editorLoader.item?.removeForScreenshot(what)
+    }
+
     function uninstallInEditor() {
         editorLoader.item?.uninstall()
     }

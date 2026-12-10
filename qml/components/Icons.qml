@@ -73,6 +73,8 @@ QtObject {
     readonly property string users: "stroke:M5 7 C5 4.791 6.791 3 9 3 C11.209 3 13 4.791 13 7 C13 9.209 11.209 11 9 11 C6.791 11 5 9.209 5 7 Z M3 21 L3 19 C3 16.791 4.791 15 7 15 L11 15 C13.209 15 15 16.791 15 19 L15 21 M16 3.13 C17.72 3.57 19 5.14 19 7 C19 8.86 17.72 10.43 16 10.88 M21 21 L21 19 C21 17.3 19.8 15.9 18 15.15" // users
     readonly property string image: "stroke:M15 8 L15.01 8 M3 6 C3 4.343 4.343 3 6 3 L18 3 C19.657 3 21 4.343 21 6 L21 18 C21 19.657 19.657 21 18 21 L6 21 C4.343 21 3 19.657 3 18 L3 6 Z M3 16 L8 11 C8.928 10.107 10.072 10.107 11 11 L16 16 M14 14 L15 13 C15.928 12.107 17.072 12.107 18 13 L21 16" // photo
     readonly property string chevronRight: "stroke:M9 6 L15 12 L9 18" // chevron-right
+    readonly property string chevronDown: "stroke:M6 9 L12 15 L18 9" // chevron-down
+    readonly property string minusCircle: "stroke:M3 12 a9 9 0 1 0 18 0 a9 9 0 1 0 -18 0 Z M8 12 L16 12" // circle-minus
     readonly property string chevronLeft: "stroke:M15 6 L9 12 L15 18" // chevron-left
     readonly property string clock: "stroke:M3 12 C3 16.971 7.029 21 12 21 C16.971 21 21 16.971 21 12 C21 7.029 16.971 3 12 3 C7.029 3 3 7.029 3 12 Z M12 7 L12 12 L15 15" // clock
     readonly property string close: "stroke:M19 5 L5 19 M5 5 L19 19" // x, enlarged to span 5–19 like minus and maximize

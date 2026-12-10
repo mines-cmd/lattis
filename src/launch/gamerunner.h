@@ -90,6 +90,8 @@ public:
     Q_INVOKABLE QString forceClose(const QString &gameId);
     Q_INVOKABLE QVariantMap uninstallProton(const QString &gameId, bool files, bool prefix, bool shortcut,
                                            const QString &action, bool permanent, const QString &shownPrefix = {});
+    // An emulated ROM game's ROM file to the trash (Library::uninstallRomGame), refused while it runs.
+    Q_INVOKABLE QVariantMap uninstallRom(const QString &gameId, bool permanent, bool alsoRemove);
     // Runs `flatpak uninstall --user`, then does `action` ("keep", "hide", "remove"): the refusal, or empty
     // and flatpakUninstalled later.
     Q_INVOKABLE QString uninstallFlatpak(const QString &gameId, const QString &action);

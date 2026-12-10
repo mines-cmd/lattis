@@ -198,11 +198,11 @@ Each game's saves live in its Wine prefix, in Steam's `steamapps/compatdata/` fo
 
 **Uninstall**, in the game's Properties or its right-click menu, asks what to delete. Each is off at first, and shown only while there's something for it to delete or explain:
 
-- **Delete the game's files** (its install folder, with its size). A prefix folder inside the install folder goes with it, saves included, even with the next box off; the dialog warns about it. The files stay when another game or mod manager uses that prefix, or when the launch options set a prefix of your own inside them or one Lattis can't follow.
-- **Delete its Wine prefix**, which holds its saves and settings. A game installed inside it goes too, with its shortcut, and the dialog warns about it. Otherwise deleting only the prefix resets the game: it gets a fresh one the next time you launch it. A prefix another game uses stays, as does one your own launch options set, and a [folder you chose](#deleting-a-folder-you-chose) is checked first. When a prefix has to stay, the box is dimmed and says why.
-- **Remove its shortcut from Steam.** Deleting the files removes it too. A umu-launcher game has none.
+- **Game files** (its install folder, with its size). A prefix folder inside the install folder goes with it, saves included, even with the next box off; the dialog warns about it. The files stay when another game or mod manager uses that prefix, or when the launch options set a prefix of your own inside them or one Lattis can't follow.
+- **Wine prefix**, which holds its saves and settings. A game installed inside it goes too, with its shortcut, and the dialog warns about it. Otherwise deleting only the prefix resets the game: it gets a fresh one the next time you launch it. A prefix another game uses stays, as does one your own launch options set, and a [folder you chose](#deleting-a-folder-you-chose) is checked first. A prefix that has to stay is left out of the box, with the reason under it.
+- **Steam shortcut.** Deleting the files removes it too. A umu-launcher game has none.
 
-Then choose what happens in Lattis: **Keep it** (as not installed), **Keep it, hidden**, or **Remove it from the library**. The button says what will happen.
+Tick **Also remove it from Lattis** to remove the game from the list too; the button then says **Uninstall and remove**. Otherwise it stays as not installed.
 
 Deleted files go to the trash. If one of the folders has no trash (a Steam library on another drive, say), Lattis says so before it moves any of them, and you can delete them all for good or cancel. Lattis refuses to delete folders that hold anything else: your home folder, a Steam library, another game's files or prefix, an emulator.
 

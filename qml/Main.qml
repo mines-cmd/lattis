@@ -1203,11 +1203,9 @@ ApplicationWindow {
         }
     }
 
-    // Properties, on the question that hides or removes a scanned ROM game.
     function removeGame(game) {
-        editorLoader.active = true
-        editorLoader.item.openFor(game.id)
-        editorLoader.item.askRemove()
+        removeDialog.active = true
+        removeDialog.item.ask(game, game.id === browser.selectedId ? browser.neighborOf(game.id) : "")
     }
 
     function hideGame(game) {
@@ -1234,26 +1232,42 @@ ApplicationWindow {
     function uninstallGame(game) {
         if (game.platform === "steam" && (game.steamUninstallable ?? false)) {
             steamUninstall.active = true
+            steamUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
             steamUninstall.item.ask(game)
         } else if (game.platform === "epic" && (game.installed ?? false)) {
             epicUninstall.active = true
+            epicUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
             epicUninstall.item.ask(game)
         } else if ((game.platform === "proton" || game.platform === "linux")
                    && ((game.flatpak ?? "") === "" || Library.flatpakScope(game.flatpak) === "user")) {
             protonUninstall.active = true
             protonUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
             protonUninstall.item.ask(game)
+        } else if (Library.romUninstallInfo(game.id).fileName !== undefined && !(game.launcher ?? "")) {
+            romUninstall.active = true
+            romUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
+            romUninstall.item.ask(game)
         }
     }
 
     Loader {
         id: epicUninstall
+        property string next: ""
         active: false
         source: "views/EpicUninstall.qml"
+        onLoaded: item.scrim = true
+    }
+    Connections {
+        target: epicUninstall.item
+        function onDone(removedGame) {
+            if (removedGame && epicUninstall.next !== "")
+                browser.selectGame(epicUninstall.next)
+        }
     }
 
     Loader {
         id: steamUninstall
+        property string next: ""
         active: false
         source: "views/SteamUninstallPrompt.qml"
         onLoaded: item.scrim = true
@@ -1261,6 +1275,40 @@ ApplicationWindow {
     Connections {
         target: steamUninstall.item
         function onFailed(title, error) { toast.fail(title, error) }
+        function onDone(removedGame) {
+            if (removedGame && steamUninstall.next !== "")
+                browser.selectGame(steamUninstall.next)
+        }
+    }
+
+    Loader {
+        id: romUninstall
+        property string next: ""
+        active: false
+        source: "views/RomUninstall.qml"
+        onLoaded: item.scrim = true
+    }
+    Connections {
+        target: romUninstall.item
+        function onDone(removedGame) {
+            if (removedGame && romUninstall.next !== "")
+                browser.selectGame(romUninstall.next)
+        }
+    }
+
+    Loader {
+        id: removeDialog
+        active: false
+        source: "views/RemoveGameDialog.qml"
+        onLoaded: item.scrim = true
+    }
+    Connections {
+        target: removeDialog.item
+        function onRemoved(next) {
+            if (next !== "")
+                browser.selectGame(next)
+        }
+        function onFailed(error) { toast.fail(qsTr("Couldn't remove the game"), error) }
     }
 
     Loader {

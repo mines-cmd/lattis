@@ -787,7 +787,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `appIconArt(file)` | An app's icon as an art source: the file itself, or a PNG rendered from it under `<cache>/app-icons/` |
 | `locateProgram(id, file)` | Points a Proton game at its program again |
 | `setArt(id, kind, file)`, `removeArt(id, kind)` | Removing a kind Steam has also stops the import copying it back |
-| `removeGame(id, wipe)` | Hides a game. With `wipe`, an indexed game also forgets everything but where its ROM is, and any other game is deleted; a scanned ROM, a Steam game and an Epic game are deleted and put on the removed list so a scan or sync skips them; a wipe offers an Undo |
+| `removeGame(id, wipe)` | Hides a game. With `wipe`, an indexed game also forgets everything but where its ROM is, and any other game (Proton, Linux, Flatpak and added ones too: their own files are never touched) is deleted; a scanned ROM, a Steam game and an Epic game are deleted and put on the removed list so a scan or sync skips them; a wipe offers an Undo |
 | `restoreRemovedGame(platform, key)` | Puts a game from `removedGames` back: a ROM is found by the next scan, a store game by the next sync |
 | `beginEditUndo(id)`, `discardEditUndo()`, `undo(token)` | The editor's Undo around a Save; putting that token's change back (see Undo) |
 | `setGamesValue(ids, key, value)` | One key on many games (`hidden`, `favorite`, `emulator`) in one store batch: one reload and one Undo ("4 games hidden"). Returns the errors joined, or `""` |
@@ -915,6 +915,8 @@ filesInPrefix       the game is installed inside the prefix, so deleting that ta
 ```
 
 The files are refused (`filesRefusal()`) as `Uninstall::refusal()` says, and also when they hold a prefix that another game or manager uses, a prefix the launch options set, or when those set one that isn't a plain path. Deleting a prefix that holds the game uninstalls it, shortcut included. With the user's own variable, `prefix` is the folder they wrote and it is always refused. Deleting a chosen prefix while removing the game and keeping its shortcut hands the folder to `removeProtonGame()`, so the [shortcut stops pointing there](steam.md#the-prefix-variable).
+
+`romUninstallInfo(id)` is an emulated ROM game's Uninstall: `{path, fileName, size}` of its ROM file, empty for a game without one (a store or program game, or the file is gone). `uninstallRomGame(id, permanent, alsoRemove)` moves that file to the trash (`Uninstall::remove`; `{trashless}` when only deleting it for good would do, `{error}`, else `{}`), then runs `removeGame(id, true)` when `alsoRemove`.
 
 `uninstallProtonGame(id, files, prefix, shortcut, action, permanent, shownPrefix)` returns `{}` when done, `{trashless: "path, path"}` when a folder has no trash (every such folder, nothing moved yet; call again with `permanent` to delete them for good), or `{error}`. `action` is `"keep"`, `"hide"` or `"remove"`. `shownPrefix` is `prefix` as the choices gave it, needed to delete a chosen folder. When the prefix fails its checks (or isn't the one shown) the answer also has `prefixChanged` and `prefixRefused`: read the choices again.
 

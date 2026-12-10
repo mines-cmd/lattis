@@ -7,22 +7,30 @@ AppDialog {
     id: root
 
     property var game: ({})
+    // The game to select once the dialog took the game out of the list.
+    property string next: ""
 
     signal failed(string title, string error)
-    signal done()
+    signal done(bool removed)
 
     function ask(g) {
         game = g
+        alsoRemove.checked = false
         open()
     }
 
+    // Steam asks to confirm and deletes the files on its own; Lattis can't see the answer, so the tick removes the
+    // game as soon as Steam has been asked.
     function uninstall() {
+        const removes = alsoRemove.checked
         close()
-        const e = GameRunner.uninstall(game.id)
+        let e = GameRunner.uninstall(game.id)
+        if (e === "" && removes)
+            e = Library.removeGame(game.id, true)
         if (e !== "")
             failed(qsTr("Couldn't uninstall %1").arg(game.title), e)
         else
-            done()
+            done(removes)
     }
 
     carded: false
@@ -35,8 +43,12 @@ AppDialog {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.gameEditor.labelColor
-        text: qsTr("Steam will ask to confirm and remove the files. The game stays in your library as "
-                   + "not installed, with its play time, tags and art.")
+        text: qsTr("Steam deletes the game's files. It stays in your list as not installed.")
+    }
+
+    DialogAlsoRemove {
+        id: alsoRemove
+        hint: qsTr("Deletes its info, play time and art; sync won't add it back.")
     }
 
     footer: [
@@ -46,7 +58,7 @@ AppDialog {
             onClicked: root.close()
         },
         SettingsButton {
-            text: qsTr("Uninstall")
+            text: alsoRemove.checked ? qsTr("Uninstall and remove") : qsTr("Uninstall")
             danger: true
             onClicked: root.uninstall()
         }

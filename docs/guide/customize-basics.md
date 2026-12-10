@@ -89,7 +89,8 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `button_background`, `button_background_end`, `button_hover_background`, `button_hover_background_end`, `gradient_direction`: an ordinary button's fill, at rest and under the mouse, with optional gradients.
 - `button_text`: an ordinary button's label.
 - `button_primary_background`, `button_primary_background_end`, `button_primary_text`: the main button of a dialog (Create, Save): accent colored by default.
-- `button_danger_background`, `button_danger_text`: buttons that remove something (Remove from library), red by default.
+- `button_danger_background`, `button_danger_text`: buttons that remove something (Remove), red by default.
+- `button_danger_outline_border`, `button_danger_outline_text`: the outlined red button that opens a way to remove something (Remove in Properties).
 
 ### Text fields
 
@@ -144,6 +145,7 @@ The app menu, the game menu, right-click menus, dropdown lists and small dialogs
 - `item_spacing`: the gap between an entry's parts (icon, text, tag dot).
 - `icons`: whether the app and game menus show icons beside their entries.
 - `icon_size`, `icon_color`, `icon_spacing`: those icons' size, color and gap to the text.
+- `hint_font_size`, `hint_padding`: the small second line under an entry's text (Remove's "Keeps the game files") and the space above and below such an entry.
 - `keys_spacing`, `keys_color`: the shortcut shown at an entry's right (Ctrl+D) and the submenu arrow: the gap before it and its color.
 - `danger_text`: entries that remove something (Uninstall), red by default. Many other "danger" colors follow it.
 - `row_menu_text`: entries in a setting's ⋯ menu on the Customize page.

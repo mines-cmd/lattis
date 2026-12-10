@@ -470,6 +470,12 @@ public:
     Q_INVOKABLE QVariantMap steamLocalArt(qint64 appId) const;
     Q_INVOKABLE qint64 steamAppFor(const QString &id) const;
     Q_INVOKABLE QString removeGame(const QString &id, bool wipe = false);
+    // An emulated ROM game's Uninstall: {path, fileName, size} of its ROM file, empty when it has none there (a
+    // store or program game, or the file is gone).
+    Q_INVOKABLE QVariantMap romUninstallInfo(const QString &id) const;
+    // Moves that file to the trash, then removes the game when `alsoRemove`; {error}, or {trashless} when only
+    // deleting it for good would do (run again with `permanent`).
+    QVariantMap uninstallRomGame(const QString &id, bool permanent, bool alsoRemove);
     Q_INVOKABLE QString unhideGame(const QString &id);
     // Whether the ROM folder scan made the game, which is what Remove from library works on.
     Q_INVOKABLE bool isScannedRom(const QString &id) const { return !m_store.indexPlatformOf(id).isEmpty(); }

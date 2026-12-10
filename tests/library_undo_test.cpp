@@ -40,6 +40,7 @@ private slots:
     void deleteGameFileOnly();
     void deleteIndexedGame();
     void deleteIndexedGameWithoutItsFile();
+    void uninstallRomGame();
     void deleteTagPutsItBack();
     void movePlatform();
     void differentGamesUndoInEitherOrder_data();
@@ -329,6 +330,44 @@ void LibraryUndoTest::deleteIndexedGameWithoutItsFile()
     QCoreApplication::processEvents();
     QCOMPARE(library->rowOfGame(second), -1);
     QCOMPARE(library->ignoredRoms().size(), 2);
+}
+
+void LibraryUndoTest::uninstallRomGame()
+{
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    const QString id = QStringLiteral("switch-pikmin-4");
+    const QString file = m_data + QStringLiteral("/roms/switch/Pikmin 4 [0100B7C00933A000][v0].nsp");
+    QVERIFY(QFile::exists(file));
+
+    const QVariantMap info = library->romUninstallInfo(id);
+    QCOMPARE(info.value("fileName").toString(), QFileInfo(file).fileName());
+    QVERIFY(!info.value("size").toString().isEmpty());
+    // Steam and Proton games have no ROM file to offer.
+    QVERIFY(library->romUninstallInfo(QStringLiteral("proton-final-fantasy-xiv-online")).isEmpty());
+
+    // Kept in the library: the file goes to the trash, the game stays (its file is missing now).
+    QVariantMap r = library->uninstallRomGame(id, false, false);
+    QCOMPARE(r.value("error").toString(), QString());
+    QCOMPARE(trashed, QStringList{file});
+    QVERIFY(library->romUninstallInfo(id).isEmpty());
+    QVERIFY(library->rowOfGame(id) >= 0);
+    QVERIFY(library->uninstallRomGame(id, false, false).contains("error"));
+
+    // With "Also remove it from Lattis": the file goes, then the game, which the scan skips from now on.
+    const QString other = QStringLiteral("switch-kirby-and-the-forgotten-land");
+    const QVariantMap otherInfo = library->romUninstallInfo(other);
+    QVERIFY(!otherInfo.isEmpty());
+    library->setTrash(fakeTrash(&trashed, false));
+    r = library->uninstallRomGame(other, false, true);
+    QVERIFY(r.contains("trashless"));
+    QVERIFY(library->rowOfGame(other) >= 0);
+    r = library->uninstallRomGame(other, true, true);
+    QCOMPARE(r.value("error").toString(), QString());
+    QVERIFY(!QFile::exists(m_data + QStringLiteral("/roms/switch/") + otherInfo.value("fileName").toString()));
+    QCOMPARE(library->rowOfGame(other), -1);
+    QVERIFY(!QFileInfo::exists(gamePath(other)));
 }
 
 void LibraryUndoTest::deleteTagPutsItBack()

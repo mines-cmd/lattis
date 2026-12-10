@@ -721,14 +721,12 @@ void LibraryEditTest::removeAndUnhideFromQml()
     QVERIFY(!QFile::exists(gamePath(celeste)));
     QCOMPARE(hiddenTitles().size(), 2); // Counter-Strike 2 and Hades
 
-    // A Proton game is hidden in the launcher only; wiping it is Uninstall's: refused, nothing
-    // written.
+    // A Proton game is removed like any other: its game file goes, its own files are never touched.
     const QString ffxiv = QStringLiteral("proton-final-fantasy-xiv-online");
     QCOMPARE(library->removeGame(ffxiv), QString());
-    const QByteArray hidden = readFile(gamePath(ffxiv));
-    QVERIFY(hidden.contains("hidden = true"));
-    QCOMPARE(library->removeGame(ffxiv, true), QStringLiteral("A Proton game is removed with Uninstall"));
-    QCOMPARE(readFile(gamePath(ffxiv)), hidden);
+    QVERIFY(readFile(gamePath(ffxiv)).contains("hidden = true"));
+    QCOMPARE(library->removeGame(ffxiv, true), QString());
+    QVERIFY(!QFile::exists(gamePath(ffxiv)));
 }
 
 void LibraryEditTest::recordPlaySession()

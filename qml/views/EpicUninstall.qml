@@ -19,9 +19,13 @@ AppDialog {
     readonly property bool running: GameRunner.running.includes(game.id ?? "")
     readonly property bool hasFiles: (choices.installDir ?? "") !== "" && (choices.installDirRefused ?? "") === ""
     readonly property bool hasPrefix: (choices.prefix ?? "") !== ""
-    readonly property bool deletesPrefix: prefixBox.checked && hasPrefix
+    // A tick only where a row can be switched off, so one row has none.
+    readonly property bool tickable: hasFiles && hasPrefix
+    readonly property bool deletesFiles: hasFiles && (!tickable || filesBox.checked)
+    readonly property bool deletesPrefix: hasPrefix && (!tickable || prefixBox.checked)
+    readonly property bool removes: alsoRemove.checked
 
-    signal done()
+    signal done(bool removed)
 
     function ask(g) {
         game = g
@@ -30,7 +34,9 @@ AppDialog {
         trashless = ""
         working = false
         error.text = ""
-        prefixBox.checked = false
+        filesBox.checked = true
+        prefixBox.checked = true
+        alsoRemove.checked = false
         choices = Library.epicUninstallChoices(g.id)
         open()
     }
@@ -38,14 +44,13 @@ AppDialog {
     function run() {
         error.text = ""
         const permanent = trashless !== ""
-        const e = GameRunner.uninstallEpic(game.id, hasFiles && !permanent, deletesPrefix, permanent)
+        const e = GameRunner.uninstallEpic(game.id, deletesFiles && !permanent, deletesPrefix, permanent)
         if (e !== "")
             error.text = e
         else
             working = true
     }
 
-    width: Math.min(Theme.gameEditor.uninstallWidth, parent.width - 2 * Theme.gameEditor.padding)
     closePolicy: working ? Popup.NoAutoClose : Popup.CloseOnEscape
 
     onOpened: cancelButton.forceActiveFocus()
@@ -70,19 +75,15 @@ AppDialog {
             } else if (result.error) {
                 error.text = result.error
             } else {
+                const e = root.removes ? Library.removeGame(id, true) : ""
+                if (e !== "") {
+                    error.text = e
+                    return
+                }
                 root.close()
-                root.done()
+                root.done(root.removes)
             }
         }
-    }
-
-    component SizeLabel: Label {
-        property string size
-
-        color: Theme.gameEditor.hintColor
-        font.pixelSize: Theme.gameEditor.hintFontSize
-        font.features: { "tnum": 1 }
-        text: size !== "" ? size : qsTr("Adding up…")
     }
 
     Label {
@@ -100,92 +101,55 @@ AppDialog {
         spacing: Theme.gameEditor.rowSpacing
 
         Label {
-            visible: !root.hasFiles
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: Theme.gameEditor.labelColor
-            text: (root.choices.installDirRefused ?? "") !== ""
-                  ? qsTr("The game's files stay: %1.").arg(root.choices.installDirRefused)
-                  : qsTr("The game's files are gone already.")
+            text: !root.hasFiles && !root.hasPrefix ? qsTr("The game's files are gone already.")
+                : qsTr("Deletes the game's files. What's deleted goes to the trash.")
         }
 
-        ColumnLayout {
-            visible: root.hasFiles
+        DialogRowBox {
+            visible: root.hasFiles || root.hasPrefix
+
+            DialogRow {
+                id: filesBox
+                visible: root.hasFiles
+                text: qsTr("Game files")
+                value: root.filesSize !== "" ? root.filesSize : qsTr("Adding up…")
+                tip: root.choices.installDir ?? ""
+                tickable: root.tickable
+                checked: true
+            }
+            DialogRow {
+                id: prefixBox
+                visible: root.hasPrefix
+                text: qsTr("Wine prefix")
+                value: qsTr("saves and settings") + "  ·  " + (root.prefixSize !== "" ? root.prefixSize : qsTr("Adding up…"))
+                tip: root.choices.prefix ?? ""
+                tickable: root.tickable
+                checked: true
+            }
+        }
+
+        Label {
+            visible: (root.choices.installDirRefused ?? "") !== ""
             Layout.fillWidth: true
-            spacing: 2
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.layout.spacing
-
-                Item {
-                    implicitWidth: Theme.controls.checkboxSize
-                    implicitHeight: Theme.controls.checkboxSize
-
-                    Icon {
-                        anchors.centerIn: parent
-                        path: Icons.deleteBin6Line
-                        size: Theme.controls.checkboxSize
-                        color: Theme.gameEditor.dangerColor
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                    text: qsTr("Game files")
-                }
-                SizeLabel {
-                    size: root.filesSize
-                }
-            }
-            DialogPathHint {
-                text: root.choices.installDir ?? ""
-            }
-            DialogHint {
-                color: GameRunner.legendaryFound() ? Theme.gameEditor.dangerColor : Theme.gameEditor.errorColor
-                text: GameRunner.legendaryFound() ? qsTr("Deleted for good")
-                                                  : qsTr("Legendary isn't found; uninstall the game in Heroic.")
-            }
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.warningColor
+            text: qsTr("The game's files stay: %1.").arg(root.choices.installDirRefused ?? "")
         }
-
-        ColumnLayout {
-            visible: root.hasPrefix
+        Label {
+            visible: root.hasFiles && !GameRunner.legendaryFound()
             Layout.fillWidth: true
-            spacing: 2
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.layout.spacing
-
-                SettingsCheckBox {
-                    id: prefixBox
-                    Layout.fillWidth: true
-                    text: qsTr("Wine prefix")
-                }
-                SizeLabel {
-                    size: root.prefixSize
-                }
-            }
-            DialogPathHint {
-                text: root.choices.prefix ?? ""
-            }
-            DialogHint {
-                text: qsTr("Saves and settings · moved to the trash")
-            }
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.errorColor
+            text: qsTr("Legendary isn't found; uninstall the game in Heroic.")
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: Theme.gameEditor.rowSpacing / 2
-            implicitHeight: Theme.layout.borderWidth > 0 ? 1 : 0
-            color: Theme.gameEditor.divider
-        }
-
-        DialogHint {
-            indented: false
-            text: qsTr("The game stays in your library as not installed, with its play time, tags and art.")
+        DialogAlsoRemove {
+            id: alsoRemove
+            busy: root.working
+            hint: qsTr("Deletes its info, play time and art; sync won't add it back.")
         }
     }
 
@@ -214,9 +178,11 @@ AppDialog {
         },
         SettingsButton {
             text: root.working ? qsTr("Uninstalling…")
-                : root.trashless !== "" ? qsTr("Delete permanently") : qsTr("Uninstall")
+                : root.trashless !== "" ? qsTr("Delete permanently")
+                : root.removes ? qsTr("Uninstall and remove") : qsTr("Uninstall")
             danger: true
-            enabled: !root.running && !root.working && (root.hasFiles ? GameRunner.legendaryFound() : root.deletesPrefix)
+            enabled: !root.running && !root.working
+                     && ((root.deletesFiles && GameRunner.legendaryFound()) || (!root.deletesFiles && root.deletesPrefix))
             onClicked: root.run()
         }
     ]

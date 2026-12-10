@@ -14,6 +14,12 @@ AbstractButton {
     property bool bordered: false
     property bool primary: false
     property bool danger: false
+    // No fill, an outline: for the extra actions at a footer's left.
+    property bool outlined: false
+    // An outlined red button that opens the way to something that removes, not the confirm itself.
+    property bool dangerOutline: false
+    // The icon after the text, for a chevron.
+    property bool iconTrailing: false
     // A quiet extra action: no fill, muted text that lights up under the pointer, aligned to its left edge.
     property bool ghost: false
     // A spinner in place of the icon, for a button whose action is under way (the caller disables it).
@@ -23,14 +29,16 @@ AbstractButton {
     // Looks disabled and doesn't press, but still shows its tip; the caller ignores the click.
     property bool unavailable: false
     property int cornerRadius: Theme.controls.inputRadius
-    property color borderColor: Theme.controls.inputBorder
+    property color borderColor: dangerOutline ? Theme.controls.buttonDangerOutlineBorder : Theme.controls.inputBorder
     property int borderWidth: Theme.controls.inputBorderWidth
 
-    readonly property color foreground: primary ? Theme.controls.buttonPrimaryText
+    readonly property color foreground: dangerOutline ? Theme.controls.buttonDangerOutlineText
+                                        : primary ? Theme.controls.buttonPrimaryText
                                         : danger ? Theme.controls.buttonDangerText
                                         : ghost ? (lit ? Theme.gameEditor.headingColor : Theme.gameEditor.hintColor)
                                         : Theme.controls.buttonText
     readonly property bool filled: primary || danger
+    readonly property bool outlineLook: outlined || dangerOutline
     property color textColor: foreground
 
     implicitHeight: text === "" ? Theme.controls.inputHeight : Theme.controls.buttonHeight
@@ -60,6 +68,7 @@ AbstractButton {
             id: content
             anchors.centerIn: parent
             spacing: root.iconSpacing
+            layoutDirection: root.iconTrailing ? Qt.RightToLeft : Qt.LeftToRight
 
             Spinner {
                 visible: root.busy
@@ -90,13 +99,13 @@ AbstractButton {
     background: Surface {
         scale: root.dip
         radius: root.cornerRadius
-        fill: root.flat || root.ghost ? "transparent"
+        fill: root.flat || root.ghost || (root.outlineLook && !root.lit) ? "transparent"
             : root.fillOverride.a > 0 ? root.fillOverride
             : root.primary ? Theme.controls.buttonPrimaryBackground
             : root.danger ? Theme.controls.buttonDangerBackground
             : root.lit ? Theme.controls.buttonHoverBackground
             : Theme.controls.buttonBackground
-        fillEnd: root.flat || root.ghost ? "transparent"
+        fillEnd: root.flat || root.ghost || (root.outlineLook && !root.lit) ? "transparent"
                : root.fillOverride.a > 0 ? root.fillOverride
                : root.primary ? Theme.controls.buttonPrimaryBackgroundEnd
                : root.danger ? Theme.controls.buttonDangerBackground
@@ -104,7 +113,8 @@ AbstractButton {
                : Theme.controls.buttonBackgroundEnd
         direction: Theme.controls.gradientDirection
         border.color: root.borderColor
-        border.width: root.filled || root.flat || root.ghost || !root.bordered ? 0 : root.borderWidth
+        border.width: root.filled || root.flat || root.ghost || !(root.bordered || root.outlineLook) ? 0
+                                                                                  : root.outlineLook ? Math.max(root.borderWidth, Theme.layout.hairlineWidth) : root.borderWidth
 
         Behavior on fill { enabled: Motion.fades; MotionColor {} }
         Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }

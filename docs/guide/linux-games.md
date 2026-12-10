@@ -66,6 +66,6 @@ Each Linux game keeps its saves in its own place (`~/.local/share`, `~/.config`,
 
 ## Uninstalling
 
-**Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Then **Keep it**, **Keep it, hidden** or **Remove it from the library**. Deleted files go to the trash. Lattis never deletes Flatpak's own folders, even for a game you added by its launcher script in one of them.
+**Uninstall**, in the game's Properties or its right-click menu, can delete the game's files: its install folder, or only the AppImage (never the folder it's in, which often holds your other AppImages). Tick **Also remove it from Lattis** to take the game out of the list too. Deleted files go to the trash. Lattis never deletes Flatpak's own folders, even for a game you added by its launcher script in one of them.
 
 For a [Flatpak game](#flatpak-games), **Uninstall** removes the app (as `flatpak uninstall --user` does), then keeps, hides or removes the game as above. Its saves and settings in `~/.var/app/<app id>` stay. If the app is also installed for the whole system, that copy stays, so a game you keep still reads as installed. An app installed only for the whole system has no Uninstall: remove it in your software center. A game whose app is already gone has no Uninstall either; to take it out of the library, [hide it and delete its info](adding-games.md#hiding-and-removing-games).

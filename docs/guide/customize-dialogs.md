@@ -153,7 +153,7 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `read_only_opacity`: fields shown but not editable.
 - `pending_color`: the line under a Steam game's Launch card while changes wait for Steam to close.
 - `placeholder_icon_opacity`: the icon in an art thumbnail that's loading or failed.
-- `check_on`: the ring and dot of the selected radio button in Look up missing info. The check boxes there and in the Hide game question look like those in Settings, set by `checkbox_*` in `[controls]` (see [Switches and check boxes](customize-basics.md#switches-and-check-boxes)).
+- `check_on`: the ring and dot of the selected radio button in Look up missing info. The check boxes there and in the Uninstall dialogs look like those in Settings, set by `checkbox_*` in `[controls]` (see [Switches and check boxes](customize-basics.md#switches-and-check-boxes)).
 - `changed_color`: the "changed" mark on art you picked.
 
 ### Rating

@@ -227,6 +227,8 @@ const Hook kHooks[] = {
     {"LATTIS_STEAM_UNDO", {6}, "askSteamUndo", Argument::One, onWindow},
     // Clicks Uninstall in the editor.
     {"LATTIS_UNINSTALL", {6}, "uninstallInEditor", Argument::One},
+    // Opens Properties' Hide dialog, Remove dialog or Remove menu.
+    {"LATTIS_REMOVE", {6}, "removeInEditor"},
     // Does these ";"-joined things to the Proton game's uninstall dialog (tick a box, click its button).
     {"LATTIS_UNINSTALL_STEPS", {6}, "uninstallStepsInEditor"},
     // Makes this file an eighth of the delay after the dialog opened: between two of its steps.

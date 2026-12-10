@@ -512,6 +512,15 @@ QVariantMap GameRunner::uninstallProton(const QString &gameId, bool files, bool 
     return m_library->uninstallProtonGame(gameId, files, prefix, shortcut, action, permanent, shownPrefix);
 }
 
+QVariantMap GameRunner::uninstallRom(const QString &gameId, bool permanent, bool alsoRemove)
+{
+    if (running().contains(gameId)) {
+        const Game *game = m_library->game(gameId);
+        return {{QStringLiteral("error"), tr("%1 is running; close it first").arg(game ? game->title : gameId)}};
+    }
+    return m_library->uninstallRomGame(gameId, permanent, alsoRemove);
+}
+
 QString GameRunner::uninstallFlatpak(const QString &gameId, const QString &action)
 {
     const Game *game = m_library->game(gameId);

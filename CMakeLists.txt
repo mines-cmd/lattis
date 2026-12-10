@@ -144,10 +144,13 @@ qt_add_qml_module(lattis
         qml/components/AppDialog.qml
         qml/components/ChoiceList.qml
         qml/components/DialogCard.qml
+        qml/components/DialogAlsoRemove.qml
         qml/components/DialogColumnCard.qml
         qml/components/DialogFieldLabel.qml
         qml/components/DialogHeading.qml
         qml/components/DialogHint.qml
+        qml/components/DialogRow.qml
+        qml/components/DialogRowBox.qml
         qml/components/DialogPathHint.qml
         qml/components/DialogFacts.qml
         qml/components/DialogCallout.qml
@@ -294,6 +297,8 @@ qt_add_qml_module(lattis
         qml/views/GalleryPage.qml
         qml/views/StatsPeriodPicker.qml
         qml/views/SteamUninstallPrompt.qml
+        qml/views/RemoveGameDialog.qml
+        qml/views/RomUninstall.qml
         qml/views/ProtonUninstall.qml
         qml/views/EpicUninstall.qml
         qml/views/EpicInstallDialog.qml

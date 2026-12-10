@@ -7,6 +7,8 @@ MenuItem {
     id: item
 
     property string keys
+    // A smaller second line under the text.
+    property string hint
     property bool danger: false
     // The entry doesn't close the menu: it takes the click, Enter and Space itself and emits `activated`
     // instead of `triggered`, which closes the menu.
@@ -28,7 +30,7 @@ MenuItem {
     readonly property bool iconColumnActive: !checkRow && (item.menu?.iconColumn ?? false)
     readonly property bool checkShown: !iconColumnActive && (checkRow || checkable || (item.menu?.checkColumn ?? false))
 
-    implicitHeight: visible ? Theme.menu.itemHeight : 0
+    implicitHeight: visible ? (hint !== "" ? hintColumn.implicitHeight + 2 * Theme.menu.hintPadding : Theme.menu.itemHeight) : 0
     leftPadding: Theme.menu.itemPadding
     rightPadding: Theme.menu.itemPadding
     opacity: enabled ? 1 : 0.45
@@ -86,10 +88,11 @@ MenuItem {
     // Measured with TextMetrics: the labels and the layout refresh their implicit widths only on polish,
     // which an unshown menu doesn't get, so a menu sized from them was wrong until after it opened.
     TextMetrics { id: textMetrics; font: textLabel.font; text: item.text }
+    TextMetrics { id: hintMetrics; font.pixelSize: Theme.menu.hintFontSize; text: item.hint }
     TextMetrics { id: keysMetrics; font: keysLabel.font; text: item.keys }
     readonly property real naturalWidth: {
         const spacing = iconColumnActive ? Theme.menu.iconSpacing : Theme.menu.itemSpacing
-        let width = leftPadding + rightPadding + Math.ceil(textMetrics.advanceWidth)
+        let width = leftPadding + rightPadding + Math.max(Math.ceil(textMetrics.advanceWidth), Math.ceil(hintMetrics.advanceWidth))
         let parts = 1
         if (checkShown) { width += 16; ++parts }
         if (iconColumnActive) { width += Theme.menu.iconSize; ++parts }
@@ -144,15 +147,30 @@ MenuItem {
             visible: active
             sourceComponent: item.leading
         }
-        Label {
-            id: textLabel
+        ColumnLayout {
+            id: hintColumn
             Layout.fillWidth: true
             Layout.fillHeight: true
-            text: item.text
-            textFormat: item.textFormat
-            color: item.danger ? Theme.menu.dangerText : (item.menu?.textColor ?? Theme.controls.inputText)
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            spacing: 0
+
+            Label {
+                id: textLabel
+                Layout.fillWidth: true
+                Layout.fillHeight: item.hint === ""
+                text: item.text
+                textFormat: item.textFormat
+                color: item.danger ? Theme.menu.dangerText : (item.menu?.textColor ?? Theme.controls.inputText)
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            Label {
+                visible: item.hint !== ""
+                Layout.fillWidth: true
+                text: item.hint
+                color: Theme.menu.keysColor
+                font.pixelSize: Theme.menu.hintFontSize
+                elide: Text.ElideRight
+            }
         }
         Label {
             id: keysLabel

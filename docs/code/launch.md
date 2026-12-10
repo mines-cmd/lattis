@@ -267,6 +267,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `openPath(path)` | Open a folder or file (`~` expanded); "doesn't exist yet" or "Could not open" as the error, else `""` |
 | `problemFile(message)` | The file in a settings problem message of the form `file.toml:12: …`, in the data dir, if it exists; else `""` |
 | `runningTitle(id)` | `string` | What a running id is called: a game's title or a manager's name |
+| `uninstallRom(gameId, permanent, alsoRemove)` | `map` | An emulated ROM game's ROM file to the trash, as [`uninstallRomGame`](library.md#uninstalling) answers; refused while the game runs |
 | `removeModManager(id, files, prefix, shortcut, permanent)` | `map` | Remove a mod manager, as `uninstallProton` does a game; `{error}` or `{trashless}` |
 | `openHeroic()` | `string` | Start Heroic (or raise it); the error, or `""` |
 | `legendaryFound()` | `bool` | Whether Heroic's Legendary program was found |

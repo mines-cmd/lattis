@@ -181,9 +181,25 @@ SCENARIOS = [
                + "type Speedrun\nwait 200\nexpect Create \"Speedrun\"\nkey Return\nwait 400\nkey Escape\nwait 400\n"
                + "expect Properties\nexpect Speedrun\nexpect Adventure\nclick Save\nexpect-not Properties\n", None),
               (FIRST + "click Mario Kart 8 Deluxe\nexpect Adventure\nexpect Speedrun\nexpect Racing\n", None)], demo),
-    Scenario("Hide game in Properties removes the game from the list",
-             [(FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\nclick Hide game\n"
-               + "wait 400\nclick Hide\nwait 600\nexpect-not Mario Kart 8 Deluxe\nexpect Pikmin 4\n", None)], demo),
+    Scenario("Hide in Properties asks, then removes the game from the list",
+             [(FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\nclick Hide\n"
+               + "wait 400\nexpect Hide Mario Kart 8 Deluxe?\nexpect It leaves your list. Unhide it in Settings → Library.\n"
+               + "click Hide\nwait 600\nexpect-not Mario Kart 8 Deluxe\nexpect Pikmin 4\n", None)], demo),
+    Scenario("Remove in Properties offers Remove from Lattis and Uninstall, and Remove from Lattis asks first",
+             [(FIRST + "click Pikmin 4\nkey Alt+Return\nexpect Properties\nclick Remove\nwait 500\n"
+               + "expect Remove from Lattis\nexpect Keeps the game files\nexpect Uninstall\nexpect Deletes the game files\n"
+               + "click Remove from Lattis\nwait 500\nexpect Remove Pikmin 4?\n"
+               + "expect Deletes its info, play time and art from Lattis. Your ROM file stays. Scans skip it from now on.\n"
+               + "click Cancel\nwait 400\nexpect Properties\n", None)], demo),
+    Scenario("Remove from Lattis in the game menu removes a ROM game and keeps its file",
+             [(FIRST + "rightclick Pikmin 4\nwait 500\nexpect Hide\nexpect Remove from Lattis\nexpect Uninstall\n"
+               + "click Remove from Lattis\nwait 500\nexpect Remove Pikmin 4?\nclick Remove\nwait 600\n"
+               + "expect-not Pikmin 4\nexpect Mario Kart 8 Deluxe\n", None)], demo),
+    Scenario("Uninstall in the game menu asks about the ROM file, with the Also remove tick changing the button",
+             [(FIRST + "rightclick Pikmin 4\nwait 500\nclick Uninstall\nwait 500\nexpect Uninstall Pikmin 4?\n"
+               + "expect Moves the ROM file to the trash.\nexpect Also remove it from Lattis\n"
+               + "expect-not Uninstall and remove\nclick Also remove it from Lattis\nwait 300\n"
+               + "expect Uninstall and remove\nclick Cancel\nwait 400\nexpect Pikmin 4\n", None)], demo),
     Scenario("Escape closes Properties without saving",
              [(FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\nkey Escape\n"
                + "expect-not Properties\nexpect Mario Kart 8 Deluxe\n", None)], demo),

@@ -20,6 +20,12 @@ SettingsMenu {
     // A system-wide Flatpak is the software center's to remove.
     readonly property bool uninstallableProgram: programGame
         && (!flatpakGame || (installed && Library.flatpakScope(game.flatpak) === "user"))
+    // An emulated ROM game's Uninstall moves its ROM file to the trash, if the file is there.
+    readonly property bool romUninstallable: !multi && !programGame && launcher === "" && (game.rom ?? false)
+        && (game.romPath ?? "") !== "" && (Library.romUninstallInfo(game.id ?? "").fileName ?? "") !== ""
+    readonly property bool uninstallable: !multi && (game.platform === "steam" ? (game.steamUninstallable ?? false)
+                                                     : game.platform === "epic" ? installed
+                                                     : programGame ? uninstallableProgram : romUninstallable)
     readonly property bool running: GameRunner.running.includes(game.id ?? "")
     readonly property bool installed: game.installed ?? true
     // An AppImage game's update: its Installer.games row, once the Installer is made (the menu opens after the first frame).
@@ -428,16 +434,15 @@ SettingsMenu {
     }
     Entry {
         actionName: "remove_game"
-        iconPath: Icons.deleteBin6Line
-        visible: !root.multi && Library.isScannedRom(root.game.id)
-        text: qsTr("Remove from library")
+        iconPath: Icons.minusCircle
+        visible: !root.multi
+        text: qsTr("Remove from Lattis")
         danger: true
     }
     Entry {
         actionName: "uninstall_game"
         iconPath: Icons.deleteBin6Line
-        visible: !root.multi && (root.game.platform === "steam" ? (root.game.steamUninstallable ?? false)
-                                 : root.game.platform === "epic" ? root.installed : root.uninstallableProgram)
+        visible: root.uninstallable
         text: qsTr("Uninstall")
         danger: true
     }

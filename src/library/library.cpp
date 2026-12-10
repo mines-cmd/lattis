@@ -6436,6 +6436,8 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("romPath"), g->romPath},
         {QStringLiteral("romWritten"), file.rom},
         {QStringLiteral("installed"), g->installed},
+        {QStringLiteral("steamUninstallable"),
+         g->installed || g->update == GameUpdate::Downloading || g->update == GameUpdate::Paused},
         {QStringLiteral("launcher"), g->launcher()},
         {QStringLiteral("umu"), g->umu},
         {QStringLiteral("heroic"), g->launcher() == QLatin1String("heroic") ? heroicSettingsFor(id) : QVariantMap()},
@@ -7030,13 +7032,46 @@ QString Library::setArt(const QString &id, const QString &kind, const QString &f
     return m_store.setArt(id, kind, localPath(file));
 }
 
+QVariantMap Library::romUninstallInfo(const QString &id) const
+{
+    const Game *g = gameIncludingHidden(id);
+    if (!g || !g->rom || g->romPath.isEmpty() || runsProgram(g->platform) || !g->launcher().isEmpty())
+        return {};
+    const QFileInfo info(g->romPath);
+    if (!info.exists())
+        return {};
+    return {{QStringLiteral("path"), m_store.writtenPath(g->romPath)},
+            {QStringLiteral("fileName"), info.fileName()},
+            {QStringLiteral("size"), QLocale().formattedDataSize(info.isFile() ? info.size() : folderSize(g->romPath), 1,
+                                                                 QLocale::DataSizeTraditionalFormat)}};
+}
+
+QVariantMap Library::uninstallRomGame(const QString &id, bool permanent, bool alsoRemove)
+{
+    const auto withError = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };
+    if (readOnly())
+        return withError(tr("The library is read-only; nothing was deleted"));
+    const QVariantMap info = romUninstallInfo(id);
+    if (info.isEmpty())
+        return withError(tr("This game has no ROM file to uninstall"));
+    const QString path = gameIncludingHidden(id)->romPath;
+    if (const QString refused = trashRefusals({path}, permanent); !refused.isEmpty())
+        return {{QStringLiteral("trashless"), refused}};
+    const Uninstall::Removal r = Uninstall::remove(path, permanent, m_trash);
+    if (r.needsPermanent)
+        return {{QStringLiteral("trashless"), m_store.writtenPath(path)}};
+    if (!r.error.isEmpty()) {
+        qCWarning(lcLibrary).noquote() << QStringLiteral("%1: ROM not removed: %2").arg(id, r.error);
+        return withError(r.error);
+    }
+    qCInfo(lcLibrary).noquote() << QStringLiteral("%1: removed %2").arg(id, path);
+    return alsoRemove ? withError(removeGame(id, true)) : QVariantMap();
+}
+
 QString Library::removeGame(const QString &id, bool wipe)
 {
     if (!GameId::isValid(id) || (!m_store.snapshot().content.games.contains(id) && !m_store.inIndex(id)))
         return tr("Unknown game");
-    // A Proton game's files, prefix and shortcut are Uninstall's, which checks it isn't running.
-    if (wipe && m_store.snapshot().content.games.value(id).platform == kProtonPlatform)
-        return tr("A Proton game is removed with Uninstall");
     // A game only its file makes has nothing to bring it back, so wiping it deletes it.
     const QString title = game(id) ? game(id)->title : id;
     // A scanned ROM game is the same, once its ROM is on the platform's ignored list: the scan has nothing to bring it back with.

@@ -1200,13 +1200,13 @@ Item {
             failed(qsTr("Couldn't open the folder"), e)
     }
 
-    // The game menu's Remove from library: the same question as the footer's, with removing ticked.
-    function askRemove() {
-        if (adding || (game.hidden ?? false))
-            return
-        wipe.checked = true
-        confirmRemove.open()
-    }
+    // An emulated ROM game's Uninstall moves its ROM file to the trash, if the file is there.
+    readonly property bool romUninstallable: !programGame && (game.rom ?? false) && (game.launcher ?? "") === ""
+        && (game.romPath ?? "") !== "" && (Library.romUninstallInfo(game.id ?? "").fileName ?? "") !== ""
+    readonly property bool uninstallable: !adding && (game.platform === "steam" ? (game.steamUninstallable ?? false)
+                                                      : game.platform === "epic" ? (game.installed ?? false)
+                                                      : flatpakGame ? game.flatpakScope === "user"
+                                                      : programGame ? true : romUninstallable)
 
     function unhide() {
         const e = Library.unhideGame(game.id)
@@ -1228,12 +1228,20 @@ Item {
 
     function uninstall() {
         if (game.platform === "steam") {
+            confirmUninstall.next = nextGame()
             confirmUninstall.ask(game)
             return
         }
         if (game.platform === "epic") {
             epicUninstall.active = true
+            epicUninstall.next = nextGame()
             epicUninstall.item.ask(game)
+            return
+        }
+        if (!programGame) {
+            romUninstall.active = true
+            romUninstall.next = nextGame()
+            romUninstall.item.ask(game)
             return
         }
         protonUninstall.active = true
@@ -1241,14 +1249,24 @@ Item {
         protonUninstall.item.ask(game)
     }
 
+    // LATTIS_REMOVE's argument (TestHooks.qml).
+    function removeForScreenshot(what) {
+        if (what === "hide")
+            confirmHide.open()
+        else if (what === "remove")
+            confirmRemove.ask(game, nextGame())
+        else
+            removeButton.clicked()
+    }
+
     // LATTIS_UNINSTALL_STEPS's steps (TestHooks.qml), on the Proton game's dialog.
     function uninstallStep(step) {
         (protonUninstall.item as ProtonUninstall)?.stepForScreenshot(step)
     }
 
-    function remove(wipe) {
+    function hide() {
         const next = nextGame()
-        const e = Library.removeGame(game.id, wipe)
+        const e = Library.removeGame(game.id, false)
         if (e !== "") {
             error.text = e
             return
@@ -1269,10 +1287,13 @@ Item {
         guarded: true
         onCloseRequested: root.requestClose()
         onClosed: {
+            confirmHide.close()
             confirmRemove.close()
             confirmSwitch.close()
             root.prefixFlow?.close()
             confirmUninstall.close()
+            if (romUninstall.item)
+                romUninstall.item.close()
             if (protonUninstall.item)
                 protonUninstall.item.close()
             if (epicUninstall.item)
@@ -1535,26 +1556,52 @@ Item {
 
         footerStart: [
             SettingsButton {
-                id: removeButton
                 visible: !root.adding
-                text: (root.game.hidden ?? false) ? qsTr("Unhide") : (root.game.romScanned ?? false) ? qsTr("Remove game") : qsTr("Hide game")
+                text: (root.game.hidden ?? false) ? qsTr("Unhide") : qsTr("Hide")
+                outlined: true
                 onClicked: {
-                    if (root.game.hidden ?? false) {
+                    if (root.game.hidden ?? false)
                         root.unhide()
-                        return
-                    }
-                    wipe.checked = false
-                    confirmRemove.open()
+                    else
+                        confirmHide.open()
                 }
             },
             SettingsButton {
-                visible: !root.adding && (root.game.platform === "steam" ? (root.game.steamUninstallable ?? false)
-                                          : root.game.platform === "epic" ? (root.game.installed ?? false)
-                                          : root.flatpakGame ? root.game.flatpakScope === "user"
-                                          : root.programGame)
-                text: qsTr("Uninstall")
-                danger: true
-                onClicked: root.uninstall()
+                id: removeButton
+                visible: !root.adding
+                text: qsTr("Remove")
+                dangerOutline: true
+                iconPath: root.uninstallable ? Icons.chevronDown : ""
+                iconTrailing: true
+                iconSize: Math.round(Theme.controls.iconSize * 0.75)
+                iconRotation: removeMenu.showing ? 180 : 0
+                onClicked: {
+                    if (root.uninstallable)
+                        removeMenu.toggle(removeButton, 0, -removeMenu.implicitHeight - Theme.menu.buttonGap)
+                    else
+                        confirmRemove.ask(root.game, root.nextGame())
+                }
+
+                SettingsMenu {
+                    id: removeMenu
+                    pops: true
+                    popDirection: "up"
+
+                    SettingsMenuItem {
+                        iconPath: Icons.minusCircle
+                        danger: true
+                        text: qsTr("Remove from Lattis")
+                        hint: qsTr("Keeps the game files")
+                        onTriggered: Qt.callLater(() => confirmRemove.ask(root.game, root.nextGame()))
+                    }
+                    SettingsMenuItem {
+                        iconPath: Icons.deleteBin6Line
+                        danger: true
+                        text: qsTr("Uninstall")
+                        hint: qsTr("Deletes the game files")
+                        onTriggered: Qt.callLater(() => root.uninstall())
+                    }
+                }
             }
         ]
         footer: [
@@ -1573,82 +1620,44 @@ Item {
         ]
 
         AppDialog {
-            id: confirmRemove
+            id: confirmHide
 
             carded: false
             scrim: false
-            title: (root.game.romScanned ?? false) ? qsTr("Remove %1?").arg(root.game.title ?? "") : qsTr("Hide %1?").arg(root.game.title ?? "")
-
-            readonly property bool wipeDeletes: root.game.removeDeletes ?? false
-            readonly property bool romScanned: root.game.romScanned ?? false
-            readonly property bool proton: root.game.platform === "proton"
+            title: qsTr("Hide %1?").arg(root.game.title ?? "")
+            onOpened: hideCancel.forceActiveFocus()
 
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Theme.gameEditor.labelColor
-                text: confirmRemove.proton
-                      ? qsTr("It leaves the game list until you unhide it in Settings → Library. It stays in "
-                             + "Steam. To remove it or its files, use Uninstall.")
-                      : confirmRemove.romScanned
-                        ? qsTr("Hide it to keep its info: it leaves the game list until you unhide it in Settings → Library. "
-                               + "Or remove it from the library for good.")
-                      : qsTr("It leaves the game list until you unhide it in Settings → Library.")
-            }
-            AbstractButton {
-                id: wipe
-                visible: !confirmRemove.proton
-                Layout.fillWidth: true
-                checkable: true
-                hoverEnabled: true
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                contentItem: RowLayout {
-                    spacing: Theme.layout.spacing
-
-                    SettingsCheckMark {
-                        Layout.alignment: Qt.AlignTop
-                        checked: wipe.checked
-                        hovered: wipe.hovered
-                        focused: wipe.visualFocus
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Label {
-                            Layout.fillWidth: true
-                            text: confirmRemove.romScanned ? qsTr("Remove it from the library") : qsTr("Also delete its info and art")
-                            color: Theme.gameEditor.headingColor
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: confirmRemove.romScanned
-                                  ? qsTr("Its info, play time and images are deleted for good and the scan skips the ROM. The ROM file stays; bring the game back in Settings → Library.")
-                                  : confirmRemove.wipeDeletes
-                                  ? qsTr("Its game file and images are deleted for good: it can't be unhidden. The game's own files stay.")
-                                  : qsTr("Play time, description, tags, rating and images go; unhiding brings it back fresh. The game's own files stay.")
-                            color: Theme.gameEditor.hintColor
-                            font.pixelSize: Theme.gameEditor.hintFontSize
-                        }
-                    }
-                }
+                text: qsTr("It leaves your list. Unhide it in Settings → Library.")
             }
 
             footer: [
                 SettingsButton {
+                    id: hideCancel
                     text: qsTr("Cancel")
-                    onClicked: confirmRemove.close()
+                    onClicked: confirmHide.close()
                 },
                 SettingsButton {
-                    text: !wipe.checked ? qsTr("Hide") : confirmRemove.romScanned ? qsTr("Remove") : confirmRemove.wipeDeletes ? qsTr("Delete") : qsTr("Hide and delete")
-                    primary: !wipe.checked
-                    danger: wipe.checked
+                    text: qsTr("Hide")
+                    primary: true
                     onClicked: {
-                        confirmRemove.close()
-                        root.remove(wipe.checked)
+                        confirmHide.close()
+                        root.hide()
                     }
                 }
             ]
+        }
+    }
+
+    RemoveGameDialog {
+        id: confirmRemove
+        onFailed: text => error.text = text
+        onRemoved: next => {
+            dialog.close()
+            root.removed(next)
         }
     }
 
@@ -1722,15 +1731,37 @@ Item {
     SteamUninstallPrompt {
         id: confirmUninstall
         onFailed: (title, text) => error.text = text
-        onDone: dialog.close()
+        onDone: removedGame => {
+            dialog.close()
+            if (removedGame)
+                root.removed(confirmUninstall.next)
+        }
     }
 
     Loader {
         id: epicUninstall
+        property string next: ""
         active: false
         sourceComponent: EpicUninstall {
             scrim: false
-            onDone: dialog.close()
+            onDone: removedGame => {
+                dialog.close()
+                if (removedGame)
+                    root.removed(epicUninstall.next)
+            }
+        }
+    }
+
+    Loader {
+        id: romUninstall
+        property string next: ""
+        active: false
+        sourceComponent: RomUninstall {
+            onDone: removedGame => {
+                dialog.close()
+                if (removedGame)
+                    root.removed(romUninstall.next)
+            }
         }
     }
 
