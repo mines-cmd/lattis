@@ -44,6 +44,9 @@ AbstractButton {
     ToolTip.delay: Theme.tooltip.delay
     ToolTip.text: tip
     opacity: enabled && !unavailable ? 1 : 0.45
+    layer.enabled: opacity < 1
+    layer.smooth: true
+    layer.textureSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
     hoverEnabled: true
     // The dip scales what's drawn, not the button: a popup follows its parent's scale, so a menu
     // opened from the button would shift as it springs back.
