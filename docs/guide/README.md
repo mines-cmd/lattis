@@ -15,6 +15,7 @@ Lattis is a game launcher for Linux. It keeps your emulated games, Steam games, 
 - [Linux games](linux-games.md): native programs, scripts, AppImages and Flatpaks.
 - [Mod managers](mod-managers.md): Mod Organizer 2, Vortex and others, linked to the games they mod.
 - [Adding and editing games](adding-games.md): the "+" button, Properties, tags, art, hiding.
+- [Hiding, removing and uninstalling](removing-games.md): taking a game out of the list, making Lattis forget it, and deleting its files.
 - [Game info and art](game-info.md): looking games up on IGDB and SteamGridDB.
 
 ## Using the launcher

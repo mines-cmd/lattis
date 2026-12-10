@@ -121,4 +121,4 @@ If your ROMs are sorted into one folder per platform, the setup guide's **Find f
 
 ## Removing a game
 
-Deleting a ROM's file doesn't remove its game: it stays as "ROM not found", so a drive that isn't plugged in doesn't empty your library. To remove a game, hide it (see [Adding and editing games](adding-games.md#hiding-and-removing-games)).
+Deleting a ROM's file doesn't remove its game: it stays as "ROM not found", so a drive that isn't plugged in doesn't empty your library. To remove a game, use **Remove from Lattis** (see [Hiding, removing and uninstalling games](removing-games.md)).

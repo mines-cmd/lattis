@@ -96,13 +96,11 @@ Tags are your own labels, each with a color, for grouping games any way you like
 
 Tag colors come from the theme's tag palette, which you can edit on Settings → Library. Each theme keeps its own.
 
-## Hiding and removing games
+## Hiding games
 
 **Hide** (in a game's right-click menu or its Properties) takes a game out of the list. Its play time, tags and art are kept, and a scan or Steam won't bring it back. Hiding from the right-click menu happens at once, with Undo in the message that follows. The same goes for saving a game's Properties, deleting a game, deleting a tag on Settings → Library and moving a platform: the message offers **Undo** for 15 seconds (or press Ctrl+Z while it shows, and again for the change before). If a newer change touched the same game, undo that one first. A deleted game's art and play history are kept until the Undo runs out. A Save that picks a new ROM or program can't be undone, and says so.
 
 - Hidden games are listed on Settings → Library, with **Unhide**.
 - The filter panel's **Hidden games** button shows them in the list too, dimmed with an eye icon. They launch like any other game.
 
-Every game has **Remove from Lattis** in its right-click menu and **Remove** in its Properties (a chevron there opens **Remove from Lattis** and, where the game has files, **Uninstall**). Removing deletes the game's description, tags, art, play time and the rest, and keeps it from coming back: a scan skips a ROM's file from then on, and a sync doesn't add a Steam or Epic game again. The game's own files (the ROM, the install) are never touched. Removed games, ROMs and Steam and Epic games alike, are listed under **Removed games** in Settings → Library, where **Put back** lets the next scan (for a ROM, which is skipped by its file's path) or the next sync (for a store game) add it again as a new game. The message that follows the removal has **Undo**.
-
-Steam, Epic, Windows, Linux and ROM games can also be **uninstalled**, which deletes the game's files. Each Uninstall dialog has **Also remove it from Lattis**, which removes the game from Lattis once the files are gone; see their pages.
+Every game can also be **removed** from Lattis for good, and most can be **uninstalled**. See [Hiding, removing and uninstalling games](removing-games.md).
