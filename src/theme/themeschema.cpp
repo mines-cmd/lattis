@@ -223,8 +223,6 @@ constexpr Setting kSettings[] = {
     color("controls", "button_primary_text", "@on_accent", "Text of the main button in a dialog"),
     color("controls", "button_danger_background", "#c0392b", "Background of a button that removes something (Remove from library)"),
     color("controls", "button_danger_text", "#ffffff", "Text of that button"),
-    color("controls", "button_danger_outline_border", "#e5534b73", "Outline of a button that opens a way to remove something, without being its confirm (Properties' Remove)"),
-    color("controls", "button_danger_outline_text", "@menu.danger_text", "Text of that button"),
     heading("controls", "Text fields"),
     integer("controls", "input_height", "32", 16, 200, "Height of text fields, dropdowns, path boxes and the icon buttons beside them"),
     integer("controls", "input_radius", "@radius.small", 0, 100, "Editor corner radius"),

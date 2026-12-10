@@ -90,7 +90,6 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `button_text`: an ordinary button's label.
 - `button_primary_background`, `button_primary_background_end`, `button_primary_text`: the main button of a dialog (Create, Save): accent colored by default.
 - `button_danger_background`, `button_danger_text`: buttons that remove something (Remove), red by default.
-- `button_danger_outline_border`, `button_danger_outline_text`: the outlined red button that opens a way to remove something (Remove in Properties).
 
 ### Text fields
 

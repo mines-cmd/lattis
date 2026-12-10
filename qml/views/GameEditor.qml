@@ -1558,7 +1558,6 @@ Item {
             SettingsButton {
                 visible: !root.adding
                 text: (root.game.hidden ?? false) ? qsTr("Unhide") : qsTr("Hide")
-                outlined: true
                 onClicked: {
                     if (root.game.hidden ?? false)
                         root.unhide()
@@ -1570,7 +1569,7 @@ Item {
                 id: removeButton
                 visible: !root.adding
                 text: qsTr("Remove")
-                dangerOutline: true
+                danger: true
                 iconPath: root.uninstallable ? Icons.chevronDown : ""
                 iconTrailing: true
                 iconSize: Math.round(Theme.controls.iconSize * 0.75)
