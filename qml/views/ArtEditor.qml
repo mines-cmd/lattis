@@ -48,55 +48,42 @@ Item {
         return errors
     }
 
-    readonly property real heroAspect: 3
-    readonly property real coverAspect: 2 / 3
-    readonly property real logoAspect: 2.5
-    readonly property real iconAspect: 1
-    readonly property real spacing: Theme.gameEditor.artSpacing
-    readonly property real gap: Theme.layout.spacing / 2
-    readonly property real header: nameMetrics.implicitHeight + gap
-    readonly property real smallAspect: logoAspect + iconAspect
-    readonly property real leftWidth: Math.max(0, (width - spacing - coverAspect * (spacing - spacing / smallAspect + header))
-                                                  / (1 + coverAspect * (1 / heroAspect + 1 / smallAspect)))
-    readonly property real heroHeight: leftWidth / heroAspect
-    readonly property real smallHeight: Math.max(0, (leftWidth - spacing) / smallAspect)
-    readonly property real coverHeight: heroHeight + spacing + header + smallHeight
+    readonly property real header: geo.header
 
-    implicitHeight: header + coverHeight
+    implicitHeight: geo.implicitHeight
 
-    Label {
-        id: nameMetrics
-        visible: false
-        text: "Hg"
+    ArtGeometry {
+        id: geo
+        width: root.width
     }
 
     ArtCell {
         kind: "hero"
         name: qsTr("Hero")
-        previewWidth: root.leftWidth
-        previewHeight: root.heroHeight
+        previewWidth: geo.leftWidth
+        previewHeight: geo.heroHeight
     }
     ArtCell {
-        x: root.leftWidth + root.spacing
+        x: geo.leftWidth + geo.spacing
         kind: "cover"
         name: qsTr("Cover")
-        previewWidth: root.coverHeight * root.coverAspect
-        previewHeight: root.coverHeight
+        previewWidth: geo.coverWidth
+        previewHeight: geo.coverHeight
     }
     ArtCell {
-        y: root.header + root.heroHeight + root.spacing
+        y: geo.rowY
         kind: "logo"
         name: qsTr("Logo")
-        previewWidth: root.smallHeight * root.logoAspect
-        previewHeight: root.smallHeight
+        previewWidth: geo.logoWidth
+        previewHeight: geo.smallHeight
     }
     ArtCell {
-        x: root.smallHeight * root.logoAspect + root.spacing
-        y: root.header + root.heroHeight + root.spacing
+        x: geo.logoWidth + geo.spacing
+        y: geo.rowY
         kind: "icon"
         name: qsTr("Icon")
-        previewWidth: root.smallHeight * root.iconAspect
-        previewHeight: root.smallHeight
+        previewWidth: geo.smallHeight * geo.iconAspect
+        previewHeight: geo.smallHeight
     }
 
     Loader {

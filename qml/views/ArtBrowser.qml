@@ -422,6 +422,135 @@ Item {
         onTriggered: root.searchNow()
     }
 
+
+    component SteamSlot: Item {
+        id: slot
+
+        property var geo
+        property string kind
+        property var image: null
+        property real previewWidth
+        property real previewHeight
+        readonly property string sizeText: image && image.width > 0 && image.height > 0 ? qsTr("%1 × %2").arg(image.width).arg(image.height) : ""
+
+        width: previewWidth
+        height: geo.header + previewHeight
+
+        Label {
+            id: slotName
+            text: root.kinds.find(k => k.id === slot.kind)?.name ?? ""
+            color: Theme.gameEditor.labelColor
+        }
+        Label {
+            anchors.left: slotName.right
+            anchors.leftMargin: geo.gap
+            anchors.baseline: slotName.baseline
+            text: slot.sizeText
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.gameEditor.hintFontSize
+        }
+        SteamImage {
+            y: geo.header
+            width: slot.previewWidth
+            height: slot.previewHeight
+            image: slot.image
+        }
+        Label {
+            visible: !slot.image
+            x: (slot.width - width) / 2
+            y: geo.header + (slot.previewHeight - height) / 2
+            text: qsTr("None")
+            color: Theme.gameEditor.hintColor
+        }
+    }
+
+    component SteamImage: Item {
+        id: steamThumb
+
+        property var image: null
+        property bool tagged: false
+        readonly property bool picked: image !== null && root.picks[image.kind]?.id === image.url
+        readonly property bool checkered: image !== null && image.kind === "logo"
+
+        visible: image !== null
+
+        Checker {
+            anchors.fill: parent
+            visible: steamThumb.checkered
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: !steamThumb.checkered
+            radius: Theme.radius.small
+            color: Theme.gameEditor.artPreviewBackground
+        }
+        FadeImage {
+            anchors.fill: parent
+            anchors.margins: steamThumb.checkered ? Theme.layout.spacingSmall : 0
+            source: steamThumb.image?.thumbnail ?? ""
+            sourceSize.width: width * 2
+            fillMode: steamThumb.checkered ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+            onStatusChanged: if (status === Image.Error && steamThumb.image?.kind === "logo")
+                root.dropSteamImage(steamThumb.image.url)
+        }
+        Rectangle {
+            visible: steamThumb.tagged
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.layout.spacingSmall
+            width: tagLabel.implicitWidth + Theme.layout.spacing
+            height: tagLabel.implicitHeight + Theme.layout.spacingSmall
+            radius: Theme.radius.tiny
+            color: Theme.gameEditor.artHoverOverlay
+            Label {
+                id: tagLabel
+                anchors.centerIn: parent
+                text: root.kinds.find(k => k.id === steamThumb.image?.kind)?.name ?? ""
+                color: Theme.gameEditor.artHoverIcon
+                font.pixelSize: Theme.gameEditor.hintFontSize
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius.small
+            color: "transparent"
+            border.color: Theme.gameEditor.selectedColor
+            border.width: Theme.gameEditor.selectedWidth
+            opacity: steamThumb.picked ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+        }
+        MarkPop {
+            shown: steamThumb.picked
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Theme.layout.spacingSmall
+            width: 22
+            height: 22
+
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: Theme.gameEditor.selectedColor
+                Icon {
+                    anchors.centerIn: parent
+                    path: Icons.check
+                    size: 16
+                    color: Theme.controls.buttonPrimaryText
+                }
+            }
+        }
+        MouseArea {
+            id: steamMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.toggle({ id: steamThumb.image.url, url: steamThumb.image.url,
+                                     thumbnail: steamThumb.image.thumbnail,
+                                     width: steamThumb.image.width, height: steamThumb.image.height,
+                                     style: "", author: "", steam: true }, steamThumb.image.kind)
+        }
+    }
     component Checker: Canvas {
         onPaint: {
             const ctx = getContext("2d")
@@ -538,6 +667,7 @@ Item {
                                 visible: tabButton.modelData.id === "steam"
                                          ? Object.values(root.picks).some(p => p.steam === true)
                                          : root.picks[tabButton.modelData.id] !== undefined
+                                           && root.picks[tabButton.modelData.id].steam !== true
                                 implicitWidth: 7
                                 implicitHeight: 7
                                 radius: height / 2
@@ -884,90 +1014,92 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Flow {
-                width: parent.width
-                spacing: Theme.gameEditor.browserSpacing
+            Flickable {
+                id: steamFlick
 
-                Repeater {
-                    model: root.shownSteamImages
+                readonly property var order: ["hero", "cover", "logo"]
+                function first(kind) {
+                    return root.shownSteamImages.find(i => i.kind === kind) ?? null
+                }
+                readonly property var alternates: {
+                    const out = []
+                    for (const k of order)
+                        out.push(...root.shownSteamImages.filter(i => i.kind === k).slice(1))
+                    return out
+                }
 
-                    ColumnLayout {
-                        id: steamThumb
-                        required property var modelData
-                        readonly property bool picked: root.picks[modelData.kind]?.id === modelData.url
-                        readonly property bool checkered: modelData.kind === "logo"
-                        spacing: Theme.layout.spacing / 2
+                anchors.fill: parent
+                visible: root.shownSteamImages.length > 0
+                clip: true
+                contentWidth: width
+                contentHeight: steamContent.height
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: SettingsScrollBar {}
 
-                        Item {
-                            implicitWidth: root.thumbWidth(steamThumb.modelData.kind)
-                            implicitHeight: root.thumbHeight(steamThumb.modelData.kind)
+                ArtGeometry {
+                    id: steamGeo
+                    hasIcon: false
+                    width: steamFlick.width - Theme.layout.spacing
+                }
 
-                            Checker {
-                                anchors.fill: parent
-                                visible: steamThumb.checkered
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                visible: !steamThumb.checkered
-                                color: Theme.gameEditor.artPreviewBackground
-                            }
-                            FadeImage {
-                                anchors.fill: parent
-                                anchors.margins: steamThumb.checkered ? 6 : 0
-                                source: steamThumb.modelData.thumbnail
-                                sourceSize.width: width * 2
-                                fillMode: steamThumb.checkered ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                                onStatusChanged: if (status === Image.Error && steamThumb.modelData.kind === "logo")
-                                    root.dropSteamImage(steamThumb.modelData.url)
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                color: "transparent"
-                                border.color: Theme.gameEditor.selectedColor
-                                border.width: Theme.gameEditor.selectedWidth
-                                opacity: steamThumb.picked ? 1 : 0
-                                visible: opacity > 0
-                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                            }
-                            MarkPop {
-                                shown: steamThumb.picked
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                anchors.margins: Theme.layout.spacingSmall
-                                width: 22
-                                height: 22
+                Column {
+                    id: steamContent
+                    width: steamGeo.width
+                    spacing: Theme.layout.spacing * 2
 
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: height / 2
-                                    color: Theme.gameEditor.selectedColor
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        path: Icons.check
-                                        size: 16
-                                        color: Theme.controls.buttonPrimaryText
-                                    }
+                    Item {
+                        width: parent.width
+                        height: steamGeo.implicitHeight
+
+                        SteamSlot {
+                            geo: steamGeo
+                            kind: "hero"
+                            image: steamFlick.first("hero")
+                            previewWidth: steamGeo.leftWidth
+                            previewHeight: steamGeo.heroHeight
+                        }
+                        SteamSlot {
+                            x: steamGeo.leftWidth + steamGeo.spacing
+                            geo: steamGeo
+                            kind: "cover"
+                            image: steamFlick.first("cover")
+                            previewWidth: steamGeo.coverWidth
+                            previewHeight: steamGeo.coverHeight
+                        }
+                        SteamSlot {
+                            y: steamGeo.rowY
+                            geo: steamGeo
+                            kind: "logo"
+                            image: steamFlick.first("logo")
+                            previewWidth: steamGeo.logoWidth
+                            previewHeight: steamGeo.smallHeight
+                        }
+                    }
+
+                    Column {
+                        visible: steamFlick.alternates.length > 0
+                        width: parent.width
+                        spacing: steamGeo.gap
+
+                        Label {
+                            text: qsTr("Alternate")
+                            color: Theme.gameEditor.labelColor
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: steamGeo.spacing
+
+                            Repeater {
+                                model: steamFlick.alternates
+
+                                SteamImage {
+                                    required property var modelData
+                                    image: modelData
+                                    tagged: true
+                                    width: root.thumbWidth(modelData.kind) * Theme.gameEditor.browserHeroHeight / root.thumbHeight(modelData.kind)
+                                    height: Theme.gameEditor.browserHeroHeight
                                 }
                             }
-                            MouseArea {
-                                id: steamMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.toggle({ id: steamThumb.modelData.url, url: steamThumb.modelData.url,
-                                                         thumbnail: steamThumb.modelData.thumbnail,
-                                                         width: steamThumb.modelData.width, height: steamThumb.modelData.height,
-                                                         style: "", author: "", steam: true }, steamThumb.modelData.kind)
-                            }
-                            ToolTip.visible: steamMouse.containsMouse && steamThumb.modelData.width > 0
-                            ToolTip.delay: Theme.tooltip.delay
-                            ToolTip.text: qsTr("%1 × %2").arg(steamThumb.modelData.width).arg(steamThumb.modelData.height)
-                        }
-                        Label {
-                            text: (root.kinds.find(k => k.id === steamThumb.modelData.kind)?.name ?? "")
-                                  + (steamThumb.modelData.older ? qsTr(" (older)") : "")
-                            color: Theme.gameEditor.hintColor
-                            font.pixelSize: Theme.gameEditor.hintFontSize
                         }
                     }
                 }
