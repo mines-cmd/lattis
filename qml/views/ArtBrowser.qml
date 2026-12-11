@@ -207,7 +207,12 @@ Item {
     // Files in Steam's own library cache and grid folder come first; the web fills in what's missing.
     function localSteamImages() {
         const files = Library.steamLocalArt(steamApp)
-        return Object.keys(files).map(k => ({ kind: k, url: files[k], thumbnail: files[k], width: 0, height: 0, local: true }))
+        const images = []
+        for (const k of Object.keys(files)) {
+            for (let i = 0; i < files[k].length; i++)
+                images.push({ kind: k, url: files[k][i], thumbnail: files[k][i], width: 0, height: 0, local: true, older: i > 0 })
+        }
+        return images
     }
 
     // Steam's logo path can't tell whether the app has one, so a missing logo shows up here as a failed load.
@@ -959,7 +964,8 @@ Item {
                             ToolTip.text: qsTr("%1 × %2").arg(steamThumb.modelData.width).arg(steamThumb.modelData.height)
                         }
                         Label {
-                            text: root.kinds.find(k => k.id === steamThumb.modelData.kind)?.name ?? ""
+                            text: (root.kinds.find(k => k.id === steamThumb.modelData.kind)?.name ?? "")
+                                  + (steamThumb.modelData.older ? qsTr(" (older)") : "")
                             color: Theme.gameEditor.hintColor
                             font.pixelSize: Theme.gameEditor.hintFontSize
                         }

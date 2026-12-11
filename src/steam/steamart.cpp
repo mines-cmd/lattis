@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QCryptographicHash>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
@@ -87,6 +88,55 @@ QHash<QString, QString> find(const SteamInstall &install, qint64 appId, const QS
     }
     for (auto b = best.cbegin(); b != best.cend(); ++b)
         out.insert(b.key(), b->path);
+    return out;
+}
+
+QHash<QString, QStringList> findAll(const SteamInstall &install, qint64 appId, const QStringList &kinds)
+{
+    QHash<QString, QStringList> out;
+    if (!install.found() || appId <= 0 || kinds.isEmpty())
+        return out;
+
+    const QHash<QString, QString> best = find(install, appId, kinds);
+    for (auto it = best.cbegin(); it != best.cend(); ++it)
+        out[it.key()].append(it.value());
+
+    struct Version
+    {
+        QString path;
+        int rank;
+        qint64 modified;
+    };
+    QHash<QString, QList<Version>> versions;
+    const QString cache = install.root + QStringLiteral("/appcache/librarycache/") + QString::number(appId);
+    QDirIterator it(cache, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QFileInfo file = it.nextFileInfo();
+        const auto [kind, rank] = cacheKind(file.fileName());
+        if (rank >= 0 && kinds.contains(kind))
+            versions[kind].append({file.absoluteFilePath(), rank, file.lastModified(QTimeZone::UTC).toMSecsSinceEpoch()});
+    }
+    const auto digest = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? QCryptographicHash::hash(f.readAll(), QCryptographicHash::Sha1) : QByteArray();
+    };
+    for (auto v = versions.begin(); v != versions.end(); ++v) {
+        QList<Version> &list = v.value();
+        std::sort(list.begin(), list.end(), [](const Version &a, const Version &b) {
+            return a.rank != b.rank ? a.rank < b.rank : a.modified > b.modified;
+        });
+        QStringList &paths = out[v.key()];
+        QSet<QByteArray> seen;
+        for (const QString &p : std::as_const(paths))
+            seen.insert(digest(p));
+        for (const Version &ver : std::as_const(list)) {
+            const QByteArray hash = digest(ver.path);
+            if (seen.contains(hash))
+                continue;
+            seen.insert(hash);
+            paths.append(ver.path);
+        }
+    }
     return out;
 }
 

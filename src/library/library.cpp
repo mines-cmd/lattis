@@ -3767,11 +3767,15 @@ QString Library::removeArt(const QString &id, const QString &kind)
 QVariantMap Library::steamLocalArt(qint64 appId) const
 {
     QVariantMap out;
-    const QHash<QString, QString> found = SteamArt::find(
+    const QHash<QString, QStringList> found = SteamArt::findAll(
         m_store.snapshot().steam.install, appId,
         {QStringLiteral("cover"), QStringLiteral("hero"), QStringLiteral("logo")});
-    for (auto it = found.cbegin(); it != found.cend(); ++it)
-        out.insert(it.key(), QUrl::fromLocalFile(it.value()).toString());
+    for (auto it = found.cbegin(); it != found.cend(); ++it) {
+        QStringList urls;
+        for (const QString &path : it.value())
+            urls.append(QUrl::fromLocalFile(path).toString());
+        out.insert(it.key(), urls);
+    }
     return out;
 }
 
