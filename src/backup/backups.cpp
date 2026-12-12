@@ -701,8 +701,22 @@ QUrl folderOf(const QString &path)
 
 QVariantMap Backups::notice() const
 {
-    const int index = noticed();
-    if (index < 0)
+    return noticeAt(noticed());
+}
+
+QVariantList Backups::notices() const
+{
+    QVariantList out;
+    for (qsizetype i = m_imports.size() - 1; i >= 0; --i) {
+        if (m_imports[i].notice)
+            out.append(noticeAt(int(i)));
+    }
+    return out;
+}
+
+QVariantMap Backups::noticeAt(int index) const
+{
+    if (index < 0 || index >= m_imports.size())
         return {};
     const MovedAside::Import &import = m_imports[index];
     QString text;
@@ -721,6 +735,7 @@ QVariantMap Backups::notice() const
     else
         appendParts(parts, text, tr("Previous ones moved aside: %1%2."), {{placesText(import.paths)}, {size}});
     return {
+        {QStringLiteral("index"), index},
         {QStringLiteral("text"), text},
         {QStringLiteral("parts"), parts},
         {QStringLiteral("folder"), import.paths.isEmpty() ? QUrl() : folderOf(import.paths.first())},
@@ -761,13 +776,13 @@ QVariantList Backups::movedAside() const
     return out;
 }
 
-void Backups::dismissNotice()
+void Backups::dismissNotice(int index)
 {
-    const int index = noticed();
     if (index < 0)
+        index = noticed();
+    if (index < 0 || index >= m_imports.size())
         return;
-    for (MovedAside::Import &import : m_imports)
-        import.notice = false;
+    m_imports[index].notice = false;
     saveImports();
     loadImports();
 }

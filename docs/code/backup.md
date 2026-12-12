@@ -203,7 +203,8 @@ A failed or cancelled extract removes the folders it created.
 | `restoreGameSaves(archive)` | A game page's Restore: opens a `game-saves` archive and restores it at once, with no dialog (the notice says where what was there went). Returns an error, or `""`; a library or saves backup is refused |
 | `cancelImport()` | Cancels the running Import |
 | `importFolder()` | Where the Import file picker starts |
-| `dismissNotice()` | Hides the after-Import notice |
+| `notices` | One entry per Import still showing its notice, newest first, each with its `index` (what `dismissNotice` and `deleteMovedAside` take) |
+| `dismissNotice(index = -1)` | Hides that Import's notice, the newest one's with no index |
 | `deleteMovedAside(index)` | Trashes what a `movedAside` entry holds |
 | `deleteNoticed()` | Trashes what the notice's Import moved aside |
 

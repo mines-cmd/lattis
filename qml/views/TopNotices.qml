@@ -20,12 +20,18 @@ Item {
             list.push("steam")
         if (Library.readOnly)
             list.push("readOnly")
-        if (importNotice.item?.showing ?? false)
-            list.push("import")
+        for (let i = 0; i < importCount; ++i)
+            list.push("import" + i)
         return list
     }
+    // Backups is made on first use, so it isn't read before the first frame.
+    readonly property int importCount: startedUp ? Backups.notices.length : 0
+    // Slots only grow, so a dismissed notice's slot is still there to fade out.
+    property int importSlots: 0
+    onImportCountChanged: importSlots = Math.max(importSlots, importCount)
+    property int menusOpen: 0
     readonly property int total: ranked.length
-    readonly property bool menuOpen: waitingMenu.visible || (importNotice.item?.menuOpen ?? false)
+    readonly property bool menuOpen: waitingMenu.visible || menusOpen > 0
     readonly property bool keepOpen: stackHover.hovered && total >= 2 || menuOpen
     // Set from the hover, closed a moment after it ends; a menu opened from a notice holds it.
     property bool open: false
@@ -84,28 +90,28 @@ Item {
             }
         }
 
-        // Loaded after the first frame: Backups is made on first use.
-        DeckSlot {
-            depth: root.depthOf("import")
-            fanned: root.fanned
-            animated: root.startedUp
-            width: root.width
-            height: Theme.layout.toolbarHeight
+        // One slot per Import that still has its notice, newest in front.
+        Repeater {
+            model: root.importSlots
 
-            Loader {
-                id: importNotice
-                anchors.fill: parent
-                active: root.startedUp
-                source: "ImportNotice.qml"
-                onLoaded: {
-                    item.count = Qt.binding(() => root.fanned ? 1 : root.total)
-                    item.peeking = Qt.binding(() => !root.fanned && root.depthOf("import") > 0)
+            DeckSlot {
+                id: importSlot
+                required property int index
+                depth: index < root.importCount ? root.depthOf("import" + index) : -1
+                fanned: root.fanned
+                animated: root.startedUp
+                width: root.width
+                height: Theme.layout.toolbarHeight
+
+                ImportNotice {
+                    anchors.fill: parent
+                    position: importSlot.index
+                    count: root.fanned ? 1 : root.total
+                    peeking: !root.fanned && importSlot.depth > 0
+                    onFailed: (title, error) => root.failed(title, error)
+                    onMenuOpenChanged: root.menusOpen += menuOpen ? 1 : -1
                 }
             }
-        }
-        Connections {
-            target: importNotice.item
-            function onFailed(title, error) { root.failed(title, error) }
         }
 
         // Edits waiting for Steam to close, library-wide. Never together with read-only (nothing

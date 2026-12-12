@@ -33,7 +33,7 @@ class Backups : public QObject
     Q_PROPERTY(QVariantMap savesPlan READ savesPlan NOTIFY savesPlanChanged)
     Q_PROPERTY(QVariantMap choices READ choices NOTIFY choicesChanged)
     Q_PROPERTY(QVariantMap last READ last NOTIFY lastChanged)
-    Q_PROPERTY(QVariantMap notice READ notice NOTIFY importsChanged)
+    Q_PROPERTY(QVariantList notices READ notices NOTIFY importsChanged)
     Q_PROPERTY(QVariantList movedAside READ movedAside NOTIFY importsChanged)
     Q_PROPERTY(QVariantMap importPlan READ importPlan NOTIFY importPlanChanged)
     Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
@@ -71,6 +71,7 @@ public:
     QVariantMap choices() const;
     QVariantMap last() const;
     QVariantMap notice() const;
+    QVariantList notices() const;
     QVariantList movedAside() const;
     QVariantMap importPlan() const { return m_importMap; }
     bool importing() const { return m_restore.running(); }
@@ -87,7 +88,8 @@ public:
     Q_INVOKABLE QVariantMap screenshotImport() const;
 
     QString startImport(const Restore::Plan &plan);
-    Q_INVOKABLE void dismissNotice();
+    // Index into the Imports, or -1 for the newest one with a notice.
+    Q_INVOKABLE void dismissNotice(int index = -1);
     Q_INVOKABLE QString deleteMovedAside(int index);
     Q_INVOKABLE QString deleteNoticed();
 
@@ -126,6 +128,7 @@ private:
     void loadImports();
     void saveImports();
     int noticed() const;
+    QVariantMap noticeAt(int index) const;
     QString removeImport(int index);
 
     Setup m_setup;

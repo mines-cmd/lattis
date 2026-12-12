@@ -8,7 +8,9 @@ Item {
 
     signal failed(string title, string error)
 
-    readonly property var current: Backups.notice
+    // Place among the import notices, newest first.
+    property int position: 0
+    readonly property var current: Backups.notices[position] ?? ({})
     readonly property bool showing: current.text !== undefined
     readonly property bool menuOpen: confirm.visible
     property int count: 1
@@ -55,7 +57,7 @@ Item {
             iconSize: Theme.notice.closeIconSize
             icon: Icons.close
             tip: qsTr("Hide this")
-            onClicked: Backups.dismissNotice()
+            onClicked: Backups.dismissNotice(root.notice.index)
         }
     }
 
@@ -111,7 +113,7 @@ Item {
                     danger: true
                     onClicked: {
                         confirm.close()
-                        const e = Backups.deleteNoticed()
+                        const e = Backups.deleteMovedAside(root.notice.index)
                         if (e !== "")
                             root.failed(qsTr("Couldn't move to the trash"), e)
                     }
