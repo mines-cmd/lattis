@@ -47,6 +47,7 @@ SettingsMenu {
     readonly property bool linkable: ["steam", "epic", "proton", "linux"].includes(game.platform)
     property var tagStates: ({})
     property var collectionStates: ({})
+    property string statusPicked: ""
     readonly property var targets: multi ? games : (game.id ? [game] : [])
     readonly property bool inCollection: Library.collectionId !== ""
 
@@ -57,6 +58,7 @@ SettingsMenu {
     signal newCollectionRequested(var ids)
 
     onGamesChanged: {
+        statusPicked = ""
         const states = {}
         for (const g of games) {
             for (const tag of g.tags)
@@ -74,7 +76,7 @@ SettingsMenu {
     function refreshCollections() {
         collectionStates = Library.collectionStates(targetIds())
     }
-    onGameChanged: refreshCollections()
+    onGameChanged: { statusPicked = ""; refreshCollections() }
     Connections {
         target: Library
         function onCollectionsChanged() { root.refreshCollections() }
@@ -250,12 +252,15 @@ SettingsMenu {
                 required property var modelData
                 implicitHeight: Theme.menu.itemHeight
                 text: modelData.name
-                checked: root.targets.length > 0 && root.targets.every(g => (g.status || "none") === modelData.id)
+                checked: root.statusPicked !== "" ? root.statusPicked === modelData.id
+                         : root.targets.length > 0 && root.targets.every(g => (g.status || "none") === modelData.id)
                 onTriggered: {
                     const error = Library.setGamesValue(root.targetIds(), "status",
                                                         modelData.id === "none" ? "" : modelData.id)
                     if (error !== "")
                         root.failed(qsTr("Couldn't set the status"), error)
+                    else
+                        root.statusPicked = modelData.id
                 }
             }
             onObjectAdded: (index, object) => statusMenu.insertItem(index, object)
