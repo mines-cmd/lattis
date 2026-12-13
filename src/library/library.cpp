@@ -7268,7 +7268,11 @@ QString Library::setGamesValue(const QStringList &ids, const QString &key, const
         text = value.toBool() ? tr("%1 added to favorites").arg(games) : tr("%1 removed from favorites").arg(games);
     else if (key == QLatin1String("emulator"))
         text = tr("Emulator changed for %1").arg(games);
-    else
+    else if (key == QLatin1String("status")) {
+        const QString name = statusName(value.toString().isEmpty() ? QStringLiteral("none") : value.toString());
+        const Game *only = ids.size() == 1 ? gameIncludingHidden(ids.first()) : nullptr;
+        text = only ? tr("%1 set to %2").arg(only->title, name) : tr("%1 set to %2").arg(games, name);
+    } else
         text = tr("%1 changed").arg(games);
     return editGames(ids, text, [&](const QString &id) { return m_store.setGameValues(id, {{key, value}}); });
 }
