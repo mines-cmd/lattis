@@ -146,12 +146,47 @@ UpdateRowsDialog {
         function onEmulatorsChanged() { root.pump() }
     }
 
-    Label {
+    ColumnLayout {
         visible: root.rows.length === 0
         Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.gameEditor.labelColor
-        text: qsTr("Nothing to update.")
+        Layout.topMargin: Theme.font.titleSize
+        Layout.bottomMargin: Theme.font.size
+        spacing: Theme.font.smallSize / 2
+
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: Theme.font.smallSize / 2
+            implicitWidth: Theme.font.titleSize * 2.6
+            implicitHeight: implicitWidth
+            radius: width / 2
+            color: Qt.alpha(Theme.toast.successIcon, 0.12)
+            border.width: 1
+            border.color: Qt.alpha(Theme.toast.successIcon, 0.35)
+
+            Icon {
+                anchors.centerIn: parent
+                path: Icons.check
+                size: Theme.font.titleSize * 1.2
+                color: Theme.toast.successIcon
+            }
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            color: Theme.palette.text
+            font.pixelSize: Theme.font.headingSize
+            font.weight: Theme.font.emphasisWeight
+            text: root.onlyGame !== "" ? qsTr("This game is up to date") : qsTr("Everything is up to date")
+        }
+
+        Label {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.labelColor
+            text: root.onlyGame !== "" ? qsTr("No newer version is available.") : qsTr("No newer versions of your games or emulators.")
+        }
     }
 
     Label {
