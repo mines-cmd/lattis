@@ -165,6 +165,8 @@ struct ProgramFiles
     // A Proton game's prefix_dir and prefix_made, resolved; empty when not set.
     QString prefixDir{};
     QString prefixMade{};
+    // A Proton game's installer, resolved; empty when not set.
+    QString installer{};
     bool flatpakFound = false;
 
     QString files() const { return singleFile ? exe : installDir; }

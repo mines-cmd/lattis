@@ -916,6 +916,7 @@ QVariantMap Library::buildSteam() const
         {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
         {QStringLiteral("defaultRunWith"), m_steamSettings.defaultRunWith == QLatin1String("umu") ? QStringLiteral("umu") : QStringLiteral("steam")},
         {QStringLiteral("prefixFolder"), m_steamSettings.prefixFolder},
+        {QStringLiteral("installFolder"), m_steamSettings.installFolder},
         {QStringLiteral("steamDefaultProton"),
          toolNames.value(state.compatTools.value(0), state.compatTools.value(0, QStringLiteral("proton_experimental")))},
         {QStringLiteral("tools"), tools},
@@ -1270,6 +1271,15 @@ QString Library::setSteamValue(const QString &key, const QVariant &value)
             if (!error.isEmpty())
                 PrefixCheck::removeCreated(made);
             return error;
+        }
+    } else if (key == u"install_folder") {
+        if (const QString folder = localPath(value.toString()); !folder.isEmpty()) {
+            // Not made here: the installer's run makes it, and it may be on a drive that isn't mounted yet.
+            if (!QDir::isAbsolutePath(folder))
+                return tr("%1 isn't a full path").arg(folder);
+            if (QFileInfo(folder).exists() && !QFileInfo(folder).isDir())
+                return tr("%1 isn't a folder").arg(folder);
+            formatted = tomlString(m_store.writtenPath(QDir::cleanPath(folder)));
         }
     } else if (key == u"default_presets") {
         QStringList ids;

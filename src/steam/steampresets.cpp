@@ -319,7 +319,7 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
 
     const QStringList known = {QStringLiteral("enabled"), QStringLiteral("path"), QStringLiteral("user"),
                                QStringLiteral("default_presets"), QStringLiteral("default_proton"), QStringLiteral("default_run_with"), QStringLiteral("whole_library"),
-                               QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("presets")};
+                               QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("install_folder"), QStringLiteral("presets")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
         if (key == u"presets") {
@@ -376,6 +376,15 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
             else
                 out.warnings.append(QStringLiteral("%1: prefix_folder must be a folder's full path, like "
                                                    "\"~/Games/prefixes\"")
+                                        .arg(section.where(node)));
+        } else if (key == u"install_folder") {
+            const auto *s = node.as_string();
+            const QString folder = s ? toQString(s->get()) : QString();
+            if (s && (folder.isEmpty() || folder == u'~' || folder.startsWith(u'/') || folder.startsWith(u"~/")))
+                out.value.installFolder = folder;
+            else
+                out.warnings.append(QStringLiteral("%1: install_folder must be a folder's full path, like "
+                                                   "\"~/Games\"")
                                         .arg(section.where(node)));
         } else if (key == u"default_presets") {
             const auto *array = node.as_array();

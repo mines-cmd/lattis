@@ -203,6 +203,11 @@ quint32 newAppId(const QString &exeField, const QString &name, const QSet<quint3
     return id;
 }
 
+quint32 newInstallerAppId(const QString &installer, const QString &title, const QSet<quint32> &taken)
+{
+    return newAppId(installer, title, taken);
+}
+
 bool add(BinaryVdf::Node *root, const SteamShortcut &shortcut)
 {
     Node *list = shortcutsOf(root);

@@ -10,6 +10,8 @@
 
 #include <utility>
 
+inline const QString kDefaultInstallFolder = QStringLiteral("~/Games");
+
 // See docs/code/steam.md.
 struct SteamPreset
 {
@@ -47,6 +49,9 @@ struct SteamSettings
     QString defaultRunWith;
     // Where new Proton games get a prefix folder each, as written (a full path or ~/…); empty = Steam's.
     QString prefixFolder;
+    // Where games installed from an installer go, each in a folder named after its title, as written; empty = the
+    // default, kDefaultInstallFolder.
+    QString installFolder;
     QList<SteamPreset> presets;
 
     const SteamPreset *preset(const QString &id) const;

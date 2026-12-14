@@ -838,6 +838,8 @@ QHash<QString, ProgramFiles> findProgramFiles(const QMap<QString, GameFile> &gam
         if (it->platform == kProtonPlatform) {
             f.prefixDir = GamePrefix::customFolder(it->prefixDir, home);
             f.prefixMade = GamePrefix::customFolder(it->prefixMade, home);
+            if (!it->installer.isEmpty())
+                f.installer = resolveRomFolder(it->installer, dataDir, home);
         }
         const bool appImage = f.exeFound && linuxProgramKind(f.exe) == LinuxProgramKind::AppImage;
         f.appImage = appImage;
@@ -1162,7 +1164,8 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
                     {{"exe", !f.exe.isEmpty()}, {"start_dir", !f.startDir.isEmpty()},
                      {"install_dir", !f.installDir.isEmpty()}, {"installed", !f.installed}});
         if (g.platform != kProtonPlatform)
-            ignoredKeys(QStringLiteral("Proton"), {{"shortcut", f.shortcut != 0}});
+            ignoredKeys(QStringLiteral("Proton"), {{"shortcut", f.shortcut != 0}, {"installer", !f.installer.isEmpty()},
+                                                   {"install_state", !f.installState.isEmpty()}});
         // A shortcut's icon alone (SteamSync::kShortcutIcon) isn't worth restarting Steam for.
         const QStringList queued = steamQueued.value(g.id);
         g.pendingEdits = queued.size() > int(queued.contains(QStringLiteral("icon"))) ? PendingLauncher::Steam : PendingLauncher::None;
@@ -1231,18 +1234,31 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.installDir = files.installDir;
             g.sizeBytes = files.sizeBytes;
             g.uninstalled = !f.installed;
-            g.installed = f.installed && files.exeFound;
+            g.installing = f.installState == QLatin1String("installing");
+            g.installer = files.installer;
+            // An installing game isn't installed, whatever its exe says: the file's state is the truth until it's picked.
+            g.installed = f.installed && files.exeFound && !g.installing;
             g.umu = f.runWith == QLatin1String("umu");
             // The file keeps a umu game's shortcut ID for switching back; nothing may read it as "is in Steam".
             g.shortcut = g.umu ? 0 : quint32(f.shortcut);
             g.prefixDir = files.prefixDir;
             g.prefixMade = !files.prefixDir.isEmpty() && files.prefixMade == files.prefixDir;
-            if (f.exe.isEmpty())
-                warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's .exe>\"").arg(file));
-            if (f.shortcut == 0 && !g.umu)
-                warnings->append(QStringLiteral("%1: no shortcut; add it from Steam with Settings → Steam → "
-                                                "Add existing shortcuts")
-                                     .arg(file));
+            if (g.installing) {
+                if (f.installer.isEmpty())
+                    warnings->append(QStringLiteral("%1: install_state needs an installer; add installer = \"<the "
+                                                    "installer's .exe>\"")
+                                         .arg(file));
+                // umu games have none otherwise, but the installing one's app ID is kept for when it's picked.
+                if (f.shortcut == 0)
+                    warnings->append(QStringLiteral("%1: install_state needs a shortcut, the game's app ID").arg(file));
+            } else {
+                if (f.exe.isEmpty())
+                    warnings->append(QStringLiteral("%1: no exe; add exe = \"<the game's .exe>\"").arg(file));
+                if (f.shortcut == 0 && !g.umu)
+                    warnings->append(QStringLiteral("%1: no shortcut; add it from Steam with Settings → Steam → "
+                                                    "Add existing shortcuts")
+                                         .arg(file));
+            }
             if (g.shortcut != 0) {
                 g.steamPlayMinutes = steam.shortcutConfig(g.shortcut).playMinutes;
                 if (const qint64 last = shortcutsLastPlayed.value(g.shortcut); last > 0)

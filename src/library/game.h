@@ -96,6 +96,10 @@ struct Game
     bool prefixMade = false;
     // A Proton game that umu-launcher runs (run_with): no shortcut in Steam, so `shortcut` isn't "in Steam".
     bool umu = false;
+    // A Proton game whose installer is running or hasn't had its program picked yet (install_state); `installed`
+    // is false for it. installer is the installer's absolute path.
+    bool installing = false;
+    QString installer;
 
     // Copies of the same game (same_as): the group's main copy, the others in it, and its totals.
     QString groupId;

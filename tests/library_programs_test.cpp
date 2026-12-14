@@ -11,6 +11,10 @@ private slots:
     void protonGames();
     void protonEditing();
     void protonKeysElsewhere();
+    void installingGame();
+    void installingGameProblems();
+    void installerElsewhere();
+    void installFolderSetting();
     void linuxGamesInList();
     void linuxGameInstalledStates();
     void linuxGameKeys();
@@ -195,6 +199,128 @@ void LibraryProgramsTest::protonKeysElsewhere()
     // Ignored: Pikmin is installed like before.
     QVERIFY(library->game(QStringLiteral("switch-pikmin-4"))->installed);
     QCOMPARE(library->game(QStringLiteral("proton-played"))->playMinutes, 0);
+}
+
+void LibraryProgramsTest::installingGame()
+{
+    const QString root = installFakeSteam();
+    const QString vdf = root + kShortcutsVdf;
+    writeFile(m_installs.home + QStringLiteral("/Downloads/setup_sky.exe"), "x");
+    writeFile(m_installs.home + QStringLiteral("/Games/Sky/Sky.exe"), "x");
+    // No exe: nothing to run yet. With one, as a hand edit may leave it, it is still installing and not synced.
+    writeFile(gamePath("proton-sky"), "title = \"Sky\"\nplatform = \"proton\"\n"
+                                      "installer = \"~/Downloads/setup_sky.exe\"\ninstall_state = \"installing\"\n"
+                                      "install_dir = \"~/Games/Sky\"\nshortcut = 3999999999\nproton = \"proton_9\"\n");
+    writeFile(gamePath("proton-sky-umu"), "title = \"Sky umu\"\nplatform = \"proton\"\nrun_with = \"umu\"\n"
+                                          "installer = \"~/Downloads/setup_sky.exe\"\ninstall_state = \"installing\"\n"
+                                          "shortcut = 3999999998\n");
+    writeFile(gamePath("proton-sky-hand"), "title = \"Sky by hand\"\nplatform = \"proton\"\n"
+                                           "exe = \"~/Games/Sky/Sky.exe\"\ninstaller = \"~/Downloads/setup_sky.exe\"\n"
+                                           "install_state = \"installing\"\nshortcut = 3999999997\n");
+    auto library = openLibrary();
+    QVERIFY2(library->problems().isEmpty(), qPrintable(library->problems().join(u'\n')));
+
+    const Game *sky = library->game(QStringLiteral("proton-sky"));
+    QVERIFY(sky);
+    QVERIFY(sky->installing);
+    QVERIFY(!sky->installed);
+    QCOMPARE(sky->installer, m_installs.home + QStringLiteral("/Downloads/setup_sky.exe"));
+    QVERIFY(sky->exe.isEmpty());
+    QCOMPARE(sky->shortcut, 3999999999u);
+    // Whatever exe says, the file's state is the truth until a program is picked.
+    const Game *hand = library->game(QStringLiteral("proton-sky-hand"));
+    QVERIFY(hand->installing);
+    QVERIFY(!hand->installed);
+    QVERIFY(library->game(QStringLiteral("proton-sky-umu"))->installing);
+    // The others are not installing.
+    QVERIFY(!library->game(QStringLiteral("proton-diablo-iv"))->installing);
+
+    // SteamSync leaves them alone: the demo's other Proton games get their shortcuts, these three don't.
+    QTRY_COMPARE_WITH_TIMEOUT(shortcutsIn(vdf).size(), 5, 5000);
+    library->store().waitForIdle();
+    QCoreApplication::processEvents();
+    for (const SteamShortcut &s : shortcutsIn(vdf))
+        QVERIFY2(s.appId < 3999999997u || s.appId > 3999999999u, qPrintable(s.name));
+    QVERIFY(!pending(*library, QStringLiteral("proton-sky")));
+    QVERIFY(!pending(*library, QStringLiteral("proton-sky-hand")));
+    QVERIFY(readFile(gamePath("proton-sky")).contains("install_state = \"installing\"\n"));
+
+    // Picked: the state goes and the game is an ordinary one, with its shortcut added under the kept app ID.
+    QCOMPARE(library->saveGame(QStringLiteral("proton-sky"),
+                               {{QStringLiteral("exe"), QStringLiteral("~/Games/Sky/Sky.exe")},
+                                {QStringLiteral("install_state"), QVariant()}}),
+             QString());
+    QVERIFY(!readFile(gamePath("proton-sky")).contains("install_state"));
+    QVERIFY(readFile(gamePath("proton-sky")).contains("installer = "));
+    QVERIFY(!library->game(QStringLiteral("proton-sky"))->installing);
+    QVERIFY(library->game(QStringLiteral("proton-sky"))->installed);
+    QTRY_VERIFY_WITH_TIMEOUT(shortcutIn(vdf, 3999999999u).appId == 3999999999u, 5000);
+}
+
+void LibraryProgramsTest::installingGameProblems()
+{
+    installFakeSteam();
+    writeFile(gamePath("proton-no-installer"), "title = \"No installer\"\nplatform = \"proton\"\n"
+                                               "install_state = \"installing\"\nshortcut = 3999999999\n");
+    writeFile(gamePath("proton-no-shortcut"), "title = \"No shortcut\"\nplatform = \"proton\"\n"
+                                              "installer = \"~/setup.exe\"\ninstall_state = \"installing\"\n");
+    writeFile(gamePath("proton-no-shortcut-umu"), "title = \"No shortcut umu\"\nplatform = \"proton\"\nrun_with = \"umu\"\n"
+                                                  "installer = \"~/setup.exe\"\ninstall_state = \"installing\"\n");
+    // Kept after the install: not installing, so exe and shortcut are asked for again.
+    writeFile(gamePath("proton-kept"), "title = \"Kept\"\nplatform = \"proton\"\ninstaller = \"~/setup.exe\"\n");
+    writeFile(gamePath("proton-badstate"), "title = \"Bad state\"\nplatform = \"proton\"\ninstall_state = \"done\"\n"
+                                           "exe = \"~/x.exe\"\nshortcut = 3000000000\n");
+    auto library = openLibrary();
+    const QStringList problems = library->problems();
+    const auto has = [&](const QString &text) { return problems.contains(text); };
+    QVERIFY2(has("library/games/proton-no-installer.toml: install_state needs an installer; add installer = "
+                 "\"<the installer's .exe>\""),
+             qPrintable(problems.join(u'\n')));
+    QVERIFY(has("library/games/proton-no-shortcut.toml: install_state needs a shortcut, the game's app ID"));
+    QVERIFY(has("library/games/proton-no-shortcut-umu.toml: install_state needs a shortcut, the game's app ID"));
+    QVERIFY(has("library/games/proton-kept.toml: no exe; add exe = \"<the game's .exe>\""));
+    QVERIFY(has("library/games/proton-badstate.toml: install_state must be one of \"installing\""));
+    // No "no exe" for an installing game.
+    for (const QString &p : problems) {
+        QVERIFY2(!(p.contains(QLatin1String("no exe")) && (p.contains(QLatin1String("no-installer"))
+                                                           || p.contains(QLatin1String("no-shortcut")))),
+                 qPrintable(p));
+    }
+    QVERIFY(!library->game(QStringLiteral("proton-badstate"))->installing);
+}
+
+void LibraryProgramsTest::installerElsewhere()
+{
+    writeFile(gamePath("switch-pikmin-4"), readFile(gamePath("switch-pikmin-4"))
+                                               + "installer = \"~/setup.exe\"\ninstall_state = \"installing\"\n");
+    auto library = openLibrary();
+    QVERIFY(library->problems().contains(
+        "library/games/switch-pikmin-4.toml: installer, install_state are for Proton games; ignored"));
+    const Game *pikmin = library->game(QStringLiteral("switch-pikmin-4"));
+    QVERIFY(!pikmin->installing);
+    QVERIFY(pikmin->installer.isEmpty());
+    QVERIFY(pikmin->installed);
+}
+
+void LibraryProgramsTest::installFolderSetting()
+{
+    auto library = openLibrary();
+    // Unset: ~/Games. The folder needn't exist.
+    QCOMPARE(library->store().installFolder(), m_installs.home + QStringLiteral("/Games"));
+    QCOMPARE(library->setSteamValue(QStringLiteral("install_folder"), m_installs.home + QStringLiteral("/Windows games")),
+             QString());
+    QVERIFY(readFile(m_data + "/settings.toml").contains("install_folder = \"~/Windows games\""));
+    QVERIFY(!QFileInfo::exists(m_installs.home + QStringLiteral("/Windows games")));
+    QCOMPARE(library->store().installFolder(), m_installs.home + QStringLiteral("/Windows games"));
+    // A relative path or a file is refused and nothing changes.
+    QVERIFY(!library->setSteamValue(QStringLiteral("install_folder"), QStringLiteral("games")).isEmpty());
+    writeFile(m_installs.home + QStringLiteral("/afile"), "x");
+    QVERIFY(!library->setSteamValue(QStringLiteral("install_folder"), m_installs.home + QStringLiteral("/afile")).isEmpty());
+    QVERIFY(readFile(m_data + "/settings.toml").contains("install_folder = \"~/Windows games\""));
+    // Cleared: back to the default.
+    QCOMPARE(library->setSteamValue(QStringLiteral("install_folder"), QString()), QString());
+    QVERIFY(!readFile(m_data + "/settings.toml").contains("install_folder"));
+    QCOMPARE(library->store().installFolder(), m_installs.home + QStringLiteral("/Games"));
 }
 
 void LibraryProgramsTest::linuxGamesInList()

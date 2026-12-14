@@ -175,6 +175,8 @@ public:
     QString newPrefixFolder(const QString &title, const QStringList &reserved = {}) const;
     // [steam] prefix_folder as settings.toml has it now, absolute; empty while unset.
     QString defaultPrefixFolder() const;
+    // [steam] install_folder as settings.toml has it now (~/Games while unset), absolute.
+    QString installFolder() const;
     // Before a Proton game runs: makes its prefix folder when only that is missing. An error when it isn't
     // available (a drive not mounted).
     QString preparePrefix(const QString &gameId);

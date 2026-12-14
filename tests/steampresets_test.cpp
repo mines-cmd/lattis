@@ -106,6 +106,9 @@ void SteamPresetsTest::parseSection()
     QVERIFY(parsed.warnings.isEmpty());
     QCOMPARE(parsed.value.defaultProton, u"GE-Proton10-4"_s);
     QCOMPARE(parsed.value.defaultRunWith, u"umu"_s);
+    QVERIFY(parse("[steam]\n").value.installFolder.isEmpty());
+    QCOMPARE(parse("[steam]\ninstall_folder = \"~/Windows games\"\n").value.installFolder, u"~/Windows games"_s);
+    QCOMPARE(parse("[steam]\ninstall_folder = \"/mnt/games\"\n").value.installFolder, u"/mnt/games"_s);
     QVERIFY(parse("[steam]\n").value.defaultRunWith.isEmpty());
     QVERIFY(parse("[steam]\n").value.defaultProton.isEmpty());
     QVERIFY(!parsed.value.enabled);
@@ -203,6 +206,10 @@ void SteamPresetsTest::badValues_data()
                                        "like \"proton_experimental\""_s;
     QTest::newRow("default run with") << QByteArray("[steam]\ndefault_run_with = \"wine\"\n")
                                       << u"settings.toml:2: default_run_with must be \"steam\" or \"umu\""_s;
+    QTest::newRow("install folder") << QByteArray("[steam]\ninstall_folder = \"Games\"\n")
+                                    << u"settings.toml:2: install_folder must be a folder's full path, like \"~/Games\""_s;
+    QTest::newRow("install folder type") << QByteArray("[steam]\ninstall_folder = 3\n")
+                                         << u"settings.toml:2: install_folder must be a folder's full path, like \"~/Games\""_s;
     QTest::newRow("unknown key") << QByteArray("[steam]\nenable = true\n")
                                  << u"settings.toml:2: unknown key enable — did you mean \"enabled\"?"_s;
     QTest::newRow("empty preset") << QByteArray("[steam.presets.nothing]\nname = \"Nothing\"\n")

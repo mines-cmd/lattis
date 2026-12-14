@@ -73,6 +73,8 @@ struct GameFile
     QString exe;
     QString startDir;
     QString installDir;
+    QString installer; // a Proton game's installer, as written, with ~
+    QString installState; // "installing" until the installed program is picked; empty otherwise
     QStringList mediaFolders;
     QString updateSource;
     QString updateAsset;

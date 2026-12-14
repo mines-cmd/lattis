@@ -340,6 +340,12 @@ void ShortcutsTest::newAppId()
     // Top bit always set, wrapping past the last ID.
     QSet<quint32> all = {0xFFFFFFFEu, 0xFFFFFFFFu};
     QVERIFY(SteamShortcuts::newAppId(exe, u"Cave Story"_s, all) & 0x80000000u);
+
+    // An installer's: crc32 of its path (unquoted) + the title, so the program picked later changes nothing.
+    const QString installer = u"/home/user/AppImages/azahar.appimage"_s;
+    QCOMPARE(SteamShortcuts::newInstallerAppId(installer, u"Monster Hunter 4 Ultimate"_s, {}), 3212209690u);
+    QCOMPARE(SteamShortcuts::newInstallerAppId(installer, u"Monster Hunter 4 Ultimate"_s, {3212209690u}), 3212209691u);
+    QVERIFY(SteamShortcuts::newInstallerAppId(installer, u"Other"_s, {}) != 3212209690u);
 }
 
 void ShortcutsTest::splitExe()

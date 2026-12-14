@@ -384,6 +384,12 @@ Moving a prefix, or copying a Wine prefix, is two classes: one does the file wor
 
 It reports `running`, `cancelling`, `cancellable`, `index` (from 1), `count`, `current` (the title), `items` (`{id, title}` of every game, in the order they run), `moved` (`{id, title}`), `skipped` (also `why`, its short `reason`, `action` and `file`, and `from`), `left` (also `path`, an old folder the trash refused), and for the overall bar `doneBytes`, `totalBytes` and `progress` (by bytes once every size is known, else by games). `finished({cancelled, moved, skipped, left})` ends it. While it runs, `movePrefix()`, `copyPrefix()`, deleting a prefix and [launching anything](launch.md#prefix-folders-and-moves) are refused (`movingPrefixes()`).
 
+### The game file of an installing game
+
+`GameFile::installer` (`installer`, a full path or `~/…`) and `GameFile::installState` (`install_state`, only `installing`) are for Proton games; on another platform `libraryfiles.cpp` lists them as ignored, as it does `shortcut`. In `Library::buildGames` a Proton game with `install_state = "installing"` gets `Game::installing`, `Game::installer` (resolved by `findProgramFiles()` into `ProgramFiles::installer`) and `installed = false`, whatever `exe` says. A problem is listed when it has no `installer` or no `shortcut` (with umu too, unlike other umu games); the "no exe" and "no shortcut" problems of other Proton games aren't asked of it.
+
+`shortcutSyncGames()` leaves an installing game out, so `SteamSync` adds no shortcut for it. Its app ID is `SteamShortcuts::newInstallerAppId(installer, title, takenShortcutIds())`, `crc32(installer + title)` with the high bit set and bumped while taken, written as `shortcut` and never changed when the program is picked. `[steam] install_folder` is `SteamSettings::installFolder` (as written; `LibraryStore::installFolder()` is the absolute folder, `~/Games` while unset, from `settings.toml` as it is now); `setSteamValue("install_folder", folder)` writes it without making the folder, and the `steam` map has it as `installFolder`.
+
 ### Finding the game an installer made
 
 `installerfind.*` and `winlnk.*` work out which program an installer left behind. They are pure (plain folders in, a ranked list out), and nothing calls them yet. The command that runs the installer is [`wininstaller.*`](launch.md#running-a-games-installer-wininstaller). Tests: `tests/installerfind_test.cpp` with the `.lnk` stand-ins in `tests/data/installers/`.
@@ -855,7 +861,7 @@ Everything QML uses from `Library`. Methods that change something return an erro
 | `nextTagColor(paletteSize)` | The first palette color no tag uses |
 | `igdbTags(facets, has)` | The tags that fit a game with these IGDB genres, themes and keywords |
 | `umuChoices()` | What Run with offers the editor, once per game it shows: the Proton versions umu can use (`Umu::versions()`), why umu can't run (`Umu::missingText()` when `umu-run` isn't on `PATH`), whether Steam is there, and `[steam] default_run_with` |
-| `setSteamValue(key, value)` | `enabled`, `path`, `user`, `default_presets`, `default_proton`, `default_run_with` (`steam` or `umu`) or `prefix_folder` (checked and made first; see [a chosen prefix folder](#a-chosen-prefix-folder)) |
+| `setSteamValue(key, value)` | `enabled`, `path`, `user`, `default_presets`, `default_proton`, `default_run_with` (`steam` or `umu`), `prefix_folder` (checked and made first; see [a chosen prefix folder](#a-chosen-prefix-folder)) or `install_folder` (a full path to a folder or nothing yet; not made; see [the game file of an installing game](#the-game-file-of-an-installing-game)) |
 | `setHeroicValue(key, value)` | `enabled`, `path` or `whole_library`; a default removes the key. `Library.heroic` is what the page shows: `enabled`, `path`, `wholeLibrary`, `found`, `programFound`, `flatpak`, `root`, `shownRoot`, `games`, `installed`, `scanInstalled`, `scanOwned`, `status`, `problem`. `games` and `installed` count the library; `scanInstalled` and `scanOwned` count the scan, which is what Finish brings in while the setup holds the merge back |
 | `steamShortcuts()`, `addSteamShortcuts(appIds)` | "Add existing shortcuts" |
 | `setSteamPresetForAll(preset, on)` | "Apply to all Steam games", "Remove from all" |

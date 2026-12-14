@@ -40,6 +40,9 @@ void splitExe(const QString &field, QString *program, QString *args);
 QString unquoted(const QString &path);
 
 quint32 newAppId(const QString &exeField, const QString &name, const QSet<quint32> &taken);
+// A game installed from an installer has no program yet: its app ID comes from the installer's path and the title,
+// and stays when the program is picked.
+quint32 newInstallerAppId(const QString &installer, const QString &title, const QSet<quint32> &taken);
 
 bool add(BinaryVdf::Node *root, const SteamShortcut &shortcut);
 bool update(BinaryVdf::Node *root, const SteamShortcut &shortcut);

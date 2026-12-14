@@ -10,7 +10,7 @@
 
 // The cache streams each struct's fields by hand. A struct that gains a field changes its size, and
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
-static_assert(sizeof(GameFile) == 848, "GameFile changed: stream the new field and set it in fullGame()");
+static_assert(sizeof(GameFile) == 896, "GameFile changed: stream the new field and set it in fullGame()");
 static_assert(sizeof(Collection) == 568, "Collection changed: stream the new field and set it in the test");
 static_assert(sizeof(ModManager) == 224, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
@@ -60,6 +60,8 @@ static GameFile fullGame()
     g.runWith = QStringLiteral("umu");
     g.flatpak = QStringLiteral("org.example.Game");
     g.steamMinutes = 57;
+    g.installer = QStringLiteral("~/Downloads/setup_g.exe");
+    g.installState = QStringLiteral("installing");
     g.updateSource = QStringLiteral("github:a/b");
     g.updateAsset = QStringLiteral("*.AppImage");
     g.updatePrereleases = true;
@@ -189,7 +191,7 @@ LibrarySnapshot LibraryCacheTest::sample() const
     appImage.updateAsset = QStringLiteral("helium-*-x86_64.AppImage");
     appImage.updatePrereleases = true;
     s.content.games.insert(QStringLiteral("linux-helium"), appImage);
-    s.programFiles.insert(QStringLiteral("linux-flatpak"), ProgramFiles{.flatpakFound = true});
+    s.programFiles.insert(QStringLiteral("linux-flatpak"), ProgramFiles{.installer = QStringLiteral("/dl/setup.exe"), .flatpakFound = true});
     s.content.games.insert(QStringLiteral("steam-1145360"), GameFile{});
     s.art.insert(QStringLiteral("steam-1145360"), {"/data/art/steam-1145360/hero.png", {}, "/x/icon.webp", {}});
 

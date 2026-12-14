@@ -387,6 +387,7 @@ userMissing   [steam] user is set but hasn't logged in here
 | `SteamShortcuts::update(root, shortcut)` | Updates the matching shortcut's fields; false if not found |
 | `SteamShortcuts::remove(root, appId)` | Removes the shortcut; renumbers the rest; false if not found |
 | `SteamShortcuts::newAppId(exeField, name, taken)` | Derives a stable app ID from the exe and name |
+| `SteamShortcuts::newInstallerAppId(installer, title, taken)` | The same from an installer's path and the title, for a game with no program yet (`install_state = "installing"`); `SteamSync` leaves such a game out |
 | `SteamShortcuts::gameId(appId)` | The 64-bit ID for `steam://rungameid/` |
 | `SteamShortcuts::signedAppId(appId)` | The localconfig.vdf key for a shortcut (signed cast of the app ID) |
 | `SteamShortcuts::exeField(program, args)` | Builds the `exe` field: `"<program>" <args>` |

@@ -60,6 +60,9 @@ constexpr Field kFields[] = {
     {"exe", String, 0, 0, "", "Proton and Linux games: the program to run (`~` for the home folder); a Proton game's is kept in step with the shortcut's target"},
     {"start_dir", String, 0, 0, "", "Proton and Linux games: the folder it starts in (Steam's Start in); the exe's folder when not set"},
     {"install_dir", String, 0, 0, "", "Proton and Linux games: the game's folder, which Open folder opens and Uninstall can delete"},
+    {"installer", String, 0, 0, "", "Proton games: the installer the game was installed from (`~` for the home folder); kept after the install for a reinstall. Lattis names the game's app ID after it"},
+    {"install_state", Choice, 0, 0, "", "Proton games: installing while the installer is being run or its game hasn't been picked yet; needs installer and shortcut, and exe isn't set until then. Removed once the game is picked",
+     "installing"},
     {"update_source", String, 0, 0, "", "Linux games run from an AppImage: where its releases are, \"github:<owner>/<repo>\" or \"gitlab:<host>/<group>/<project>\"; when not set, the update information inside the AppImage is used"},
     {"update_asset", String, 0, 0, "", "Linux games run from an AppImage: the release file's name pattern (case doesn't matter; * and ?; several, in order of preference, separated by ;); a trailing .zsync is dropped"},
     {"update_prereleases", Bool, 0, 0, "false", "Linux games run from an AppImage: take the newest release, pre-release or not (GitHub only)"},
@@ -254,6 +257,11 @@ QVariant validate(const QString &key, const QVariant &value, QString *error)
                 return {};
             }
         }
+        if (key == QLatin1String("installer") && !text.isEmpty()
+            && text != u'~' && !text.startsWith(u'/') && !text.startsWith(QLatin1String("~/"))) {
+            *error = QStringLiteral("installer must be a full path, or start with ~/");
+            return {};
+        }
         if (key == QLatin1String("update_asset")) {
             if (text.contains(u'/')) {
                 *error = QStringLiteral("update_asset is a file name pattern, without folders");
@@ -405,6 +413,10 @@ void apply(GameFile &game, const QString &key, const QVariant &value)
         game.startDir = value.toString();
     else if (key == QLatin1String("install_dir"))
         game.installDir = value.toString();
+    else if (key == QLatin1String("installer"))
+        game.installer = value.toString();
+    else if (key == QLatin1String("install_state"))
+        game.installState = value.toString();
     else if (key == QLatin1String("save_folder") || key == QLatin1String("save_paths")) {
         // save_folder is the older single location; it leads the list whichever key comes first.
         const QStringList given = key == QLatin1String("save_folder") ? QStringList{value.toString()} : value.toStringList();

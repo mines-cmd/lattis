@@ -35,6 +35,7 @@ class LibraryFormatTest : public QObject
     Q_OBJECT
 
 private slots:
+    void gameInstaller();
     void gameEveryField();
     void gameDefaults();
     void gameScrimFalseIsNone();
@@ -206,6 +207,50 @@ void LibraryFormatTest::demoData()
     QVERIFY(!diablo->uninstalled);
     QCOMPARE(diablo->playMinutes, 1500);
     QCOMPARE(diablo->launchOptions, QStringLiteral("mangohud %command%"));
+}
+
+void LibraryFormatTest::gameInstaller()
+{
+    const ParsedGameFile r = parseGameFile(R"(title = "Sky"
+platform = "proton"
+installer = "~/Downloads/setup_sky_1.0_(20270).exe"
+install_state = "installing"
+shortcut = 3212209690
+)",
+                                           kFile);
+    QVERIFY(r.ok);
+    QVERIFY2(r.warnings.isEmpty(), qPrintable(r.warnings.join(u'\n')));
+    QCOMPARE(r.game.installer, QStringLiteral("~/Downloads/setup_sky_1.0_(20270).exe"));
+    QCOMPARE(r.game.installState, QStringLiteral("installing"));
+    QVERIFY(r.game.exe.isEmpty());
+    // Neither is set by default.
+    const ParsedGameFile plain = parseGameFile("title = \"A\"\nplatform = \"proton\"\n", kFile);
+    QVERIFY(plain.game.installer.isEmpty());
+    QVERIFY(plain.game.installState.isEmpty());
+
+    // A wrong value is reported and dropped; the state is one word.
+    const ParsedGameFile bad = parseGameFile("installer = \"setup.exe\"\ninstall_state = \"done\"\n", kFile);
+    QCOMPARE(bad.warnings,
+             (QStringList{QStringLiteral("library/games/hades.toml:1: installer must be a full path, or start with ~/"),
+                          QStringLiteral("library/games/hades.toml:2: install_state must be one of \"installing\"")}));
+    QVERIFY(bad.game.installer.isEmpty());
+    QVERIFY(bad.game.installState.isEmpty());
+    const ParsedGameFile wrongType = parseGameFile("installer = 3\n", kFile);
+    QCOMPARE(wrongType.warnings, (QStringList{QStringLiteral("library/games/hades.toml:1: installer must be text in quotes")}));
+
+    // Writing: what format() gives, the parser reads back; clearing the state removes the key.
+    QString error;
+    const QVariant path = GameFields::validate("installer", QStringLiteral("/home/me/setup \"x\".exe"), &error);
+    QVERIFY2(path.isValid(), qPrintable(error));
+    const QString lines = QStringLiteral("installer = %1\ninstall_state = %2\n")
+                              .arg(GameFields::format("installer", path),
+                                   GameFields::format("install_state", QStringLiteral("installing")));
+    const ParsedGameFile back = parseGameFile(lines.toUtf8(), kFile);
+    QCOMPARE(back.game.installer, QStringLiteral("/home/me/setup \"x\".exe"));
+    QCOMPARE(back.game.installState, QStringLiteral("installing"));
+    QVERIFY(GameFields::isCleared("install_state", QString()));
+    QVERIFY(GameFields::isCleared("installer", QString()));
+    QVERIFY(!GameFields::validate("install_state", QStringLiteral("Installing"), &error).isValid());
 }
 
 void LibraryFormatTest::gameEveryField()
