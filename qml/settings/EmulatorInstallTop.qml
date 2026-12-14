@@ -51,6 +51,8 @@ ColumnLayout {
         let title = routeName(info.route)
         if (info.version !== "")
             title += " " + info.version
+        if (row.updateSkipped)
+            return title + ", " + qsTr("%1 skipped").arg(info.updateVersion)
         if (row.hasUpdate)
             return title + ", " + qsTr("%1 is out").arg(info.updateVersion)
         return info.upToDate ? title + ", " + qsTr("up to date") : title
@@ -302,8 +304,17 @@ ColumnLayout {
             }
             SettingsButton {
                 visible: head.row.hasUpdate
+                text: head.row.updateSkipped ? qsTr("Unskip this version") : qsTr("Skip this version")
+                tip: head.row.updateSkipped ? qsTr("Show it as an update again")
+                                            : qsTr("Hide this version from the badge and the notice until a newer one comes out")
+                onClicked: head.row.updateSkipped ? Installer.unskipUpdate(head.row.emulator.id)
+                                                  : Installer.skipUpdate(head.row.emulator.id)
+            }
+            SettingsButton {
+                visible: head.row.hasUpdate
                 primary: true
-                text: qsTr("Update to %1").arg(head.info?.updateVersion ?? "")
+                text: head.row.updateSkipped ? qsTr("Update to %1 anyway").arg(head.info?.updateVersion ?? "")
+                                             : qsTr("Update to %1").arg(head.info?.updateVersion ?? "")
                 tip: qsTr("Download it and move the current AppImage to the trash")
                 onClicked: Installer.update(head.row.emulator.id)
             }

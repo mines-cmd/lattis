@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Makes a scratch data dir with found updates, for screenshots of skipping update versions.
+
+    tools/skip-update-demo.py <scratch dir>
+
+Copies the demo library into <scratch dir>, makes SuperTuxKart an AppImage game with a source, installs mGBA and
+DuckStation (fake files in <scratch dir>-home/Applications) and writes the updates a check would have found
+(found-updates.toml in <scratch dir>-state/lattis), so nothing is downloaded. Run the screenshot with
+HOME=<scratch dir>-home; LATTIS_SKIP_UPDATE=mgba,game:linux-supertuxkart then skips two of the three.
+"""
+import os
+import shutil
+import sys
+
+repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data = os.path.abspath(sys.argv[1])
+home = data + "-home"
+state = data + "-state/lattis"
+
+shutil.copytree(os.path.join(repo, "tools/demo-data"), data, dirs_exist_ok=True)
+shutil.copytree(os.path.join(repo, "tools/demo-linked"), data, dirs_exist_ok=True)
+os.makedirs(os.path.join(home, "Applications"), exist_ok=True)
+os.makedirs(state, exist_ok=True)
+
+game = os.path.join(data, "library/games/linux-supertuxkart.toml")
+with open(game) as f:
+    text = f.read()
+appimage = os.path.join(data, "linux-games/SuperTuxKart/SuperTuxKart.AppImage")
+with open(appimage, "wb") as f:
+    f.write(b"\x7fELF\x02\x01\x01\x00AI\x02" + bytes(64))
+os.chmod(appimage, 0o755)
+if "update_source" not in text:
+    text = text.replace("linux-games/SuperTuxKart/run_game.sh", "linux-games/SuperTuxKart/SuperTuxKart.AppImage")
+    with open(game, "w") as f:
+        f.write(text + 'update_source = "github:supertuxkart/stk-code"\nupdate_asset = "SuperTuxKart-*.AppImage"\n')
+
+installs = ""
+found = ""
+emulators = {
+    "mgba": ("mGBA-0.10.5-appimage-x64.appimage", "0.10.5", "0.10.6", "mGBA-0.10.6-appimage-x64.appimage"),
+    "duckstation": ("DuckStation-x64.AppImage", "v0.1-1", "v0.1-2", "DuckStation-x64.AppImage"),
+}
+for id, (old, old_tag, new_tag, new) in emulators.items():
+    path = os.path.join(home, "Applications", old)
+    with open(path, "w") as f:
+        f.write("old")
+    installs += (f'[{id}]\nroute = "appimage"\nfile = "{path}"\ntag = "{old_tag}"\nasset_id = "1"\n'
+                 'asset_date = "2026-10-01T10:00:00Z"\ninstalled = "2026-10-01"\n\n')
+    found += (f'[{id}]\ntag = "{new_tag}"\ndate = "2026-11-01T10:00:00Z"\nnotes = "## {id}\\n- a change in {new_tag}"\n'
+              f'asset_id = "2"\nasset_name = "{new}"\nasset_url = "https://example.invalid/{new}"\nasset_size = 52000000\n'
+              'asset_sha256 = "' + "ab" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\n\n')
+
+with open(os.path.join(state, "installs.toml"), "w") as f:
+    f.write(installs)
+
+found += ('["game:linux-supertuxkart"]\ntag = "1.5"\ndate = "2026-11-01T10:00:00Z"\nnotes = "## SuperTuxKart 1.5\\n- new tracks"\n'
+          'asset_id = "9"\nasset_name = "SuperTuxKart-1.5.AppImage"\nasset_url = "https://example.invalid/SuperTuxKart-1.5.AppImage"\n'
+          'asset_size = 480000000\nasset_sha256 = "' + "cd" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\n')
+with open(os.path.join(state, "found-updates.toml"), "w") as f:
+    f.write(found)
+
+with open(os.path.join(state, "game-updates.toml"), "w") as f:
+    f.write('[linux-supertuxkart]\nfile = "' + appimage
+            + '"\nsize = 90\nsha256 = "' + "00" * 32 + '"\nasset_id = "5"\nasset_date = "2026-09-01T10:00:00Z"\ntag = "1.4"\n')

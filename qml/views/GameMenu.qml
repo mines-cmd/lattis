@@ -33,6 +33,7 @@ SettingsMenu {
     // An Epic game's update, which Legendary runs: its state, or "none".
     readonly property string epicUpdate: !multi && game.launcher === "heroic" && (game.installed ?? false)
                                          ? (game.steamUpdate ?? "none") : "none"
+    readonly property bool updateSkipped: gameUpdate?.skipped ?? false
     readonly property bool updating:["downloading", "extracting", "installing"].includes(gameUpdate?.state ?? "")
 
     readonly property bool allFavorite: games.every(g => g.favorite)
@@ -190,7 +191,17 @@ SettingsMenu {
         text: root.epicUpdate === "queued" ? qsTr("Queued")
             : root.epicUpdate === "downloading" ? qsTr("Updating")
             : root.epicUpdate === "waiting" ? qsTr("Update")
-            : root.updating ? qsTr("Updating") : qsTr("Update to %1").arg(root.gameUpdate?.updateVersion ?? "")
+            : root.updating ? qsTr("Updating")
+            : root.updateSkipped ? qsTr("Update to %1 (skipped)").arg(root.gameUpdate.updateVersion)
+            : qsTr("Update to %1").arg(root.gameUpdate?.updateVersion ?? "")
+    }
+    SettingsMenuItem {
+        visible: !root.multi && root.epicUpdate === "none" && (root.gameUpdate?.updateVersion ?? "") !== ""
+                 && !root.updating
+        text: root.updateSkipped ? qsTr("Unskip this version") : qsTr("Skip this version")
+        iconPath: root.updateSkipped ? Icons.eyeLine : Icons.eyeCloseLine
+        onTriggered: Qt.callLater(() => root.updateSkipped ? Installer.unskipUpdate("game:" + root.game.id)
+                                                           : Installer.skipUpdate("game:" + root.game.id))
     }
     SettingsMenuSeparator { visible: !root.multi }
     Entry {

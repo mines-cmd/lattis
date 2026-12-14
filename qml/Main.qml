@@ -717,6 +717,10 @@ ApplicationWindow {
         updatesDialog.item.show(gameId)
     }
 
+    function showSkippedUpdates() {
+        updatesDialog.item?.setShowSkipped(true)
+    }
+
     function openUpdate() {
         updateDialog.active = true
         updateDialog.item.open()

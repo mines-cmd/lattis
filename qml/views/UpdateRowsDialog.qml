@@ -11,16 +11,20 @@ AppDialog {
     // is an image URL; a row without one shows the vector path `rowIcon(row)` gives.
     property var rows: []
     property string openId: ""
-    // {status, progress, step, error} of a row: `status` is pending, waiting, active, failed or done.
+    // {status, progress, step, error} of a row: `status` is pending, waiting, active, failed, done or skipped.
     property var stateOf: id => ({ status: "pending", progress: -1, step: "", error: "" })
     // Replaces the versions and size under the title when there is one row.
     property string subtitle: ""
     property bool showNotes: true
+    // Rows get a Skip this version button, and a skipped row Update anyway and Unskip.
+    property bool canSkip: false
 
     readonly property bool single: rows.length === 1
     property var rowIcon: row => ""
 
     signal updateRequested(string id)
+    signal skipRequested(string id)
+    signal unskipRequested(string id)
 
     carded: true
     size: "medium"
@@ -102,6 +106,7 @@ AppDialog {
                         required property int index
 
                         readonly property var current: root.stateOf(modelData.id)
+                        readonly property bool skipped: current.status === "skipped"
                         readonly property bool expanded: root.single || root.openId === modelData.id
                         readonly property bool firstInCard: index === 0
                         readonly property bool lastInCard: index === root.rows.length - 1
@@ -185,6 +190,7 @@ AppDialog {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
+                                    opacity: row.skipped ? Theme.controls.skippedOpacity : 1
 
                                     PlainLabel {
                                         Layout.fillWidth: true
@@ -195,14 +201,16 @@ AppDialog {
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        text: root.sizeVersions(row.modelData)
+                                        text: row.skipped ? qsTr("Skipped · %1").arg(root.sizeVersions(row.modelData))
+                                                          : root.sizeVersions(row.modelData)
                                         color: Theme.controls.descriptionColor
                                         font.pixelSize: Theme.controls.descriptionFontSize
                                         elide: Text.ElideRight
                                     }
                                 }
                                 Item {
-                                    implicitWidth: Math.max(update.implicitWidth, waiting.implicitWidth, progress.implicitWidth,
+                                    implicitWidth: Math.max(update.implicitWidth + (skip.visible ? skip.implicitWidth + Theme.layout.spacingSmall : 0),
+                                                            waiting.implicitWidth, progress.implicitWidth,
                                                             done.implicitWidth, retry.implicitWidth)
                                     implicitHeight: Math.max(update.implicitHeight, retry.implicitHeight)
 
@@ -210,11 +218,25 @@ AppDialog {
                                         id: update
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: qsTr("Update")
-                                        opacity: row.current.status === "pending" ? 1 : 0
+                                        text: row.skipped ? qsTr("Update anyway") : qsTr("Update")
+                                        opacity: row.current.status === "pending" || row.skipped ? 1 : 0
                                         visible: opacity > 0
                                         Behavior on opacity { enabled: Motion.on; MotionNumber {} }
                                         onClicked: root.updateRequested(row.modelData.id)
+                                    }
+                                    SettingsButton {
+                                        id: skip
+                                        anchors.right: update.left
+                                        anchors.rightMargin: Theme.layout.spacingSmall
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: row.skipped ? qsTr("Unskip") : qsTr("Skip this version")
+                                        tip: row.skipped ? qsTr("Show it as an update again")
+                                                         : qsTr("Hide this version from the badge and the notice until a newer one comes out")
+                                        opacity: root.canSkip && (row.current.status === "pending" || row.skipped) ? 1 : 0
+                                        visible: opacity > 0
+                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                        onClicked: row.skipped ? root.unskipRequested(row.modelData.id)
+                                                               : root.skipRequested(row.modelData.id)
                                     }
                                     Label {
                                         id: waiting

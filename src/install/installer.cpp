@@ -167,6 +167,7 @@ void Installer::rebuild()
         m_emulators = rows.emulators;
         m_updateList = rows.updates;
         m_gameRows = rows.games;
+        m_skippedList = rows.skipped;
         emit emulatorsChanged();
     }
     m_jobs.saveUpdates();

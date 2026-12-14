@@ -10,10 +10,10 @@ SettingsPage {
     readonly property string description: qsTr("How the launcher starts and behaves while a game runs, your data folder, and About.")
 
     // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder,
-    // general/troubleshooting).
+    // general/troubleshooting, general/updates).
     function reveal(item) {
         const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField
-                     : item === "troubleshooting" ? troubleshootingCard : null
+                     : item === "troubleshooting" ? troubleshootingCard : item === "updates" ? updateRow : null
         if (target === null)
             return
         const flick = root.flickable
@@ -300,6 +300,7 @@ SettingsPage {
             }
         }
         SettingsLabeledRow {
+            id: updateRow
             visible: AppUpdate.available
             label: AppUpdate.state === "checking" ? qsTr("Checking")
                  : AppUpdate.state === "downloading" ? qsTr("Downloading Lattis %1").arg(AppUpdate.latestVersion)
@@ -309,7 +310,13 @@ SettingsPage {
                                        + Qt.application.version + " → " + AppUpdate.latestVersion + "</font>"
                  : qsTr("Lattis %1 is up to date").arg(Qt.application.version)
             labelFormat: AppUpdate.state === "failed" ? Text.PlainText : Text.StyledText
-            note: AppUpdate.hasUpdate && AppUpdate.skipped ? qsTr("You skipped this version.") : ""
+            note: AppUpdate.hasUpdate && AppUpdate.skipped ? qsTr("Skipped") : ""
+            SettingsButton {
+                visible: AppUpdate.hasUpdate && AppUpdate.skipped
+                text: qsTr("Unskip")
+                tip: qsTr("Show this version as an update again")
+                onClicked: AppUpdate.unskip()
+            }
             SettingsButton {
                 visible: AppUpdate.hasUpdate && AppUpdate.canReplace
                 text: qsTr("Release page")

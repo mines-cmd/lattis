@@ -13,6 +13,8 @@ struct Rows
     QVariantMap emulators;
     QVariantList updates;
     QVariantMap games;
+    // The updates the user skipped, shaped like `updates`.
+    QVariantList skipped;
 };
 
 // The text the UI shows for an update's version: the release tag, or the asset date when it has no tag.

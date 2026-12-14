@@ -36,6 +36,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
 {
     QVariantMap out;
     QVariantList updateList;
+    QVariantList skippedList;
     const QList<EmulatorDef> defs = jobs.setup.emulators ? jobs.setup.emulators() : QList<EmulatorDef>();
     const QSet<QString> flatpaks = jobs.userFlatpaks();
     for (const EmulatorDef &def : defs) {
@@ -67,8 +68,8 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                 updateVersion = versionOf(*update);
         }
         const bool skipped = !updateVersion.isEmpty() && record.skipped == updateVersion;
-        if (!updateVersion.isEmpty() && !skipped)
-            updateList.append(QVariantMap{{QStringLiteral("id"), def.id},
+        if (!updateVersion.isEmpty())
+            (skipped ? skippedList : updateList).append(QVariantMap{{QStringLiteral("id"), def.id},
                                           {QStringLiteral("kind"), QStringLiteral("emulator")},
                                           {QStringLiteral("gameId"), QString()},
                                           {QStringLiteral("name"), def.name},
@@ -119,8 +120,8 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
             updateVersion = versionOf(*update);
         const bool skipped = hasUpdate && record.skipped == updateVersion;
         const QString version = recorded ? record.tag : QString();
-        if (hasUpdate && !skipped)
-            updateList.append(QVariantMap{{QStringLiteral("id"), key},
+        if (hasUpdate)
+            (skipped ? skippedList : updateList).append(QVariantMap{{QStringLiteral("id"), key},
                                           {QStringLiteral("kind"), QStringLiteral("game")},
                                           {QStringLiteral("gameId"), game.id},
                                           {QStringLiteral("name"), game.title},
@@ -149,6 +150,6 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                      {QStringLiteral("canCancel"), job.state != State::Installing},
                                  });
     }
-    return {out, updateList, gameRows};
+    return {out, updateList, gameRows, skippedList};
 }
 }

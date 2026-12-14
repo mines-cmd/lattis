@@ -116,6 +116,12 @@ void startUpdates(const Target &, const char *, const QVariantList &a)
         Installer::instance()->update(one);
 }
 
+void skipUpdates(const Target &, const char *, const QVariantList &a)
+{
+    for (const QString &one : a[0].toString().split(u',', Qt::SkipEmptyParts))
+        Installer::instance()->skipUpdate(one);
+}
+
 void checkLattis(const Target &, const char *, const QVariantList &)
 {
     AppUpdate::instance()->check();
@@ -223,6 +229,10 @@ const Hook kHooks[] = {
     {"LATTIS_INSTALL", {6}, "install", Argument::Text, installEmulators},
     // Starts updates of emulators and games.
     {"LATTIS_UPDATE", {6}, "update", Argument::Text, startUpdates},
+    // Skips the found updates of these emulators and games (the same ids).
+    {"LATTIS_SKIP_UPDATE", {6}, "skipUpdate", Argument::Text, skipUpdates},
+    // Turns on the Updates dialog's Show skipped (after LATTIS_ACTION=update_emulators).
+    {"LATTIS_SHOW_SKIPPED", {7}, "showSkippedUpdates", Argument::One, onWindow},
     // Asks to undo what waits for Steam and Heroic.
     {"LATTIS_STEAM_UNDO", {6}, "askSteamUndo", Argument::One, onWindow},
     // Clicks Uninstall in the editor.

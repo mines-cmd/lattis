@@ -21,28 +21,65 @@ UpdateRowsDialog {
     // The one game this was opened on (its chip, info row or menu entry); empty: every update.
     property string onlyGame: ""
 
-    title: single ? qsTr("Update %1 to %2").arg(rows[0].name).arg(rows[0].version)
+    title: rows.length === 0 ? qsTr("Updates")
+         : single ? qsTr("Update %1 to %2").arg(rows[0].name).arg(rows[0].version)
          : rows.every(r => r.kind === "game") ? qsTr("Update %1 games").arg(rows.length)
          : rows.every(r => r.kind === "emulator") ? qsTr("Update %1 emulators").arg(rows.length)
          : qsTr("Updates")
     rowIcon: row => Icons.gamepadLine
+    canSkip: true
+
+    // Skipped updates are listed only when asked for; the choice isn't remembered.
+    property bool showSkipped: false
+    readonly property var skippedRows: Installer.skippedUpdates
+        .filter(u => onlyGame === "" || u.gameId === onlyGame).map(rowOf)
+    readonly property bool singleSkipped: single && statusOf(rows[0].id) === "skipped"
 
     function infoOf(row) {
         return row.kind === "game" ? Installer.games[row.gameId] : Installer.emulators[row.id]
     }
 
     // Opening while updates are still running keeps the rows and the queue as they are.
+    function rowOf(u) {
+        return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
+                 size: u.size, notes: u.notes,
+                 icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : Library.emulatorIcon(u.id) }
+    }
+
     function show(gameId) {
         if (!busy) {
             onlyGame = gameId ?? ""
-            rows = Installer.updates.filter(u => onlyGame === "" || u.gameId === onlyGame)
-                .map(u => ({ id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
-                             size: u.size, notes: u.notes,
-                             icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : Library.emulatorIcon(u.id) }))
+            showSkipped = false
+            rows = Installer.updates.filter(u => onlyGame === "" || u.gameId === onlyGame).map(rowOf)
             queue = []
             openId = rows.length > 0 ? rows[0].id : ""
         }
         open()
+    }
+
+    // Skipped rows sort last; hiding them again keeps a row that is updating.
+    function setShowSkipped(on) {
+        showSkipped = on
+        if (on)
+            rows = rows.concat(skippedRows.filter(r => !rowById(r.id)))
+        else
+            rows = rows.filter(r => statusOf(r.id) !== "skipped" || infoOf(r)?.state === "downloading")
+    }
+
+    function skip(id) {
+        Installer.skipUpdate(id)
+        if (!showSkipped) {
+            rows = rows.filter(r => r.id !== id)
+            if (rows.length === 0 && onlyGame !== "")
+                close()
+        } else {
+            rows = rows.filter(r => statusOf(r.id) !== "skipped").concat(rows.filter(r => statusOf(r.id) === "skipped"))
+        }
+    }
+
+    function unskip(id) {
+        Installer.unskipUpdate(id)
+        rows = rows.filter(r => statusOf(r.id) !== "skipped").concat(rows.filter(r => statusOf(r.id) === "skipped"))
     }
 
     function rowById(id) {
@@ -57,7 +94,7 @@ UpdateRowsDialog {
             return "waiting"
         if (info && info.state === "failed")
             return "failed"
-        return info && info.updateVersion !== "" ? "pending" : "done"
+        return info && info.updateVersion !== "" ? (info.skipped ? "skipped" : "pending") : "done"
     }
 
     stateOf: id => {
@@ -71,6 +108,8 @@ UpdateRowsDialog {
         return { status, progress: info ? info.progress : -1, step, error: info && status === "failed" && !info.unchecked ? info.error : "" }
     }
     onUpdateRequested: id => enqueue([id])
+    onSkipRequested: id => skip(id)
+    onUnskipRequested: id => unskip(id)
 
     function enqueue(ids) {
         queue = queue.concat(ids.filter(id => !queue.includes(id)))
@@ -108,6 +147,14 @@ UpdateRowsDialog {
     }
 
     Label {
+        visible: root.rows.length === 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: Theme.gameEditor.labelColor
+        text: qsTr("Nothing to update.")
+    }
+
+    Label {
         visible: root.anyUnchecked
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
@@ -115,7 +162,31 @@ UpdateRowsDialog {
         text: qsTr("This release has no checksum. Lattis can't check the download.")
     }
 
+    footerStart: SettingsButton {
+        visible: root.skippedRows.length > 0 && !root.busy
+        flat: true
+        text: root.showSkipped ? qsTr("Hide skipped (%1)").arg(root.skippedRows.length)
+                               : qsTr("Show skipped (%1)").arg(root.skippedRows.length)
+        onClicked: root.setShowSkipped(!root.showSkipped)
+    }
+
     footer: [
+        SettingsButton {
+            visible: root.single && !root.busy && root.statusOf(root.rows[0].id) === "pending"
+            text: qsTr("Skip this version")
+            onClicked: root.skip(root.rows[0].id)
+        },
+        SettingsButton {
+            visible: root.singleSkipped && !root.busy
+            text: qsTr("Unskip")
+            onClicked: root.unskip(root.rows[0].id)
+        },
+        SettingsButton {
+            visible: root.singleSkipped && !root.busy
+            primary: true
+            text: qsTr("Update anyway")
+            onClicked: root.updateRequested(root.rows[0].id)
+        },
         SettingsButton {
             visible: !root.busy && root.pendingCount > 0
             text: qsTr("Later")
@@ -134,7 +205,7 @@ UpdateRowsDialog {
         },
         SettingsButton {
             visible: !root.busy && root.pendingCount === 0
-            primary: true
+            primary: !root.singleSkipped
             text: qsTr("Done")
             onClicked: root.close()
         }

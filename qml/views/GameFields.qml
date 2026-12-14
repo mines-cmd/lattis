@@ -66,19 +66,23 @@ QtObject {
         const row = gameUpdateRow
         const updating = ["downloading", "extracting", "installing"].includes(row?.state ?? "")
         const version = row?.updateVersion ?? ""
+        const skipped = !updating && version !== "" && (row?.skipped ?? false)
         const percent = row && row.progress >= 0 ? Math.round(row.progress * 100) : -1
         return {
             label: qsTr("Update"), icon: Icons.download,
-            chipLabel: updating ? qsTr("Updating") : qsTr("Update available"),
-            chipValue: updating ? (percent >= 0 ? qsTr("%1%").arg(percent) : "…") : version,
+            chipLabel: updating ? qsTr("Updating") : skipped ? qsTr("Update") : qsTr("Update available"),
+            chipValue: updating ? (percent >= 0 ? qsTr("%1%").arg(percent) : "…")
+                     : skipped ? qsTr("%1 skipped").arg(version) : version,
             chipHidden: !updating && version === "",
             value: updating ? (percent >= 0 ? qsTr("Updating · %1%").arg(percent) : qsTr("Updating"))
+                 : skipped ? qsTr("%1 skipped").arg(version)
                  : version !== "" ? qsTr("%1 available").arg(version)
                  : row?.upToDate ? qsTr("Up to date") : "",
-            attention: updating || version !== "",
+            attention: updating || (version !== "" && !skipped),
+            muted: skipped,
             attentionColor: updating ? Theme.launchButton.updatingBackground : Theme.launchButton.updateBackground,
-            action: !updating && version !== "" ? "update" : "",
-            tip: qsTr("Review the update")
+            action: updating || version === "" ? "" : skipped ? "unskip" : "update",
+            tip: skipped ? qsTr("Unskip this version") : qsTr("Review the update")
         }
     }
     readonly property var steamFamilyField: ({

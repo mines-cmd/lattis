@@ -17,6 +17,7 @@ StatChip {
     readonly property bool opensHistory: field.history ?? false
     readonly property bool opensUrl: (field.action ?? "") === "url"
     readonly property bool opensUpdate: (field.action ?? "") === "update"
+    readonly property bool unskips: (field.action ?? "") === "unskip"
     readonly property bool startsEpicUpdate: (field.action ?? "") === "epic_update"
 
     signal historyRequested()
@@ -31,7 +32,7 @@ StatChip {
     valueFontSize: inStrip ? Theme.grid.stripValueFontSize : Theme.font.size
     labelFontSize: inStrip ? Theme.grid.stripLabelFontSize : Theme.statChip.labelFontSize
     uppercaseLabels: inStrip ? Theme.grid.stripUppercaseLabels : Theme.statChip.uppercaseLabels
-    valueColor: inStrip ? Theme.grid.stripValueColor : Theme.statChip.valueColor
+    valueColor: inStrip ? Theme.grid.stripValueColor : (field.muted ?? false) ? Theme.statChip.labelColor : Theme.statChip.valueColor
     labelColor: inStrip ? Theme.grid.stripLabelColor : Theme.statChip.labelColor
     hoverValueColor: inStrip ? Theme.grid.stripHoverValueColor : Theme.statChip.hoverValueColor
     hoverLabelColor: inStrip ? Theme.grid.stripHoverLabelColor : Theme.statChip.hoverLabelColor
@@ -41,7 +42,7 @@ StatChip {
     icon: General.chipsWithoutIcon.includes(name) ? "" : field.icon
     label: field.chipLabel ?? field.label
     value: field.chipValue ?? field.value
-    clickable: !leaving && (opensHistory || opensUrl || opensUpdate || startsEpicUpdate || (field.filterPlatform ?? "") !== "")
+    clickable: !leaving && (opensHistory || opensUrl || opensUpdate || unskips || startsEpicUpdate || (field.filterPlatform ?? "") !== "")
     tip: clickable ? field.tip ?? "" : ""
     tipStars: field.stars ?? -1
     ToolTip.visible: chipHover.hovered && (field.hoverTip ?? "") !== ""
@@ -54,6 +55,8 @@ StatChip {
             GameRunner.openUrl(field.url)
         else if (opensUpdate)
             Installer.review(fields.game.id)
+        else if (unskips)
+            Installer.unskipUpdate("game:" + fields.game.id)
         else if (startsEpicUpdate)
             GameRunner.update(fields.game.id)
         else

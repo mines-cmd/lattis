@@ -47,21 +47,22 @@ Item {
         spacing: 0
 
         NoticeBar {
-            visible: root.showUpdate && AppUpdate.notify
+            visible: root.showUpdate && AppUpdate.hasUpdate
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.layout.toolbarHeight
             Layout.bottomMargin: Theme.about.logoSpacing
             Layout.rightMargin: root.noticeRightMargin
-            parts: [{ text: qsTr("Update available") + "  " },
+            parts: [{ text: (AppUpdate.skipped ? qsTr("Update skipped") : qsTr("Update available")) + "  " },
                     { text: Qt.application.version + " → " + AppUpdate.latestVersion, chip: true }]
 
             SettingsButton {
                 Layout.preferredHeight: Theme.notice.buttonHeight
-                text: AppUpdate.canReplace ? qsTr("Update") : qsTr("Open release page")
+                text: AppUpdate.skipped ? qsTr("Unskip")
+                    : AppUpdate.canReplace ? qsTr("Update") : qsTr("Open release page")
                 flat: true
                 textColor: Theme.notice.actionText
                 font.weight: Theme.font.emphasisWeight
-                onClicked: root.updateRequested()
+                onClicked: AppUpdate.skipped ? AppUpdate.unskip() : root.updateRequested()
             }
         }
 

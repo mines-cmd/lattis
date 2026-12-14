@@ -40,7 +40,8 @@ Surface {
                 readonly property bool tinted: (modelData.attention ?? false) || modelData.iconTint !== undefined
                 readonly property string hoverText: modelData.hoverTip ?? (clickable ? modelData.tip ?? ""
                                                                          : valueLabel.truncated ? modelData.value : "")
-                readonly property color valueColor: !clickable ? Theme.infoPanel.valueColor
+                readonly property color valueColor: modelData.muted ?? false ? Theme.infoPanel.labelColor
+                    : !clickable ? Theme.infoPanel.valueColor
                     : rowClick.containsMouse ? Theme.infoPanel.valueHoverColor
                     : Theme.infoPanel.valueColor
 
@@ -113,6 +114,8 @@ Surface {
                             GameRunner.openUrl(infoRow.modelData.url)
                         else if (infoRow.modelData.action === "update")
                             Installer.review(root.fields.game.id)
+                        else if (infoRow.modelData.action === "unskip")
+                            Installer.unskipUpdate("game:" + root.fields.game.id)
                         else
                             Library.showPlatform(infoRow.modelData.filterPlatform)
                     }

@@ -18,6 +18,7 @@ EditorCard {
     // The last check's answer holds for the fields it was asked with, not for ones edited since.
     readonly property bool statusFresh: !editor.updDirty || editor.updCheckedWith === editor.updKey
     readonly property string updateVersion: statusFresh ? (info.updateVersion ?? "") : ""
+    readonly property bool skipped: updateVersion !== "" && (info.skipped ?? false)
 
     function check() {
         const g = editor.game
@@ -46,6 +47,8 @@ EditorCard {
                    ? qsTr("Updating · %1%").arg(Math.round(info.progress * 100)) : qsTr("Updating")
         if (jobState === "failed")
             return info.error ?? ""
+        if (updateVersion !== "" && skipped)
+            return qsTr("Update skipped: %1").arg(updateVersion)
         if (updateVersion !== "")
             return qsTr("Update available: %1").arg(updateVersion)
         if (info.upToDate ?? false)
@@ -173,8 +176,16 @@ EditorCard {
             onClicked: Installer.installAnyway("game:" + card.editor.game.id)
         }
         SettingsButton {
+            visible: card.updateVersion !== "" && !card.working
+            text: card.skipped ? qsTr("Unskip") : qsTr("Skip this version")
+            tip: card.skipped ? qsTr("Show it as an update again")
+                              : qsTr("Hide this version from the badge and the notice until a newer one comes out")
+            onClicked: card.skipped ? Installer.unskipUpdate("game:" + card.editor.game.id)
+                                    : Installer.skipUpdate("game:" + card.editor.game.id)
+        }
+        SettingsButton {
             visible: card.updateVersion !== "" && !card.working && !(card.info.unchecked ?? false)
-            text: qsTr("Update")
+            text: card.skipped ? qsTr("Update anyway") : qsTr("Update")
             primary: true
             tip: qsTr("Downloads the new AppImage over this one; the old file goes to the trash")
             onClicked: card.update()

@@ -25,6 +25,7 @@ class Installer : public QObject
     // game with a release source, that has a newer release. kind is "emulator" or "game"; a game's id is its job key
     // ("game:<gameId>"), which update(), cancel() and retry() take.
     Q_PROPERTY(QVariantList updates READ updates NOTIFY emulatorsChanged)
+    Q_PROPERTY(QVariantList skippedUpdates READ skippedUpdates NOTIFY emulatorsChanged)
     // gameId to {state, progress, error, version, updateVersion, upToDate, matched, match, notes, size, source} of each game with
     // a release source that has a job, a known update or was checked.
     Q_PROPERTY(QVariantMap games READ games NOTIFY emulatorsChanged)
@@ -47,6 +48,7 @@ public:
 
     QVariantMap emulators() const { return m_emulators; }
     QVariantList updates() const { return m_updateList; }
+    QVariantList skippedUpdates() const { return m_skippedList; }
     QVariantMap games() const { return m_gameRows; }
     static QString gameKey(const QString &gameId) { return InstallJobs::gameKey(gameId); }
 
@@ -128,6 +130,7 @@ private:
     QVariantMap m_emulators;
     QVariantList m_updateList;
     QVariantMap m_gameRows;
+    QVariantList m_skippedList;
     QTimer m_changed;
     QTimer m_daily;
     std::function<bool()> m_autoCheck;

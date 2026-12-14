@@ -43,6 +43,7 @@ ColumnLayout {
     readonly property bool byApp: installInfo?.installedByApp ?? false
     readonly property bool canInstall: !emulator.found && !emulator.detecting && (installInfo?.routes.length ?? 0) > 0
     readonly property bool hasUpdate: byApp && (installInfo?.updateVersion ?? "") !== ""
+    readonly property bool updateSkipped: hasUpdate && (installInfo?.skipped ?? false)
     readonly property string otherRoute: {
         if (!byApp)
             return ""
@@ -59,7 +60,7 @@ ColumnLayout {
     readonly property string badgeText: {
         if (installFailed)
             return installInfo?.unchecked ? qsTr("No checksum") : qsTr("Install failed")
-        if (hasUpdate)
+        if (hasUpdate && !updateSkipped)
             return qsTr("Update %1").arg(installInfo.updateVersion)
         return kindLabel
     }
