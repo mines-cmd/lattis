@@ -98,6 +98,8 @@ AppDialog {
         }
     }
 
+    sectionSpacing: Theme.layout.spacing
+
     onOpened: titleField.forceActiveFocus()
     onUmuChanged: pickProton()
 
@@ -133,6 +135,7 @@ AppDialog {
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignTop
             current: root.runWith
+            installing: true
             steamAvailable: root.info.steamFound ?? false
             onPicked: id => root.runWith = id
         }
