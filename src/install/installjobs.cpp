@@ -194,7 +194,10 @@ void InstallJobs::saveRecord(const QString &id, const InstallRecord *record)
 void InstallJobs::saveGameRecord(const QString &gameId, const GameUpdateRecord &record)
 {
     GameUpdateRecords::Records written = GameUpdateRecords::read(GameUpdateRecords::path(setup.stateDir)).value;
-    written.insert(gameId, record);
+    if (record == GameUpdateRecord())
+        written.remove(gameId);
+    else
+        written.insert(gameId, record);
     QString error;
     if (!GameUpdateRecords::write(GameUpdateRecords::path(setup.stateDir), written, &error))
         qCWarning(lcInstall).noquote() << error;

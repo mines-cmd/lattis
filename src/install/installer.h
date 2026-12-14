@@ -57,6 +57,10 @@ public:
     // An emulator, or a game by its job key.
     Q_INVOKABLE void update(const QString &id);
     Q_INVOKABLE void uninstall(const QString &id);
+    // Hides this update version (an emulator's id, or a game's job key) from the badge and toast until a different
+    // release comes or it is installed; unskipUpdate() takes it back.
+    Q_INVOKABLE void skipUpdate(const QString &id);
+    Q_INVOKABLE void unskipUpdate(const QString &id);
     // One emulator's (or a game's, by its job key), or (no id) every AppImage Lattis installed and every game with a
     // release source, quietly.
     Q_INVOKABLE void checkUpdates(const QString &id = {});
@@ -107,6 +111,7 @@ signals:
 
 private:
     void rebuild();
+    void setSkipped(const QString &id, const QString &version);
     void changed();
     QString lastCheckPath() const;
     // -1 when no check has finished.

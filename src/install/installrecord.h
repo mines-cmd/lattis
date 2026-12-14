@@ -20,6 +20,8 @@ struct InstallRecord
     QString installed;
     QString desktop;
     QString icon;
+    // The update version the user skipped (as the UI shows it); empty: none.
+    QString skipped;
 
     bool operator==(const InstallRecord &) const = default;
 };
@@ -34,6 +36,7 @@ struct GameUpdateRecord
     QString assetDate;
     QString tag;
     QString checked;
+    QString skipped;
 
     bool operator==(const GameUpdateRecord &) const = default;
 };

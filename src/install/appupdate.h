@@ -116,6 +116,8 @@ public:
     // Stops a download and deletes what it wrote; also clears a failure.
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void skip();
+    // Takes the skip back, so the version it hid shows again.
+    Q_INVOKABLE void unskip();
     Q_INVOKABLE void restart();
     Q_INVOKABLE void dismissWhatsNew();
     // Qt's own markdown rendering leaves no space after headings and list items, and draws tables

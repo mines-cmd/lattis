@@ -215,6 +215,7 @@ void GameUpdater::checked(const InstallJobs::Target &target)
             record.assetDate = asset.date;
         }
         record.checked = QDate::currentDate().toString(Qt::ISODate);
+        record.skipped = m_jobs.gameRecords.value(target.gameId).skipped;
         m_jobs.saveGameRecord(target.gameId, record);
         m_jobs.checkDone(target.id, !same);
     });

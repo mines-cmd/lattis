@@ -363,6 +363,14 @@ void AppUpdate::skip()
     emit changed();
 }
 
+void AppUpdate::unskip()
+{
+    if (!m_setup.setSkippedVersion || !m_setup.skippedVersion || m_setup.skippedVersion().isEmpty())
+        return;
+    m_setup.setSkippedVersion(QString());
+    emit changed();
+}
+
 void AppUpdate::restart()
 {
     if (m_state != State::Ready || !m_setup.restart || !runningGame().isEmpty())

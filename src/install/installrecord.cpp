@@ -19,7 +19,8 @@ const TomlRecords<InstallRecord> &file()
          {"asset_date", &InstallRecord::assetDate},
          {"installed", &InstallRecord::installed},
          {"desktop", &InstallRecord::desktop},
-         {"icon", &InstallRecord::icon}},
+         {"icon", &InstallRecord::icon},
+         {"skipped", &InstallRecord::skipped}},
         [](const InstallRecord &r) { return !r.route.isEmpty() && !r.file.isEmpty(); }};
     return file;
 }
@@ -66,8 +67,10 @@ const TomlRecords<GameUpdateRecord> &file()
          {"asset_id", &GameUpdateRecord::assetId},
          {"asset_date", &GameUpdateRecord::assetDate},
          {"tag", &GameUpdateRecord::tag},
-         {"checked", &GameUpdateRecord::checked}},
-        [](const GameUpdateRecord &r) { return !r.file.isEmpty(); }};
+         {"checked", &GameUpdateRecord::checked},
+         {"skipped", &GameUpdateRecord::skipped}},
+        // A skip made before the first check has no file yet.
+        [](const GameUpdateRecord &r) { return !r.file.isEmpty() || !r.skipped.isEmpty(); }};
     return file;
 }
 }

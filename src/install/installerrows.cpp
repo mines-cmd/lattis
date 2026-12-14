@@ -27,6 +27,11 @@ QString stateName(State state)
 }
 }
 
+QString versionOf(const InstallJobs::Update &update)
+{
+    return update.release.tag.isEmpty() ? update.asset.date : versionText(update.release.tag, update.release.prerelease);
+}
+
 Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool flatpakAvailable)
 {
     QVariantMap out;
@@ -59,10 +64,10 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
         QString updateVersion;
         if (byApp && record.route == QLatin1String("appimage")) {
             if (const auto update = jobs.updates.constFind(def.id); update != jobs.updates.cend())
-                updateVersion = update->release.tag.isEmpty() ? update->asset.date
-                                                               : versionText(update->release.tag, update->release.prerelease);
+                updateVersion = versionOf(*update);
         }
-        if (!updateVersion.isEmpty())
+        const bool skipped = !updateVersion.isEmpty() && record.skipped == updateVersion;
+        if (!updateVersion.isEmpty() && !skipped)
             updateList.append(QVariantMap{{QStringLiteral("id"), def.id},
                                           {QStringLiteral("kind"), QStringLiteral("emulator")},
                                           {QStringLiteral("gameId"), QString()},
@@ -88,6 +93,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                {QStringLiteral("installed"), byApp ? record.installed : QString()},
                                {QStringLiteral("version"), byApp ? versionText(record.tag, record.prerelease) : QString()},
                                {QStringLiteral("updateVersion"), updateVersion},
+                               {QStringLiteral("skipped"), skipped},
                                {QStringLiteral("upToDate"), byApp && record.route == QLatin1String("appimage")
                                                                 && updateVersion.isEmpty() && jobs.upToDate.contains(def.id)},
                                {QStringLiteral("project"), project},
@@ -110,10 +116,10 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
             continue;
         QString updateVersion;
         if (hasUpdate)
-            updateVersion = update->release.tag.isEmpty() ? update->asset.date
-                                                           : versionText(update->release.tag, update->release.prerelease);
+            updateVersion = versionOf(*update);
+        const bool skipped = hasUpdate && record.skipped == updateVersion;
         const QString version = recorded ? record.tag : QString();
-        if (hasUpdate)
+        if (hasUpdate && !skipped)
             updateList.append(QVariantMap{{QStringLiteral("id"), key},
                                           {QStringLiteral("kind"), QStringLiteral("game")},
                                           {QStringLiteral("gameId"), game.id},
@@ -133,6 +139,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                      {QStringLiteral("unchecked"), job.unchecked},
                                      {QStringLiteral("version"), version},
                                      {QStringLiteral("updateVersion"), updateVersion},
+                                     {QStringLiteral("skipped"), skipped},
                                      {QStringLiteral("upToDate"), upToDate},
                                      {QStringLiteral("match"), jobs.matched.value(key)},
                                      {QStringLiteral("matched"), jobs.matched.contains(key)},

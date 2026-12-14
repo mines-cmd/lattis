@@ -177,6 +177,8 @@ private slots:
     void installerChecksGames();
     void installerUpdatesGames();
     void installerRefusesGameUpdates();
+    void installerSkipsAGameUpdate();
+    void installerSkipsAnEmulatorUpdate();
     void gameUpdateRecords();
     void installerUninstalls();
     void installerRefusesWhileRunning();
@@ -207,6 +209,7 @@ private slots:
     void appUpdateProgressMovesInSteps();
     void appUpdateCantReplace();
     void appUpdateSkipsAVersion();
+    void appUpdateUnskips();
     void appUpdateRestart();
     void appUpdateWhatsNew();
     void appUpdateNotesLinksTakeTheLinkColor_data();
@@ -990,6 +993,7 @@ void InstallTest::recordRoundTrip()
     records.insert("mgba", {"appimage", "/home/x/Applications/mGBA-0.10.5.appimage", "0.10.5", false, "", "12",
                             "2026-09-01T10:02:00Z", "2026-10-22"});
     records.insert("cemu", {"appimage", "/home/x/Applications/Cemu \"2.6\".AppImage", "v2.6", false, "abc", "3", "", "2026-10-21"});
+    records["cemu"].skipped = "v2.7";
     QString error;
     QVERIFY2(InstallRecords::write(path, records, &error), qPrintable(error));
     const auto back = InstallRecords::read(path);
@@ -1847,7 +1851,8 @@ void InstallTest::gameUpdateRecords()
     const QString path = GameUpdateRecords::path(dir.path());
     QVERIFY(path.endsWith("/game-updates.toml"));
     GameUpdateRecords::Records records;
-    records.insert("hero", {"/g/Hero.AppImage", 1234, "abc", "7", "2026-11-01T10:00:00Z", "2.0", "2026-11-17"});
+    records.insert("hero", {"/g/Hero.AppImage", 1234, "abc", "7", "2026-11-01T10:00:00Z", "2.0", "2026-11-17", "2.1"});
+    records.insert("early", {{}, 0, {}, {}, {}, {}, {}, "1.5"}); // skipped before any check
     QString error;
     QVERIFY2(GameUpdateRecords::write(path, records, &error), qPrintable(error));
     const auto read = GameUpdateRecords::read(path);
@@ -1855,7 +1860,7 @@ void InstallTest::gameUpdateRecords()
     QCOMPARE(read.value, records);
     QVERIFY(GameUpdateRecords::read(dir.filePath("none.toml")).value.isEmpty());
     QVERIFY(!GameUpdateRecords::parse("[hero\nfile = ").ok);
-    QVERIFY(GameUpdateRecords::parse("[hero]\nsha256 = \"x\"\n").value.isEmpty()); // needs a file
+    QVERIFY(GameUpdateRecords::parse("[hero]\nsha256 = \"x\"\n").value.isEmpty()); // needs a file or a skip
 }
 
 void InstallTest::installerChecksGames()
@@ -1991,6 +1996,119 @@ void InstallTest::installerUpdatesGames()
     QCOMPARE(names(h.home + "/Games/hero"), QStringList{"Hero.AppImage"});
     QCOMPARE(h.trashed.size(), 1);
     QCOMPARE(h.record().sha256, sha("build two"));
+}
+
+void InstallTest::installerSkipsAGameUpdate()
+{
+    GameUpdateHome h;
+    h.gameRelease("build two");
+    Installer installer(h.gameSetup());
+    installer.setFixturesDir(h.fixtures);
+    installer.setFixtureDelay(0);
+    installer.setFixtureTick(0);
+    const auto row = [&] { return installer.games().value("hero").toMap(); };
+    const auto stored = [&] { return GameUpdateRecords::read(GameUpdateRecords::path(h.state)).value.value("hero"); };
+
+    // No checksum in the release, so the check leaves no record; the skip makes one with only the skip in it.
+    h.gameRelease("build two", false);
+    installer.skipUpdate("game:hero");
+    QVERIFY(installer.games().isEmpty());
+    installer.checkGame("hero");
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("2.0"), 5000);
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
+    QVERIFY(stored().file.isEmpty());
+
+    installer.skipUpdate("game:hero");
+    QCOMPARE(stored().skipped, QStringLiteral("2.0"));
+    QVERIFY(stored().file.isEmpty());
+    QVERIFY(row().value("skipped").toBool());
+    QCOMPARE(row().value("updateVersion").toString(), QStringLiteral("2.0"));
+    QCOMPARE(row().value("size").toDouble(), 9.0);
+    QVERIFY(installer.updates().isEmpty());
+
+    // A check that hashes the file makes the record and keeps the skip.
+    h.gameRelease("build two");
+    installer.checkGame("hero");
+    QTRY_VERIFY_WITH_TIMEOUT(!stored().sha256.isEmpty(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(installer.games().value("hero").toMap().value("state").toString() == "idle", 5000);
+    QVERIFY(row().value("skipped").toBool());
+    QVERIFY(installer.updates().isEmpty());
+    QCOMPARE(stored().sha256, sha("build one"));
+    QCOMPARE(stored().skipped, QStringLiteral("2.0"));
+
+    // Unskip brings it back.
+    installer.unskipUpdate("game:hero");
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
+    QVERIFY(stored().skipped.isEmpty());
+
+    // A newer release than the skipped one is a normal update.
+    installer.skipUpdate("game:hero");
+    QVERIFY(installer.updates().isEmpty());
+    h.gameRelease("build three", true, "2.1", 8, "Hero-2.1.AppImage");
+    installer.checkGame("hero");
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("2.1"), 5000);
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
+
+    // A skipped version can still be installed, and installing clears the skip.
+    installer.skipUpdate("game:hero");
+    QVERIFY(installer.updates().isEmpty());
+    installer.updateGame("hero");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("upToDate").toBool(), 10000);
+    QVERIFY(!row().value("skipped").toBool());
+    QVERIFY(stored().skipped.isEmpty());
+    QCOMPARE(stored().tag, QStringLiteral("2.1"));
+}
+
+void InstallTest::installerSkipsAnEmulatorUpdate()
+{
+    InstallerHome h;
+    h.release("the first build");
+    Installer installer(h.setup());
+    installer.setFixturesDir(h.fixtures);
+    installer.setFixtureDelay(0);
+    installer.setFixtureTick(0);
+    const auto row = [&] { return installer.emulators().value("mgba").toMap(); };
+    const auto stored = [&] { return InstallRecords::read(InstallRecords::path(h.state)).value.value("mgba"); };
+
+    // Nothing to skip before it is installed or while it has no update.
+    installer.skipUpdate("mgba");
+    installer.install("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool(), 10000);
+    installer.skipUpdate("mgba");
+    QVERIFY(stored().skipped.isEmpty());
+
+    h.release("the second build", true, "0.10.6", "mGBA-0.10.6-appimage-x64.appimage", 13, "2026-10-01T10:00:00Z");
+    installer.checkUpdates();
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
+    QCOMPARE(installer.updates().size(), 1);
+
+    installer.skipUpdate("mgba");
+    QCOMPARE(stored().skipped, QStringLiteral("0.10.6"));
+    QVERIFY(row().value("skipped").toBool());
+    QCOMPARE(row().value("updateVersion").toString(), QStringLiteral("0.10.6"));
+    QVERIFY(installer.updates().isEmpty());
+
+    installer.unskipUpdate("mgba");
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
+
+    // A newer release than the skipped one is a normal update.
+    installer.skipUpdate("mgba");
+    h.release("the third build", true, "0.10.7", "mGBA-0.10.7-appimage-x64.appimage", 14, "2026-10-02T10:00:00Z");
+    installer.checkUpdates();
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.7"), 5000);
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
+
+    // Installing clears the skip.
+    installer.skipUpdate("mgba");
+    installer.update("mgba");
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("version").toString(), QStringLiteral("0.10.7"), 10000);
+    QVERIFY(stored().skipped.isEmpty());
+    QVERIFY(!row().value("skipped").toBool());
 }
 
 void InstallTest::installerRefusesGameUpdates()
@@ -2895,6 +3013,23 @@ void InstallTest::appUpdateSkipsAVersion()
     QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
     QCOMPARE(update.latestVersion(), QStringLiteral("1.3.0"));
     QVERIFY(!update.skipped());
+}
+
+void InstallTest::appUpdateUnskips()
+{
+    UpdateHome h;
+    h.release("new image");
+    AppUpdate update(h.setup());
+    h.use(update);
+    update.check();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    update.skip();
+    QVERIFY(update.skipped());
+    QVERIFY(!update.notify());
+    update.unskip();
+    QVERIFY(!update.skipped());
+    QVERIFY(update.notify());
+    QVERIFY(h.skipped.last().isEmpty());
 }
 
 void InstallTest::appUpdateRestart()

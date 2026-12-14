@@ -206,6 +206,39 @@ void Installer::uninstall(const QString &id)
     m_emulatorInstaller.uninstall(id);
 }
 
+void Installer::skipUpdate(const QString &id)
+{
+    const auto update = m_jobs.updates.constFind(id);
+    if (update == m_jobs.updates.cend())
+        return;
+    setSkipped(id, InstallerRows::versionOf(*update));
+}
+
+void Installer::unskipUpdate(const QString &id)
+{
+    setSkipped(id, QString());
+}
+
+void Installer::setSkipped(const QString &id, const QString &version)
+{
+    if (id.startsWith(gameKey({}))) {
+        const QString gameId = id.mid(gameKey({}).size());
+        GameUpdateRecord record = m_jobs.gameRecords.value(gameId);
+        if (record.skipped == version)
+            return;
+        record.skipped = version;
+        m_jobs.saveGameRecord(gameId, record);
+    } else {
+        const auto found = m_jobs.records.constFind(id);
+        if (found == m_jobs.records.cend() || found->skipped == version)
+            return;
+        InstallRecord record = *found;
+        record.skipped = version;
+        m_jobs.saveRecord(id, &record);
+    }
+    rebuild();
+}
+
 void Installer::checkUpdates(const QString &id)
 {
     if (id.isEmpty() || id.startsWith(gameKey({}))) {

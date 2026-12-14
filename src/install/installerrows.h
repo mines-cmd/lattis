@@ -15,5 +15,8 @@ struct Rows
     QVariantMap games;
 };
 
+// The text the UI shows for an update's version: the release tag, or the asset date when it has no tag.
+QString versionOf(const InstallJobs::Update &update);
+
 Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool flatpakAvailable);
 }
