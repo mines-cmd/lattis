@@ -28,6 +28,16 @@ Change any of them, then Add. A Steam game's shortcut goes into Steam right away
 
 Picking an `.exe` with + that's already a shortcut in Steam is refused, so Steam doesn't get it twice; use Add existing shortcuts instead.
 
+## Installing from an installer
+
+Click **+** and pick an installer (a `setup.exe`, a GOG offline installer, an Inno Setup or NSIS package). When the file looks like one, Lattis asks: **Install the game** or **Add as the game**. For another `.exe` the **It's an installer** switch in the dialog does the same. Installing needs [umu-launcher](#installing-umu-launcher), whichever you run the game with.
+
+The **Install a game** dialog has the title (from the installer's name), **Run with**, the **Proton version** (for a game run through Steam, only the ones Steam has too), the **Prefix** and the **Install folder**, which starts as `~/Games/<title>` (change the start on Settings → Proton → **Install folder**). For Inno Setup and NSIS installers Lattis gives the installer the folder itself and **Show the installer's windows** can be turned off to run them silently; most game installers ignore that, so leave it on for a GOG one. For any other installer, pick the folder in its wizard: the Copy button gives it as the installer sees it (`Z:\home\…`).
+
+The game appears in the list, dimmed, with **Installing** on its page while the installer runs. When it ends, **Finish installing** lists the programs it made, best first, with the shortcuts it created on top; click the game's. **Browse…** picks any file, **Run the installer again** starts it again, and **Move the installer to the trash** (off) tidies up afterwards. **Cancel the install** stops the installer and asks whether to delete the install folder and the prefix, then removes the game. If the installer ended with nothing new in the prefix, the dialog says **Nothing was installed**. Quitting Lattis in between is fine: the game still says **Finish installing** next time.
+
+The game's program, folder and, from a shortcut, its launch arguments are set when you pick; the prefix the installer ran in is the game's own.
+
 ## Run with
 
 **Run with** is a pair of buttons above the Proton version, in Add a game and on the Launch tab of Properties. Its **?** says what the choice means.

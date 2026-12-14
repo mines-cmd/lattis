@@ -35,4 +35,9 @@ QSet<QString> listPrograms(const QString &prefixFolder, const QString &installFo
 // an uninstaller comes after the others.
 QList<Candidate> candidates(const QString &prefixFolder, const QString &installFolder, const QString &title,
                             const QSet<QString> &before);
+
+// The folder the installed game lives in, for install_dir: `gameFolder` (the install folder's own) when the program is
+// inside it; else the first folder under Program Files, "GOG Games" or "Games" in the prefix's drive_c (the first
+// folder under drive_c for any other); else the program's own folder.
+QString installDirFor(const QString &exe, const QString &gameFolder, const QString &prefixFolder);
 }

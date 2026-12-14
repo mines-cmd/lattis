@@ -212,6 +212,13 @@ const Hook kHooks[] = {
     {"LATTIS_EDIT_GAME", {4}, "selectAndEdit"},
     // Opens the "+" editor for the file.
     {"LATTIS_ADD_GAME", {4}, "addGameFile", Argument::Text, onWindow},
+    // Runs the installing game's installer (a fake umu-run on PATH), for its Installing state.
+    {"LATTIS_INSTALL_RUN", {2}, "installRunForScreenshot", Argument::Text, onWindow},
+    // Opens the install dialog for the installer file, then does ";"-joined steps on it.
+    {"LATTIS_INSTALL_GAME", {5}, "installDialogForScreenshot", Argument::Text, onWindow},
+    // Opens the installing game's Finish installing picker, or its cancel dialog and then its ";"-joined steps.
+    {"LATTIS_INSTALL_FINISH", {5}, "installFinishForScreenshot", Argument::Text, onWindow},
+    {"LATTIS_INSTALL_CANCEL", {5}, "installCancelForScreenshot", Argument::Text, onWindow},
     // Opens "+"'s list of installed apps, then types in it, switches it or moves through it.
     {"LATTIS_ADD_DIALOG", {4}, "addDialogForScreenshot"},
     // Hands the games to the new-games lookup.

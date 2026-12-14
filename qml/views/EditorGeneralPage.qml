@@ -47,6 +47,22 @@ ColumnLayout {
         }
 
         EditorField {
+            visible: root.editor.addingProgram
+            label: qsTr("It's an installer")
+            help: qsTr("Runs this file to install the game with Proton, then finds the game it installed. "
+                       + "Lattis asks about files that look like installers; turn this on for one it didn't.")
+
+            SettingsSwitch {
+                checked: false
+                onToggled: {
+                    if (!checked)
+                        return
+                    root.editor.switchToInstaller()
+                }
+            }
+        }
+
+        EditorField {
             label: qsTr("Description")
             marked: root.editor.fromLookup("description", descriptionArea.text)
 

@@ -864,6 +864,7 @@ constexpr Setting kSettings[] = {
     text("launch_button", "update_label","Update", "Label when Steam has an update waiting; clicking it opens the game's page in Steam"),
     text("launch_button", "updating_label", "Updating", "Label while Steam downloads an update"),
     text("launch_button", "installing_label", "Installing", "Label while Steam downloads a first install"),
+    text("launch_button", "finish_label", "Finish installing", "Label when a game's installer has ended and its program isn't picked yet; clicking it opens the list of programs"),
     text("launch_button", "paused_label", "Paused", "Label while an update or first install is paused in Steam"),
     heading("launch_button", "Shape"),
     integer("launch_button", "width", "220", 40, 1000, "Width"),

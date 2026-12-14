@@ -3581,6 +3581,18 @@ QString LibraryStore::switchRunWith(const GameFile &game, bool toUmu, QList<std:
 LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, const QString &title,
                                                     const QList<std::pair<QString, QVariant>> &values)
 {
+    return addProton(exePath, title, values, false);
+}
+
+LibraryStore::AddedGame LibraryStore::addProtonInstaller(const QString &installerPath, const QString &title,
+                                                         const QList<std::pair<QString, QVariant>> &values)
+{
+    return addProton(installerPath, title, values, true);
+}
+
+LibraryStore::AddedGame LibraryStore::addProton(const QString &exePath, const QString &title,
+                                                const QList<std::pair<QString, QVariant>> &values, bool installer)
+{
     AddedGame out;
     if (m_versionStatus.readOnly) {
         out.error = tr("Not added: %1").arg(m_versionStatus.reason);
@@ -3603,12 +3615,12 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         out.error = tr("%1 isn't a file").arg(path);
         return out;
     }
-    if (const QString id = gameWithProgram(path); !id.isEmpty()) {
+    if (const QString id = installer ? QString() : gameWithProgram(path); !id.isEmpty()) {
         out.id = id;
         out.existing = true;
         return out;
     }
-    if (!umu && shortcutWithProgram(path) != 0) {
+    if (!installer && !umu && shortcutWithProgram(path) != 0) {
         out.error = tr("%1 is already a shortcut in Steam; add it with Add existing shortcuts").arg(QFileInfo(path).fileName());
         return out;
     }
@@ -3620,16 +3632,26 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
     QSet<QString> taken = takenIdsForNewGame();
     const QString id = GameId::forTitle(kProtonPlatform, title.trimmed(), taken);
 
-    const quint32 appId = umu ? 0 : SteamShortcuts::newAppId(SteamShortcuts::exeField(path), title.trimmed(), takenShortcutIds());
+    // An installing game has an app ID whichever way it runs: the one it keeps once its program is picked.
+    const quint32 appId = installer ? SteamShortcuts::newInstallerAppId(path, title.trimmed(), takenShortcutIds())
+                          : umu     ? 0
+                                    : SteamShortcuts::newAppId(SteamShortcuts::exeField(path), title.trimmed(), takenShortcutIds());
 
     QList<std::pair<QString, QVariant>> all = {
         {QStringLiteral("title"), title.trimmed()},
         {QStringLiteral("platform"), kProtonPlatform},
-        {QStringLiteral("exe"), writtenPath(path)},
-        {QStringLiteral("install_dir"), writtenPath(protonInstallDir(path, m_installLocations.home))},
         {QStringLiteral("added"), QDate::currentDate()},
     };
-    if (!umu)
+    if (installer) {
+        all.append({QStringLiteral("installer"), writtenPath(path)});
+        all.append({QStringLiteral("install_state"), QStringLiteral("installing")});
+        all.append({QStringLiteral("install_dir"),
+                    writtenPath(QDir(installFolder()).filePath(PrefixCheck::folderName(title.trimmed())))});
+    } else {
+        all.append({QStringLiteral("exe"), writtenPath(path)});
+        all.append({QStringLiteral("install_dir"), writtenPath(protonInstallDir(path, m_installLocations.home))});
+    }
+    if (!umu || installer)
         all.append({QStringLiteral("shortcut"), qint64(appId)});
     for (const auto &[key, value] : values) {
         const auto same = [&](const auto &pair) { return pair.first == key; };
@@ -3693,7 +3715,8 @@ LibraryStore::AddedGame LibraryStore::addProtonGame(const QString &exePath, cons
         return out;
     }
     takeBack.dismiss();
-    qCInfo(lcSteam).noquote() << (umu ? QStringLiteral("added %1 from %2, run with umu-launcher").arg(id, writtenPath(path))
+    qCInfo(lcSteam).noquote() << (installer ? QStringLiteral("added %1 from the installer %2").arg(id, writtenPath(path))
+                                  : umu ? QStringLiteral("added %1 from %2, run with umu-launcher").arg(id, writtenPath(path))
                                       : QStringLiteral("added %1 from %2, shortcut %3").arg(id, writtenPath(path)).arg(appId));
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
                                               m_installLocations.flatpakDirs, m_snapshot.programFiles, false);

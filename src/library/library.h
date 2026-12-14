@@ -464,6 +464,17 @@ public:
     Q_INVOKABLE QStringList romNameFilters() const;
     Q_INVOKABLE QVariantMap addGame(const QString &file, const QString &platform, const QString &title,
                                     const QVariantMap &values, const QVariantMap &art);
+    // What the install dialog starts from for an installer file: {path, fileName, title, kind ("inno", "nsis",
+    // "other"), launchOptions, defaultProton}, with umuChoices() and steamChoices() merged in.
+    Q_INVOKABLE QVariantMap installerInfo(const QString &file) const;
+    // Where the installer puts the game: {folder, shown, windows (the Z:\ form), exists}; `chosen` empty is
+    // [steam] install_folder/<title>.
+    Q_INVOKABLE QVariantMap installFolderFor(const QString &title, const QString &chosen = {}) const;
+    // Makes the game from its installer (values as addGame's): {id, error}. GameRunner.runInstaller starts it.
+    Q_INVOKABLE QVariantMap addInstaller(const QString &file, const QString &title, const QVariantMap &values);
+    // Picks the installed game's program (`pick` is an installCandidates() row): sets exe, install_dir, start_dir and
+    // the link's arguments, ends install_state. {error} or {trashError} (the installer couldn't be trashed) or empty.
+    Q_INVOKABLE QVariantMap finishInstall(const QString &id, const QVariantMap &pick, bool trashInstaller);
     Q_INVOKABLE QString saveGame(const QString &id, const QVariantMap &values);
     Q_INVOKABLE QString locateProgram(const QString &id, const QString &file);
     Q_INVOKABLE QString setArt(const QString &id, const QString &kind, const QString &file);

@@ -70,6 +70,19 @@ SettingsPage {
                                          steam.prefixFolder, path)
     }
 
+    property string installRefusal
+
+    function setInstallFolder(path) {
+        installRefusal = SettingUndo.save(qsTr("Install folder"), "steam", "", "install_folder",
+                                          steam.installFolder, path)
+    }
+
+    function chooseInstallFolder() {
+        const folder = Library.installFolderFor("").folder
+        installDialog.startFolder = folder.slice(0, folder.lastIndexOf("/"))
+        installDialog.active = true
+    }
+
     function choosePrefixFolder() {
         const path = Library.prefixFolderState(steam.prefixFolder).path
         prefixDialog.startFolder = path === "" ? "" : path.slice(0, path.lastIndexOf("/"))
@@ -85,6 +98,11 @@ SettingsPage {
                 onFailed: (title, error) => root.failed(title, error)
                 onClosed: root.countMovablePrefixes()
             }
+        },
+        LazyFolderDialog {
+            id: installDialog
+            title: qsTr("Choose the folder games are installed into")
+            onPicked: path => root.setInstallFolder(path)
         },
         LazyFolderDialog {
             id: prefixDialog
@@ -198,6 +216,43 @@ SettingsPage {
             SettingsNote {
                 Layout.fillWidth: true
                 text: qsTr("New games get their own folder in it. Games already in the library keep their prefix until you move them.")
+            }
+        }
+
+        SettingsField {
+            id: installField
+            label: qsTr("Install folder")
+            readonly property var shown: { void root.steam; return Library.installFolderFor("") }
+
+            PathField {
+                Layout.fillWidth: true
+                path: installField.shown.shown
+                editable: true
+                mayBeMissing: true
+                onCommitted: path => root.setInstallFolder(path)
+                onCopied: root.message(qsTr("Copied"), null)
+
+                SettingsButton {
+                    visible: root.steam.installFolder !== ""
+                    text: qsTr("Use ~/Games")
+                    onClicked: root.setInstallFolder("")
+                }
+                SettingsButton {
+                    text: qsTr("Change")
+                    tip: qsTr("Choose the folder games installed from an installer go in")
+                    onClicked: root.chooseInstallFolder()
+                }
+            }
+            SettingsNote {
+                Layout.fillWidth: true
+                visible: text !== ""
+                textFormat: Text.PlainText
+                color: Theme.controls.problemsText
+                text: root.installRefusal
+            }
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("A game installed from an installer gets its own folder in it, named after its title. Each install can still pick another one.")
             }
         }
     }

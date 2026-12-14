@@ -268,6 +268,10 @@ qt_add_qml_module(lattis
         qml/views/StartingNote.qml
         qml/views/UmuSwitchPrompt.qml
         qml/views/DlcPrompt.qml
+        qml/views/InstallCancel.qml
+        qml/views/InstallFinishDialog.qml
+        qml/views/InstallGameDialog.qml
+        qml/views/InstallerPrompt.qml
         qml/views/UnsureDlcDialog.qml
         qml/views/PlayHistoryPopup.qml
         qml/views/AddSessionDialog.qml

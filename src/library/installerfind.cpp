@@ -230,4 +230,22 @@ QList<Candidate> candidates(const QString &prefixFolder, const QString &installF
     });
     return fromShortcuts + added;
 }
+
+QString installDirFor(const QString &exe, const QString &gameFolder, const QString &prefixFolder)
+{
+    const QString program = QDir::cleanPath(exe);
+    const QString own = QFileInfo(program).absolutePath();
+    if (const QString folder = QDir::cleanPath(gameFolder); !gameFolder.isEmpty() && program.startsWith(folder + u'/'))
+        return folder;
+    const QString driveC = QDir::cleanPath(GamePrefix::driveC(prefixFolder));
+    if (!program.startsWith(driveC + u'/'))
+        return own;
+    const QStringList parts = program.mid(driveC.size() + 1).split(u'/', Qt::SkipEmptyParts);
+    static const QStringList containers = {u"program files"_s, u"program files (x86)"_s, u"gog games"_s, u"games"_s};
+    const qsizetype at = parts.size() > 2 && containers.contains(parts.at(0).toLower()) ? 1 : 0;
+    // A program straight in drive_c, or in a container, has no folder of its own to take.
+    if (parts.size() < at + 2)
+        return own;
+    return driveC + u'/' + parts.mid(0, at + 1).join(u'/');
+}
 }

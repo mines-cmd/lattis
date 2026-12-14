@@ -392,7 +392,7 @@ It reports `running`, `cancelling`, `cancellable`, `index` (from 1), `count`, `c
 
 ### Finding the game an installer made
 
-`installerfind.*` and `winlnk.*` work out which program an installer left behind. They are pure (plain folders in, a ranked list out), and nothing calls them yet. The command that runs the installer is [`wininstaller.*`](launch.md#running-a-games-installer-wininstaller). Tests: `tests/installerfind_test.cpp` with the `.lnk` stand-ins in `tests/data/installers/`.
+`installerfind.*` and `winlnk.*` work out which program an installer left behind. They are pure (plain folders in, a ranked list out), and the UI uses them through `GameRunner` (`installCandidates()`) and `Library::finishInstall()`. The command that runs the installer is [`wininstaller.*`](launch.md#running-a-games-installer-wininstaller). Tests: `tests/installerfind_test.cpp` with the `.lnk` stand-ins in `tests/data/installers/`.
 
 - `WinLnk::parse(bytes)` / `read(path)` read a Windows shortcut (MS-SHLLINK): the **target** from LinkInfo's local base path (ANSI or Unicode), the **working folder** and the **arguments** from the string data. Wine's `.lnk` files have all three (mixed case in the working folder: `z:\…\sky\ScummVM`, so paths are matched without regard to case). Network targets, shell items alone, bytes that aren't a link and links cut short give an invalid `Link`; strings cut off after the target are dropped, the target is kept.
 - `InstallerFind::hostPath(driveC, windowsPath)` turns a Windows path into a Linux one, the way Wine finds files (any case; `C:` is `drive_c`, `Z:` the root, other letters the `dosdevices` links); empty when nothing is there.
@@ -401,7 +401,13 @@ It reports `running`, `cancelling`, `cancellable`, `index` (from 1), `count`, `c
   1. **Targets of shortcuts** the installer made: the Start Menu (`ProgramData` and every user's), each user's `Desktop` (`Public` too) and the top of the install folder (`Launch <title>.lnk` sits there). Only `.exe` targets that exist count, so documents (`Manual`, `Walkthrough`) and a Windows folder program are out; a shortcut named like a manual, readme, uninstaller or website ranks a tenth of its score, and several shortcuts to one program count once, by the best-named. Ordered by how close the shortcut's name (without `Launch `/`Play `) or the program's is to the title.
   2. **Programs that weren't in `before`**, ordered by name (the program's own name counts in full, its folder's half), then by size, largest first.
 
+- `installDirFor(exe, gameFolder, prefixFolder)` is the `install_dir` for the picked program: `gameFolder` (the game's own install folder) when the program is inside it; else the first folder under `drive_c/Program Files*`, `GOG Games` or `Games` (the first folder under `drive_c` for any other); else the program's own folder.
+
   `Candidate` carries the program, the shortcut's working folder (when it exists) and arguments (ScummVM games need theirs), whether a shortcut named it, the score and the size. `excludedName()` leaves out `unins*`, `uninstall*`, installers by the name patterns, `*redist*`, `vcredist*`, `dxsetup*`, `dxwebsetup*` and `*crash*` (Unity's crash handler too); a program in a folder named `*redist*` or `DirectX` is left out as well.
+
+### The installer's UI side
+
+`Library::installerInfo(file)` is the install dialog's start (the title from `WinInstaller::titleFromName`, the installer's kind, `umuChoices()` and `steamChoices()` merged in), `installFolderFor(title, chosen)` the folder it will use (`[steam] install_folder`/`PrefixCheck::folderName(title)`, its `Z:\` form and whether it exists) and `addInstaller(file, title, values)` makes the game through `LibraryStore::addProtonInstaller()`: `installer`, `install_state = "installing"`, `install_dir` and an app ID of its own, whichever way it runs, and no `exe`. `finishInstall(id, pick, trashInstaller)` sets `exe`, `install_dir` (`InstallerFind::installDirFor`), `start_dir` (the shortcut's) and removes `install_state`; a shortcut's arguments go after `%command%` in `launch_options`. A refused trash gives `trashError`; the game is picked anyway. An installing game stays in the list with Installed only on, dimmed, and is not "game not found".
 
 ### Games from Heroic
 

@@ -11,6 +11,9 @@ Surface {
     property bool gameNotFound: false
     property bool installable: false
     property bool locatable: false
+    // A Proton game's installer runs, or has ended and its program isn't picked yet.
+    property bool installerRunning: false
+    property bool finishing: false
     property bool running: false
     property string tip
     property string updateState: "none"
@@ -37,10 +40,11 @@ Surface {
 
     readonly property bool emulatorBusy: installed && emulatorName !== "" && emulatorStep !== ""
     readonly property bool emulatorInstall: installed && emulatorName !== "" && emulatorStep === ""
-    readonly property bool installing: (!installed && installable) || emulatorInstall
-    readonly property bool launchable: (installed || installable || locatable) && !running && !emulatorBusy && !updateBlocks
+    readonly property bool installing: (!installed && installable) || emulatorInstall || finishing
+    readonly property bool launchable: (installed || installable || locatable || finishing) && !running && !emulatorBusy && !updateBlocks
+                                       && !installerRunning
     readonly property bool updateAction: installed && !running && updateState === "waiting"
-    readonly property bool updateBusy: emulatorBusy || (updateBlocks && installed && !running) || ((installed || installable) && !running && !updateAction
+    readonly property bool updateBusy: emulatorBusy || installerRunning || (updateBlocks && installed && !running) || ((installed || installable) && !running && !updateAction
                                        && (updateState === "downloading" || updateState === "paused" || updateState === "queued"))
 
     readonly property bool stopping: running && mouse.containsMouse
@@ -87,6 +91,8 @@ Surface {
         text: root.stopping && Theme.launchButton.stopLabel !== "" ? Theme.launchButton.stopLabel : root.running ? Theme.launchButton.runningLabel
             : root.updateAction ? Theme.launchButton.updateLabel
             : root.emulatorBusy ? root.emulatorStep
+            : root.installerRunning ? Theme.launchButton.installingLabel
+            : root.finishing ? Theme.launchButton.finishLabel
             : root.emulatorInstall ? qsTr("%1 %2").arg(Theme.launchButton.installLabel).arg(root.emulatorName)
             : root.updateBusy ? (root.updateState === "paused" ? Theme.launchButton.pausedLabel
                                  : root.updateState === "queued" ? qsTr("Queued")

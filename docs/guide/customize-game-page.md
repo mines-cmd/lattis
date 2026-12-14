@@ -107,7 +107,8 @@ The big button under the banner. It changes label and color with the game's stat
 - `install_label`: when a Steam game isn't installed; clicking installs it through Steam.
 - `running_label`, `stop_label`: while the game runs, and while the mouse is over it then (empty = same). Clicking asks to close the game.
 - `update_label`: when Steam has an update waiting.
-- `updating_label`, `installing_label`, `paused_label`: while Steam downloads an update, a first install, or has it paused.
+- `updating_label`, `installing_label`, `paused_label`: while Steam downloads an update, a first install, or has it paused. `installing_label` is also the label while a game's installer runs.
+- `finish_label`: when a game's installer has ended and its program isn't picked yet; clicking opens the list of programs it made.
 
 ### Shape
 

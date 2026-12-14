@@ -225,6 +225,8 @@ Item {
     signal selectRequested(string id)
     signal shortcutFound(string text)
     signal dlcUnsure(string file, string fileName)
+    signal installerAsked(string file, string fileName)
+    signal installerRequested(string file)
     signal removed(string next)
     signal addModManagerRequested(string gameId)
 
@@ -505,6 +507,13 @@ Item {
         }
     }
 
+    // The editor's file is an installer after all: its dialog closes and the install dialog takes over.
+    function switchToInstaller() {
+        const file = pick.path
+        dialog.close()
+        installerRequested(file)
+    }
+
     function openForFile(file, isGame) {
         openForPick(Library.inspectRom(file), file, isGame)
     }
@@ -529,6 +538,10 @@ Item {
         }
         if ((p.unsureDlc ?? false) && !isGame) {
             dlcUnsure(file, p.fileName)
+            return
+        }
+        if ((p.looksLikeInstaller ?? false) && !isGame) {
+            installerAsked(file, p.fileName)
             return
         }
         if ((p.shortcut ?? 0) > 0) {

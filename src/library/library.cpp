@@ -15,6 +15,8 @@
 #include "installedapps.h"
 #include "launchcommand.h"
 #include "umu.h"
+#include "installerfind.h"
+#include "wininstaller.h"
 #include "libraryoverview.h"
 #include "managericon.h"
 #include "mediafavorites.h"
@@ -5896,7 +5898,10 @@ QVariantMap Library::gameMap(const Game &g) const
         {QStringLiteral("steamUpdatePercent"), updatePercent(g)},
         {QStringLiteral("rom"), g.rom},
         {QStringLiteral("romPath"), g.romPath},
-        {QStringLiteral("gameNotFound"), runsProgram(g.platform) && g.flatpak.isEmpty() && !g.installed && !g.uninstalled},
+        {QStringLiteral("gameNotFound"),
+         runsProgram(g.platform) && g.flatpak.isEmpty() && !g.installed && !g.uninstalled && !g.installing},
+        {QStringLiteral("installing"), g.installing},
+        {QStringLiteral("installer"), g.installer},
         {QStringLiteral("flatpak"), g.flatpak},
         {QStringLiteral("launchTip"), launchTip(g)},
         {QStringLiteral("favorite"), g.favorite},
@@ -6139,7 +6144,8 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
         if (!passesFilters(g, filters, now)
             || !(m_searchWords.isEmpty() || SearchText::matches(m_foldedTitles.at(i), m_searchWords)))
             return false;
-        if (m_installedOnly && !g.installed && g.update == GameUpdate::None) {
+        // A game being installed from its installer stays in the list, dimmed, whatever Installed only says.
+        if (m_installedOnly && !g.installed && g.update == GameUpdate::None && !g.installing) {
             ++*notInstalled;
             return false;
         }
@@ -6443,7 +6449,8 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("mediaFolders"), file.mediaFolders},
         {QStringLiteral("uninstalled"), g->uninstalled},
         {QStringLiteral("gameNotFound"),
-         runsProgram(g->platform) && g->flatpak.isEmpty() && !g->installed && !g->uninstalled},
+         runsProgram(g->platform) && g->flatpak.isEmpty() && !g->installed && !g->uninstalled && !g->installing},
+        {QStringLiteral("installing"), g->installing},
         {QStringLiteral("flatpak"), g->flatpak},
         {QStringLiteral("flatpakScope"), flatpakScope(g->flatpak)},
         {QStringLiteral("rom"), g->rom},
@@ -6696,11 +6703,93 @@ QVariantMap Library::inspectProgram(const QString &path) const
                                                              {QStringLiteral("takes"), QStringLiteral(".exe")},
                                                              {QStringLiteral("runs"), true}}}},
         {QStringLiteral("proton"), true},
+        {QStringLiteral("looksLikeInstaller"), WinInstaller::looksLikeInstaller(path)},
         {QStringLiteral("installDir"), installDir},
         {QStringLiteral("shortcut"), qint64(m_store.shortcutWithProgram(path))},
         {QStringLiteral("protonVersion"), proton},
         {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings)},
     });
+    return out;
+}
+
+QVariantMap Library::installerInfo(const QString &file) const
+{
+    const QString path = localPath(file);
+    const WinInstaller::Kind kind = WinInstaller::kindOf(path);
+    const QString name = QFileInfo(path).fileName();
+    QString title = WinInstaller::titleFromName(name);
+    if (title.isEmpty())
+        title = RomName::parseFolder(QFileInfo(path).completeBaseName()).title;
+    QVariantMap out = umuChoices();
+    out.insert(steamChoices());
+    out.insert({
+        {QStringLiteral("path"), path},
+        {QStringLiteral("fileName"), name},
+        {QStringLiteral("title"), title},
+        {QStringLiteral("kind"), kind == WinInstaller::Kind::Inno ? QStringLiteral("inno")
+                                 : kind == WinInstaller::Kind::Nsis ? QStringLiteral("nsis")
+                                                                    : QStringLiteral("other")},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings)},
+        {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
+    });
+    return out;
+}
+
+QVariantMap Library::installFolderFor(const QString &title, const QString &chosen) const
+{
+    const QString folder = chosen.trimmed().isEmpty()
+        ? QDir(m_store.installFolder()).filePath(PrefixCheck::folderName(title.trimmed()))
+        : QDir::cleanPath(GamePrefix::customFolder(chosen.trimmed(), m_store.installLocations().home));
+    return {{QStringLiteral("folder"), folder},
+            {QStringLiteral("shown"), Paths::tilde(folder, m_store.installLocations().home)},
+            {QStringLiteral("windows"), WinInstaller::winePath(folder)},
+            {QStringLiteral("exists"), QFileInfo(folder).isDir()}};
+}
+
+QVariantMap Library::addInstaller(const QString &file, const QString &title, const QVariantMap &values)
+{
+    const LibraryStore::AddedGame added = m_store.addProtonInstaller(localPath(file), title, gameValues(values));
+    return {{QStringLiteral("id"), added.id}, {QStringLiteral("error"), added.error}};
+}
+
+QVariantMap Library::finishInstall(const QString &id, const QVariantMap &pick, bool trashInstaller)
+{
+    const auto withError = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };
+    const GameFile game = m_store.snapshot().content.games.value(id);
+    if (game.platform != kProtonPlatform || game.installState != QLatin1String("installing"))
+        return withError(tr("%1 isn't waiting for its program").arg(game.title));
+    const QString exe = QDir::cleanPath(localPath(pick.value(QStringLiteral("exe")).toString()));
+    if (!QFileInfo(exe).isFile())
+        return withError(tr("%1 isn't a file").arg(exe));
+    const QString &home = m_store.installLocations().home;
+    const QString prefix = game.prefixDir.isEmpty() ? protonPrefix(id) : GamePrefix::customFolder(game.prefixDir, home);
+    const QString gameFolder = game.installDir.isEmpty() ? QString() : GamePrefix::customFolder(game.installDir, home);
+    const QString installDir = InstallerFind::installDirFor(exe, gameFolder, prefix);
+
+    QList<std::pair<QString, QVariant>> values = {
+        {QStringLiteral("exe"), m_store.writtenPath(exe)},
+        {QStringLiteral("install_dir"), m_store.writtenPath(installDir)},
+        {QStringLiteral("install_state"), QVariant()},
+    };
+    if (const QString dir = pick.value(QStringLiteral("startDir")).toString(); !dir.isEmpty())
+        values.append({QStringLiteral("start_dir"), m_store.writtenPath(QDir::cleanPath(dir))});
+    // The link's arguments go after %command%, where Steam's launch options keep a game's own.
+    if (const QString args = pick.value(QStringLiteral("arguments")).toString().trimmed(); !args.isEmpty()) {
+        const QString options = game.launchOptions.trimmed();
+        values.append({QStringLiteral("launch_options"),
+                       options.contains(QLatin1String("%command%")) ? options + u' ' + args
+                                                                    : (options + QStringLiteral(" %command% ") + args).trimmed()});
+    }
+    if (const QString error = m_store.setGameValues(id, values); !error.isEmpty())
+        return withError(error);
+
+    QVariantMap out;
+    const QString installer = GamePrefix::customFolder(game.installer, home);
+    if (trashInstaller && QFileInfo(installer).isFile()) {
+        const Uninstall::Removal r = Uninstall::remove(installer, false, m_trash);
+        if (!r.error.isEmpty() || r.needsPermanent)
+            out.insert(QStringLiteral("trashError"), r.error.isEmpty() ? tr("There's no trash for it") : r.error);
+    }
     return out;
 }
 

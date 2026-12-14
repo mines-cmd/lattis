@@ -204,6 +204,9 @@ public:
     AddedShortcuts addShortcuts(const QList<quint32> &appIds);
     AddedGame addProtonGame(const QString &exePath, const QString &title,
                             const QList<std::pair<QString, QVariant>> &values = {});
+    // A Proton game made from its installer: no program yet (`installer`, `install_state`, an app ID of its own).
+    AddedGame addProtonInstaller(const QString &installerPath, const QString &title,
+                                 const QList<std::pair<QString, QVariant>> &values = {});
     AddedGame addLinuxGame(const QString &exePath, const QString &title,
                            const QList<std::pair<QString, QVariant>> &values = {}, bool makeExecutable = false);
     static QString makeExecutable(const QString &path);
@@ -331,6 +334,8 @@ signals:
     void historyChanged(const QStringList &ids);
 
 private:
+    AddedGame addProton(const QString &exePath, const QString &title, const QList<std::pair<QString, QVariant>> &values,
+                        bool installer);
     void applySteamHistory(const ScanResult &result);
     // The index to write: the scan's, less what couldn't be saved.
     QList<HeroicEntry> applyHeroicPlay(const ScanResult &result);

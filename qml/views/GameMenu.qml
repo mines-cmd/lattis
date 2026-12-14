@@ -17,6 +17,8 @@ SettingsMenu {
     readonly property bool installable: launcher !== "" && !programGame
     readonly property bool flatpakGame: (game.flatpak ?? "") !== ""
     readonly property bool locatable: programGame && !flatpakGame
+    readonly property bool installerRunning: GameRunner.installing.includes(game.id ?? "")
+    readonly property bool finishing: (game.installing ?? false) && !installerRunning
     // A system-wide Flatpak is the software center's to remove.
     readonly property bool uninstallableProgram: programGame
         && (!flatpakGame || (installed && Library.flatpakScope(game.flatpak) === "user"))
@@ -176,12 +178,14 @@ SettingsMenu {
                 : Icons.playLargeLine
         visible: !root.multi
         text: root.running ? Theme.launchButton.runningLabel
+            : root.installerRunning ? Theme.launchButton.installingLabel
+            : root.finishing ? Theme.launchButton.finishLabel
             : root.installed ? Theme.launchButton.label
             : root.installable ? Theme.launchButton.installLabel
             : root.locatable ? qsTr("Locate")
             : root.flatpakGame ? Theme.launchButton.uninstalledLabel
             : Theme.launchButton.missingRomLabel
-        enabled: !root.running && !root.updating && (root.installed || root.launcher !== "" || root.locatable)
+        enabled: !root.running && !root.installerRunning && !root.updating && (root.installed || root.launcher !== "" || root.locatable)
     }
     Entry {
         actionName: "update_game"

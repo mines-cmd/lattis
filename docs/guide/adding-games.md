@@ -20,7 +20,7 @@ AppImages are found through their menu entries and in `~/Applications` and `~/Ap
 **Choose a file…** (Ctrl+O) opens the file picker. What the file becomes depends on what it is:
 
 - **A ROM** becomes a game on the platform whose emulators run it. When several could (an `.iso` can be PS2, GameCube or PSP), the first in rail order is picked, and you can choose another. The older systems (NES, SNES, Game Boy, Game Boy Color, Genesis, Master System, Game Gear, Dreamcast) work the same way, and so does Arcade, where a game is MAME's zip named as MAME knows it (`sf2.zip`); BIOS zips like `neogeo.zip` are skipped. See [ROM folders](emulators.md#rom-folders). The file stays where it is; nothing is copied or moved.
-- **A Windows program** (`.exe`) becomes a Proton game, run through Steam or, without it, through umu-launcher. See [Windows games](windows-games.md).
+- **A Windows program** (`.exe`) becomes a Proton game, run through Steam or, without it, through umu-launcher. See [Windows games](windows-games.md). A file that looks like an installer asks whether to [install the game](windows-games.md#installing-from-an-installer) from it.
 - **A Linux program** (a script, a program or an AppImage) becomes a Linux game. See [Linux games](linux-games.md).
 - **A Flatpak's launcher script** (in Flatpak's `exports/bin` folder) becomes that app's [Flatpak game](linux-games.md#flatpak-games).
 

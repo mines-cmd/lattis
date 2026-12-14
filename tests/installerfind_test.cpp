@@ -35,6 +35,8 @@ private slots:
     void listsTheInstallFolderOutsideThePrefix();
     void excludedNames_data();
     void excludedNames();
+    void installDirs_data();
+    void installDirs();
     void shortcutsComeFirst();
     void documentsAndUninstallersDontOutrank();
     void shortcutsNeedExistingExes();
@@ -181,6 +183,35 @@ void InstallerFindTest::excludedNames()
     QFETCH(QString, name);
     QFETCH(bool, excluded);
     QCOMPARE(InstallerFind::excludedName(name), excluded);
+}
+
+void InstallerFindTest::installDirs_data()
+{
+    QTest::addColumn<QString>("exe");
+    QTest::addColumn<QString>("gameFolder");
+    QTest::addColumn<QString>("expected");
+    const QString c = driveC();
+    QTest::newRow("inside the install folder") << at(u"games/My Game/bin/game.exe"_s) << at(u"games/My Game"_s)
+                                                << at(u"games/My Game"_s);
+    QTest::newRow("a sibling of the install folder") << at(u"games/My Game 2/game.exe"_s) << at(u"games/My Game"_s)
+                                                      << at(u"games/My Game 2"_s);
+    QTest::newRow("Program Files") << c + u"/Program Files/Some Game/bin/game.exe"_s << QString()
+                                    << c + u"/Program Files/Some Game"_s;
+    QTest::newRow("Program Files (x86)") << c + u"/Program Files (x86)/Some Game/game.exe"_s << QString()
+                                          << c + u"/Program Files (x86)/Some Game"_s;
+    QTest::newRow("GOG Games") << c + u"/GOG Games/Some Game/game.exe"_s << QString() << c + u"/GOG Games/Some Game"_s;
+    QTest::newRow("a container only") << c + u"/Games/game.exe"_s << QString() << c + u"/Games"_s;
+    QTest::newRow("any other folder") << c + u"/Some Game/bin/game.exe"_s << QString() << c + u"/Some Game"_s;
+    QTest::newRow("straight in drive_c") << c + u"/game.exe"_s << QString() << c;
+    QTest::newRow("outside both") << at(u"elsewhere/Game/game.exe"_s) << QString() << at(u"elsewhere/Game"_s);
+}
+
+void InstallerFindTest::installDirs()
+{
+    QFETCH(QString, exe);
+    QFETCH(QString, gameFolder);
+    QFETCH(QString, expected);
+    QCOMPARE(InstallerFind::installDirFor(exe, gameFolder, at(u"prefix"_s)), expected);
 }
 
 void InstallerFindTest::shortcutsComeFirst()

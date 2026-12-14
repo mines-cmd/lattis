@@ -10,6 +10,11 @@ ApplicationWindow {
     property bool noticesHovered: false
 
     function launch(game) {
+        if (game.installing ?? false) {
+            if (!GameRunner.installing.includes(game.id))
+                finishInstall(game)
+            return
+        }
         if (!game.installed && (game.platform === "proton" || game.platform === "linux")) {
             // A Flatpak app has no program to locate.
             if ((game.flatpak ?? "") === "")
@@ -921,6 +926,11 @@ ApplicationWindow {
             dlcPrompt.active = true
             dlcPrompt.item.ask(file, fileName)
         }
+        function onInstallerAsked(file, fileName) {
+            installerPrompt.active = true
+            installerPrompt.item.ask(file, fileName)
+        }
+        function onInstallerRequested(file) { window.installFrom(file) }
         function onShortcutFound(text) {
             toast.show(text, { text: qsTr("Add existing shortcuts"),
                                run: () => openSettingsAt("steam", "shortcuts") })
@@ -1234,6 +1244,10 @@ ApplicationWindow {
     }
 
     function uninstallGame(game) {
+        if (game.installing ?? false) {
+            cancelInstall(game)
+            return
+        }
         if (game.platform === "steam" && (game.steamUninstallable ?? false)) {
             steamUninstall.active = true
             steamUninstall.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
@@ -1409,6 +1423,124 @@ ApplicationWindow {
         target: updateDialog.item
         function onClosed() { browser.focusList() }
         function onRestartFailed(title, error) { toast.fail(title, error) }
+    }
+
+    // Installing a Windows game from its installer: the question, the install dialog, the installer's run and the
+    // picker that finishes it. All load on first use.
+    property var installWindows: ({})
+
+    function installRunForScreenshot(id) {
+        window.runInstaller(id)
+    }
+    // "<file>", then ";"-joined steps: "umu", "steam", "windows" (switches Show the installer's windows), "folder=<path>".
+    function installDialogForScreenshot(spec) {
+        const [file, ...steps] = spec.split(";")
+        window.installFrom(file)
+        for (const step of steps)
+            installDialog.item.stepForScreenshot(step)
+    }
+    function installFinishForScreenshot(id) {
+        window.finishInstall(Library.gameWithId(id))
+    }
+    // "<game id>", then ";"-joined steps: "files" and "prefix" (switch those ticks), "run".
+    function installCancelForScreenshot(spec) {
+        const [id, ...steps] = spec.split(";")
+        window.cancelInstall(Library.gameWithId(id))
+        for (const step of steps)
+            installCancel.item.stepForScreenshot(step)
+    }
+
+    function installFrom(file) {
+        installDialog.active = true
+        installDialog.item.openFor(file)
+    }
+
+    function runInstaller(id) {
+        const r = GameRunner.runInstaller(id, installWindows[id] ?? true)
+        if (r.error)
+            toast.fail(r.title, r.error)
+    }
+
+    function finishInstall(game) {
+        installFinish.active = true
+        installFinish.item.ask(game)
+    }
+
+    function cancelInstall(game) {
+        installCancel.active = true
+        installCancel.next = game.id === browser.selectedId ? browser.neighborOf(game.id) : ""
+        installCancel.item.ask(game)
+    }
+
+    Loader {
+        id: installerPrompt
+        active: false
+        source: "views/InstallerPrompt.qml"
+    }
+    Connections {
+        target: installerPrompt.item
+        function onInstall(file) { window.installFrom(file) }
+        function onAddAsGame(file) { editorLoader.item.openForFile(file, true) }
+        function onClosed() { browser.focusList() }
+    }
+
+    Loader {
+        id: installDialog
+        active: false
+        source: "views/InstallGameDialog.qml"
+    }
+    Connections {
+        target: installDialog.item
+        function onAdded(id, showWindows) {
+            const map = Object.assign({}, window.installWindows)
+            map[id] = showWindows
+            window.installWindows = map
+            browser.selectGame(id)
+            window.runInstaller(id)
+        }
+        function onClosed() { browser.focusList() }
+    }
+
+    Loader {
+        id: installFinish
+        active: false
+        source: "views/InstallFinishDialog.qml"
+    }
+    Connections {
+        target: installFinish.item
+        function onPicked(id, trashError) {
+            browser.selectGame(id)
+            if (trashError !== "")
+                toast.fail(qsTr("Couldn't move the installer to the trash"), trashError)
+        }
+        function onRunAgain(id) { window.runInstaller(id) }
+        function onCancelInstall(id) { window.cancelInstall(Library.gameWithId(id)) }
+        function onClosed() { browser.focusList() }
+    }
+    Connections {
+        target: GameRunner
+        function onInstallerEnded(id, result) {
+            if (result.outcome === "stopped")
+                return
+            const game = Library.gameWithId(id)
+            if (game.installing ?? false)
+                window.finishInstall(game)
+        }
+    }
+
+    Loader {
+        id: installCancel
+        property string next: ""
+        active: false
+        source: "views/InstallCancel.qml"
+    }
+    Connections {
+        target: installCancel.item
+        function onDone() {
+            if (installCancel.next !== "")
+                browser.selectGame(installCancel.next)
+        }
+        function onClosed() { browser.focusList() }
     }
 
     Loader {
