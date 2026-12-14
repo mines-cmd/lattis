@@ -38,6 +38,14 @@ The game appears in the list, dimmed, with **Installing** on its page while the 
 
 The game's program, folder and, from a shortcut, its launch arguments are set when you pick; the prefix the installer ran in is the game's own.
 
+How it works, in case an installer misbehaves:
+
+- Lattis runs the installer with `umu-run`, which exits only when every process in the prefix has ended, so the installer is finished when the game says **Finish installing**.
+- Inno Setup installers get the folder as `/DIR=`, one argument, so spaces in it are fine. NSIS installers get it as `/D=`, one argument per word, so Lattis collapses repeated spaces in the folder's name.
+- GOG's Inno Setup installers stop when run silently, which is why the installer's windows are shown unless you turn them off.
+- Installers make their shortcuts (`.lnk` files) in the prefix's Start Menu folders, and a GOG game also leaves a `Launch <title>.lnk` in its install folder. Lattis reads them to find the game's program, and nothing is added to your desktop's menus.
+- An installer that ignores the folder still exits normally. If it put the game elsewhere, **Finish installing** finds it in the prefix anyway; if it made no new program anywhere, the dialog says **Nothing was installed**.
+
 ## Run with
 
 **Run with** is a pair of buttons above the Proton version, in Add a game and on the Launch tab of Properties. Its **?** says what the choice means.

@@ -4,7 +4,7 @@ The bigger features Lattis doesn't have yet. Nothing here has a date, and the or
 
 - **More from Heroic.** Show and launch your GOG and Amazon games alongside the rest, as your Epic games are now.
 - **Different versions of a game,** and the same game from several sources shown as one entry.
-- **Installing games.** Move an install to another drive and back, run Windows `.exe` installers, and download games from sources you set up through plugins.
+- **Installing games.** Move an install to another drive and back, unpack GOG installers without Wine, and download games from sources you set up through plugins.
 - **Disk usage by platform.** A pie chart of how much space your installed games take, split by platform.
 - **More for mod managers.** Opening a game through its manager, `nxm://` links from Nexus Mods, and installers that run inside a manager's prefix.
 - **Close to tray.** Keep Lattis running in the background with a tray icon, and hide the window instead of quitting while a game is running or Steam edits are waiting.
