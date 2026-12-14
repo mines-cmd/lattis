@@ -14,6 +14,7 @@ Everything starts with `GameRunner::launch(gameId)`, which returns a message for
 | `<emulator id>.log` | An emulator opened without a game | Replaced |
 | `mod-manager:<id>.log` | A [mod manager](#mod-managers) Lattis runs itself | Replaced |
 | `prefix-run:<n>.log` | A [program run in a game's prefix](#running-another-program-in-a-prefix-prefixrun); `n` starts at 1 each time the app does | Replaced |
+| `installer:<game id>.log` | A game's [installer run](#the-installers-run) | Replaced |
 | `heroic.log` | Heroic opened or handed a request, outside a game's launch | Replaced |
 | `steam.log` | The `steam` command, for Steam games and Proton games run by Steam | Appended to; trimmed past 10 MB |
 
@@ -81,7 +82,7 @@ While it runs, the game's prefix counts as in use: `uninstall()`, `uninstallProt
 
 ### Running a game's installer (`wininstaller.*`)
 
-Pure functions for installing a Windows game from its installer through umu-launcher; nothing runs one yet. [Finding the game afterwards](library.md#finding-the-game-an-installer-made) is `installerfind.*`. Tests: `tests/wininstaller_test.cpp`, with small stand-ins for installers in `tests/data/installers/` (never real ones).
+Pure functions for installing a Windows game from its installer through umu-launcher; [`GameRunner` runs it](#the-installers-run) below. [Finding the game afterwards](library.md#finding-the-game-an-installer-made) is `installerfind.*`. Tests: `tests/wininstaller_test.cpp`, with small stand-ins for installers in `tests/data/installers/` (never real ones).
 
 - `nameLooksLikeInstaller(name)` is the file name's pattern (`setup*`, `install*`, `*_setup*`, `*installer*`, case-insensitive, the name only, not its folders). `kindOf(path)` reads the first 4 MB of the file for a signature, never trusting the name: **Inno Setup** (`Inno Setup Setup Data`, which sits right after the stub, or `InnoSetupLdrWindow`) or **NSIS** (`NullsoftInst` after the `0xDEADBEEF` magic, or `Nullsoft Install System`), otherwise `Kind::Other`; it needs the `MZ` header. `looksLikeInstaller(path)` is the pattern or a signature (OpenTTD's NSIS installer has no pattern name).
 - `titleFromName(name)` takes the `.exe`, `setup_`/`gog_` and trailing `_setup`/`installer`, version numbers (`1.38.0.2`, `v1.2`), `(…)` and `[…]` tags (GOG's build tag and `(64bit)`) and architecture words off, and capitalizes lower-case words (small words such as "of" stay lower case after the first). Names with no `_` or space are split at `-`. Empty when nothing is left (`setup.exe`), for the caller to fall back on.
@@ -91,6 +92,17 @@ Pure functions for installing a Windows game from its installer through umu-laun
   - **NSIS:** `/D=Z:\…`, **last**, split into one argument per space-separated word (one argument with a space is silently ignored and the game goes to `Program Files`). Repeated spaces in the folder collapse to one, and `folder` holds the collapsed path, which is where the files will be.
   - **Silent** only when `showWindows` is off, for these two kinds: Inno `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`, NSIS `/S`. GOG's Inno installers abort at their Welcome page when silent, so the windows are the dependable mode (the dialog's switch is on by default). Any other installer gets no arguments and shows its windows.
 - `build(run, &folder)` is `Umu::build()` for `umu-run <installer> <arguments>`: `WINEPREFIX`, `PROTONPATH` and `GAMEID` as for a game, plus `WINEDLLOVERRIDES=winemenubuilder.exe=d` (the installer adds no entries to the desktop's menus; its `.lnk` files are still made), and umu's default verb, which creates or upgrades the prefix. It starts in the installer's folder. `umu-run` exits when every process in the prefix has ended, so its exit is the end of the install.
+
+#### The installer's run
+
+`runInstaller(gameId, showWindows = true)` runs the installer of a game with `install_state` (a Proton game's `installer`) through `umu-run`, for games Steam runs too. It returns `{id}` (the session key, `installer:<game id>`, `WinInstaller::kKeyPrefix`) or the refusal `{title, error}`: the game isn't installing (empty map), already running, a prefix is being moved, something runs in the prefix, the installer file or `umu-run` isn't there, no Proton, a prefix folder that can't be used.
+
+- **The prefix** is the game's as for a umu game (`umuPrefix()`, shared with `launchUmu()`: `prefix_dir`, else `compatdata/<shortcut>`, else a new folder, written to `prefix_dir`). **The install folder** is `install_dir`, else `[steam] install_folder/<title>`; `WinInstaller::build()` may collapse repeated spaces in it for NSIS, and the run keeps that one.
+- **Before it starts**, `InstallerFind::listPrograms()` lists the prefix and the install folder. After it exits, `InstallerFind::candidates()` is run against that list.
+- **It's a session** in `m_sessions`, with `umu` set and `programIn` the game, so `running()` and `prefixBusy()` see it and a game sharing the prefix says "starts once setup.exe closes". It waits on `umu-run` alone (`setFollowSession(false)`): umu-run exits once every process in the prefix has ended, so its exit is the end of the install. It records no play time, emits no `sessionStarted`/`sessionEnded` and isn't in `programsIn()`. Its output is `installer:<game id>.log` (replaced at the next run). The state on disk doesn't change: `install_state` stays until the program is picked, so a restart of the launcher finds no session and the game as "Finish installing". `installing` (property, `runningChanged`) lists the games whose installer runs.
+- **`installerEnded(gameId, result)`** follows the exit; `installResult(gameId)` keeps `result` until the next run (lost with the launcher). `result` is `{outcome, text, details, exitCode, candidates, folder, log}`: `outcome` is `finished` (a candidate appeared), `nothing` (`text`: "Nothing was installed", with Run again and Cancel to offer), `failed` (a non-zero exit or a signal; `text` says which, "didn't start" when umu itself stopped before its `Running '` line, "umu has no internet" for that case; candidates are still counted, since an exit 0 proves nothing and a failed one may have left a game) or `stopped`.
+- **`stopInstaller(gameId)`** is `DetachedProcess::killTree()` on `umu-run` (the outcome is `stopped`; deleting the prefix and folder, and removing the game, is the caller's). `installCandidates(gameId)` lists `{exe, startDir, arguments, shortcut, score, size}` best first; after a restart there is no list from before the install, so only the programs a shortcut points at are offered.
+- Tests: `launch_test.cpp` (`installer*`), with a fake `umu-run` that records its arguments and environment.
 
 ### Prefix folders and moves
 
@@ -221,6 +233,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 |---|---|---|
 | `running` | `QStringList` | IDs of the games running now |
 | `runningManagers` | `QStringList` | IDs of the mod managers running now (`running` has them as `mod-manager:<id>`) |
+| `installing` | `QStringList` | IDs of the games whose [installer](#the-installers-run) runs now |
 | `minimizeWhileRunning` | `bool` | `while_running = "minimize"` is set |
 | `minSessionSeconds` | `int` | Minimum session length that counts |
 | `problems` | `QStringList` | Settings parse errors; in `Problems` as `launch` |
@@ -236,6 +249,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `sessionStarted(gameId)` / `sessionEnded(gameId)` | A game's session began or ended (any kind) |
 | `emulatorExited(gameId)` | An emulator opened by `openEmulator` (without the game) exited; no session is kept for it |
 | `programEnded(key, text, details, kind, action)` | A [program run in a prefix](#running-another-program-in-a-prefix-prefixrun) ended: the toast's text (empty when force closed), details, kind (`success`, `error` or empty) and `action` as in `message` |
+| `installerEnded(gameId, result)` | A game's installer exited or was stopped; `result` as `installResult()` |
 | `copyRequested(text)` | The text to put on the clipboard (an uninstalled Epic game's title, as Heroic can't open its page; whatever `copyText` was given) |
 | `epicUninstalled(gameId, result)` | An Epic uninstall finished; `result` carries `error`, or `trashless` to ask for a run with files off and permanent on |
 | `epicInstallInfo(appName, plan)` | Legendary's answer for an Install dialog whose `epicInstallPlan` said `checking` |
@@ -250,6 +264,10 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `offersPrefixRun(gameId)` | `bool` | Whether the game has **Run a program in the prefix** (`PrefixRun::listed()`) |
 | `prefixRunPlan(gameId)` | `map` | Before the file dialog: `{folder, program}` or `{title, error, launch}` ([above](#running-another-program-in-a-prefix-prefixrun)) |
 | `runInPrefix(gameId, program)` | `map` | Run a program in the game's prefix: `{id, program}` or `{title, error, launch}` |
+| `runInstaller(gameId, showWindows)` | `map` | Run a game's installer in its prefix: `{id}` or `{title, error}`; `installerEnded` follows ([above](#the-installers-run)) |
+| `stopInstaller(gameId)` | `string` | Stop the game's installer (its whole tree) |
+| `installCandidates(gameId)` | `list` | The programs to offer after an install: `{exe, startDir, arguments, shortcut, score, size}` |
+| `installResult(gameId)` | `map` | How the last installer run ended: `{outcome, text, details, exitCode, candidates, folder, log}` |
 | `openFolder(gameId)` | `string` | Open the game's folder in the file manager; for a [Flatpak game](#flatpak-games) the app's `~/.var/app/<id>`, with a message while it has none (it's made when the app first runs) |
 | `saveFolder(gameId)` | `string` | The folder Open save folder would open without the saves finder, or `""`: the first of the game's `save_paths` that exists (a file's folder; a Flatpak game's `~` is tried in `~/.var/app/<id>` first, then the home), else the guessed one: for a ROM game, the ROM's folder if its emulator (the one it would launch with, else its first) has `saves_beside_rom`, then the first existing entry of the emulator's `saves` for the install found; for a Proton game, its [prefix](library.md#prefix-folders)'s user folder (`GamePrefix::user()`, in `Library::protonPrefix()`); for a Steam game, that folder in `compatdata/<appid>` of the first Steam library that has it. Linux games have no guessed one. The menu entry and the page button show only when it isn't empty |
 | `openSaveFolder(gameId)` | `string` | Opens the first own save location that exists; else, for a game that isn't a ROM, asks `setFindSaves()`'s function (from `Services`: `GameSaves::findPaths`) for the saves a backup would find and opens the first one's folder once they're found, falling back to the guessed folder; a ROM game opens the guessed folder at once. Returns the toast or `""`; a failure after the search arrives through `message` |

@@ -45,6 +45,7 @@ class GameRunner : public QObject
     Q_PROPERTY(QStringList running READ running NOTIFY runningChanged)
     Q_PROPERTY(QStringList runningManagers READ runningManagers NOTIFY runningChanged)
     // Running games that are still getting ready: umu-launcher is downloading Proton and its runtime (first run).
+    Q_PROPERTY(QStringList installing READ installing NOTIFY runningChanged)
     Q_PROPERTY(QStringList starting READ starting NOTIFY startingChanged)
     Q_PROPERTY(QVariantMap waiting READ waiting NOTIFY runningChanged)
     Q_PROPERTY(bool minimizeWhileRunning READ minimizeWhileRunning NOTIFY settingsChanged)
@@ -110,6 +111,19 @@ public:
     Q_INVOKABLE QVariantMap prefixRunPlan(const QString &gameId) const;
     // {id (the session's key), program} once it runs, else the refusal; programEnded follows.
     Q_INVOKABLE QVariantMap runInPrefix(const QString &gameId, const QString &program);
+    // Runs the game's installer (its `installer`, with install_state) through umu-launcher in the game's prefix:
+    // {id (the session's key)} once it runs, else the refusal {title, error}; installerEnded follows. The prefix
+    // and the install folder are listed first, for installCandidates. `showWindows` off runs Inno Setup and NSIS silently.
+    Q_INVOKABLE QVariantMap runInstaller(const QString &gameId, bool showWindows = true);
+    // Stops the game's installer if it runs (its whole tree); installerEnded's outcome is then "stopped".
+    Q_INVOKABLE QString stopInstaller(const QString &gameId);
+    // What the picker offers after an install, best first: {exe, startDir, arguments, shortcut, score, size}.
+    // After a restart there is no list from before the install, so only the programs a shortcut points at.
+    Q_INVOKABLE QVariantList installCandidates(const QString &gameId) const;
+    // How the game's last installer run in this launcher ended: {outcome, text, exitCode, candidates}; empty if none.
+    Q_INVOKABLE QVariantMap installResult(const QString &gameId) const;
+    // The games whose installer runs now.
+    QStringList installing() const;
     // The programs running in the game's prefix, as {id, name}.
     Q_INVOKABLE QVariantList programsIn(const QString &gameId) const;
     // What a running id is called: a game's title, or a manager's or program's name.
@@ -227,6 +241,8 @@ signals:
     void sessionEnded(const QString &gameId);
     // A program run in a prefix closed. `text` is what its toast turns into (empty: it was force closed, nothing
     // to say), `details` an error's, `kind` the toast's, `action` as in message().
+    // A game's installer exited or was stopped; `result` is installResult()'s.
+    void installerEnded(const QString &gameId, const QVariantMap &result);
     void programEnded(const QString &key, const QString &text, const QString &details, const QString &kind,
                       const QVariantMap &action);
     // `title` names what failed where `text` is an error; empty otherwise. `action` is what the toast
@@ -270,6 +286,20 @@ private:
     QString launchFlatpak(const Game &game);
     // A Proton game run with umu-launcher, without Steam.
     QString launchUmu(const Game &game);
+    // The prefix folder a umu run of the game uses, written to prefix_dir when it is a new one and made ready.
+    // Returns the error, else empty.
+    QString umuPrefix(const Game &game, const GameFile &file, QString *folder);
+    struct InstallRun
+    {
+        QString prefixFolder;
+        QString installFolder;
+        QString title;
+        bool listed = false; // `before` was taken in this run of the launcher
+        bool showWindows = true;
+        QSet<QString> before;
+        QVariantMap result;
+    };
+    void onInstallerFinished(const QString &gameId, int exitCode, bool crashed);
     void pollUmuStart();
     // Reports a launch that couldn't start as a toast with the details behind Show; the launch itself returns empty.
     void umuFailed(const QString &gameTitle, const QString &why, const QString &details);
@@ -415,6 +445,7 @@ private:
     int m_steamGoneMs = kSteamGoneSeconds * 1000;
     int m_umuGoneMs = kSteamGoneSeconds * 1000;
     int m_programCount = 0;
+    QHash<QString, InstallRun> m_installs; // by game id
     int m_heroicCloseMs = kHeroicCloseSeconds * 1000;
     QString m_procDir = QStringLiteral("/proc");
 };

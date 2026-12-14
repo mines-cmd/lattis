@@ -8,6 +8,9 @@
 
 // See docs/code/launch.md.
 namespace WinInstaller {
+// A running installer's session key is this plus the game's id.
+inline const QString kKeyPrefix = QStringLiteral("installer:");
+
 enum class Kind {
     Other, // any installer without a command line Lattis knows
     Inno,  // Inno Setup

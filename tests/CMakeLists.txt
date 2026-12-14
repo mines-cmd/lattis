@@ -482,7 +482,7 @@ lattis_test(launch_test PRESETS
             ../src/heroic/legendaryjobs.h ../src/heroic/legendaryjobs.cpp
             ../src/heroic/epicinstall.h ../src/heroic/epicinstall.cpp
     LIBS library_objects
-    DEFINES ${DEMO_DATA} ${STEAM_DATA})
+    DEFINES ${DEMO_DATA} ${STEAM_DATA} ${INSTALLER_DATA})
 
 lattis_test(prefixrun_test
     SOURCES testfiles.h

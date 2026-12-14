@@ -127,7 +127,7 @@ exit "${FAKE_EXIT:-0}"
 const QByteArray kFakeUmuRun = R"(#!/bin/sh
 dir=$(dirname "$0")
 printf '%s\n' "$@" > "$dir/args.txt"
-printf '%s\n' "WINEPREFIX=$WINEPREFIX" "PROTONPATH=$PROTONPATH" "GAMEID=$GAMEID" "PROTON_VERB=$PROTON_VERB" > "$dir/env.txt"
+printf '%s\n' "WINEPREFIX=$WINEPREFIX" "PROTONPATH=$PROTONPATH" "GAMEID=$GAMEID" "PROTON_VERB=$PROTON_VERB" "WINEDLLOVERRIDES=$WINEDLLOVERRIDES" > "$dir/env.txt"
 echo $$ > "$dir/pid.txt"
 if [ -n "$FAKE_UMU_OFFLINE" ]; then
     echo "umu has not been setup for the user" >&2
@@ -241,6 +241,11 @@ private slots:
     void umuMissing();
     void programRunsInPrefix();
     void umuGameEndsBeforeAProgramThatJoined();
+    void installerRunsInThePrefix();
+    void installerThatMadeNothing();
+    void installerThatFails();
+    void installerIsStopped();
+    void installerSurvivesARestart();
     void modManagersRunWithUmu();
     void switchingRunWithKeepsEverything();
     void linuxGameQuickFailure();
@@ -306,6 +311,9 @@ private slots:
 
 private:
     void openUmuGame(QByteArray *path);
+    // Diablo IV as a game being installed from an NSIS stand-in (setup.exe), into a folder with a space.
+    void openInstallingGame(QByteArray *path, QString *installer = nullptr);
+    QString installPrefix() const { return m_dir->filePath(QStringLiteral("home/Games/umu/Diablo IV")); }
     void openLibrary(const QByteArray &settings = {});
     // A new GameRunner on the open library, handing Steam's and Heroic's commands to the fake ones.
     void startRunner();
@@ -887,6 +895,168 @@ void LaunchTest::umuGameEndsBeforeAProgramThatJoined()
     QFile::remove(gameHold);
     QTest::qWait(200);
     QCOMPARE(ended.size(), 1);
+}
+
+void LaunchTest::openInstallingGame(QByteArray *path, QString *out)
+{
+    openUmuGame(path);
+    const QString installer = m_dir->filePath(QStringLiteral("home/Downloads/setup.exe"));
+    if (out)
+        *out = installer;
+    QDir().mkpath(QFileInfo(installer).path());
+    QFile::copy(QStringLiteral(INSTALLER_DATA_DIR "/nsis.exe"), installer);
+    QDir().mkpath(installPrefix() + QStringLiteral("/drive_c"));
+    QFile::link(QStringLiteral("."), installPrefix() + QStringLiteral("/pfx"));
+    const QString folder = m_dir->filePath(QStringLiteral("home/Games/My Game"));
+    // An installing game has no program yet.
+    QCOMPARE(m_library->saveGame(kDiablo, {{"installer", installer},
+                                           {"install_state", "installing"},
+                                           {"install_dir", folder},
+                                           {"prefix_dir", installPrefix()}}),
+             QString());
+    QVERIFY(m_library->game(kDiablo)->installing);
+
+}
+
+void LaunchTest::installerRunsInThePrefix()
+{
+    QByteArray path;
+    QString installer;
+    openInstallingGame(&path, &installer);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString held = hold(QStringLiteral("installer"));
+    qputenv("FAKE_HOLD", QFile::encodeName(held));
+
+    QSignalSpy sessionStarted(m_runner.get(), &GameRunner::sessionStarted);
+    QSignalSpy ended(m_runner.get(), &GameRunner::installerEnded);
+    const QVariantMap started = m_runner->runInstaller(kDiablo);
+    QCOMPARE(started.value("error").toString(), QString());
+    QCOMPARE(started.value("id").toString(), QStringLiteral("installer:proton-diablo-iv"));
+    QCOMPARE(m_runner->installing(), QStringList{kDiablo});
+    QVERIFY(m_runner->running().contains(started.value("id").toString()));
+    QVERIFY(sessionStarted.isEmpty()); // not play
+    QVERIFY(m_runner->installResult(kDiablo).isEmpty());
+    QCOMPARE(m_runner->prefixBusy(kDiablo), QStringLiteral("setup.exe is running; close it first"));
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QStringLiteral("The installer is already running"));
+
+    // umu-run got the installer, then NSIS's folder last, split at the space; and no menu entries.
+    const QString dir = fakeDir() + "/umu-bin";
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(dir + "/env.txt").isEmpty() && !readFile(dir + "/args.txt").isEmpty(), 10000);
+    const QList<QByteArray> args = readFile(dir + "/args.txt").trimmed().split('\n');
+    QCOMPARE(args.size(), 3);
+    QCOMPARE(args.at(0), QFile::encodeName(installer));
+    QCOMPARE(args.at(1), "/D=Z:" + QFile::encodeName(m_dir->filePath("home/Games/My")).replace('/', '\\'));
+    QCOMPARE(args.at(2), QByteArray("Game"));
+    const QByteArray env = readFile(dir + "/env.txt");
+    QVERIFY2(env.contains("WINEPREFIX=" + QFile::encodeName(installPrefix()) + "\n"), env.constData());
+    QVERIFY2(env.contains("WINEDLLOVERRIDES=winemenubuilder.exe=d\n"), env.constData());
+    QVERIFY2(env.contains("PROTON_VERB=\n"), env.constData());
+
+    // What the installer makes while it runs.
+    writeFile(installPrefix() + "/drive_c/Program Files/My Game/Game.exe", "MZ");
+    QFile::remove(held);
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(ended.at(0).at(0).toString(), kDiablo);
+    const QVariantMap result = ended.at(0).at(1).toMap();
+    QCOMPARE(result.value("outcome").toString(), QStringLiteral("finished"));
+    QCOMPARE(result.value("candidates").toInt(), 1);
+    QVERIFY(m_runner->installing().isEmpty());
+    QVERIFY(m_runner->running().isEmpty());
+    const QVariantList candidates = m_runner->installCandidates(kDiablo);
+    QCOMPARE(candidates.size(), 1);
+    QVERIFY(candidates.at(0).toMap().value("exe").toString().endsWith(QStringLiteral("Game.exe")));
+    // The file stays the truth: still installing, to be finished by picking the program.
+    QVERIFY(m_library->game(kDiablo)->installing);
+    QVERIFY(readFile(m_data + "/library/games/proton-diablo-iv.toml").contains("install_state = \"installing\""));
+}
+
+void LaunchTest::installerThatMadeNothing()
+{
+    QByteArray path;
+    openInstallingGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    // Already there before the installer: not its work.
+    writeFile(installPrefix() + "/drive_c/Program Files/Old/Old.exe", "MZ");
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::installerEnded);
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
+    QVERIFY(ended.wait(10000));
+    const QVariantMap result = ended.at(0).at(1).toMap();
+    QCOMPARE(result.value("outcome").toString(), QStringLiteral("nothing"));
+    QCOMPARE(result.value("text").toString(), QStringLiteral("Nothing was installed"));
+    QVERIFY(m_runner->installCandidates(kDiablo).isEmpty());
+    QCOMPARE(m_runner->installResult(kDiablo).value("outcome").toString(), QStringLiteral("nothing"));
+}
+
+void LaunchTest::installerThatFails()
+{
+    QByteArray path;
+    openInstallingGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    // umu printed its "Running" line, so the code is the installer's own.
+    qputenv("FAKE_UMU_HOLD", QFile::encodeName(m_dir->filePath(QStringLiteral("no-such-file"))));
+    qputenv("FAKE_EXIT", "3");
+    const auto clear = qScopeGuard([] {
+        qunsetenv("FAKE_UMU_HOLD");
+        qunsetenv("FAKE_EXIT");
+    });
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::installerEnded);
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
+    QVERIFY(ended.wait(10000));
+    const QVariantMap result = ended.at(0).at(1).toMap();
+    QCOMPARE(result.value("outcome").toString(), QStringLiteral("failed"));
+    QCOMPARE(result.value("exitCode").toInt(), 3);
+    QCOMPARE(result.value("text").toString(), QStringLiteral("setup.exe failed with code 3"));
+
+    // umu itself stopping short says so instead.
+    qunsetenv("FAKE_UMU_HOLD");
+    qputenv("FAKE_UMU_OFFLINE", "1");
+    const auto online = qScopeGuard([] { qunsetenv("FAKE_UMU_OFFLINE"); });
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(ended.at(1).at(1).toMap().value("text").toString(),
+             QStringLiteral("The installer didn't start: umu has no internet"));
+}
+
+void LaunchTest::installerIsStopped()
+{
+    QByteArray path;
+    openInstallingGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    const QString held = hold(QStringLiteral("installer"));
+    qputenv("FAKE_HOLD", QFile::encodeName(held));
+
+    QSignalSpy ended(m_runner.get(), &GameRunner::installerEnded);
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(fakeDir() + "/umu-bin/pid.txt"), 10000);
+    QCOMPARE(m_runner->stopInstaller(kDiablo), QString());
+    QVERIFY(ended.wait(10000));
+    QCOMPARE(ended.at(0).at(1).toMap().value("outcome").toString(), QStringLiteral("stopped"));
+    QVERIFY(m_runner->running().isEmpty());
+    // Nothing else is asked of a stopped one, and the game is still installing.
+    QVERIFY(m_library->game(kDiablo)->installing);
+    QCOMPARE(m_runner->stopInstaller(kDiablo), QString());
+}
+
+void LaunchTest::installerSurvivesARestart()
+{
+    QByteArray path;
+    openInstallingGame(&path);
+    const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+    QSignalSpy ended(m_runner.get(), &GameRunner::installerEnded);
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
+    // Made by the installer, with no shortcut to it.
+    writeFile(installPrefix() + "/drive_c/Program Files/My Game/Game.exe", "MZ");
+    QVERIFY(ended.wait(10000));
+
+    startRunner();
+    QVERIFY(m_runner->installing().isEmpty());
+    QVERIFY(m_runner->installResult(kDiablo).isEmpty());
+    QVERIFY(m_library->game(kDiablo)->installing); // "Finish installing"
+    // No list from before the install: nothing is told from the programs that were there already.
+    QVERIFY(m_runner->installCandidates(kDiablo).isEmpty());
+    QCOMPARE(m_runner->runInstaller(kDiablo).value("error").toString(), QString());
 }
 
 void LaunchTest::modManagersRunWithUmu()

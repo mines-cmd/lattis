@@ -11,6 +11,8 @@
 #include "launchcommand.h"
 #include "redact.h"
 #include "umu.h"
+#include "wininstaller.h"
+#include "installerfind.h"
 #include "library.h"
 #include "paths.h"
 #include "problems.h"
@@ -1752,23 +1754,8 @@ QString GameRunner::launchUmu(const Game &game)
     if (!problem.isEmpty())
         return problem;
 
-    const QString chosen = GamePrefix::customFolder(file.prefixDir, home);
-    QStringList used;
-    for (const GameFile &other : std::as_const(store.snapshot().content.games)) {
-        if (const QString folder = GamePrefix::customFolder(other.prefixDir, home); !folder.isEmpty())
-            used.append(folder);
-    }
-    const Umu::Prefix prefix = Umu::prefixFolder(chosen, chosen.isEmpty() ? m_library->protonPrefix(game.id) : QString(),
-                                                 store.defaultPrefixFolder(), game.title, home, used);
-    // A folder of our own choosing is written to the game, so a rename or a switch back to Steam finds it. Steam's
-    // own compatdata folder is left out: a game's prefix_dir can't be one of Steam's.
-    if (prefix.remember && chosen.isEmpty() && !GamePrefix::folders({game.id, kProtonPlatform, quint32(file.shortcut)}, steam.libraries).contains(prefix.folder)) {
-        QDir().mkpath(QFileInfo(prefix.folder).path());
-        if (const QString error = m_library->setGameValue(game.id, QStringLiteral("prefix_dir"), prefix.folder);
-            !error.isEmpty())
-            return error;
-    }
-    if (const QString error = store.preparePrefix(game.id); !error.isEmpty())
+    QString prefixFolder;
+    if (const QString error = umuPrefix(game, file, &prefixFolder); !error.isEmpty())
         return error;
 
     QString startDir = file.startDir;
@@ -1777,7 +1764,7 @@ QString GameRunner::launchUmu(const Game &game)
         if (!QFileInfo(startDir).isDir())
             return tr("%1's start folder isn't found: %2").arg(game.title, startDir);
     }
-    const Umu::Command command = Umu::build({umuRun, game.exe, startDir, prefix.folder, protonPath, options, game.id});
+    const Umu::Command command = Umu::build({umuRun, game.exe, startDir, prefixFolder, protonPath, options, game.id});
     if (!command.ok()) {
         umuFailed(game.title, tr("umu-launcher can't run it"), command.problem);
         return {};
@@ -1789,11 +1776,11 @@ QString GameRunner::launchUmu(const Game &game)
         return error;
     Session &session = m_sessions[game.id];
     session.umu = true;
-    session.prefixFolder = prefix.folder;
-    if (!runningProgramFor(game.id, prefix.folder).isEmpty()) {
+    session.prefixFolder = prefixFolder;
+    if (!runningProgramFor(game.id, prefixFolder).isEmpty()) {
         session.joined = true;
         session.held = true;
-        noteWaitingForProgram(game.id, prefix.folder);
+        noteWaitingForProgram(game.id, prefixFolder);
     }
     if (!m_umuPoll.isActive())
         m_umuPoll.start();
@@ -1808,6 +1795,227 @@ QStringList GameRunner::starting() const
             ids.append(it.key());
     }
     return ids;
+}
+
+QString GameRunner::umuPrefix(const Game &game, const GameFile &file, QString *folder)
+{
+    LibraryStore &store = m_library->store();
+    const QString home = store.installLocations().home;
+    const SteamState &steam = store.snapshot().steam;
+    const QString chosen = GamePrefix::customFolder(file.prefixDir, home);
+    QStringList used;
+    for (const GameFile &other : std::as_const(store.snapshot().content.games)) {
+        if (const QString other_folder = GamePrefix::customFolder(other.prefixDir, home); !other_folder.isEmpty())
+            used.append(other_folder);
+    }
+    const Umu::Prefix prefix = Umu::prefixFolder(chosen, chosen.isEmpty() ? m_library->protonPrefix(game.id) : QString(),
+                                                 store.defaultPrefixFolder(), game.title, home, used);
+    // A folder of our own choosing is written to the game, so a rename or a switch back to Steam finds it. Steam's
+    // own compatdata folder is left out: a game's prefix_dir can't be one of Steam's.
+    if (prefix.remember && chosen.isEmpty()
+        && !GamePrefix::folders({game.id, kProtonPlatform, quint32(file.shortcut)}, steam.libraries)
+                .contains(prefix.folder)) {
+        QDir().mkpath(QFileInfo(prefix.folder).path());
+        if (const QString error = m_library->setGameValue(game.id, QStringLiteral("prefix_dir"), prefix.folder);
+            !error.isEmpty())
+            return error;
+    }
+    *folder = prefix.folder;
+    return store.preparePrefix(game.id);
+}
+
+QStringList GameRunner::installing() const
+{
+    QStringList ids;
+    for (auto it = m_sessions.cbegin(); it != m_sessions.cend(); ++it) {
+        if (it.key().startsWith(WinInstaller::kKeyPrefix))
+            ids.append(it.key().mid(WinInstaller::kKeyPrefix.size()));
+    }
+    return ids;
+}
+
+QVariantMap GameRunner::runInstaller(const QString &gameId, bool showWindows)
+{
+    const Game *game = m_library->game(gameId);
+    if (!game || !game->installing)
+        return {};
+    const QString title = tr("Couldn't run %1's installer").arg(game->title);
+    const QString key = WinInstaller::kKeyPrefix + gameId;
+    if (m_sessions.contains(key))
+        return refusal(title, tr("The installer is already running"));
+    if (m_library->movingPrefixes())
+        return refusal(title, tr("A prefix is being moved; try again once it's done"));
+    if (const QString name = prefixRunner(gameId).first; !name.isEmpty())
+        return refusal(title, tr("%1 is running; close it first").arg(name));
+    const QFileInfo installer(game->installer);
+    if (!installer.isFile())
+        return refusal(title, tr("%1 isn't there").arg(game->installer));
+    const QString umuRun = m_umuProgram.value_or(Umu::find(qEnvironmentVariable("PATH")));
+    if (umuRun.isEmpty())
+        return refusal(title, Umu::missingText());
+
+    LibraryStore &store = m_library->store();
+    const GameFile file = store.snapshot().content.games.value(gameId);
+    QString problem;
+    const QString protonPath = Umu::protonPath(
+        file.proton, Umu::versions(store.snapshot().steam, store.installLocations().home), &problem);
+    if (!problem.isEmpty())
+        return refusal(title, problem);
+    InstallRun run;
+    if (const QString error = umuPrefix(*game, file, &run.prefixFolder); !error.isEmpty())
+        return refusal(title, error);
+    run.installFolder = game->installDir.isEmpty() ? QDir(store.installFolder()).filePath(game->title)
+                                                   : game->installDir;
+    run.title = game->title;
+    run.showWindows = showWindows;
+
+    WinInstaller::Run command;
+    command.umuRun = umuRun;
+    command.installer = installer.absoluteFilePath();
+    command.kind = WinInstaller::kindOf(command.installer);
+    command.folder = run.installFolder;
+    command.showWindows = showWindows;
+    command.prefixFolder = run.prefixFolder;
+    command.protonPath = protonPath;
+    command.gameId = gameId;
+    QString folder;
+    const Umu::Command built = WinInstaller::build(command, &folder);
+    if (!built.ok())
+        return refusal(title, built.problem);
+    if (!folder.isEmpty())
+        run.installFolder = folder;
+    // Before the installer can write anything: what is new afterwards is what it made.
+    run.before = InstallerFind::listPrograms(run.prefixFolder, run.installFolder);
+    run.listed = true;
+
+    Session session;
+    session.emulatorName = installer.fileName();
+    session.logPath = QStringLiteral("%1/%2.log").arg(launchLogDir(), key);
+    session.umu = true;
+    session.programIn = gameId;
+    session.prefixFolder = run.prefixFolder;
+    // umu-run exits once every process in the prefix has ended, which is when the installer is done; its own
+    // session holds only umu-run, so following it would end at once.
+    session.process = new DetachedProcess(this);
+    session.process->setFollowSession(false);
+    qCInfo(lcLaunch).noquote() << QStringLiteral("running %1's installer: %2")
+                                      .arg(gameId, Redact::text(built.command.toString()));
+    if (const QString error = startLogged(session.process, built.command, built.startDir, session.logPath);
+        !error.isEmpty()) {
+        delete session.process;
+        return refusal(title, error);
+    }
+    session.timer.start();
+    connect(session.process, &DetachedProcess::finished, this,
+            [this, gameId](int exitCode, bool crashed) { onInstallerFinished(gameId, exitCode, crashed); });
+    m_installs.insert(gameId, run);
+    m_sessions.insert(key, session);
+    m_umuPoll.start();
+    emit runningChanged();
+    return {{QStringLiteral("id"), key}};
+}
+
+QString GameRunner::stopInstaller(const QString &gameId)
+{
+    const auto session = m_sessions.find(WinInstaller::kKeyPrefix + gameId);
+    if (session == m_sessions.end())
+        return {};
+    qCInfo(lcLaunch).noquote() << QStringLiteral("stopping %1's installer").arg(gameId);
+    session->forceClosed = true;
+    DetachedProcess::killTree(session->process->pid());
+    return {};
+}
+
+void GameRunner::onInstallerFinished(const QString &gameId, int exitCode, bool crashed)
+{
+    const Session session = m_sessions.take(WinInstaller::kKeyPrefix + gameId);
+    session.process->deleteLater();
+    if (session.starting)
+        emit startingChanged();
+    const QString &name = session.emulatorName;
+    qCInfo(lcLaunch).noquote()
+        << QStringLiteral("%1's installer %2 %3 %4 after %5 s")
+               .arg(gameId, name, crashed ? QStringLiteral("was ended by signal") : QStringLiteral("exited with code"))
+               .arg(exitCode)
+               .arg(session.timer.elapsed() / 1000);
+
+    InstallRun &run = m_installs[gameId];
+    const bool failed = crashed || exitCode != 0;
+    QString outcome, text, details;
+    int count = 0;
+    if (!session.forceClosed)
+        count = InstallerFind::candidates(run.prefixFolder, run.installFolder, run.title, run.before).size();
+    if (session.forceClosed) {
+        outcome = QStringLiteral("stopped");
+    } else if (failed) {
+        outcome = QStringLiteral("failed");
+        if (!umuRanIt(session.logPath)) {
+            if (umuHadNoInternet(session.logPath)) {
+                text = tr("The installer didn't start: umu has no internet");
+                details = tr("umu-launcher has to download Proton and its runtime the first time it runs, and it "
+                             "can't reach the internet. Connect, then run the installer again.");
+            } else {
+                for (const QString &line : lastLines(session.logPath, 20))
+                    qCWarning(lcLaunch).noquote() << QStringLiteral("%1: %2").arg(name, Redact::text(line));
+                text = tr("The installer didn't start");
+                details = tr("umu-launcher closed before running it");
+            }
+        } else {
+            // The installer's own code, which says little.
+            text = crashed ? tr("%1 was ended by signal %2").arg(name).arg(exitCode)
+                           : tr("%1 failed with code %2").arg(name).arg(exitCode);
+        }
+    } else if (count == 0) {
+        outcome = QStringLiteral("nothing");
+        text = tr("Nothing was installed");
+    } else {
+        outcome = QStringLiteral("finished");
+    }
+    run.result = {{QStringLiteral("outcome"), outcome},
+                  {QStringLiteral("text"), text},
+                  {QStringLiteral("details"), details},
+                  {QStringLiteral("exitCode"), exitCode},
+                  {QStringLiteral("candidates"), count},
+                  {QStringLiteral("folder"), run.installFolder},
+                  {QStringLiteral("log"), session.logPath}};
+    emit runningChanged();
+    emit installerEnded(gameId, run.result);
+}
+
+QVariantMap GameRunner::installResult(const QString &gameId) const
+{
+    return m_installs.value(gameId).result;
+}
+
+QVariantList GameRunner::installCandidates(const QString &gameId) const
+{
+    const Game *game = m_library->game(gameId);
+    if (!game)
+        return {};
+    InstallRun run = m_installs.value(gameId);
+    if (!run.listed) {
+        run.prefixFolder = m_library->protonPrefix(gameId);
+        run.installFolder = game->installDir.isEmpty()
+                                ? QDir(m_library->store().installFolder()).filePath(game->title)
+                                : game->installDir;
+        run.title = game->title;
+    }
+    if (run.prefixFolder.isEmpty())
+        return {};
+    QVariantList out;
+    for (const InstallerFind::Candidate &c :
+         InstallerFind::candidates(run.prefixFolder, run.installFolder, run.title, run.before)) {
+        // Without the list from before the install, "new" would be everything in the prefix.
+        if (!run.listed && !c.shortcut)
+            continue;
+        out.append(QVariantMap{{QStringLiteral("exe"), c.exe},
+                               {QStringLiteral("startDir"), c.startDir},
+                               {QStringLiteral("arguments"), c.arguments},
+                               {QStringLiteral("shortcut"), c.shortcut},
+                               {QStringLiteral("score"), c.score},
+                               {QStringLiteral("size"), c.size}});
+    }
+    return out;
 }
 
 void GameRunner::pollUmuStart()
@@ -1906,7 +2114,7 @@ QStringList GameRunner::runningManagers() const
 
 QString GameRunner::runningTitle(const QString &id) const
 {
-    if (id.startsWith(PrefixRun::kKeyPrefix))
+    if (id.startsWith(PrefixRun::kKeyPrefix) || id.startsWith(WinInstaller::kKeyPrefix))
         return m_sessions.contains(id) ? m_sessions.value(id).emulatorName : id;
     if (id.startsWith(ModManagers::kKeyPrefix)) {
         const auto managers = m_library->store().snapshot().content.modManagers;
