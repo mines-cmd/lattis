@@ -955,6 +955,51 @@ void linkCopies(BuiltLibrary *out)
         }
     }
 }
+
+// A game's own art wins; an empty slot borrows from its main copy, then the other copies by platform.
+void shareArt(BuiltLibrary *out)
+{
+    struct ArtSlot
+    {
+        const char *kind;
+        QUrl Game::*url;
+    };
+    static const ArtSlot artSlots[] = {{"hero", &Game::heroUrl}, {"logo", &Game::logoUrl}, {"icon", &Game::iconUrl},
+                                 {"cover", &Game::coverUrl}};
+    QHash<QString, Game *> byId;
+    QHash<QString, Game> own;
+    for (QList<Game> *list : {&out->games, &out->hidden}) {
+        for (Game &g : *list) {
+            byId.insert(g.id, &g);
+            if (!g.linked.isEmpty())
+                own.insert(g.id, g);
+        }
+    }
+    for (Game *g : std::as_const(byId)) {
+        if (g->linked.isEmpty())
+            continue;
+        QStringList order = g->linked;
+        std::sort(order.begin(), order.end(), [&](const QString &a, const QString &b) {
+            if ((a == g->groupId) != (b == g->groupId))
+                return a == g->groupId;
+            const QString &pa = own.value(a).platformName;
+            const QString &pb = own.value(b).platformName;
+            return pa != pb ? pa < pb : a < b;
+        });
+        for (const ArtSlot &artSlot : artSlots) {
+            if (!(g->*artSlot.url).isEmpty())
+                continue;
+            for (const QString &id : std::as_const(order)) {
+                const QUrl &url = own.value(id).*artSlot.url;
+                if (url.isEmpty())
+                    continue;
+                g->*artSlot.url = url;
+                g->artFrom.insert(QLatin1String(artSlot.kind), id);
+                break;
+            }
+        }
+    }
+}
 }
 
 QCollator titleCollator()
@@ -1355,6 +1400,7 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
     }
 
     linkCopies(&out);
+    shareArt(&out);
 
     const QCollator collator = titleCollator();
     const auto byTitle = [&](const Game &a, const Game &b) { return titleBefore(collator, a, b); };

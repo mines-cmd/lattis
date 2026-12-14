@@ -619,7 +619,7 @@ Item {
         shortcutQueued = g.shortcutQueued ?? false
         steamRunning = onSteam && GameRunner.steamRunning()
         heroicRunning = heroicGame && Library.heroicRunning()
-        artEditor.reset(g.art)
+        artEditor.reset(g.art, g.artFrom)
         error.text = ""
         resetLookup()
         lookupOpened = { title: titleField.text, description: descriptionArea.text, year: yearField.text,

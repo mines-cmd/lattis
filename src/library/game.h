@@ -113,4 +113,6 @@ struct Game
     QUrl logoUrl;
     QUrl iconUrl;
     QUrl coverUrl;
+    // kind ("hero", "logo", "icon", "cover") -> id of the linked copy whose art fills an empty slot.
+    QHash<QString, QString> artFrom;
 };

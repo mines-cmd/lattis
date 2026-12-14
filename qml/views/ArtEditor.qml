@@ -6,10 +6,12 @@ Item {
     id: root
 
     property var art: ({})
+    property var artFrom: ({})
     property var pending: ({})
 
-    function reset(urls) {
+    function reset(urls, from) {
         art = urls
+        artFrom = from ?? {}
         pending = {}
     }
 
@@ -131,7 +133,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 visible: cell.source === "" && !hover.hovered
-                text: qsTr("None")
+                text: root.artFrom[cell.kind] !== undefined ? qsTr("From %1").arg(root.artFrom[cell.kind]) : qsTr("None")
                 color: Theme.gameEditor.hintColor
             }
             Rectangle {

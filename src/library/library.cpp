@@ -6387,6 +6387,12 @@ QVariantMap Library::gameForEditing(const QString &id) const
         tags.append(QVariantMap{{QStringLiteral("name"), tag.name}, {QStringLiteral("color"), tag.color}});
     sortTagsByName(tags);
     const auto url = [](const QUrl &u) { return u.isEmpty() ? QString() : u.toString(); };
+    const auto ownArt = [&](const QString &kind, const QUrl &u) { return g->artFrom.contains(kind) ? QString() : url(u); };
+    QVariantMap artFrom;
+    for (auto it = g->artFrom.cbegin(); it != g->artFrom.cend(); ++it) {
+        if (const Game *source = gameIncludingHidden(it.value()))
+            artFrom.insert(it.key(), source->title);
+    }
     const QVariantMap emulators = emulatorChoices(g->platform);
     const ProgramFiles program = m_store.snapshot().programFiles.value(id);
     const bool appImage = g->platform == kLinuxPlatform && program.appImage;
@@ -6470,10 +6476,11 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("heroic"), g->launcher() == QLatin1String("heroic") ? heroicSettingsFor(id) : QVariantMap()},
         {QStringLiteral("playMinutes"), g->playMinutes},
         {QStringLiteral("lastPlayed"), g->lastPlayed},
-        {QStringLiteral("art"), QVariantMap{{QStringLiteral("hero"), url(g->heroUrl)},
-                                            {QStringLiteral("logo"), url(g->logoUrl)},
-                                            {QStringLiteral("icon"), url(g->iconUrl)},
-                                            {QStringLiteral("cover"), url(g->coverUrl)}}},
+        {QStringLiteral("art"), QVariantMap{{QStringLiteral("hero"), ownArt(QStringLiteral("hero"), g->heroUrl)},
+                                            {QStringLiteral("logo"), ownArt(QStringLiteral("logo"), g->logoUrl)},
+                                            {QStringLiteral("icon"), ownArt(QStringLiteral("icon"), g->iconUrl)},
+                                            {QStringLiteral("cover"), ownArt(QStringLiteral("cover"), g->coverUrl)}}},
+        {QStringLiteral("artFrom"), artFrom},
         {QStringLiteral("removeDeletes"), !m_store.inIndex(id) || romScanned},
         {QStringLiteral("romScanned"), romScanned},
         {QStringLiteral("hidden"), g->hidden},
