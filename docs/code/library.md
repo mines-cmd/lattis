@@ -664,6 +664,8 @@ Uninstalling a Proton or Linux game deletes real folders, so `Uninstall::refusal
 
 Folders go to the trash. Where there's no trash for a folder (another drive, say), the dialog asks before deleting it for good. Every folder is asked first (`Uninstall::systemCanTrash()`: the trash in the data folder's file system takes anything there, another file system needs a writable root), and if any one has no trash the answer is `trashless` with all of them and nothing has been moved; then the folders go, then the game. A folder that is already gone counts as done when the call is repeated. Afterwards the game is kept in the list as "not installed", kept hidden, or removed along with its shortcut. A Proton game's Wine prefix (its saves) can also go on its own, which resets the game. The folder sizes the dialog shows are added up in the background, since a prefix alone is some 750 MB of small files.
 
+**A game installed inside its prefix** (an installer's default folder under `drive_c`) shows the same folder as both Game files and Wine prefix, with the hint that they go together. With both ticked only the prefix is trashed (`uninstallProtonGame()` drops the files' folder from the list when `PrefixCheck::within(dir, prefix)`), so nothing is trashed twice.
+
 **A prefix** is `compatdata/<shortcut>`, or the game's [chosen folder](#a-chosen-prefix-folder), which may be another launcher's or hold anything. `prefixRemovalRefusal()` says why one stays, worded to follow "It stays: ", in this order:
 
 1. The folder isn't there to look at.

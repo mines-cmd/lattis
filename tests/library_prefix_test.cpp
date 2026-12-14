@@ -31,6 +31,7 @@ private slots:
     void refusesAMove_data();
     void refusesAMove();
     void aGameInsideItsPrefixGoesWithIt();
+    void filesAndPrefixOfAGameInsideItAreTrashedOnce();
     void aPrefixInsideTheFilesGoesWithThem();
     void leavesTheUsersOwnPrefix();
     void aKeptShortcutLosesTheDeletedPrefix();
@@ -932,6 +933,23 @@ void LibraryPrefixTest::aGameInsideItsPrefixGoesWithIt()
     QCOMPARE(deletePrefix(*library, id).value("error").toString(), QString());
     QCOMPARE(trashed, QStringList{home(QStringLiteral("p"))});
     QVERIFY(!fileOf(*library, id).installed);
+}
+
+void LibraryPrefixTest::filesAndPrefixOfAGameInsideItAreTrashedOnce()
+{
+    installFakeSteam();
+    auto library = openLibrary();
+    QStringList trashed;
+    library->setTrash(fakeTrash(&trashed));
+    makePrefix(home(QStringLiteral("p")));
+    writeFile(home(QStringLiteral("p/pfx/drive_c/g/game.exe")), "MZ");
+    const QString id = add(*library, QStringLiteral("Belmont"),
+                           {{"proton", "GE-Proton10-4"}, {"prefix_dir", "~/p"}}).value("id").toString();
+    QCOMPARE(library->store().setGameValues(id, {{"exe", "~/p/pfx/drive_c/g/game.exe"},
+                                                 {"install_dir", "~/p/pfx/drive_c/g"}}),
+             QString());
+    QCOMPARE(deletePrefix(*library, id, true).value("error").toString(), QString());
+    QCOMPARE(trashed, QStringList{home(QStringLiteral("p"))});
 }
 
 void LibraryPrefixTest::aPrefixInsideTheFilesGoesWithThem()

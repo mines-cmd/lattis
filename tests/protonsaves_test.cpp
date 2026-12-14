@@ -345,6 +345,14 @@ void ProtonSavesTest::gameInsidePrefix()
     QCOMPARE(ProtonSaves::leftOut(*prefix), expected);
     QVERIFY(ProtonSaves::carryOver(*prefix).contains(QStringLiteral("drive_c/Games/Game")));
 
+    // An installing game has no exe yet, only the folder the installer was told to use.
+    game.exe.clear();
+    game.installing = true;
+    game.installDir = folder + QStringLiteral("/drive_c/Games/Game");
+    ProtonSaves::GameSaves installing = ProtonSaves::locate(game, folder, ProtonSaves::installDirs({game}));
+    ProtonSaves::addFiles(installing);
+    QVERIFY(!pathsOf(installing).contains(QStringLiteral("drive_c/Games/Game/game.exe")));
+
     // A folder that holds saves too is not left out as a game.
     for (const char *broad : {"/drive_c", "/drive_c/users/alice", "/drive_c/users/alice/AppData/Roaming"}) {
         game.installDir = folder + QLatin1String(broad);

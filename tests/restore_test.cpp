@@ -1,6 +1,7 @@
 #include "restore.h"
 #include "backup.h"
 #include "backups.h"
+#include "gamefile.h"
 #include "libraryfiles.h"
 #include "movedaside.h"
 #include "testfiles.h"
@@ -111,6 +112,7 @@ private slots:
     void manifest();
     void library();
     void libraryKeepsCredentials();
+    void libraryHoldsInstallingGames();
     void libraryHoldsModManagers();
     void libraryOnNewMachine();
     void savesPartAlone_data();
@@ -450,6 +452,25 @@ void RestoreTest::libraryHoldsModManagers()
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QCOMPARE(readFile(m_data + file), content);
     QVERIFY(!QFile::exists(m_data + QStringLiteral("/library/mod-managers/vortex.toml")));
+}
+
+void RestoreTest::libraryHoldsInstallingGames()
+{
+    const QString file = QStringLiteral("/library/games/sky.toml");
+    const QByteArray content = "title = \"Sky\"\nplatform = \"proton\"\n"
+                               "installer = \"~/Downloads/setup_sky.exe\"\ninstall_state = \"installing\"\n"
+                               "shortcut = 3212209690\n";
+    writeFile(m_data + file, content);
+    const QString archive = backUpLibrary();
+    QVERIFY(QFile::remove(m_data + file));
+    Restore::Plan plan = planFor(archive, sources());
+    const Restore::Result result = Restore::apply(plan, kToday);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(readFile(m_data + file), content);
+    const ParsedGameFile parsed = parseGameFile(content, file);
+    QVERIFY(parsed.ok);
+    QCOMPARE(parsed.game.installState, QStringLiteral("installing"));
+    QVERIFY(parsed.game.exe.isEmpty());
 }
 
 void RestoreTest::libraryKeepsCredentials()

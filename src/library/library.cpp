@@ -7678,6 +7678,9 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
         if (const QString why = prefixRemovalRefusal(id, prefixDir); !why.isEmpty())
             return changed(why);
         folders.append(prefixDir);
+        // Installed inside the prefix: its deletion takes the game's folder, so it isn't trashed twice.
+        if (takesGame && files && !programFiles.singleFile && PrefixCheck::within(dir, prefixDir))
+            folders.removeAll(dir);
     }
     // Every folder is asked first, so a refusal leaves them all where they are; then the game.
     if (const QString refused = trashRefusals(folders, permanent); !refused.isEmpty())
