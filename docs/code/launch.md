@@ -79,6 +79,19 @@ While it runs, the game's prefix counts as in use: `uninstall()`, `uninstallProt
 
 **A umu game's session ends with the game,** not with its `umu-run`, which stays until every program in the prefix has closed. `umu-run` exiting is still the normal end; only a game that shared its prefix with a program is watched. Its `umu-run` tree is searched at each poll for a Windows program (`DetachedProcess::treeRunsWindowsProgram()`: a process named `*.exe` outside `C:\windows`, Proton's `xalia.exe` aside; the joined program has a tree of its own). Once seen and then gone for `kSteamGoneSeconds` (`setUmuGoneTimeout()`), the session is recorded without that wait. A game launched while a program runs counts from when its process appears or the program ends.
 
+### Running a game's installer (`wininstaller.*`)
+
+Pure functions for installing a Windows game from its installer through umu-launcher; nothing runs one yet. [Finding the game afterwards](library.md#finding-the-game-an-installer-made) is `installerfind.*`. Tests: `tests/wininstaller_test.cpp`, with small stand-ins for installers in `tests/data/installers/` (never real ones).
+
+- `nameLooksLikeInstaller(name)` is the file name's pattern (`setup*`, `install*`, `*_setup*`, `*installer*`, case-insensitive, the name only, not its folders). `kindOf(path)` reads the first 4 MB of the file for a signature, never trusting the name: **Inno Setup** (`Inno Setup Setup Data`, which sits right after the stub, or `InnoSetupLdrWindow`) or **NSIS** (`NullsoftInst` after the `0xDEADBEEF` magic, or `Nullsoft Install System`), otherwise `Kind::Other`; it needs the `MZ` header. `looksLikeInstaller(path)` is the pattern or a signature (OpenTTD's NSIS installer has no pattern name).
+- `titleFromName(name)` takes the `.exe`, `setup_`/`gog_` and trailing `_setup`/`installer`, version numbers (`1.38.0.2`, `v1.2`), `(…)` and `[…]` tags (GOG's build tag and `(64bit)`) and architecture words off, and capitalizes lower-case words (small words such as "of" stay lower case after the first). Names with no `_` or space are split at `-`. Empty when nothing is left (`setup.exe`), for the caller to fall back on.
+- `winePath(path)` is the folder as Wine sees it (`Z:\home\me\Games`).
+- `arguments(kind, folder, showWindows)` is what follows the installer on the command line, plus the folder it will really use:
+  - **Inno:** `/DIR=Z:\…` as **one** argument, spaces included (split at a space, Inno takes the first word and still exits 0).
+  - **NSIS:** `/D=Z:\…`, **last**, split into one argument per space-separated word (one argument with a space is silently ignored and the game goes to `Program Files`). Repeated spaces in the folder collapse to one, and `folder` holds the collapsed path, which is where the files will be.
+  - **Silent** only when `showWindows` is off, for these two kinds: Inno `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`, NSIS `/S`. GOG's Inno installers abort at their Welcome page when silent, so the windows are the dependable mode (the dialog's switch is on by default). Any other installer gets no arguments and shows its windows.
+- `build(run, &folder)` is `Umu::build()` for `umu-run <installer> <arguments>`: `WINEPREFIX`, `PROTONPATH` and `GAMEID` as for a game, plus `WINEDLLOVERRIDES=winemenubuilder.exe=d` (the installer adds no entries to the desktop's menus; its `.lnk` files are still made), and umu's default verb, which creates or upgrades the prefix. It starts in the installer's folder. `umu-run` exits when every process in the prefix has ended, so its exit is the end of the install.
+
 ### Prefix folders and moves
 
 **Moving a prefix** ([library.md](library.md#moving-a-prefix)) needs the game, the managers in its prefix and Steam closed. `prefixBusy(gameId)` says which of the first two runs (started here or by Steam itself); the runner gives `Library` that and a running Steam as the move's guard. While a move or copy runs, launches that go through Steam are refused. While [every prefix is moving](library.md#moving-every-prefix), `launch()`, `restartSteamAndLaunch()` and `launchModManager()` refuse everything ("Moving prefixes: wait for it to finish, then launch <title>."); that move asks what runs in a prefix through `Library::setPrefixUse()`. `closeSteamForMove()` asks Steam to close, unless a game runs in it (`steamGameRunning()`, its title), and emits `steamClosedForMove()` once it has, without the restart that Close Steam and apply makes; Steam stays closed until `startSteamAgain()`, which writes what waits in the queue and starts it. `cancelCloseSteamForMove()` before then starts it as soon as it has closed. A Steam that doesn't close in time gives the usual message.
@@ -196,6 +209,7 @@ When a non-Steam session ends, the runner measures its length. Sessions shorter 
 | `launchcommand.*` | `LaunchCommand` struct and `buildLaunchCommand()`, `buildProgramCommand()`, `buildFlatpakCommand()`, `programEnvironment()` |
 | `umu.*` | Running a Proton game with umu-launcher: finding `umu-run`, the Proton versions, the prefix folder and `build()` |
 | `prefixrun.*` | `PrefixRun`: the prefix, Proton and command for running a program in a game's prefix |
+| `wininstaller.*` | `WinInstaller`: recognizing a Windows game installer, its title from its name, its command line (`/DIR=`, `/D=`) and the umu-run command that runs it |
 | `launchoptions.*` | Parsing Steam launch options strings into env vars, wrapper and arguments |
 | `launchsettings.*` | `LaunchSettings` struct and `parseLaunchSettings()` |
 

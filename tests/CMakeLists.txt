@@ -97,6 +97,9 @@ set(LIBRARY_SOURCES
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
     ../src/launch/umu.h ../src/launch/umu.cpp
     ../src/launch/prefixrun.h ../src/launch/prefixrun.cpp
+    ../src/launch/wininstaller.h ../src/launch/wininstaller.cpp
+    ../src/library/winlnk.h ../src/library/winlnk.cpp
+    ../src/library/installerfind.h ../src/library/installerfind.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
     ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
     ../src/library/prefixmove.h ../src/library/prefixmove.cpp
@@ -168,6 +171,7 @@ set(DEMO_DATA "DEMO_DATA_DIR=\"${CMAKE_SOURCE_DIR}/tools/demo-data\"")
 set(DOCS "DOCS_DIR=\"${CMAKE_SOURCE_DIR}/docs\"")
 set(VDF_DATA "VDF_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/vdf\"")
 set(HISTORY_DATA "HISTORY_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/history\"")
+set(INSTALLER_DATA "INSTALLER_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data/installers\"")
 
 # Core
 lattis_test(atomicwrite_test SOURCES ../src/core/atomicwrite.h)
@@ -483,6 +487,16 @@ lattis_test(launch_test PRESETS
 lattis_test(prefixrun_test
     SOURCES testfiles.h
     LIBS library_objects)
+
+lattis_test(wininstaller_test
+    SOURCES testfiles.h
+    LIBS library_objects
+    DEFINES ${INSTALLER_DATA})
+
+lattis_test(installerfind_test
+    SOURCES testfiles.h
+    LIBS library_objects
+    DEFINES ${INSTALLER_DATA})
 
 lattis_test(umu_test
     SOURCES testfiles.h

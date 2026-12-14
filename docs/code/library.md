@@ -384,6 +384,19 @@ Moving a prefix, or copying a Wine prefix, is two classes: one does the file wor
 
 It reports `running`, `cancelling`, `cancellable`, `index` (from 1), `count`, `current` (the title), `items` (`{id, title}` of every game, in the order they run), `moved` (`{id, title}`), `skipped` (also `why`, its short `reason`, `action` and `file`, and `from`), `left` (also `path`, an old folder the trash refused), and for the overall bar `doneBytes`, `totalBytes` and `progress` (by bytes once every size is known, else by games). `finished({cancelled, moved, skipped, left})` ends it. While it runs, `movePrefix()`, `copyPrefix()`, deleting a prefix and [launching anything](launch.md#prefix-folders-and-moves) are refused (`movingPrefixes()`).
 
+### Finding the game an installer made
+
+`installerfind.*` and `winlnk.*` work out which program an installer left behind. They are pure (plain folders in, a ranked list out), and nothing calls them yet. The command that runs the installer is [`wininstaller.*`](launch.md#running-a-games-installer-wininstaller). Tests: `tests/installerfind_test.cpp` with the `.lnk` stand-ins in `tests/data/installers/`.
+
+- `WinLnk::parse(bytes)` / `read(path)` read a Windows shortcut (MS-SHLLINK): the **target** from LinkInfo's local base path (ANSI or Unicode), the **working folder** and the **arguments** from the string data. Wine's `.lnk` files have all three (mixed case in the working folder: `z:\…\sky\ScummVM`, so paths are matched without regard to case). Network targets, shell items alone, bytes that aren't a link and links cut short give an invalid `Link`; strings cut off after the target are dropped, the target is kept.
+- `InstallerFind::hostPath(driveC, windowsPath)` turns a Windows path into a Linux one, the way Wine finds files (any case; `C:` is `drive_c`, `Z:` the root, other letters the `dosdevices` links); empty when nothing is there.
+- `listPrograms(prefixFolder, installFolder)` lists every `.exe` in the prefix's `drive_c` and, when it is elsewhere, in the install folder. It leaves out what Wine and Proton make on a first run (`windows`, `Program Files*/Common Files`, `Internet Explorer`, `Windows *`, `Microsoft*`, `Steam`, `Wine*`, `ProgramData/Package Cache` and `Microsoft`, the users' `AppData` temp and Microsoft folders) and doesn't follow links. It is taken before the installer starts and again after it.
+- `candidates(prefixFolder, installFolder, title, before)` is the ranked list for the picker, best first:
+  1. **Targets of shortcuts** the installer made: the Start Menu (`ProgramData` and every user's), each user's `Desktop` (`Public` too) and the top of the install folder (`Launch <title>.lnk` sits there). Only `.exe` targets that exist count, so documents (`Manual`, `Walkthrough`) and a Windows folder program are out; a shortcut named like a manual, readme, uninstaller or website ranks a tenth of its score, and several shortcuts to one program count once, by the best-named. Ordered by how close the shortcut's name (without `Launch `/`Play `) or the program's is to the title.
+  2. **Programs that weren't in `before`**, ordered by name (the program's own name counts in full, its folder's half), then by size, largest first.
+
+  `Candidate` carries the program, the shortcut's working folder (when it exists) and arguments (ScummVM games need theirs), whether a shortcut named it, the score and the size. `excludedName()` leaves out `unins*`, `uninstall*`, installers by the name patterns, `*redist*`, `vcredist*`, `dxsetup*`, `dxwebsetup*` and `*crash*` (Unity's crash handler too); a program in a folder named `*redist*` or `DirectX` is left out as well.
+
 ### Games from Heroic
 
 An entry of `heroic.toml` is `<id> = { title = "…", store = "epic", app_name = "…", heroic_minutes = 12 }`. An app name can't be an id (Epic's have capitals), so the id is `GameId::forTitle()`'s and the app name sits beside it. `store` is also the game's platform, and `heroic_minutes` is left out until Heroic's total has been counted. The `epic` platform is added once Heroic is found.
@@ -679,6 +692,8 @@ It runs when the dialog opens, when Uninstall is pressed, and again with nothing
 | `prefixmove.*` | `PrefixMove`: moving or copying a prefix folder |
 | `prefixmovejob.*` | `PrefixMoveJob`: one move or copy at a time, off the main thread, with its progress |
 | `prefixbatch.*` | `PrefixBatch`: measuring and moving several games' prefixes, one after another |
+| `winlnk.*` | `WinLnk`: reading a Windows `.lnk` shortcut (target, working folder, arguments) |
+| `installerfind.*` | `InstallerFind`: the programs an installer left in a prefix, ranked: shortcut targets, then new programs |
 | `libraryprefix.cpp` | `Library`'s methods for choosing, moving and copying a prefix |
 | `modmanagers.*` | `ModManager`: parsing and formatting `mod-managers/<id>.toml`, and which linked games are missing |
 | `managericon.*` | a manager's icon: the largest image of a Windows program's first icon group (a small PE resource reader, no external tool), or the icon of the `.desktop` entry whose `Exec` starts the program (path, command or Flatpak id); cached as PNG under `<cache>/mod-manager-icons/<id>-<hash of the program>.png`, with a `.none` marker for an hour when there is none. Its `.desktop` parser (`parseDesktop()`: `Name`, `Icon`, `Exec`, `TryExec`, `Categories`, `NoDisplay`/`Hidden`), `resolveIcon()` and `loadIcon()` are also what the installed apps are read with |
