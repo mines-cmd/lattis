@@ -26,6 +26,33 @@ AppDialog {
     signal skipRequested(string id)
     signal unskipRequested(string id)
 
+    // The one row's icon sits left of the title.
+    header: single ? singleHeader : null
+
+    Component {
+        id: singleHeader
+
+        RowLayout {
+            spacing: Theme.layout.spacing
+
+            GameIcon {
+                source: root.rows[0].icon ?? ""
+                title: root.rows[0].name
+                glyph: root.rowIcon(root.rows[0])
+                size: Theme.controls.iconSize * 2
+            }
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                text: root.title
+                color: Theme.gameEditor.headingColor
+                font.pixelSize: root.windowLike ? Theme.gameEditor.headingFontSize : Theme.font.headingSize
+                font.weight: Theme.font.strongWeight
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
     carded: true
     size: "medium"
     width: Math.min(Theme.gameEditor.updateWidth, parent.width - 2 * Theme.gameEditor.padding)
