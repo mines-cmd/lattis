@@ -460,6 +460,7 @@ public:
     QString finishFlatpakUninstall(const QString &id, const QString &action);
     // An app's icon as a file URL the art editor takes, an SVG or XPM drawn into a PNG in the cache.
     Q_INVOKABLE QString appIconArt(const QString &file) const;
+    Q_INVOKABLE QString emulatorIcon(const QString &id) const;
     Q_INVOKABLE QStringList romNameFilters() const;
     Q_INVOKABLE QVariantMap addGame(const QString &file, const QString &platform, const QString &title,
                                     const QVariantMap &values, const QVariantMap &art);

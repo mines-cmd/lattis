@@ -6591,6 +6591,16 @@ QString Library::appIconArt(const QString &file) const
     return image.save(png, "PNG") ? QUrl::fromLocalFile(png).toString() : QString();
 }
 
+QString Library::emulatorIcon(const QString &id) const
+{
+    const auto install = installs().constFind(id);
+    if (install == installs().cend() || !install->found())
+        return {};
+    const QString icon = ManagerIcon::cached(m_cacheDir, QStringLiteral("emulator-") + id,
+                                             Paths::expandHome(install->program, QDir::homePath()), false);
+    return icon.isEmpty() ? QString() : QUrl::fromLocalFile(icon).toString();
+}
+
 QVariantMap Library::inspectRom(const QString &file) const
 {
     const QString path = localPath(file);

@@ -38,7 +38,7 @@ UpdateRowsDialog {
             rows = Installer.updates.filter(u => onlyGame === "" || u.gameId === onlyGame)
                 .map(u => ({ id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
                              size: u.size, notes: u.notes,
-                             icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : "" }))
+                             icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : Library.emulatorIcon(u.id) }))
             queue = []
             openId = rows.length > 0 ? rows[0].id : ""
         }
