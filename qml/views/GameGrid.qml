@@ -437,6 +437,7 @@ Item {
 
     function askCollection(mode, id, ids) { searchRow.askCollection(mode, id, ids) }
     function collectionMenuForScreenshot(which) { searchRow.collectionMenuForScreenshot(which) }
+    function searchForScreenshot(text) { searchRow.field.text = text }
 
     function selectGame(id) {
         selectedId = id

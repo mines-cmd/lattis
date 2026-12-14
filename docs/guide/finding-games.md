@@ -10,6 +10,8 @@ Start typing anywhere in the main window, or press Ctrl+F or /, to search. The s
 - with every word in any order: `zelda tears` finds "The Legend of Zelda: Tears of the Kingdom";
 - while you're still typing a word: `zel` already finds it.
 
+The search also finds games that aren't installed while **Installed only** is on: they follow the other matches under a **Not installed** header, dimmed, which a click collapses. Clearing the search hides them again; the filter itself never changes.
+
 Press Enter to launch the first match. Escape leaves the search box and keeps the results; Escape again clears the search, as does the × at the end of the box while it has text.
 
 ## The rail
@@ -24,7 +26,7 @@ To get the room back, hide the rail: **Hide rail** in the logo's menu, under Ful
 
 The filter button beside the search box (Ctrl+Shift+F) opens the filter panel:
 
-- **Installed only** (on at first): leaves out games that aren't installed, like a ROM whose file is missing or a Steam game that isn't installed. A Steam game that Steam is installing, or has queued to install, stays in the list. They're counted at the end of the list ("2 not installed · Show"), so they're never lost.
+- **Installed only** (on at first): leaves out games that aren't installed, like a ROM whose file is missing or a Steam game that isn't installed. A Steam game that Steam is installing, or has queued to install, stays in the list. They're counted at the end of the list ("2 not installed · Show"), so they're never lost, and a search lists its matches among them (see [Search](#search)).
 - **Favorites only** (Ctrl+Shift+D).
 - **Hidden games**: shows hidden games too, dimmed.
 - **Platforms**, only while the rail is hidden: **All**, then every platform that has games, each with its count. Click as many as you like to list the games of any of them; click a picked one to drop it, or All to drop them all. The panel scrolls when the window is too short.

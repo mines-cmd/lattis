@@ -137,7 +137,7 @@ Nothing is written when:
 2. The filters pick the games to list. They combine, so a game is listed only when it passes every one:
    - the picked platforms (`platformFilter`, none meaning all of them): a game on any of them passes. The rail picks one at a time; the filter panel, which lists them while the rail is hidden, can pick several. `onlyPlatform` is the id when exactly one is picked,
    - the search: every word must appear in the title, in any order, ignoring case, accents and punctuation (`SearchText`, in [core](core.md#search-text)),
-   - installed only (on by default),
+   - installed only (on by default). While there is a search, the games it leaves out that match are not counted in `notInstalledHidden` but listed last under a header of their own (group `\x1f not_installed`, "Not installed"), grouped or not,
    - favorites only,
    - tags (any, or all with "match all"),
    - statuses,

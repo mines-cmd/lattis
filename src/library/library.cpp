@@ -270,6 +270,7 @@ QString ratingGroup(double rating)
 }
 
 const QString kNoCollectionGroup = QStringLiteral("\x1f" "none");
+const QString kNotInstalledGroup = QStringLiteral("\x1f" "not_installed");
 
 QString groupHeaderName(const QString &grouping, const QString &group)
 {
@@ -1846,6 +1847,8 @@ QVariant Library::data(const QModelIndex &index, int role) const
     case TitleRole:
         if (game)
             return game->title;
+        if (row.group == kNotInstalledGroup)
+            return tr("Not installed");
         if (activeGroupBy() == QLatin1String("status"))
             return statusName(row.group);
         if (activeGroupBy() == QLatin1String("collection")) {
@@ -6144,6 +6147,9 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
     const FilterConditions filters = activeFilters();
     const QDateTime now = QDateTime::currentDateTimeUtc();
     *notInstalled = 0;
+    // A search looks past Installed only: its other matches follow in a section of their own, and Installed only
+    // itself stays as it was.
+    QList<int> searchedNotInstalled;
     const auto listed = [&](int i) {
         const Game &g = m_games.at(i);
         if (!passesFilters(g, filters, now)
@@ -6151,10 +6157,23 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             return false;
         // A game being installed from its installer stays in the list, dimmed, whatever Installed only says.
         if (m_installedOnly && !g.installed && g.update == GameUpdate::None && !g.installing) {
-            ++*notInstalled;
+            if (m_searchWords.isEmpty())
+                ++*notInstalled;
+            else
+                searchedNotInstalled.append(i);
             return false;
         }
         return true;
+    };
+    const auto withNotInstalled = [&](QList<Row> rows) {
+        if (searchedNotInstalled.isEmpty())
+            return rows;
+        rows.append({-1, kNotInstalledGroup, int(searchedNotInstalled.size())});
+        if (m_collapsed.contains(collapseKey(kNotInstalledGroup)) && !expandAll)
+            return rows;
+        for (int i : std::as_const(searchedNotInstalled))
+            rows.append({i, kNotInstalledGroup, 0});
+        return rows;
     };
 
     QList<Row> rows;
@@ -6166,7 +6185,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             if (listed(i))
                 rows.append({i, g.platform, 0});
         }
-        return rows;
+        return withNotInstalled(std::move(rows));
     }
 
     const auto groupOf = [&](const Game &g) -> QString {
@@ -6264,7 +6283,7 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
         for (int i : games)
             rows.append({i, group, 0});
     }
-    return rows;
+    return withNotInstalled(std::move(rows));
 }
 
 QList<LookupGame> Library::lookupGames() const

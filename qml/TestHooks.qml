@@ -428,6 +428,10 @@ Item {
         window.details?.clipForScreenshot(spec)
     }
 
+    function searchForScreenshot(text) {
+        window.browser.searchForScreenshot(text)
+    }
+
     function selectGamesForScreenshot(ids) {
         window.browser.selectGames(ids.split(","))
     }

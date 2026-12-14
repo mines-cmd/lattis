@@ -285,6 +285,8 @@ const Hook kHooks[] = {
     {"LATTIS_CLIP", {6}, "clipForScreenshot"},
     // Selects several games, as Ctrl+clicks would.
     {"LATTIS_SELECT_GAMES", {4}, "selectGamesForScreenshot"},
+    // Types into the search box.
+    {"LATTIS_SEARCH", {4}, "searchForScreenshot"},
     // Opens a collection's Edit collection dialog.
     {"LATTIS_COLLECTION_DIALOG", {6}, "collectionDialogForScreenshot"},
     // Opens the collections popup with a collection's menu, or its icon picker.
