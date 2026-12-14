@@ -2502,7 +2502,8 @@ QString GameRunner::openFolder(const QString &gameId)
     const bool proton = runsProgram(game->platform);
     if (!game->rom && !steam && !proton)
         return tr("Opening the folder of %1 games is not implemented yet").arg(game->platformName);
-    if (!game->installed)
+    const bool folderOnly = proton && !game->installed && QFileInfo(game->installDir).isDir();
+    if (!game->installed && !folderOnly)
         return proton ? missingProgram(*game) : steam ? tr("%1 isn't installed").arg(game->title) : missingRom(*game);
     if (!game->flatpak.isEmpty()) {
         const QString folder = Flatpak::appDir(m_library->store().installLocations().home, game->flatpak);
