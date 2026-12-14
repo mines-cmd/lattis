@@ -18,6 +18,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextDocumentFragment>
 #include <QTextFrame>
 #include <QTextTable>
 
@@ -430,44 +431,74 @@ void AppUpdate::loadWhatsNew()
         m_whatsNewNotes = QString::fromUtf8(notes.readAll());
 }
 
-QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder, const QColor &linkColor)
+// GitHub links a bare commit hash to the commit and shows seven characters of it, in code.
+static QString withCommitLinks(const QString &markdown, const QString &releaseUrl)
 {
+    static const QRegularExpression repoPattern(QStringLiteral("^(https://github\\.com/[^/]+/[^/]+)/releases"));
+    const QRegularExpressionMatch repo = repoPattern.match(releaseUrl);
+    if (!repo.hasMatch())
+        return markdown;
+    static const QRegularExpression hash(
+        QStringLiteral("(?<![\\w/`\\[(.-])(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\\w`\\]\\)-])"));
+    QString out;
+    qsizetype last = 0;
+    for (auto it = hash.globalMatch(markdown); it.hasNext();) {
+        const QRegularExpressionMatch match = it.next();
+        out += markdown.mid(last, match.capturedStart() - last);
+        out += QStringLiteral("[`%1`](%2/commit/%3)").arg(match.captured().left(7), repo.captured(1), match.captured());
+        last = match.capturedEnd();
+    }
+    return out + markdown.mid(last);
+}
+
+QVariantList AppUpdate::notesBlocks(const QString &markdown, const QVariantMap &style)
+{
+    const auto color = [&style](const char *key) { return style.value(QLatin1String(key)).value<QColor>(); };
+    const QColor linkColor = color("link");
+    const QColor quoteText = color("quoteText");
+    const int lineHeight = style.value(QStringLiteral("lineHeight"), 150).toInt();
+
     QTextDocument doc;
-    doc.setMarkdown(markdown);
+    doc.setMarkdown(withCommitLinks(markdown, style.value(QStringLiteral("repo")).toString()));
     for (QTextFrame *frame : doc.rootFrame()->childFrames()) {
         auto *table = qobject_cast<QTextTable *>(frame);
         if (!table)
             continue;
-        QTextTableFormat format = table->format();
-        format.setBorder(1);
-        format.setBorderBrush(tableBorder);
-        format.setBorderStyle(QTextFrameFormat::BorderStyle_Solid);
-        format.setCellSpacing(0);
-        format.setCellPadding(8);
-        format.setTopMargin(4);
-        format.setBottomMargin(12);
-        format.setWidth(QTextLength(QTextLength::PercentageLength, 100));
-        table->setFormat(format);
+        // A row with fewer cells than the header comes out of Qt's parser with its last cell stretched.
+        for (int row = 0; row < table->rows(); ++row)
+            for (int column = 0; column < table->columns(); ++column)
+                if (table->cellAt(row, column).columnSpan() > 1)
+                    table->splitCell(row, column, 1, 1);
     }
+
     QTextCharFormat linkFormat;
     linkFormat.setForeground(linkColor);
+    QTextCharFormat quoteFormat;
+    quoteFormat.setForeground(quoteText);
     for (QTextBlock block = doc.begin(); block.isValid(); block = block.next()) {
+        const bool codeBlock = block.blockFormat().nonBreakableLines();
         // Collected first: reformatting merges the fragments being walked.
         QList<std::pair<int, int>> links;
         QList<std::pair<int, int>> images;
+        QList<std::pair<int, int>> code;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const QTextFragment fragment = it.fragment();
             if (fragment.charFormat().isAnchor())
                 links.append({fragment.position(), fragment.length()});
             if (fragment.charFormat().isImageFormat())
                 images.append({fragment.position(), fragment.length()});
+            if (!codeBlock && fragment.charFormat().fontFixedPitch())
+                code.append({fragment.position(), fragment.length()});
         }
-        for (const auto &[position, length] : links) {
-            QTextCursor link(&doc);
-            link.setPosition(position);
-            link.setPosition(position + length, QTextCursor::KeepAnchor);
-            link.mergeCharFormat(linkFormat);
-        }
+        const auto merge = [&doc](const QList<std::pair<int, int>> &spans, const QTextCharFormat &format) {
+            for (const auto &[position, length] : spans) {
+                QTextCursor cursor(&doc);
+                cursor.setPosition(position);
+                cursor.setPosition(position + length, QTextCursor::KeepAnchor);
+                cursor.mergeCharFormat(format);
+            }
+        };
+        merge(links, linkFormat);
         for (const auto &[position, length] : images) {
             QTextCursor image(&doc);
             image.setPosition(position);
@@ -482,23 +513,166 @@ QString AppUpdate::notesHtml(const QString &markdown, const QColor &tableBorder,
             }
             image.mergeCharFormat(format);
         }
+        // Rich text has no padding, so a no-break space inside each end of the chip stands in for it. Backwards,
+        // so the positions still to come stay valid.
+        for (qsizetype i = code.size() - 1; i >= 0; --i) {
+            const auto [position, length] = code.at(i);
+            if (i > 0 && code.at(i - 1).first + code.at(i - 1).second == position)
+                continue;
+            qsizetype end = position + length;
+            for (qsizetype j = i; j + 1 < code.size() && code.at(j + 1).first == end; ++j)
+                end += code.at(j + 1).second;
+            const QChar space(0x00a0);
+            QTextCursor probe(&doc);
+            probe.setPosition(position + 1);
+            // The padding is no part of the text a link underlines.
+            QTextCharFormat padding = probe.charFormat();
+            padding.setFontUnderline(false);
+            padding.setAnchor(false);
+            padding.setAnchorHref(QString());
+            QTextCursor chip(&doc);
+            chip.setPosition(end);
+            chip.insertText(space, padding);
+            chip.setPosition(position);
+            chip.insertText(space, padding);
+        }
+
         QTextBlockFormat format = block.blockFormat();
-        if (format.headingLevel() > 0) {
-            format.setTopMargin(14);
-            format.setBottomMargin(8);
+        const int heading = format.headingLevel();
+        QTextCursor cursor(block);
+        const bool inTable = cursor.currentTable() != nullptr;
+        if (heading > 0) {
+            format.setTopMargin(heading <= 2 ? 0 : 8);
+            format.setBottomMargin(heading <= 2 ? 8 : 12);
+            format.setLineHeight(125, QTextBlockFormat::ProportionalHeight);
         } else if (block.textList()) {
             format.setTopMargin(0);
-            format.setBottomMargin(6);
+            format.setBottomMargin(4);
+            format.setLineHeight(lineHeight, QTextBlockFormat::ProportionalHeight);
         } else {
             format.setTopMargin(0);
-            format.setBottomMargin(10);
+            format.setBottomMargin(inTable || codeBlock ? 0 : 16);
+            format.setLineHeight(lineHeight, QTextBlockFormat::ProportionalHeight);
         }
-        QTextCursor cursor(block);
+        const int quote = format.intProperty(QTextFormat::BlockQuoteLevel);
+        if (quote > 0) {
+            format.setLeftMargin(16 * quote);
+            QTextCursor whole(block);
+            whole.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            whole.mergeCharFormat(quoteFormat);
+        }
         cursor.setBlockFormat(format);
     }
-    // The body's font would override the label's.
+
+    // Text.RichText can't pad or round a table or a code block, so those come out as their own parts for QML to draw.
     static const QRegularExpression bodyStyle(QStringLiteral("<body style=\"[^\"]*\">"));
-    return doc.toHtml().replace(bodyStyle, QStringLiteral("<body>"));
+    const auto htmlOf = [&doc](int from, int to) -> QVariantMap {
+        QTextCursor range(&doc);
+        range.setPosition(from);
+        range.setPosition(to, QTextCursor::KeepAnchor);
+        // A fragment's own toHtml leaves the paragraph spacing out; a document made from it keeps it.
+        QTextDocument piece;
+        QTextCursor(&piece).insertFragment(QTextDocumentFragment(range));
+        // ...except the first paragraph, which takes the empty document's format.
+        // A list's first item comes with an empty item before it, which is dropped.
+        const QTextBlock original = doc.findBlock(from);
+        if (original.textList() && piece.blockCount() > 1 && piece.begin().text().isEmpty()) {
+            QTextCursor first(piece.begin());
+            first.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor);
+            first.removeSelectedText();
+        } else if (!original.textList()) {
+            QTextCursor(piece.begin()).setBlockFormat(original.blockFormat());
+        }
+        // Where the code chips are in the text, for QML to draw them rounded behind it.
+        QVariantList chips;
+        for (QTextBlock block = piece.begin(); block.isValid(); block = block.next()) {
+            int start = -1;
+            int end = -1;
+            const auto close = [&] {
+                if (start >= 0)
+                    chips.append(QVariant(QVariantList{start, end}));
+                start = -1;
+            };
+            for (auto it = block.begin(); !it.atEnd(); ++it) {
+                const QTextFragment fragment = it.fragment();
+                if (!fragment.charFormat().fontFixedPitch()) {
+                    close();
+                } else if (start >= 0 && fragment.position() == end) {
+                    end = fragment.position() + fragment.length();
+                } else {
+                    close();
+                    start = fragment.position();
+                    end = start + fragment.length();
+                }
+            }
+            close();
+        }
+        return {{QStringLiteral("html"), piece.toHtml().replace(bodyStyle, QStringLiteral("<body>"))},
+                {QStringLiteral("chips"), chips}};
+    };
+    QVariantList parts;
+    int textFrom = -1;
+    int textTo = 0;
+    QStringList codeLines;
+    bool inCode = false;
+    const auto flush = [&] {
+        if (textFrom >= 0) {
+            QVariantMap text = htmlOf(textFrom, textTo);
+            text.insert(QStringLiteral("type"), QStringLiteral("html"));
+            parts.append(text);
+        }
+        textFrom = -1;
+        if (inCode)
+            parts.append(QVariantMap{{QStringLiteral("type"), QStringLiteral("code")},
+                                     {QStringLiteral("text"), codeLines.join(QLatin1Char('\n'))}});
+        codeLines.clear();
+        inCode = false;
+    };
+    for (auto it = doc.rootFrame()->begin(); !it.atEnd(); ++it) {
+        if (auto *table = qobject_cast<QTextTable *>(it.currentFrame())) {
+            flush();
+            QVariantList rows;
+            for (int row = 0; row < table->rows(); ++row) {
+                QVariantList cells;
+                for (int column = 0; column < table->columns(); ++column) {
+                    const QTextTableCell cell = table->cellAt(row, column);
+                    cells.append(htmlOf(cell.firstCursorPosition().position(), cell.lastCursorPosition().position()));
+                }
+                rows.append(QVariant(cells));
+            }
+            parts.append(QVariantMap{{QStringLiteral("type"), QStringLiteral("table")}, {QStringLiteral("rows"), rows}});
+            continue;
+        }
+        const QTextBlock block = it.currentBlock();
+        if (!block.isValid())
+            continue;
+        // Qt leaves an empty paragraph after a table.
+        if (block.length() <= 1 && !block.blockFormat().nonBreakableLines())
+            continue;
+        const int level = block.blockFormat().headingLevel();
+        if (level >= 1 && level <= 2) {
+            flush();
+            QVariantMap heading = htmlOf(block.position(), block.position() + block.length() - 1);
+            heading.insert(QStringLiteral("type"), QStringLiteral("html"));
+            heading.insert(QStringLiteral("rule"), true);
+            parts.append(heading);
+            continue;
+        }
+        if (block.blockFormat().nonBreakableLines()) {
+            if (textFrom >= 0)
+                flush();
+            inCode = true;
+            codeLines.append(block.text());
+            continue;
+        }
+        if (inCode)
+            flush();
+        if (textFrom < 0)
+            textFrom = block.position();
+        textTo = block.position() + block.length() - 1;
+    }
+    flush();
+    return parts;
 }
 
 void AppUpdate::dismissWhatsNew()

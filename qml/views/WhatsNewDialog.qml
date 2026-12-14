@@ -26,6 +26,8 @@ AppDialog {
         Layout.preferredHeight: notesView.contentHeight + 2 * notesView.anchors.margins
         color: root.sections.length === 0 ? Theme.gameEditor.updateNotesBackground : "transparent"
         radius: Theme.gameEditor.updateNotesRadius
+        border.color: root.sections.length === 0 ? Theme.settingsWindow.cardBorder : "transparent"
+        border.width: Theme.settingsWindow.cardBorderWidth
         clip: true
 
         Flickable {
@@ -63,6 +65,8 @@ AppDialog {
                         implicitHeight: card.implicitHeight + 2 * Theme.gameEditor.updateNotesPadding
                         color: Theme.gameEditor.updateNotesBackground
                         radius: Theme.gameEditor.updateNotesRadius
+                        border.color: Theme.settingsWindow.cardBorder
+                        border.width: Theme.settingsWindow.cardBorderWidth
 
                         ColumnLayout {
                             id: card

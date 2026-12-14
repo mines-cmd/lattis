@@ -371,6 +371,7 @@ AppDialog {
                             lazyContent: Component {
                                 ReleaseNotes {
                                     markdown: row.modelData.notes
+                                    releaseUrl: row.modelData.url ?? ""
                                 }
                             }
                         }

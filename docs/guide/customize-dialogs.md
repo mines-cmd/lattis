@@ -194,8 +194,11 @@ Add a game's list of installed Flatpaks and AppImages.
 - `sign_in_width`, `qr_size`, `qr_quiet_modules`, `qr_dark`, `qr_light`, `qr_radius`: the Steam sign-in window and its QR code. Keep dark on light for phones to read it.
 - `uninstall_width`, `backup_width`: dialogs that show folder paths.
 - `update_width`: the dialogs that update Lattis, emulators and games.
-- `whats_new_width`, `whats_new_height_percent`: the What's new window.
+- `whats_new_width`, `whats_new_height_percent` (90 by default): the What's new window and the update dialogs, which grow with their notes up to that height.
 - `update_notes_background`, `update_notes_text`, `update_notes_padding`, `update_notes_radius`: the release notes box.
+- `update_notes_font_size`, `update_notes_line_height`: the release notes' text size and line spacing (percent).
+- `update_notes_border`, `update_notes_table_stripe`, `update_notes_table_padding`: the notes' tables (borders, every other row, space in the cells).
+- `update_notes_code_background`, `update_notes_chip_radius`, `update_notes_code_radius`, `update_notes_code_padding`, `update_notes_rule`, `update_notes_quote_text`: code (the chip in a line, its corner radius, and the block), the line under large headings, quoted text. The color defaults are translucent white, made for dark themes.
 - `progress_height`, `progress_radius`, `progress_track`, `progress_fill`: progress bars (a backup being made).
 - `preset_spacing`: the gap between a Steam game's preset check boxes.
 

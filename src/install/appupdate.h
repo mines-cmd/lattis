@@ -120,9 +120,12 @@ public:
     Q_INVOKABLE void unskip();
     Q_INVOKABLE void restart();
     Q_INVOKABLE void dismissWhatsNew();
-    // Qt's own markdown rendering leaves no space after headings and list items, and draws tables
-    // with black borders and no cell padding. Text.RichText ignores linkColor, so the HTML carries it.
-    Q_INVOKABLE static QString notesHtml(const QString &markdown, const QColor &tableBorder, const QColor &linkColor);
+    // Release notes split into parts a column of items can show: {type: "html", html, chips: [[start, end]]} for text (Qt's own
+    // markdown rendering leaves no space after headings and list items, so the spacing is set here, and
+    // Text.RichText ignores linkColor, so the HTML carries it), {type: "table", rows: [[{html, chips}]]} (the
+    // first row is the header) and {type: "code", text}. style keys: link, codeBackground,
+    // quoteText (colors), lineHeight (percent), repo (the release page: bare commit hashes link to its commits).
+    Q_INVOKABLE static QVariantList notesBlocks(const QString &markdown, const QVariantMap &style);
 
     // The daily check: waits `delayMs`, checks when the last check is over a day old, and again a day after each.
     void startDailyCheck(int delayMs = 10000);

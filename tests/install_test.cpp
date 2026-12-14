@@ -3117,7 +3117,16 @@ void InstallTest::appUpdateNotesLinksTakeTheLinkColor()
         "- [`code`](https://example.com/5)\n\n"
         "| Where |\n| --- |\n| [cell](https://example.com/6) |\n");
     QTextDocument shown;
-    shown.setHtml(AppUpdate::notesHtml(notes, Qt::gray, color));
+    QString html;
+    for (const QVariant &part : AppUpdate::notesBlocks(notes, {{"link", color}})) {
+        const QVariantMap map = part.toMap();
+        if (map.value("type") == "html")
+            html += map.value("html").toString();
+        for (const QVariant &row : map.value("rows").toList())
+            for (const QVariant &cell : row.toList())
+                html += cell.toMap().value("html").toString();
+    }
+    shown.setHtml(html);
     QSet<QString> links;
     for (QTextBlock block = shown.begin(); block.isValid(); block = block.next()) {
         for (auto it = block.begin(); !it.atEnd(); ++it) {
