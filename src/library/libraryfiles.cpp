@@ -1362,6 +1362,8 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
         g.heroUrl = url(a.hero);
         g.logoUrl = url(a.logo);
         g.iconUrl = url(a.icon);
+        if (g.iconUrl.isEmpty() && g.platform == kProtonPlatform && g.installed && g.exe.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
+            g.iconUrl = QUrl(QStringLiteral("image://exeicon/") + QString::fromLatin1(QUrl::toPercentEncoding(g.exe)));
         g.coverUrl = url(a.cover);
         g.hidden = f.hidden;
         g.groupId = f.sameAs;

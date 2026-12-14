@@ -132,6 +132,11 @@ Item {
             }
             Label {
                 anchors.centerIn: parent
+                width: parent.width - Theme.layout.spacing * 2
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
                 visible: cell.source === "" && !hover.hovered
                 text: root.artFrom[cell.kind] !== undefined ? qsTr("From %1").arg(root.artFrom[cell.kind]) : qsTr("None")
                 color: Theme.gameEditor.hintColor

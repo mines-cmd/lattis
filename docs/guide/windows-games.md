@@ -28,6 +28,8 @@ Change any of them, then Add. A Steam game's shortcut goes into Steam right away
 
 Picking an `.exe` with + that's already a shortcut in Steam is refused, so Steam doesn't get it twice; use Add existing shortcuts instead.
 
+A Windows game with no icon of its own shows its program's icon, the one your file manager shows for the `.exe`, in the list and wherever its icon goes. Pick an icon in Properties → Images to replace it.
+
 ## Installing from an installer
 
 Click **+** and pick an installer (a `setup.exe`, a GOG offline installer, an Inno Setup or NSIS package). When the file looks like one, Lattis asks: **Install the game** or **Add as the game**. For another `.exe` the **It's an installer** switch in the dialog does the same. Installing needs [umu-launcher](#installing-umu-launcher), whichever you run the game with.
