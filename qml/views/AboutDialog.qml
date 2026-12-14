@@ -24,6 +24,7 @@ AppDialog {
 
         NoticeBar {
             implicitHeight: Theme.layout.toolbarHeight
+            neutral: AppUpdate.skipped
             parts: [{ text: (AppUpdate.skipped ? qsTr("Update skipped") : qsTr("Update available")) + "  " },
                     { text: Qt.application.version + " → " + AppUpdate.latestVersion, chip: true }]
 
@@ -32,7 +33,7 @@ AppDialog {
                 text: AppUpdate.skipped ? qsTr("Unskip")
                     : AppUpdate.canReplace ? qsTr("Update") : qsTr("Open release page")
                 flat: true
-                textColor: Theme.notice.actionText
+                textColor: AppUpdate.skipped ? Theme.notice.neutralActionText : Theme.notice.actionText
                 font.weight: Theme.font.emphasisWeight
                 onClicked: {
                     if (AppUpdate.skipped) {

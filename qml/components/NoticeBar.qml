@@ -11,6 +11,7 @@ Surface {
     property string text
     property var parts: []
     property bool warning: false
+    property bool neutral: false
     property int count: 1
     property bool peeking: false
     readonly property alias hovered: hover.hovered
@@ -20,14 +21,14 @@ Surface {
     fill: Theme.notice.background
     fillEnd: Theme.notice.backgroundEnd
     direction: Theme.notice.gradientDirection
-    border.color: warning ? Theme.notice.warningBorder : Theme.notice.border
+    border.color: warning ? Theme.notice.warningBorder : neutral ? Theme.notice.neutralBorder : Theme.notice.border
     border.width: Theme.notice.borderWidth
 
     Rectangle {
         anchors.fill: parent
         anchors.margins: root.border.width
         radius: Math.max(0, root.radius - root.border.width)
-        color: Qt.alpha(root.warning ? Theme.notice.warningTint : Theme.notice.tint, Theme.notice.tintOpacity)
+        color: Qt.alpha(root.warning ? Theme.notice.warningTint : root.neutral ? Theme.notice.neutralTint : Theme.notice.tint, Theme.notice.tintOpacity)
     }
 
     RowLayout {
@@ -43,7 +44,7 @@ Surface {
         Icon {
             path: root.warning ? Icons.alertLine : Icons.informationLine
             size: Theme.notice.iconSize
-            color: root.warning ? Theme.notice.warningIcon : Theme.notice.icon
+            color: root.warning ? Theme.notice.warningIcon : root.neutral ? Theme.notice.neutralIcon : Theme.notice.icon
         }
         Rectangle {
             visible: root.count >= 2
@@ -97,7 +98,7 @@ Surface {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 elide: Text.ElideRight
-                color: root.warning ? Theme.notice.warningText : Theme.notice.text
+                color: root.warning ? Theme.notice.warningText : root.neutral ? Theme.notice.neutralText : Theme.notice.text
             }
             Row {
                 id: pieces
@@ -112,7 +113,7 @@ Surface {
                         readonly property bool chip: modelData.chip === true
                         anchors.verticalCenter: parent?.verticalCenter
                         text: modelData.text
-                        color: chip ? Theme.notice.chipText : (root.warning ? Theme.notice.warningText : Theme.notice.text)
+                        color: chip ? Theme.notice.chipText : (root.warning ? Theme.notice.warningText : root.neutral ? Theme.notice.neutralText : Theme.notice.text)
                         leftPadding: chip ? Theme.notice.chipPadding : 0
                         rightPadding: chip ? Theme.notice.chipPadding : 0
                         topPadding: chip ? 2 : 0
@@ -120,7 +121,7 @@ Surface {
                         background: Rectangle {
                             visible: parent.chip
                             radius: height / 2
-                            color: Qt.alpha(Theme.notice.chip, Theme.notice.chipOpacity)
+                            color: Qt.alpha(root.neutral ? Theme.notice.neutralChip : Theme.notice.chip, Theme.notice.chipOpacity)
                         }
                     }
                 }
