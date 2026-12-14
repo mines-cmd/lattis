@@ -272,10 +272,23 @@ SettingsPage {
             Layout.fillWidth: true
             spacing: 0
 
-            Label {
-                text: root.dataMovedTo !== "" ? qsTr("Stored in another folder") : qsTr("Location")
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing
+
+                Label {
+                    text: root.dataMovedTo !== "" ? qsTr("Stored in another folder") : qsTr("Location")
+                    Layout.alignment: Qt.AlignBaseline
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                }
+                Label {
+                    visible: root.dataBytes >= 0
+                    Layout.alignment: Qt.AlignBaseline
+                    text: DataMove.sizeText(root.dataBytes)
+                    color: Theme.controls.descriptionColor
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                }
             }
             RowLayout {
                 visible: root.dataMovedTo !== ""
@@ -302,9 +315,7 @@ SettingsPage {
                     Layout.alignment: Qt.AlignTop
                     path: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
                     keepTail: true
-                    copyable: false
-                    iconPath: Icons.hardDrive2Line
-                    trailingText: root.dataBytes >= 0 ? DataMove.sizeText(root.dataBytes) : ""
+                    onCopied: root.message(qsTr("Copied"), null)
                 }
                 SettingsButton {
                     Layout.alignment: Qt.AlignTop

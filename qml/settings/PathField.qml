@@ -189,6 +189,7 @@ ColumnLayout {
                     anchors.fill: parent
                     visible: root.editable && (root.editing || root.path === "")
                     leftPadding: Theme.layout.spacing + Theme.controls.inputBorderWidth
+                                 + (root.iconPath !== "" ? Theme.controls.iconSize + Theme.layout.spacing : 0)
                     placeholderText: root.missingText
                     placeholderColor: root.missingColor
                     invalid: root.error !== ""
@@ -214,6 +215,15 @@ ColumnLayout {
                     Keys.onEscapePressed: {
                         root.revert()
                         root.leaveField()
+                    }
+
+                    Icon {
+                        visible: root.iconPath !== ""
+                        x: Theme.layout.spacing + Theme.controls.inputBorderWidth
+                        anchors.verticalCenter: parent.verticalCenter
+                        path: root.iconPath
+                        size: Theme.controls.iconSize
+                        color: Theme.controls.descriptionColor
                     }
 
                     Row {
