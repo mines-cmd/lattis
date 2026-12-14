@@ -3281,6 +3281,7 @@ LibraryStore::AddedGame LibraryStore::addGame(const QString &romPath, const QStr
     m_snapshot.romGameFiles.insert(id, {path, QFileInfo(path).size()});
     qCInfo(lcLibrary).noquote() << "added" << id << "from" << written;
     changedHere();
+    emit gamesAdded({id});
     out.id = id;
     return out;
 }
@@ -3725,6 +3726,7 @@ LibraryStore::AddedGame LibraryStore::addProton(const QString &exePath, const QS
     if (!m_snapshot.steamQueued.isEmpty())
         m_steamApplyTimer.start();
     changedHere();
+    m_protonAdded.append(id);
     refresh();
     out.id = id;
     return out;
@@ -3807,6 +3809,7 @@ LibraryStore::AddedGame LibraryStore::addLinuxGame(const QString &exePath, const
                                               m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     addBuiltInPlatforms();
     changedHere();
+    m_protonAdded.append(id);
     refresh();
     out.id = id;
     return out;
@@ -3883,6 +3886,7 @@ LibraryStore::AddedGame LibraryStore::addFlatpakGame(const QString &appId, const
                                               m_installLocations.flatpakDirs, m_snapshot.programFiles, false);
     addBuiltInPlatforms();
     changedHere();
+    m_protonAdded.append(id);
     refresh();
     out.id = id;
     return out;
