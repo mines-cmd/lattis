@@ -54,6 +54,7 @@ struct FoundUpdateRecord
     qint64 size = 0;
     QString sha256;
     QString assetDate;
+    QString url;
 
     bool operator==(const FoundUpdateRecord &) const = default;
 };

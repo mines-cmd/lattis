@@ -156,7 +156,7 @@ void InstallJobs::readRecords()
         if (!f.assetId.isEmpty() && f.assetId == installedAsset)
             continue;
         ReleaseAsset asset{f.assetId, f.assetName, QUrl(f.assetUrl), f.size, f.sha256, f.assetDate};
-        Release release{f.tag, f.date, f.notes, f.prerelease, {asset}};
+        Release release{f.tag, f.date, f.notes, f.prerelease, {asset}, f.url};
         updates.insert(it.key(), {release, asset});
     }
     savedUpdates = updates;
@@ -170,7 +170,7 @@ void InstallJobs::saveUpdates()
     for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
         const Release &r = it->release;
         const ReleaseAsset &a = it->asset;
-        found.insert(it.key(), {r.tag, r.date, r.notes, r.prerelease, a.id, a.name, a.url.toString(), a.size, a.sha256, a.date});
+        found.insert(it.key(), {r.tag, r.date, r.notes, r.prerelease, a.id, a.name, a.url.toString(), a.size, a.sha256, a.date, r.url});
     }
     QString error;
     if (!FoundUpdateRecords::write(FoundUpdateRecords::path(setup.stateDir), found, &error))

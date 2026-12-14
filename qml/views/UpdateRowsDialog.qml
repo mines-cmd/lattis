@@ -7,7 +7,7 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
-    // [{id, name, from, version, size, notes, icon?}]: one is shown as plain notes, several as a list of rows. `icon`
+    // [{id, name, from, version, size, notes, url?, icon?}]: one is shown as plain notes, several as a list of rows. `icon`
     // is an image URL; a row without one shows the vector path `rowIcon(row)` gives.
     property var rows: []
     property string openId: ""
@@ -67,15 +67,32 @@ AppDialog {
         return row.size > 0 ? qsTr("%1 · %2").arg(versions).arg(megabytes(row.size)) : versions
     }
 
-    Label {
+    RowLayout {
         visible: root.single
         Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        color: Theme.gameEditor.labelColor
-        text: !root.single ? ""
-            : root.subtitle !== "" ? root.subtitle
-            : root.stateOf(root.rows[0].id).status === "done" ? qsTr("Updated to %1").arg(root.rows[0].version)
-            : root.sizeVersions(root.rows[0])
+        // Level with the icon above and the card below, which sit inside the dialog's edge.
+        Layout.leftMargin: Theme.layout.spacingSmall
+        Layout.rightMargin: Theme.layout.spacing
+        spacing: Theme.layout.spacing
+
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.labelColor
+            text: !root.single ? ""
+                : root.subtitle !== "" ? root.subtitle
+                : root.stateOf(root.rows[0].id).status === "done" ? qsTr("Updated to %1").arg(root.rows[0].version)
+                : root.sizeVersions(root.rows[0])
+        }
+        TextLink {
+            visible: root.single && (root.rows[0].url ?? "") !== ""
+            text: qsTr("Open release page")
+            trailingIcon: Icons.openExternal
+            padding: 0
+            leftPadding: 0
+            rightPadding: 0
+            onClicked: GameRunner.openUrl(root.rows[0].url)
+        }
     }
 
     InstallProgress {

@@ -42,7 +42,7 @@ UpdateRowsDialog {
     // Opening while updates are still running keeps the rows and the queue as they are.
     function rowOf(u) {
         return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
-                 size: u.size, notes: u.notes,
+                 size: u.size, notes: u.notes, url: u.url,
                  icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : Library.emulatorIcon(u.id) }
     }
 

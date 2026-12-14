@@ -76,6 +76,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                           {QStringLiteral("version"), updateVersion},
                                           {QStringLiteral("from"), versionText(record.tag, record.prerelease)},
                                           {QStringLiteral("notes"), jobs.updates.value(def.id).release.notes},
+                                          {QStringLiteral("url"), jobs.updates.value(def.id).release.url},
                                           {QStringLiteral("size"), double(jobs.updates.value(def.id).asset.size)},
                                           {QStringLiteral("state"), stateName(job.state)}});
         out.insert(def.id, QVariantMap{
@@ -128,6 +129,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                           {QStringLiteral("version"), updateVersion},
                                           {QStringLiteral("from"), version},
                                           {QStringLiteral("notes"), update->release.notes},
+                                          {QStringLiteral("url"), update->release.url},
                                           {QStringLiteral("size"), double(update->asset.size)},
                                           {QStringLiteral("state"), stateName(job.state)}});
         QString project;

@@ -43,6 +43,7 @@ struct Release
     QString notes;
     bool prerelease = false;
     QList<ReleaseAsset> assets;
+    QString url;
 
     bool operator==(const Release &) const = default;
 };

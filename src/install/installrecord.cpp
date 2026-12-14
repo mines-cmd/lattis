@@ -112,7 +112,8 @@ const TomlRecords<FoundUpdateRecord> &file()
          {"asset_url", &FoundUpdateRecord::assetUrl},
          {"asset_size", &FoundUpdateRecord::size},
          {"asset_sha256", &FoundUpdateRecord::sha256},
-         {"asset_date", &FoundUpdateRecord::assetDate}},
+         {"asset_date", &FoundUpdateRecord::assetDate},
+         {"url", &FoundUpdateRecord::url}},
         [](const FoundUpdateRecord &r) { return !r.assetUrl.isEmpty(); }};
     return file;
 }

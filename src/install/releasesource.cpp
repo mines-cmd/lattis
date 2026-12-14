@@ -49,6 +49,7 @@ std::optional<Release> fromGitHub(const QJsonObject &root, QString *error, const
     release.tag = root.value(QLatin1String("tag_name")).toString();
     release.date = root.value(QLatin1String("published_at")).toString();
     release.notes = root.value(QLatin1String("body")).toString();
+    release.url = root.value(QLatin1String("html_url")).toString();
     release.prerelease = root.value(QLatin1String("prerelease")).toBool();
     for (const QJsonValue &item : root.value(QLatin1String("assets")).toArray()) {
         const QJsonObject a = item.toObject();
@@ -75,6 +76,7 @@ std::optional<Release> fromGitLab(const QJsonObject &root, QString *error)
     release.tag = root.value(QLatin1String("tag_name")).toString();
     release.date = root.value(QLatin1String("released_at")).toString();
     release.notes = root.value(QLatin1String("description")).toString();
+    release.url = root.value(QLatin1String("_links")).toObject().value(QLatin1String("self")).toString();
     for (const QJsonValue &item : root.value(QLatin1String("assets")).toObject().value(QLatin1String("links")).toArray()) {
         const QJsonObject a = item.toObject();
         ReleaseAsset asset;

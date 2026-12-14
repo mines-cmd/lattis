@@ -48,14 +48,14 @@ for id, (old, old_tag, new_tag, new) in emulators.items():
                  'asset_date = "2026-10-01T10:00:00Z"\ninstalled = "2026-10-01"\n\n')
     found += (f'[{id}]\ntag = "{new_tag}"\ndate = "2026-11-01T10:00:00Z"\nnotes = "## {id}\\n- a change in {new_tag}"\n'
               f'asset_id = "2"\nasset_name = "{new}"\nasset_url = "https://example.invalid/{new}"\nasset_size = 52000000\n'
-              'asset_sha256 = "' + "ab" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\n\n')
+              'asset_sha256 = "' + "ab" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\nurl = "https://example.invalid/' + id + '/releases"\n\n')
 
 with open(os.path.join(state, "installs.toml"), "w") as f:
     f.write(installs)
 
 found += ('["game:linux-supertuxkart"]\ntag = "1.5"\ndate = "2026-11-01T10:00:00Z"\nnotes = "## SuperTuxKart 1.5\\n- new tracks"\n'
           'asset_id = "9"\nasset_name = "SuperTuxKart-1.5.AppImage"\nasset_url = "https://example.invalid/SuperTuxKart-1.5.AppImage"\n'
-          'asset_size = 480000000\nasset_sha256 = "' + "cd" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\n')
+          'asset_size = 480000000\nasset_sha256 = "' + "cd" * 32 + '"\nasset_date = "2026-11-01T10:00:00Z"\nurl = "https://example.invalid/stk/releases"\n')
 with open(os.path.join(state, "found-updates.toml"), "w") as f:
     f.write(found)
 
