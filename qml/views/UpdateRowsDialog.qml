@@ -103,6 +103,7 @@ AppDialog {
 
     Flickable {
         id: view
+        visible: root.rows.length > 0
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredHeight: card.implicitHeight
