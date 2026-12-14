@@ -108,6 +108,10 @@ signals:
 private:
     void rebuild();
     void changed();
+    QString lastCheckPath() const;
+    // -1 when no check has finished.
+    qint64 secondsSinceCheck() const;
+    void saveLastCheck();
     void download(const InstallJobs::Target &target);
 
     static Setup s_setup;

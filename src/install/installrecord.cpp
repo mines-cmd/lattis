@@ -92,3 +92,41 @@ bool write(const QString &path, const Records &records, QString *error)
     return file().write(path, records, error);
 }
 }
+
+namespace FoundUpdateRecords {
+namespace {
+const TomlRecords<FoundUpdateRecord> &file()
+{
+    static const TomlRecords<FoundUpdateRecord> file{
+        QStringLiteral("found-updates.toml"),
+        "# The newer releases the last update check found; written by the app.",
+        {{"tag", &FoundUpdateRecord::tag},
+         {"date", &FoundUpdateRecord::date},
+         {"notes", &FoundUpdateRecord::notes},
+         {"prerelease", &FoundUpdateRecord::prerelease},
+         {"asset_id", &FoundUpdateRecord::assetId},
+         {"asset_name", &FoundUpdateRecord::assetName},
+         {"asset_url", &FoundUpdateRecord::assetUrl},
+         {"asset_size", &FoundUpdateRecord::size},
+         {"asset_sha256", &FoundUpdateRecord::sha256},
+         {"asset_date", &FoundUpdateRecord::assetDate}},
+        [](const FoundUpdateRecord &r) { return !r.assetUrl.isEmpty(); }};
+    return file;
+}
+}
+
+QString path(const QString &stateDir)
+{
+    return stateDir + QStringLiteral("/found-updates.toml");
+}
+
+Parsed<Records> read(const QString &path)
+{
+    return file().read(path);
+}
+
+bool write(const QString &path, const Records &records, QString *error)
+{
+    return file().write(path, records, error);
+}
+}

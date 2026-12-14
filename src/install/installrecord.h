@@ -38,6 +38,31 @@ struct GameUpdateRecord
     bool operator==(const GameUpdateRecord &) const = default;
 };
 
+// A newer release the last check found (found-updates.toml, one table per job id), so a restart doesn't need to ask again.
+struct FoundUpdateRecord
+{
+    QString tag;
+    QString date;
+    QString notes;
+    bool prerelease = false;
+    QString assetId;
+    QString assetName;
+    QString assetUrl;
+    qint64 size = 0;
+    QString sha256;
+    QString assetDate;
+
+    bool operator==(const FoundUpdateRecord &) const = default;
+};
+
+namespace FoundUpdateRecords {
+using Records = QMap<QString, FoundUpdateRecord>;
+
+QString path(const QString &stateDir);
+Parsed<Records> read(const QString &path);
+bool write(const QString &path, const Records &records, QString *error);
+}
+
 namespace GameUpdateRecords {
 using Records = QMap<QString, GameUpdateRecord>;
 

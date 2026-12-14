@@ -1,6 +1,13 @@
 #include "installer.h"
 
+#include "atomicwrite.h"
+#include "problems.h"
+#include "tomlsection.h"
+
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QJSEngine>
 
 #include <algorithm>
@@ -9,6 +16,37 @@ Installer::Setup Installer::s_setup;
 
 namespace {
 constexpr int DayMs = 24 * 60 * 60 * 1000;
+constexpr qint64 FreshSeconds = 6 * 60 * 60;
+}
+
+QString Installer::lastCheckPath() const
+{
+    return m_jobs.setup.stateDir + QStringLiteral("/update-check.toml");
+}
+
+qint64 Installer::secondsSinceCheck() const
+{
+    QFile file(lastCheckPath());
+    if (!file.open(QIODevice::ReadOnly))
+        return -1;
+    try {
+        const toml::table table = toml::parse(std::string_view(file.readAll().constData()));
+        if (const auto *text = table["last_check"].as_string()) {
+            const QDateTime last = QDateTime::fromString(toQString(text->get()), Qt::ISODate);
+            if (last.isValid())
+                return last.secsTo(QDateTime::currentDateTimeUtc());
+        }
+    } catch (const toml::parse_error &) {
+    }
+    return -1;
+}
+
+void Installer::saveLastCheck()
+{
+    QDir().mkpath(m_jobs.setup.stateDir);
+    const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+    Problems::saved(QStringLiteral("install"), lastCheckPath(),
+                    writeAtomically(lastCheckPath(), QStringLiteral("last_check = \"%1\"\n").arg(now).toUtf8()));
 }
 
 Installer *Installer::instance()
@@ -66,7 +104,12 @@ Installer::Installer(const Setup &setup, QObject *parent)
                                    m_emulatorInstaller.checked(target);
                            },
                        .download = [this](const InstallJobs::Target &target) { download(target); },
-                       .allChecked = [this](int checked, int failed) { emit updatesChecked(checked, failed); }};
+                       .allChecked =
+                           [this](int checked, int failed) {
+                               if (checked > failed)
+                                   saveLastCheck();
+                               emit updatesChecked(checked, failed);
+                           }};
     m_changed.setSingleShot(true);
     m_changed.setInterval(80);
     connect(&m_changed, &QTimer::timeout, this, &Installer::rebuild);
@@ -79,9 +122,15 @@ Installer::Installer(const Setup &setup, QObject *parent)
     }
     m_daily.setSingleShot(true);
     connect(&m_daily, &QTimer::timeout, this, [this] {
-        if (m_autoCheck && m_autoCheck())
-            checkUpdates();
-        m_daily.start(DayMs);
+        qint64 wait = DayMs / 1000;
+        if (m_autoCheck && m_autoCheck()) {
+            const qint64 age = secondsSinceCheck();
+            if (age < 0 || age >= FreshSeconds)
+                checkUpdatesAsked();
+            else
+                wait = qMax<qint64>(wait - age, FreshSeconds);
+        }
+        m_daily.start(int(wait * 1000));
     });
     refresh();
 }
@@ -120,6 +169,7 @@ void Installer::rebuild()
         m_gameRows = rows.games;
         emit emulatorsChanged();
     }
+    m_jobs.saveUpdates();
 }
 
 void Installer::download(const InstallJobs::Target &target)

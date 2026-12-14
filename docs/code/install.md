@@ -178,7 +178,7 @@ State changes update it at once; progress is coalesced to about 12 updates a sec
 
 ## Updates
 
-Only for an AppImage Lattis installed; Flatpaks are updated by the system. `startDailyCheck(autoCheck)`, called from `Services` after the first frame (which makes the Installer), runs a quiet `checkUpdates()` 10 s later and then once a day, while `autoCheck` (`[general] check_for_updates`) is on; the hour-long release cache keeps it from asking GitHub more often.
+Only for an AppImage Lattis installed; Flatpaks are updated by the system. `startDailyCheck(autoCheck)`, called from `Services` after the first frame (which makes the Installer), runs `checkUpdatesAsked()` 10 s later and then once a day, while `autoCheck` (`[general] check_for_updates`) is on, but not when the last finished check (any, manual too; `<state dir>/update-check.toml`, `last_check`) is under 6 hours old. The updates it found are kept in `<state dir>/found-updates.toml` (rewritten whenever they change, dropped on load when the installed build already is that asset), so a restart inside those 6 hours still lists them; the hour-long release cache keeps it from asking GitHub more often.
 
 `updates` lists `{id, name, version, from, notes, size, state}` for every emulator with an `updateVersion` (`from` is the installed version, `notes` the newer release's body as Markdown, possibly empty, `size` its asset's bytes), for the rail logo's dot, the app menu's update entry and the dialog it opens.
 

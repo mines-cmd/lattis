@@ -147,6 +147,35 @@ void InstallJobs::readRecords()
 {
     records = InstallRecords::read(InstallRecords::path(setup.stateDir)).value;
     gameRecords = GameUpdateRecords::read(GameUpdateRecords::path(setup.stateDir)).value;
+    const FoundUpdateRecords::Records found = FoundUpdateRecords::read(FoundUpdateRecords::path(setup.stateDir)).value;
+    for (auto it = found.cbegin(); it != found.cend(); ++it) {
+        const FoundUpdateRecord &f = it.value();
+        const bool game = it.key().startsWith(gameKey({}));
+        const QString installedAsset = game ? gameRecords.value(it.key().mid(gameKey({}).size())).assetId
+                                            : records.value(it.key()).assetId;
+        if (!f.assetId.isEmpty() && f.assetId == installedAsset)
+            continue;
+        ReleaseAsset asset{f.assetId, f.assetName, QUrl(f.assetUrl), f.size, f.sha256, f.assetDate};
+        Release release{f.tag, f.date, f.notes, f.prerelease, {asset}};
+        updates.insert(it.key(), {release, asset});
+    }
+    savedUpdates = updates;
+}
+
+void InstallJobs::saveUpdates()
+{
+    if (updates == savedUpdates)
+        return;
+    FoundUpdateRecords::Records found;
+    for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
+        const Release &r = it->release;
+        const ReleaseAsset &a = it->asset;
+        found.insert(it.key(), {r.tag, r.date, r.notes, r.prerelease, a.id, a.name, a.url.toString(), a.size, a.sha256, a.date});
+    }
+    QString error;
+    if (!FoundUpdateRecords::write(FoundUpdateRecords::path(setup.stateDir), found, &error))
+        qCWarning(lcInstall).noquote() << error;
+    savedUpdates = updates;
 }
 
 void InstallJobs::saveRecord(const QString &id, const InstallRecord *record)

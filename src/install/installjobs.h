@@ -105,6 +105,8 @@ public:
     {
         Release release;
         ReleaseAsset asset;
+
+        bool operator==(const Update &) const = default;
     };
 
     // What the Installer is told. All are set before the first job.
@@ -137,6 +139,8 @@ public:
     // Null removes the record.
     void saveRecord(const QString &id, const InstallRecord *record);
     void saveGameRecord(const QString &gameId, const GameUpdateRecord &record);
+    // Writes `updates` when they differ from what the file holds.
+    void saveUpdates();
 
     QSet<QString> userFlatpaks() const;
     // Empty when the file went to the trash, else why it didn't.
@@ -155,6 +159,7 @@ public:
 
     QHash<QString, Job> jobs;
     QHash<QString, Update> updates;
+    QHash<QString, Update> savedUpdates;
     // Checked this session and found no newer release.
     QSet<QString> upToDate;
     // The release file each game's last check matched, by job key.
