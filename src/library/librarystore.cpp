@@ -560,7 +560,7 @@ QList<SteamSync::ShortcutGame> shortcutSyncGames(const LibraryContent &c, const 
     for (auto it = c.games.cbegin(); it != c.games.cend(); ++it) {
         const GameFile &f = *it;
         if (f.platform != kProtonPlatform || f.shortcut <= 0 || f.exe.isEmpty() || f.runWith == QLatin1String("umu")
-            || f.installState == QLatin1String("installing"))
+            || !f.installState.isEmpty())
             continue;
         const QString icon = grid.value(f.shortcut).contains(QStringLiteral("icon"))
             ? SteamArt::gridIconPath(install, f.shortcut)
@@ -3591,6 +3591,37 @@ LibraryStore::AddedGame LibraryStore::addProtonInstaller(const QString &installe
                                                          const QList<std::pair<QString, QVariant>> &values)
 {
     return addProton(installerPath, title, values, true);
+}
+
+QString LibraryStore::reinstallProton(const QString &id, const QString &installerPath,
+                                      const QList<std::pair<QString, QVariant>> &values)
+{
+    if (m_versionStatus.readOnly)
+        return tr("Not installed: %1").arg(m_versionStatus.reason);
+    const GameFile game = m_snapshot.content.games.value(id);
+    if (game.platform != kProtonPlatform)
+        return tr("Only a Proton game can be installed this way");
+    if (!game.installState.isEmpty())
+        return tr("%1 is being installed already").arg(game.title);
+    const QString path = QDir::cleanPath(QFileInfo(installerPath).absoluteFilePath());
+    if (!QFileInfo(path).isFile())
+        return tr("%1 isn't a file").arg(path);
+
+    QList<std::pair<QString, QVariant>> all = {
+        {QStringLiteral("installer"), writtenPath(path)},
+        {QStringLiteral("install_state"), QStringLiteral("reinstalling")},
+        {QStringLiteral("installed"), QVariant()},
+    };
+    for (const auto &[key, value] : values) {
+        if (key == QLatin1String("proton"))
+            all.append({key, value});
+        else if (key == QLatin1String("install_dir") && !value.toString().isEmpty())
+            all.append({key, writtenPath(QDir::cleanPath(value.toString()))});
+    }
+    if (game.shortcut == 0)
+        all.append({QStringLiteral("shortcut"),
+                    qint64(SteamShortcuts::newInstallerAppId(path, game.title, takenShortcutIds()))});
+    return setGameValues(id, all);
 }
 
 LibraryStore::AddedGame LibraryStore::addProton(const QString &exePath, const QString &title,

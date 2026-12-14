@@ -418,6 +418,7 @@ qt_add_qml_module(lattis
         qml/settings/HelpSectionHeader.qml
         qml/settings/SettingsCheckBox.qml
         qml/settings/SettingsRadioButton.qml
+        qml/settings/SettingsRadioMark.qml
         qml/settings/PathField.qml
         qml/settings/PlatformsPage.qml
         qml/settings/PlatformRow.qml
@@ -553,6 +554,8 @@ qt_add_qml_module(lattis
         src/install/appicon.h src/install/appicon.cpp
         src/install/appiconsync.h src/install/appiconsync.cpp
         src/install/appiconimage.h src/install/appiconimage.cpp
+        src/install/exeiconimage.h src/install/exeiconimage.cpp
+        src/library/peicon.h src/library/peicon.cpp
         src/library/romfoldermatch.h src/library/romfoldermatch.cpp
         src/library/romscan.h src/library/romscan.cpp
         src/library/rominfo.h src/library/rominfo.cpp

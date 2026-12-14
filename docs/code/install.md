@@ -265,6 +265,7 @@ Tests and screenshots set `HOME` to a scratch folder, so nothing is installed fo
 | `appicon.*` | `AppIcon::Colors`, `ember()`, `fromMap()`, `imageId()`, `fromImageId()`, `fill()`, `drawing()`, `render()`, `key()`, `fileName()`, `write()`, `cleanUp()`: the app icon in a theme's dog colors |
 | `appiconimage.*` | `AppIconImageProvider`: `image://appicon/<colors>`, the app icon in those colors at any size; `wordmark/...` the logo with the name |
 | `appiconsync.*` | `AppIconSync::chosenColors()`, `Job`, `Result`, `run()`, and `AppIconUpdater`: applying `app_icon` to the menu entries and the window |
+| `exeiconimage.*` | `ExeIconImageProvider`: `image://exeicon/<percent-encoded path>`, a Windows program's own icon (`PeIcon`) |
 | `desktopentry.*` | `DesktopEntry::make()`, `rewrite()`, `withIcon()`, `remove()`, `ensureOwn()`, `removeOwn()`, and the user copy (`userCopyPath()`, `isUserCopy()`, `systemEntry()`, `ensureUserCopy()`, `removeUserCopy()`): the AppImage's menu entry, and Lattis's own |
 | `flatpakinstall.*` | `FlatpakJob` and the `FlatpakInstall` helpers |
 | `installrecord.*` | `InstallRecord`; reading, writing and judging `installs.toml`; `GameUpdateRecord` for `game-updates.toml` |

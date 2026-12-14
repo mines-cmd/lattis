@@ -7,6 +7,7 @@
 #include "core/restart.h"
 #include "core/singleinstance.h"
 #include "install/appiconimage.h"
+#include "install/exeiconimage.h"
 #include "launch/launchcommand.h"
 #include "library/artimage.h"
 #include "metadata/thumbnailcache.h"
@@ -94,6 +95,7 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&thumbnails);
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconImageProvider);
+    engine.addImageProvider(QStringLiteral("exeicon"), new ExeIconImageProvider);
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);

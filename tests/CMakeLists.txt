@@ -493,6 +493,10 @@ lattis_test(wininstaller_test
     LIBS library_objects
     DEFINES ${INSTALLER_DATA})
 
+lattis_test(peicon_test
+    SOURCES ../src/library/peicon.h ../src/library/peicon.cpp
+    LIBS Qt6::Gui)
+
 lattis_test(installerfind_test
     SOURCES testfiles.h
     LIBS library_objects

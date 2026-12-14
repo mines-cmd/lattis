@@ -1234,7 +1234,8 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
             g.installDir = files.installDir;
             g.sizeBytes = files.sizeBytes;
             g.uninstalled = !f.installed;
-            g.installing = f.installState == QLatin1String("installing");
+            g.installing = !f.installState.isEmpty();
+            g.reinstalling = f.installState == QLatin1String("reinstalling");
             g.installer = files.installer;
             // An installing game isn't installed, whatever its exe says: the file's state is the truth until it's picked.
             g.installed = f.installed && files.exeFound && !g.installing;

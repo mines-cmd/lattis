@@ -17,6 +17,9 @@ Rectangle {
     // The box keeps its height whatever it holds, and shows `empty` with nothing to list.
     property bool fixedHeight: false
     property int padding: 0
+    property int rowSpacing: 0
+    // A detailed row without a picture shows the title's first letter, as the game list does, not a package.
+    property bool letterIcons: false
     property int rowRadius: Theme.gameEditor.cardRadius
     property color rowHighlight: Theme.gameEditor.cardBackground
     property color rowPressed: rowHighlight
@@ -24,6 +27,10 @@ Rectangle {
     property var titleColorOf: null
     // A list worked with the keys has a current row, which the pointer takes with it.
     property bool keyboard: false
+    // A list that chooses without acting: each row shows a radio mark and the chosen one is tinted. The owner sets
+    // selectedIndex on picked.
+    property bool selectable: false
+    property int selectedIndex: -1
     default property alias empty: emptyHolder.data
 
     readonly property alias count: list.count
@@ -59,7 +66,8 @@ Rectangle {
     }
 
     color: "transparent"
-    implicitHeight: (fixedHeight ? visibleRows * rowHeight : Math.min(list.contentHeight, visibleRows * rowHeight))
+    implicitHeight: (fixedHeight ? visibleRows * (rowHeight + rowSpacing)
+                                 : Math.min(list.contentHeight, visibleRows * (rowHeight + rowSpacing)))
                     + 2 * padding
 
     ListView {
@@ -67,6 +75,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: root.padding
         clip: true
+        spacing: root.rowSpacing
         model: root.model
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
@@ -97,8 +106,9 @@ Rectangle {
             width: list.width - (bar.shown ? bar.reserve : 0)
             height: root.rowHeight
             radius: root.rowRadius
+            readonly property bool chosen: root.selectable && root.selectedIndex === index
             color: tap.pressed && root.keyboard ? root.rowPressed
-                 : (root.keyboard ? current : hover.hovered) ? root.rowHighlight : "transparent"
+                 : (root.keyboard ? current : hover.hovered) || chosen ? root.rowHighlight : "transparent"
 
             Rectangle {
                 anchors.fill: parent
@@ -117,12 +127,18 @@ Rectangle {
                 }
                 spacing: Theme.layout.spacing + 2
 
+                SettingsRadioMark {
+                    visible: root.selectable
+                    checked: row.chosen
+                    hovered: hover.hovered
+                }
                 GameIcon {
                     visible: root.detailed
                     size: Theme.gameEditor.appIconSize
                     radius: Theme.gameEditor.appIconRadius
                     source: row.entry.iconUrl ?? ""
-                    glyph: Icons.packageBox
+                    title: root.letterIcons ? row.entry.title : ""
+                    glyph: root.letterIcons ? "" : Icons.packageBox
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

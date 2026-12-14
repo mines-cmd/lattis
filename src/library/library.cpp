@@ -5904,6 +5904,7 @@ QVariantMap Library::gameMap(const Game &g) const
         {QStringLiteral("gameNotFound"),
          runsProgram(g.platform) && g.flatpak.isEmpty() && !g.installed && !g.uninstalled && !g.installing},
         {QStringLiteral("installing"), g.installing},
+        {QStringLiteral("reinstalling"), g.reinstalling},
         {QStringLiteral("installer"), g.installer},
         {QStringLiteral("flatpak"), g.flatpak},
         {QStringLiteral("launchTip"), launchTip(g)},
@@ -6454,6 +6455,7 @@ QVariantMap Library::gameForEditing(const QString &id) const
         {QStringLiteral("gameNotFound"),
          runsProgram(g->platform) && g->flatpak.isEmpty() && !g->installed && !g->uninstalled && !g->installing},
         {QStringLiteral("installing"), g->installing},
+        {QStringLiteral("reinstalling"), g->reinstalling},
         {QStringLiteral("flatpak"), g->flatpak},
         {QStringLiteral("flatpakScope"), flatpakScope(g->flatpak)},
         {QStringLiteral("rom"), g->rom},
@@ -6749,8 +6751,47 @@ QVariantMap Library::installFolderFor(const QString &title, const QString &chose
             {QStringLiteral("exists"), QFileInfo(folder).isDir()}};
 }
 
-QVariantMap Library::addInstaller(const QString &file, const QString &title, const QVariantMap &values)
+QVariantList Library::installTargets(const QString &file) const
 {
+    const QString name = QFileInfo(localPath(file)).fileName();
+    QString wanted = WinInstaller::titleFromName(name);
+    if (wanted.isEmpty())
+        wanted = RomName::parseFolder(QFileInfo(name).completeBaseName()).title;
+    wanted = wanted.simplified().toLower();
+    const QString &home = m_store.installLocations().home;
+    const auto &files = m_store.snapshot().content.games;
+    QVariantList likely;
+    QVariantList others;
+    for (const Game &g : m_games) {
+        if (g.platform != kProtonPlatform || g.installed || g.installing)
+            continue;
+        const GameFile f = files.value(g.id);
+        const QString title = g.title.simplified().toLower();
+        const bool alike = !wanted.isEmpty() && !title.isEmpty() && (title.contains(wanted) || wanted.contains(title));
+        const bool umu = f.runWith == QLatin1String("umu");
+        QVariantMap row{
+            {QStringLiteral("id"), g.id},
+            {QStringLiteral("title"), g.title},
+            {QStringLiteral("iconUrl"), g.iconUrl},
+            {QStringLiteral("detail"), f.installDir.isEmpty() ? QString() : Paths::tilde(GamePrefix::customFolder(f.installDir, home), home)},
+            {QStringLiteral("tag"), alike ? tr("Looks like it") : QString()},
+            {QStringLiteral("runWith"), umu ? QStringLiteral("umu") : QStringLiteral("steam")},
+            {QStringLiteral("proton"), f.proton},
+            {QStringLiteral("prefix"), g.prefixDir.isEmpty() ? QString() : Paths::tilde(g.prefixDir, home)},
+            {QStringLiteral("installDir"), f.installDir.isEmpty() ? QString() : GamePrefix::customFolder(f.installDir, home)},
+        };
+        (alike ? likely : others).append(row);
+    }
+    return likely + others;
+}
+
+QVariantMap Library::addInstaller(const QString &file, const QString &title, const QVariantMap &values,
+                                  const QString &existingId)
+{
+    if (!existingId.isEmpty()) {
+        const QString error = m_store.reinstallProton(existingId, localPath(file), gameValues(values));
+        return {{QStringLiteral("id"), error.isEmpty() ? existingId : QString()}, {QStringLiteral("error"), error}};
+    }
     const LibraryStore::AddedGame added = m_store.addProtonInstaller(localPath(file), title, gameValues(values));
     return {{QStringLiteral("id"), added.id}, {QStringLiteral("error"), added.error}};
 }
@@ -6759,7 +6800,7 @@ QVariantMap Library::finishInstall(const QString &id, const QVariantMap &pick, b
 {
     const auto withError = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };
     const GameFile game = m_store.snapshot().content.games.value(id);
-    if (game.platform != kProtonPlatform || game.installState != QLatin1String("installing"))
+    if (game.platform != kProtonPlatform || game.installState.isEmpty())
         return withError(tr("%1 isn't waiting for its program").arg(game.title));
     const QString exe = QDir::cleanPath(localPath(pick.value(QStringLiteral("exe")).toString()));
     if (!QFileInfo(exe).isFile())
@@ -7719,7 +7760,11 @@ QVariantMap Library::uninstallProtonGame(const QString &id, bool files, bool pre
         return withError(m_store.removeProtonGame(id, fromSteam, prefix ? chosenDir : QString()));
     // Kept: not installed once its shortcut goes (a prefix alone is a reset), hidden or not.
     QList<std::pair<QString, QVariant>> values;
-    if (fromSteam && game.installed)
+    // A cancelled reinstall: the game is as it was before the installer ran.
+    if (game.installState == QLatin1String("reinstalling")) {
+        values.append({QStringLiteral("install_state"), QVariant()});
+        values.append({QStringLiteral("installed"), false});
+    } else if (fromSteam && game.installed)
         values.append({QStringLiteral("installed"), false});
     if (const bool hide = action == QLatin1String("hide"); hide != game.hidden)
         values.append({QStringLiteral("hidden"), hide ? QVariant(true) : QVariant()});

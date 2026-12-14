@@ -12,6 +12,7 @@ AppDialog {
     property var result: ({})
     property var candidates: []
     property string error: ""
+    property int selected: 0
 
     readonly property bool nothing: candidates.length === 0
     readonly property string outcome: result.outcome ?? ""
@@ -37,6 +38,7 @@ AppDialog {
         candidates = GameRunner.installCandidates(g.id)
         error = ""
         trashBox.checked = false
+        selected = 0
         open()
     }
 
@@ -68,7 +70,7 @@ AppDialog {
     PlainLabel {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        color: Theme.gameEditor.labelColor
+        color: Theme.gameEditor.headingColor
         text: root.message
     }
 
@@ -86,8 +88,6 @@ AppDialog {
         Layout.fillWidth: true
         spacing: Theme.layout.spacingSmall
 
-        DialogFieldLabel { text: qsTr("Programs the installer made") }
-
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: list.implicitHeight
@@ -101,6 +101,7 @@ AppDialog {
                 anchors.fill: parent
                 model: root.candidates.map(c => ({
                     title: c.exe.split("/").pop(),
+                    iconUrl: "image://exeicon/" + encodeURIComponent(c.exe),
                     detail: GameRunner.shownPath(c.exe.slice(0, c.exe.lastIndexOf("/"))),
                     tag: c.shortcut ? qsTr("shortcut") : GameRunner.sizeText(c.size)
                 }))
@@ -113,19 +114,28 @@ AppDialog {
                 rowHighlight: Theme.gameEditor.appRowHighlight
                 rowPressed: Theme.gameEditor.appRowPressed
                 titleColor: Theme.controls.labelColor
-                onPicked: index => root.use(root.candidates[index])
+                selectable: true
+                selectedIndex: root.selected
+                onPicked: index => root.selected = index
             }
         }
     }
 
-    SettingsCheckBox {
-        id: trashBox
-        text: qsTr("Move the installer to the trash")
+    RowLayout {
         visible: root.installer !== "" && !root.nothing
-    }
-    DialogHint {
-        visible: trashBox.visible
-        text: qsTr("%1 stays in the game's file for a reinstall unless you move it.").arg(root.installer)
+        Layout.fillWidth: true
+        spacing: Theme.layout.spacing
+
+        SettingsCheckBox {
+            id: trashBox
+            text: qsTr("Move the installer to the trash")
+        }
+        Item { Layout.fillWidth: true }
+        PlainLabel {
+            text: qsTr("Otherwise kept for a reinstall")
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.gameEditor.hintFontSize
+        }
     }
 
     PlainLabel {
@@ -136,9 +146,12 @@ AppDialog {
         text: root.error
     }
 
+    Item { Layout.preferredHeight: Theme.gameEditor.rowSpacing }
+
     footerStart: SettingsButton {
         text: qsTr("Cancel the install")
-        danger: true
+        ghost: true
+        textColor: Theme.gameEditor.errorColor
         onClicked: {
             root.close()
             root.cancelInstall(root.game.id)
@@ -146,10 +159,6 @@ AppDialog {
     }
 
     footer: [
-        SettingsButton {
-            text: qsTr("Later")
-            onClicked: root.close()
-        },
         SettingsButton {
             text: qsTr("Browse…")
             onClicked: browser.active = true
@@ -161,6 +170,12 @@ AppDialog {
                 root.close()
                 root.runAgain(root.game.id)
             }
+        },
+        SettingsButton {
+            visible: !root.nothing
+            text: qsTr("Use this program")
+            primary: true
+            onClicked: root.use(root.candidates[root.selected])
         }
     ]
 }

@@ -1981,6 +1981,7 @@ constexpr Setting kSettings[] = {
           "Behind the picked platform in those filters"),
     integer("game_editor", "bulk_scrollbar_width", "6", 2, 40, "Thickness of the scroll bars of the filters and lists"),
     integer("game_editor", "bulk_tag_popup_width", "290", 160, 600, "Width of the tags list that opens from those filters"),
+    integer("game_editor", "install_target_popup_width", "380", 160, 800, "Width of the list of games an installer can run into (Already in the library?)"),
     color("game_editor", "bulk_popup_shadow_color", "@popover.shadow_color", "Shadow of the tags list"),
     integer("game_editor", "bulk_popup_shadow_size", "@popover.shadow_size", 0, 200, "How far the tags list's shadow spreads; 0 = none"),
     integer("game_editor", "bulk_tag_list_height", "320", 80, 800, "Tallest the tags list gets before it scrolls"),

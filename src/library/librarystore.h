@@ -207,6 +207,10 @@ public:
     // A Proton game made from its installer: no program yet (`installer`, `install_state`, an app ID of its own).
     AddedGame addProtonInstaller(const QString &installerPath, const QString &title,
                                  const QList<std::pair<QString, QVariant>> &values = {});
+    // Runs an installer into a game that is already in the library: the game goes back to installing, keeping its
+    // prefix, title and everything else. Only `proton` and `install_dir` are taken from `values`. Returns an error.
+    QString reinstallProton(const QString &id, const QString &installerPath,
+                            const QList<std::pair<QString, QVariant>> &values);
     AddedGame addLinuxGame(const QString &exePath, const QString &title,
                            const QList<std::pair<QString, QVariant>> &values = {}, bool makeExecutable = false);
     static QString makeExecutable(const QString &path);

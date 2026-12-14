@@ -99,6 +99,8 @@ struct Game
     // A Proton game whose installer is running or hasn't had its program picked yet (install_state); `installed`
     // is false for it. installer is the installer's absolute path.
     bool installing = false;
+    // An installing game that was in the library before: cancelling the install keeps it.
+    bool reinstalling = false;
     QString installer;
 
     // Copies of the same game (same_as): the group's main copy, the others in it, and its totals.

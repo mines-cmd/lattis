@@ -59,7 +59,7 @@ def kept(result, dirs):
 SCENARIOS = [
     Scenario("Finish installing lists what the installer made, and picking one sets the game's program",
              [(SELECT + "click Finish installing\nwait 500\nexpect Pick the program that starts the game.\n"
-               "expect Game.exe\nclick Game.exe\nwait 800\nexpect-not Pick the program that starts the game.\n"
+               "expect Game.exe\nclick Game.exe\nclick Use this program\nwait 800\nexpect-not Pick the program that starts the game.\n"
                "expect Launch\n", picked)], installing),
     Scenario("the cancel dialog keeps the game until it is confirmed",
              [(SELECT + "click Finish installing\nwait 500\nclick Cancel the install\nwait 500\n"

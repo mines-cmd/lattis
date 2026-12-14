@@ -471,7 +471,12 @@ public:
     // [steam] install_folder/<title>.
     Q_INVOKABLE QVariantMap installFolderFor(const QString &title, const QString &chosen = {}) const;
     // Makes the game from its installer (values as addGame's): {id, error}. GameRunner.runInstaller starts it.
-    Q_INVOKABLE QVariantMap addInstaller(const QString &file, const QString &title, const QVariantMap &values);
+    // With `existingId`, the installer runs into that game instead (reinstallProton()): {id, error}.
+    Q_INVOKABLE QVariantMap addInstaller(const QString &file, const QString &title, const QVariantMap &values,
+                                         const QString &existingId = {});
+    // The Proton games that aren't installed, for "Already in the library?": {id, title, iconUrl, detail, tag,
+    // runWith, proton, prefix, installDir}, those that look like this installer's title first.
+    Q_INVOKABLE QVariantList installTargets(const QString &file) const;
     // Picks the installed game's program (`pick` is an installCandidates() row): sets exe, install_dir, start_dir and
     // the link's arguments, ends install_state. {error} or {trashError} (the installer couldn't be trashed) or empty.
     Q_INVOKABLE QVariantMap finishInstall(const QString &id, const QVariantMap &pick, bool trashInstaller);

@@ -14,16 +14,21 @@ AppDialog {
     property string chosenFolder: ""
     property string chosenPrefix: ""
     property string error: ""
+    // A game of the library the installer runs into, a row of Library.installTargets(); null = a new game.
+    property var existing: null
+    property var targets: []
 
     readonly property bool windowsKind: (info.kind ?? "other") !== "other"
     readonly property bool umu: runWith === "umu"
     readonly property string umuMissing: info.missing ?? ""
-    readonly property string gameTitle: titleField.text.trim()
+    readonly property bool useExisting: existing !== null
+    readonly property string gameTitle: useExisting ? existing.title : titleField.text.trim()
     readonly property var folder: Library.installFolderFor(gameTitle, chosenFolder)
     readonly property var steamNames: (info.protonTools ?? []).map(t => t.name)
     // A Steam-run game's Proton is one Steam has too, so that its shortcut can name it.
     readonly property var protons: umu ? (info.tools ?? []) : (info.tools ?? []).filter(t => steamNames.includes(t.name))
-    readonly property string suggestedPrefix: chosenPrefix !== "" ? chosenPrefix : gameTitle === "" ? "" : Library.newPrefixFolder(gameTitle)
+    readonly property string suggestedPrefix: useExisting ? existing.prefix : chosenPrefix !== "" ? chosenPrefix : gameTitle === "" ? "" : Library.newPrefixFolder(gameTitle)
+    readonly property var matches: targets.filter(t => t.title.toLowerCase().includes(targetSearch.text.trim().toLowerCase()))
 
     // `added` has the new game's id, and whether the installer's own windows are shown.
     signal added(string id, bool showWindows)
@@ -34,12 +39,41 @@ AppDialog {
         chosenFolder = ""
         chosenPrefix = ""
         error = ""
+        existing = null
+        targets = Library.installTargets(file)
         titleField.text = info.title ?? ""
         windowsBox.checked = true
         folderField.revert()
         prefixField.revert()
         pickProton()
         open()
+    }
+
+    Timer {
+        id: pickerStep
+        interval: 700
+        onTriggered: root.openTargets()
+    }
+
+    function openTargets() {
+        const anchor = chosenGame.visible ? chosenGame : titleField
+        const at = anchor.mapToItem(Overlay.overlay, 0, 0)
+        targetPopup.x = at.x + anchor.width - targetPopup.width
+        targetPopup.y = at.y + anchor.height + Theme.layout.spacingSmall
+        targetPopup.open()
+    }
+
+    // `target` is a row of `targets`, or null for a new game.
+    function useTarget(target) {
+        existing = target
+        runWith = target ? target.runWith : info.steamFound ? info.defaultRunWith : "umu"
+        chosenFolder = target ? target.installDir : ""
+        chosenPrefix = ""
+        error = ""
+        folderField.revert()
+        prefixField.revert()
+        pickProton()
+        targetPopup.close()
     }
 
     function stepForScreenshot(step) {
@@ -51,12 +85,16 @@ AppDialog {
             chosenFolder = step.slice(7)
         else if (step.startsWith("prefix="))
             chosenPrefix = step.slice(7)
+        else if (step === "picker")
+            pickerStep.start()
+        else if (step.startsWith("existing="))
+            useTarget(targets.find(t => t.title === step.slice(9)) ?? null)
         else if (step === "install")
             install()
     }
 
     function pickProton() {
-        const want = info.defaultProton || (info.steamDefaultProton ?? "")
+        const want = existing?.proton || info.defaultProton || (info.steamDefaultProton ?? "")
         const at = protons.findIndex(t => t.name === want)
         protonBox.currentIndex = Math.max(0, at)
     }
@@ -71,14 +109,16 @@ AppDialog {
         }
         const values = {
             proton: protons[protonBox.currentIndex]?.name ?? "",
-            install_dir: folder.folder,
-            launch_options: info.launchOptions ?? ""
+            install_dir: folder.folder
         }
-        if (umu)
-            values.run_with = "umu"
-        if (chosenPrefix !== "")
-            values.prefix_dir = chosenPrefix
-        const result = Library.addInstaller(info.path, gameTitle, values)
+        if (!useExisting) {
+            values.launch_options = info.launchOptions ?? ""
+            if (umu)
+                values.run_with = "umu"
+            if (chosenPrefix !== "")
+                values.prefix_dir = chosenPrefix
+        }
+        const result = Library.addInstaller(info.path, gameTitle, values, existing?.id ?? "")
         if (result.id === "") {
             error = result.error
             return
@@ -118,12 +158,109 @@ AppDialog {
     }
 
     EditorField {
-        label: qsTr("Title")
+        label: root.useExisting ? qsTr("Game in the library") : qsTr("Title")
+        actions: EditorTextAction {
+            visible: root.useExisting || root.targets.length > 0
+            text: root.useExisting ? qsTr("New game instead") : qsTr("Already in the library?")
+            tip: root.useExisting ? qsTr("Install as a new game") : qsTr("Install into a game you have that isn't installed")
+            onClicked: {
+                if (root.useExisting)
+                    root.useTarget(null)
+                else
+                    root.openTargets()
+            }
+        }
 
         SettingsTextField {
             id: titleField
+            visible: !root.useExisting
             Layout.fillWidth: true
             onAccepted: root.install()
+        }
+        Rectangle {
+            id: chosenGame
+            visible: root.useExisting
+            Layout.fillWidth: true
+            implicitHeight: Theme.controls.inputHeight
+            radius: Theme.controls.inputRadius
+            color: Theme.controls.inputBackground
+            border.color: Theme.controls.inputBorder
+            border.width: Theme.controls.inputBorderWidth
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Theme.layout.spacing
+                anchors.rightMargin: Theme.layout.spacing
+                spacing: Theme.layout.spacing
+
+                GameIcon {
+                    size: chosenGame.height - 2 * Theme.layout.spacingSmall
+                    source: root.existing?.iconUrl ?? ""
+                    title: root.gameTitle
+                }
+                PlainLabel {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    color: Theme.controls.inputText
+                    text: root.gameTitle
+                }
+            }
+            TapHandler { onTapped: root.openTargets() }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+
+        MotionPopup {
+            id: targetPopup
+            parent: Overlay.overlay
+            width: Math.min(Theme.gameEditor.installTargetPopupWidth, root.width - 2 * Theme.layout.spacing)
+            padding: Theme.layout.spacing
+            modal: true
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            // Dims nothing, and the press that closes it doesn't reach what is under it: the action that opened it
+            // can't open it again.
+            Overlay.modal: Item {}
+            onOpened: {
+                targetSearch.text = ""
+                targetSearch.forceActiveFocus()
+            }
+
+            // Concentric with the search field and the rows inside it.
+            background: PopoverBackground {
+                radius: Theme.controls.inputRadius + targetPopup.padding
+                shadowSize: Theme.gameEditor.bulkPopupShadowSize
+                shadowColor: Theme.gameEditor.bulkPopupShadowColor
+            }
+            contentItem: ColumnLayout {
+                spacing: Theme.layout.spacing
+
+                SettingsSearchField {
+                    id: targetSearch
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search games that aren't installed…")
+                    Keys.onUpPressed: targetList.move(-1)
+                    Keys.onDownPressed: targetList.move(1)
+                    Keys.onReturnPressed: targetList.pickCurrent()
+                    Keys.onEnterPressed: targetList.pickCurrent()
+                }
+                PickList {
+                    id: targetList
+                    Layout.fillWidth: true
+                    model: root.matches
+                    query: targetSearch.text
+                    detailed: true
+                    keyboard: true
+                    visibleRows: 5
+                    letterIcons: true
+                    titleColor: Theme.controls.labelColor
+                    rowSpacing: Theme.layout.spacingSmall
+                    rowHeight: Theme.gameEditor.appRowHeight
+                    rowRadius: Theme.controls.inputRadius
+                    rowHighlight: Theme.gameEditor.appRowHighlight
+                    rowPressed: Theme.gameEditor.appRowPressed
+                    onPicked: index => root.useTarget(root.matches[index])
+                }
+            }
         }
     }
 
@@ -134,6 +271,7 @@ AppDialog {
         RunWithField {
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignTop
+            enabled: !root.useExisting
             current: root.runWith
             installing: true
             steamAvailable: root.info.steamFound ?? false
@@ -169,6 +307,12 @@ AppDialog {
         text: qsTr("Steam has no Proton version to run this with.")
     }
 
+    EditorHint {
+        open: root.useExisting
+        text: qsTr("The game keeps its prefix, play time, tags and art. Run with and the prefix stay as they are; "
+                   + "its program is asked for again when the installer ends.")
+    }
+
     EditorField {
         label: qsTr("Prefix")
         help: qsTr("The Wine prefix the installer runs in, and the game after it: what the installer sets up "
@@ -178,7 +322,7 @@ AppDialog {
             id: prefixField
             Layout.fillWidth: true
             copyable: false
-            editable: true
+            editable: !root.useExisting
             mayBeMissing: true
             keepTail: true
             path: root.suggestedPrefix
@@ -186,11 +330,12 @@ AppDialog {
             onCommitted: path => root.chosenPrefix = path
 
             SettingsButton {
-                visible: root.chosenPrefix !== ""
+                visible: root.chosenPrefix !== "" && !root.useExisting
                 text: qsTr("Default")
                 onClicked: root.chosenPrefix = ""
             }
             SettingsButton {
+                visible: !root.useExisting
                 text: qsTr("Change")
                 onClicked: prefixDialog.active = true
             }

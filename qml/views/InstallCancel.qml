@@ -19,6 +19,7 @@ AppDialog {
     property string trashless: ""
     // The installer was asked to stop and the game is removed when it has.
     property bool working: false
+    readonly property bool reinstalling: game.reinstalling ?? false
     readonly property bool installerRuns: GameRunner.installing.includes(game.id ?? "")
     readonly property bool filesOffered: (choices.installDir ?? "") !== "" && (choices.installDirRefused ?? "") === ""
     readonly property bool prefixOffered: (choices.prefix ?? "") !== "" && (choices.prefixRefused ?? "") === ""
@@ -68,7 +69,7 @@ AppDialog {
 
     function run(permanent) {
         changed.text = ""
-        const r = GameRunner.uninstallProton(game.id, deletesFiles, deletesPrefix, false, "remove", permanent,
+        const r = GameRunner.uninstallProton(game.id, deletesFiles, deletesPrefix, false, reinstalling ? "keep" : "remove", permanent,
                                              choices.prefix ?? "")
         if (r.trashless) {
             trashless = r.trashless
@@ -133,7 +134,9 @@ AppDialog {
             wrapMode: Text.WordWrap
             color: Theme.gameEditor.labelColor
             textFormat: Text.PlainText
-            text: root.installerRuns ? qsTr("The installer is stopped, and the game is removed from Lattis.")
+            text: root.reinstalling ? (root.installerRuns ? qsTr("The installer is stopped, and the game stays in Lattis, not installed.")
+                                                          : qsTr("The game stays in Lattis, not installed."))
+                : root.installerRuns ? qsTr("The installer is stopped, and the game is removed from Lattis.")
                                      : qsTr("The game is removed from Lattis.")
                   + (root.rowCount > 0 ? " " + qsTr("What's deleted goes to the trash.") : "")
         }
