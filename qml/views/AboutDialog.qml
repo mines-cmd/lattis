@@ -17,14 +17,40 @@ AppDialog {
     rightPadding: Theme.about.sidePadding
     bottomPadding: 0
 
+    header: AppUpdate.hasUpdate ? updateNotice : null
+
+    Component {
+        id: updateNotice
+
+        NoticeBar {
+            implicitHeight: Theme.layout.toolbarHeight
+            parts: [{ text: (AppUpdate.skipped ? qsTr("Update skipped") : qsTr("Update available")) + "  " },
+                    { text: Qt.application.version + " → " + AppUpdate.latestVersion, chip: true }]
+
+            SettingsButton {
+                Layout.preferredHeight: Theme.notice.buttonHeight
+                text: AppUpdate.skipped ? qsTr("Unskip")
+                    : AppUpdate.canReplace ? qsTr("Update") : qsTr("Open release page")
+                flat: true
+                textColor: Theme.notice.actionText
+                font.weight: Theme.font.emphasisWeight
+                onClicked: {
+                    if (AppUpdate.skipped) {
+                        AppUpdate.unskip()
+                    } else {
+                        root.close()
+                        root.updateRequested()
+                    }
+                }
+            }
+        }
+    }
+
     AboutContent {
         Layout.fillWidth: true
+        Layout.topMargin: AppUpdate.hasUpdate ? Theme.about.logoSpacing : 0
         backgroundColor: Theme.gameEditor.plainBackground
         labelColor: Theme.gameEditor.labelColor
         footerInset: root.leftPadding
-        onUpdateRequested: {
-            root.close()
-            root.updateRequested()
-        }
     }
 }

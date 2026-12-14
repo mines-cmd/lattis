@@ -377,7 +377,6 @@ SettingsPage {
     SettingsSectionHeader { text: qsTr("About") }
     SettingsCard {
         AboutContent {
-            showUpdate: false
             Layout.fillWidth: true
             logoHeight: Theme.about.pageLogoHeight
             backgroundColor: Theme.settingsWindow.cardBackground

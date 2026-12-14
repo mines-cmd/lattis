@@ -10,8 +10,6 @@ Item {
     property color backgroundColor
     property color labelColor
     property int logoHeight: Theme.about.logoHeight
-    property bool showUpdate: true
-    property int noticeRightMargin: 0
     // How far the footer's line reaches past the content on each side, to meet the host's edges.
     property int footerInset: 0
     // The host's own padding around the content: taken off the footer's bottom padding, and side by
@@ -20,8 +18,6 @@ Item {
     readonly property bool wide: width >= Theme.about.wideWidth
 
     implicitHeight: col.implicitHeight
-
-    signal updateRequested()
 
     readonly property var credits: [
         { label: qsTr("Built with"), links: [["Qt", "https://www.qt.io"],
@@ -45,26 +41,6 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         spacing: 0
-
-        NoticeBar {
-            visible: root.showUpdate && AppUpdate.hasUpdate
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.layout.toolbarHeight
-            Layout.bottomMargin: Theme.about.logoSpacing
-            Layout.rightMargin: root.noticeRightMargin
-            parts: [{ text: (AppUpdate.skipped ? qsTr("Update skipped") : qsTr("Update available")) + "  " },
-                    { text: Qt.application.version + " → " + AppUpdate.latestVersion, chip: true }]
-
-            SettingsButton {
-                Layout.preferredHeight: Theme.notice.buttonHeight
-                text: AppUpdate.skipped ? qsTr("Unskip")
-                    : AppUpdate.canReplace ? qsTr("Update") : qsTr("Open release page")
-                flat: true
-                textColor: Theme.notice.actionText
-                font.weight: Theme.font.emphasisWeight
-                onClicked: AppUpdate.skipped ? AppUpdate.unskip() : root.updateRequested()
-            }
-        }
 
         GridLayout {
             Layout.fillWidth: true
