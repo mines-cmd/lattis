@@ -75,6 +75,9 @@ public:
         out = unicode ? QString::fromUtf16(reinterpret_cast<const char16_t *>(data), count)
                       : QString::fromUtf8(data, count);
         offset += 2 + count * width;
+        // Some writers count a terminator in the length; Steam's binary shortcuts can't hold a NUL.
+        if (const qsizetype nul = out.indexOf(QChar(0)); nul >= 0)
+            out.truncate(nul);
         return true;
     }
 
