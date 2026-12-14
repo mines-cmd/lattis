@@ -555,7 +555,8 @@ Rectangle {
                 handleColor: Theme.list.scrollbarHandle
                 handleHoverColor: Theme.list.scrollbarHandleHover
             }
-            readonly property int rowWidth: width - (scrollBar.shown ? scrollBar.thickness + Theme.layout.spacing / 2 : 0)
+            // Always kept clear of the scroll bar, so rows don't change width when a search makes it come and go.
+            readonly property int rowWidth: width - scrollBar.thickness - Theme.layout.spacing / 2
 
             // Rows fade out over the last `edge_fade` pixels at an edge with more to scroll to, instead of being cut.
             // The fade grows from nothing as the list leaves its end, and the layer exists only while one is showing.
