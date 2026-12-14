@@ -108,7 +108,7 @@ Surface {
              : root.emulatorInstall ? Theme.launchButton.installText
              : root.installed ? root.idleText
              : root.installing ? Theme.launchButton.installText : Theme.launchButton.uninstalledText
-        font.pixelSize: root.installed || root.installing || root.running ? root.buttonFontSize
+        font.pixelSize: root.installed || root.installing || root.installerRunning || root.running ? root.buttonFontSize
                                                         : Math.round(root.buttonFontSize * 0.78)
         font.bold: root.buttonBold
 
