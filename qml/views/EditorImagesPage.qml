@@ -30,6 +30,7 @@ ColumnLayout {
         ArtEditor {
             id: artEditor
             Layout.fillWidth: true
+            programExe: root.editor.protonGame ? root.editor.exeShown : ""
         }
         Label {
             Layout.fillWidth: true

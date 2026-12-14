@@ -100,6 +100,7 @@ set(LIBRARY_SOURCES
     ../src/launch/wininstaller.h ../src/launch/wininstaller.cpp
     ../src/library/winlnk.h ../src/library/winlnk.cpp
     ../src/library/installerfind.h ../src/library/installerfind.cpp
+    ../src/library/peicon.h ../src/library/peicon.cpp
     ../src/library/librarystore.h ../src/library/librarystore.cpp
     ../src/library/prefixcheck.h ../src/library/prefixcheck.cpp
     ../src/library/prefixmove.h ../src/library/prefixmove.cpp

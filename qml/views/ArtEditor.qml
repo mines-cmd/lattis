@@ -8,6 +8,17 @@ Item {
     property var art: ({})
     property var artFrom: ({})
     property var pending: ({})
+    // A Windows game's program: the icon cell then offers its icon. programMissing is the one that had none.
+    property string programExe
+    property string programMissing
+
+    function useProgramIcon() {
+        const file = Library.programIconFile(programExe)
+        if (file === "")
+            programMissing = programExe
+        else
+            set("icon", file)
+    }
 
     function reset(urls, from) {
         art = urls
@@ -165,6 +176,29 @@ Item {
                 ToolTip.visible: hover.hovered && !remove.pointedAt
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: qsTr("Pick an image file for the %1").arg(cell.name.toLowerCase())
+            }
+            IconButton {
+                id: programIcon
+                readonly property bool none: root.programMissing === root.programExe
+                anchors.top: parent.top
+                // The top right corner, and beside the remove button once there is an icon to remove.
+                anchors.right: cell.source !== "" ? remove.left : parent.right
+                anchors.margins: Theme.layout.spacing / 2
+                implicitWidth: remove.implicitWidth
+                implicitHeight: implicitWidth
+                iconSize: Theme.controls.iconSize
+                radius: Theme.radius.tiny
+                fill: programHover.hovered ? Theme.gameEditor.artProgramHoverBackground : Qt.alpha(Theme.gameEditor.artProgramHoverBackground, 0)
+                fillEnd: programHover.hovered ? Theme.gameEditor.artProgramHoverBackground : Qt.alpha(Theme.gameEditor.artProgramHoverBackground, 0)
+                border.width: 0
+                iconColor: Theme.gameEditor.artRemoveIcon
+                opacity: cell.kind === "icon" && root.programExe !== "" && hover.hovered ? (none ? 0.45 : 1) : 0
+                visible: opacity > 0
+                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                icon: Icons.packageBox
+                tip: none ? qsTr("The program has no icon") : qsTr("Use the program's icon")
+                onClicked: root.useProgramIcon()
+                HoverHandler { id: programHover }
             }
             IconButton {
                 id: remove

@@ -478,7 +478,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `views/GamePageNames.qml` | What each game page choice is called, for the menus and the settings page |
 | `views/ArtBrowser.qml` | SteamGridDB art per kind, for editor and bulk; lazy |
 | `views/ArtGeometry.qml` | Sizes of the hero / cover / logo (/ icon) arrangement, shared by ArtEditor and the art browser's Steam tab |
-| `views/ArtEditor.qml` | Art section inside the game editor: previews shaped like each kind, click to choose |
+| `views/ArtEditor.qml` | Art section inside the game editor: previews shaped like each kind, click to choose; the icon cell of a Windows game (`programExe`) also has a button that picks its program's icon (`Library.programIconFile()`) |
 | `views/LookupArt.qml` | Fills Add a game's empty art from SteamGridDB, else Steam, after a lookup |
 | `views/ArtThumb.qml` | A picture with rounded corners, a loading spinner and a mark when it fails (the editor's art and the lookup's review) |
 | `views/Backdrop.qml` | Blurred hero art behind the main window |

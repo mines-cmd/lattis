@@ -1813,6 +1813,7 @@ constexpr Setting kSettings[] = {
     color("game_editor", "art_hover_icon", "@text", "The folder icon over an art preview under the mouse"),
     color("game_editor", "art_remove_hover_background", "@controls.button_danger_background", "Behind the button that removes a kind of art, fading in under the mouse"),
     color("game_editor", "art_remove_icon", "@text", "The × on that button"),
+    color("game_editor", "art_program_hover_background", "@controls.button_hover_background", "Behind the button that picks the program's icon, fading in under the mouse"),
     color("game_editor", "art_preview_background", "@surface_raised", "Behind an art preview, and where there's no art"),
     color("game_editor", "checker_light", "#4a4a4a", "Light squares of the checkerboard behind logos and icons, so transparency shows"),
     color("game_editor", "checker_dark", "#333333", "Dark squares of the checkerboard"),

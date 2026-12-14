@@ -24,6 +24,7 @@
 #include <QSet>
 #include <QSharedPointer>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
@@ -483,6 +484,11 @@ public:
     Q_INVOKABLE QString saveGame(const QString &id, const QVariantMap &values);
     Q_INVOKABLE QString locateProgram(const QString &id, const QString &file);
     Q_INVOKABLE QString setArt(const QString &id, const QString &kind, const QString &file);
+    // The icon in a Windows program as a PNG file to pick as the icon art, or empty when it has none.
+    Q_INVOKABLE QString programIconFile(const QString &exe);
+    // A Windows game with no icon art gets its program's icon as its icon art, once: what picks its program
+    // (adding it, finishing its install) calls this, so removing the icon later stays removed.
+    void adoptProgramIcon(const QString &id, const QString &exe);
     Q_INVOKABLE QString removeArt(const QString &id, const QString &kind);
     Q_INVOKABLE QVariantMap steamLocalArt(qint64 appId) const;
     Q_INVOKABLE qint64 steamAppFor(const QString &id) const;
@@ -858,6 +864,8 @@ private:
     QHash<quint64, std::function<void()>> m_afterUndo;
     // Where commitUndo() leaves its offer instead of sending it, while set.
     std::pair<quint64, QString> *m_heldOffer = nullptr;
+    // The program icons programIconFile() wrote, until the app closes.
+    QTemporaryDir m_programIcons;
     Uninstall::Trash m_trash = Uninstall::systemTrash;
     Uninstall::CanTrash m_canTrash = Uninstall::systemCanTrash;
     QList<Game> m_games;

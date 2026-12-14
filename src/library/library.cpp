@@ -22,6 +22,7 @@
 #include "mediafavorites.h"
 #include "mediafolders.h"
 #include "paths.h"
+#include "peicon.h"
 #include "romfoldermatch.h"
 #include "romscan.h"
 #include "savesbackup.h"
@@ -6833,6 +6834,7 @@ QVariantMap Library::finishInstall(const QString &id, const QVariantMap &pick, b
     }
     if (const QString error = m_store.setGameValues(id, values); !error.isEmpty())
         return withError(error);
+    adoptProgramIcon(id, exe);
 
     QVariantMap out;
     const QString installer = GamePrefix::customFolder(game.installer, home);
@@ -6951,6 +6953,8 @@ QVariantMap Library::addGame(const QString &file, const QString &platform, const
             if (const QString error = setArt(added.id, it.key(), it->toString()); !error.isEmpty())
                 errors.append(error);
         }
+        if (platform == kProtonPlatform && !art.contains(QStringLiteral("icon")))
+            adoptProgramIcon(added.id, file);
     }
     return {{QStringLiteral("id"), added.id},
             {QStringLiteral("error"), errors.join(u'\n')},
@@ -7195,6 +7199,30 @@ QString Library::locateProgram(const QString &id, const QString &file)
 QString Library::setArt(const QString &id, const QString &kind, const QString &file)
 {
     return m_store.setArt(id, kind, localPath(file));
+}
+
+QString Library::programIconFile(const QString &exe)
+{
+    const QString path = QDir::cleanPath(localPath(exe));
+    const QFileInfo info(path);
+    if (!info.isFile() || !m_programIcons.isValid())
+        return {};
+    const QString name = QString::fromLatin1(
+        QCryptographicHash::hash((path + QString::number(info.lastModified().toMSecsSinceEpoch())).toUtf8(),
+                                 QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+    const QString out = QDir(m_programIcons.path()).filePath(name);
+    if (QFileInfo::exists(out))
+        return out;
+    const QImage icon = PeIcon::load(path, 256);
+    return !icon.isNull() && icon.save(out, "PNG") ? out : QString();
+}
+
+void Library::adoptProgramIcon(const QString &id, const QString &exe)
+{
+    if (!m_store.snapshot().art.value(id).icon.isEmpty())
+        return;
+    if (const QString file = programIconFile(exe); !file.isEmpty())
+        setArt(id, QStringLiteral("icon"), file);
 }
 
 QVariantMap Library::romUninstallInfo(const QString &id) const

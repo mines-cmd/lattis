@@ -28,7 +28,7 @@ Change any of them, then Add. A Steam game's shortcut goes into Steam right away
 
 Picking an `.exe` with + that's already a shortcut in Steam is refused, so Steam doesn't get it twice; use Add existing shortcuts instead.
 
-A Windows game with no icon of its own shows its program's icon, the one your file manager shows for the `.exe`, in the list and wherever its icon goes. Pick an icon in Properties → Images to replace it.
+A Windows game added without an icon of its own gets its program's icon, the one your file manager shows for the `.exe`, as its icon when you add it or finish installing it. It is an ordinary icon: remove or replace it in Properties → Images and it stays that way. To get the program's icon back, hover the icon there and press the box button.
 
 ## Installing from an installer
 
