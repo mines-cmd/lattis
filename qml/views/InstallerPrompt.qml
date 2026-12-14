@@ -21,7 +21,14 @@ AppDialog {
 
     carded: false
     size: "medium"
-    title: qsTr("%1 looks like an installer").arg(fileName)
+    title: qsTr("Install a game")
+    subheader: Component {
+        PlainLabel {
+            color: Theme.gameEditor.hintColor
+            elide: Text.ElideMiddle
+            text: qsTr("%1 looks like an installer").arg(root.fileName)
+        }
+    }
 
     onOpened: installButton.forceActiveFocus()
 
