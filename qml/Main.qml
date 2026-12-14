@@ -2110,7 +2110,9 @@ ApplicationWindow {
         startedUp: window.startedUp
         onFailed: (title, error) => toast.fail(title, error)
         onUndoRequested: window.askSteamUndo()
-        onGameRequested: id => id.startsWith("mod-manager:") ? window.openSettingsAt("mod_managers") : browser.revealGame(id)
+        onGameRequested: id => id.startsWith("mod-manager:") ? window.openSettingsAt("mod_managers")
+                                 : id.startsWith("removed:") || id.startsWith("unprefix:") ? window.askSteamUndo()
+                                 : browser.revealGame(id)
     }
 
     Loader {

@@ -983,8 +983,11 @@ QVariantList Library::buildSteamWaiting() const
             continue;
         if (const quint32 appId = SteamSync::removedAppId(it.key()) | SteamSync::unprefixAppId(it.key()); appId != 0) {
             const QString title = m_store.removedShortcutTitle(appId);
+            const auto &shortcuts = m_store.snapshot().steam.shortcuts;
+            const bool inSteam = std::any_of(shortcuts.cbegin(), shortcuts.cend(),
+                                             [&](const SteamShortcut &s) { return s.appId == appId; });
             entries.append({it.key(), tr("%1 (removed)").arg(title.isEmpty() ? QString::number(appId) : title), false,
-                            describe(it.value())});
+                            inSteam || SteamSync::unprefixAppId(it.key()) != 0 ? describe(it.value()) : tr("leftover Proton setting")});
             continue;
         }
         if (it.key().startsWith(ModManagers::kKeyPrefix)) {

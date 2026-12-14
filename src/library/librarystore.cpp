@@ -1679,6 +1679,8 @@ QString LibraryStore::applySteamQueue()
                 wanted.icon = game->icon;
             if (keys.contains(SteamSync::kRemoveShortcut)) {
                 shortcutEdits.append({SteamSync::ShortcutEdit::Kind::Remove, wanted, now});
+                if (steam.configOk && steam.compatTools.contains(game->appId))
+                    edits.append({game->appId, QStringLiteral("proton"), QString(), steam.compatTools.value(game->appId)});
                 continue;
             }
             if (keys.contains(SteamSync::kAddShortcut)) {

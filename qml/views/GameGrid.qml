@@ -445,6 +445,8 @@ Item {
     }
 
     function revealGame(id) {
+        if ((Library.gameWithId(id).id ?? "") === "")
+            return
         if (Library.expandToGame(id) < 0 && !Library.gameWithId(id).installed)
             Library.installedOnly = false
         if (Library.expandToGame(id) < 0) {
