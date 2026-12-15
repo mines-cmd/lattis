@@ -94,9 +94,12 @@ SteamAuth *SteamLibrarySync::auth()
                                            m_setup.loginBase, m_setup.storeBase);
         connect(m_auth.get(), &SteamAuth::statusChanged, this, [this] {
             const bool signedIn = m_auth->status() == SteamAuth::Status::SignedIn;
-            if (signedIn == (m_signedInAs == m_auth->steamId()) && signedIn)
+            const QString name = signedIn ? m_auth->accountName() : QString();
+            if (signedIn == (m_signedInAs == m_auth->steamId()) && signedIn && (name.isEmpty() || name == m_accountName))
                 return;
             m_signedInAs = signedIn ? m_auth->steamId() : QString();
+            if (!signedIn || !name.isEmpty())
+                m_accountName = name;
             writeState();
             emit stateChanged();
         });
@@ -108,7 +111,9 @@ QString SteamLibrarySync::accountName()
 {
     if (!m_fixtureAccount.isEmpty())
         return m_fixtureAccount;
-    return m_auth && m_auth->status() == SteamAuth::Status::SignedIn ? m_auth->accountName() : QString();
+    if (m_auth && m_auth->status() == SteamAuth::Status::SignedIn && !m_auth->accountName().isEmpty())
+        return m_auth->accountName();
+    return m_accountName;
 }
 
 bool SteamLibrarySync::signedIn()
@@ -416,6 +421,7 @@ void SteamLibrarySync::readLastFetch()
     const QByteArray text = file.readAll();
     m_lastFetch = QDateTime::fromString(quotedValue(text, "last_fetch"), Qt::ISODate);
     m_signedInAs = quotedValue(text, "signed_in");
+    m_accountName = quotedValue(text, "account_name");
     // A last-fetch time without its cache (the cache moved, or was deleted) would wait a day for names and sizes.
     if (!QFileInfo::exists(SteamWebApi::cachePath(m_setup.cacheDir, m_setup.cacheKey)))
         m_lastFetch = QDateTime();
@@ -431,5 +437,7 @@ void SteamLibrarySync::writeState()
         text += QStringLiteral("last_fetch = \"%1\"\n").arg(m_lastFetch.toUTC().toString(Qt::ISODate));
     if (!m_signedInAs.isEmpty())
         text += QStringLiteral("signed_in = \"%1\"\n").arg(m_signedInAs);
+    if (!m_signedInAs.isEmpty() && !m_accountName.isEmpty())
+        text += QStringLiteral("account_name = \"%1\"\n").arg(m_accountName);
     Problems::saved(QStringLiteral("steam"), m_setup.stateFile, writeAtomically(m_setup.stateFile, text.toUtf8()));
 }

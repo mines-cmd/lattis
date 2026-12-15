@@ -113,6 +113,7 @@ private:
     bool m_restoring = false;
     QString m_fixtureAccount;
     QString m_signedInAs;
+    QString m_accountName;
 
     static Setup &pending();
     static inline SteamLibrarySync *s_instance = nullptr;
