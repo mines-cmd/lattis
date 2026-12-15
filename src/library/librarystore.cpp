@@ -1310,16 +1310,22 @@ void LibraryStore::onScanFinished()
                   written ? QString() : tr("Could not write library/emulators.reference.toml"));
         }
     }
-    qCInfo(lcLibrary).noquote() << QStringLiteral("checked the library in %1 ms: %2 file(s) parsed%3")
-                                       .arg(result.elapsedMs)
-                                       .arg(result.parsed)
-                                       .arg(result.changed ? QString() : QStringLiteral(", nothing changed"));
+    const QString checkedLine = QStringLiteral("checked the library in %1 ms: %2 file(s) parsed%3")
+                                    .arg(result.elapsedMs)
+                                    .arg(result.parsed)
+                                    .arg(result.changed ? QString() : QStringLiteral(", nothing changed"));
+    if (result.changed || result.parsed > 0 || result.romsScanned)
+        qCInfo(lcLibrary).noquote() << checkedLine;
+    else
+        qCDebug(lcLibrary).noquote() << checkedLine;
     if (result.romsScanned) {
         qCInfo(lcLibrary).noquote() << QStringLiteral("scanned the ROM folders in %1 ms").arg(result.romsMs, 0, 'f', 1);
         for (const QString &line : result.romLog)
             qCInfo(lcLibrary).noquote() << line;
         for (const EmulatorDef &e : result.emulators) {
             const EmulatorInstall install = result.snapshot.installs.value(e.id);
+            if (!install.found() && !install.pathMissing)
+                continue;
             qCInfo(lcLibrary).noquote() << QStringLiteral("emulator %1: %2%3")
                                                .arg(e.id, install.describe(m_installLocations.home),
                                                     install.pathMissing ? QStringLiteral(" (its path doesn't exist)")
@@ -1342,13 +1348,18 @@ void LibraryStore::onScanFinished()
         } else {
             const QList<SteamApp> games = steam.games();
             const qsizetype installed = std::count_if(games.cbegin(), games.cend(), [](const SteamApp &a) { return a.installed; });
-            qCInfo(lcSteam).noquote() << QStringLiteral("Steam at %1, user %2: %3 game(s), %4 installed; %5 shortcut(s); "
-                                                        "%6 compatibility tool(s)")
-                                             .arg(steam.install.root, steam.install.userId.isEmpty() ? QStringLiteral("none") : steam.install.userId)
-                                             .arg(games.size())
-                                             .arg(installed)
-                                             .arg(steam.shortcuts.size())
-                                             .arg(steam.tools().size());
+            const QString line = QStringLiteral("Steam at %1, user %2: %3 game(s), %4 installed; %5 shortcut(s); "
+                                                "%6 compatibility tool(s)")
+                                     .arg(steam.install.root, steam.install.userId.isEmpty() ? QStringLiteral("none") : steam.install.userId)
+                                     .arg(games.size())
+                                     .arg(installed)
+                                     .arg(steam.shortcuts.size())
+                                     .arg(steam.tools().size());
+            static QString lastSteamLine;
+            if (line != lastSteamLine) {
+                lastSteamLine = line;
+                qCInfo(lcSteam).noquote() << line;
+            }
         }
     }
 
