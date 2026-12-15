@@ -128,6 +128,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList railPins READ railPins NOTIFY collectionsChanged)
     Q_PROPERTY(QVariantMap collection READ collection NOTIFY collectionChanged)
     Q_PROPERTY(bool tagsOpen READ tagsOpen WRITE setTagsOpen NOTIFY tagsOpenChanged)
+    Q_PROPERTY(bool savesUnfolded READ savesUnfolded WRITE setSavesUnfolded NOTIFY savesUnfoldedChanged)
     Q_PROPERTY(QStringList missingDefaultTags READ missingDefaultTags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList hiddenGames READ hiddenGames NOTIFY hiddenGamesChanged)
     Q_PROPERTY(QVariantList ignoredRoms READ ignoredRoms NOTIFY ignoredRomsChanged)
@@ -288,6 +289,8 @@ public:
     Q_INVOKABLE QVariantMap importSteamCollections(const QString &accountId, const QStringList &steamIds);
     bool tagsOpen() const { return m_tagsOpen; }
     void setTagsOpen(bool open);
+    bool savesUnfolded() const { return m_savesUnfolded; }
+    void setSavesUnfolded(bool unfolded);
     Q_INVOKABLE void showFiltered(const QString &platform, const QStringList &statuses, const QStringList &tags);
 
     Q_INVOKABLE void toggleGroup(const QString &group);
@@ -656,6 +659,7 @@ signals:
     void collectionsChanged();
     void collectionChanged();
     void tagsOpenChanged();
+    void savesUnfoldedChanged();
     void notInstalledHiddenChanged();
     void platformsChanged();
     void gamesChanged();
@@ -951,6 +955,7 @@ private:
     QVariantList m_collections;
     QString m_restoreCollection;
     bool m_tagsOpen = true;
+    bool m_savesUnfolded = false;
     int m_allMediaGeneration = 0;
     int m_mediaFavoriteRevision = 0;
     QSharedPointer<MediaFavoriteState> m_mediaFavorites;

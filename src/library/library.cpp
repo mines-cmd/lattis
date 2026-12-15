@@ -2495,6 +2495,15 @@ void Library::setTagsOpen(bool open)
     m_viewStateTimer.start();
 }
 
+void Library::setSavesUnfolded(bool unfolded)
+{
+    if (m_savesUnfolded == unfolded)
+        return;
+    m_savesUnfolded = unfolded;
+    emit savesUnfoldedChanged();
+    m_viewStateTimer.start();
+}
+
 void Library::updateCollections()
 {
     const QList<Collection> &all = m_store.collections();
@@ -7077,6 +7086,7 @@ void Library::setViewStateFile(const QString &file)
         m_restorePlatforms = {one};
     m_restoreCollection = saved.value(QLatin1String("collection")).toString();
     m_tagsOpen = saved.value(QLatin1String("tagsOpen")).toBool(true);
+    m_savesUnfolded = saved.value(QLatin1String("savesUnfolded")).toBool(false);
     for (const QJsonValue &key : saved.value(QLatin1String("collapsed")).toArray())
         m_collapsed.insert(key.toString());
     if (!m_platforms.isEmpty()) {
@@ -7108,7 +7118,8 @@ void Library::saveViewState() const
                              QJsonArray::fromStringList(m_held ? m_held->platforms : m_platformFilter)},
                             {QStringLiteral("collapsed"), collapsed},
                             {QStringLiteral("collection"), m_collectionId},
-                            {QStringLiteral("tagsOpen"), m_tagsOpen}};
+                            {QStringLiteral("tagsOpen"), m_tagsOpen},
+                            {QStringLiteral("savesUnfolded"), m_savesUnfolded}};
     QDir().mkpath(QFileInfo(m_viewStateFile).absolutePath());
     Problems::saved(QStringLiteral("library"), m_viewStateFile,
                     writeAtomically(m_viewStateFile, QJsonDocument(state).toJson()));

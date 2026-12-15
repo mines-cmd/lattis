@@ -52,7 +52,13 @@ OverviewCard {
     signal listShown()
 
     onOverviewChanged: if (overview.games === undefined) barsGrown = false
-    onEmptyChanged: if (empty && unfolded) fold()
+    onEmptyChanged: {
+        if (empty && unfolded)
+            close()
+        else
+            restore()
+    }
+    onKeyCountChanged: restore()
     onRegionHeightChanged: if (listOpen && !unfolded && regionHeight === 0) closeList()
 
     function closeList() {
@@ -63,25 +69,46 @@ OverviewCard {
     function unfold() {
         if (unfolded || empty)
             return
+        Library.savesUnfolded = true
         toggling.restart()
-        listOpen = true
-        GameSaves.loadAll(listLoader.item?.order ?? "size")
-        unfolded = true
-        redealRequested()
+        open()
         shownTimer.restart()
     }
 
     function fold() {
         if (!unfolded)
             return
+        Library.savesUnfolded = false
         toggling.restart()
+        close()
+    }
+
+    function open() {
+        listOpen = true
+        GameSaves.loadAll(listLoader.item?.order ?? "size")
+        unfolded = true
+        redealRequested()
+    }
+
+    function close() {
         shownTimer.stop()
         unfolded = false
         redealRequested()
     }
 
-    // The page opened again: back to the folded card at once, as it was first.
+    // What was left open comes back at once, with no growing, once there is something to list.
+    function restore() {
+        if (Library.savesUnfolded && !unfolded && !empty && keyCount > 0)
+            open()
+    }
+
+    // The page opened again: back to the folded card at once, as it was first, unless it was left unfolded.
     function reset() {
+        if (Library.savesUnfolded) {
+            toggling.stop()
+            restore()
+            return
+        }
         if (!unfolded && regionHeight === 0)
             return
         toggling.stop()
