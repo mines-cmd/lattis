@@ -49,6 +49,9 @@ SettingsCard {
         property alias note: noteLabel.text
         property alias noteColor: noteLabel.color
         property alias labelColor: name.color
+        property alias tag: tagChip.text
+        property alias tagTint: tagChip.tint
+        property alias tagFilled: tagChip.filled
         default property alias controls: controlRow.data
 
         Layout.fillWidth: true
@@ -57,13 +60,23 @@ SettingsCard {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Label {
-                id: name
+            RowLayout {
                 Layout.fillWidth: true
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-                font.weight: Theme.font.strongWeight
-                wrapMode: Text.Wrap
+                spacing: Theme.layout.spacing
+                Label {
+                    id: name
+                    Layout.fillWidth: !tagChip.visible
+                    Layout.minimumWidth: 0
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                    elide: Text.ElideRight
+                }
+                SettingTag {
+                    id: tagChip
+                    visible: text !== ""
+                    tint: Theme.settingsWindow.optionRecommended
+                }
+                Item { Layout.fillWidth: tagChip.visible }
             }
             SettingsNote {
                 id: noteLabel
@@ -79,10 +92,56 @@ SettingsCard {
         }
     }
 
+    component Way: Rectangle {
+        id: way
+        default property alias content: inner.data
+
+        Layout.fillWidth: true
+        implicitHeight: inner.implicitHeight + Theme.layout.spacing * 3
+        radius: Theme.settingsWindow.rowRadius
+        color: Theme.settingsWindow.optionBackground
+        border.color: Theme.settingsWindow.cardBorder
+        border.width: Theme.settingsWindow.cardBorderWidth
+
+        ColumnLayout {
+            id: inner
+            anchors.fill: parent
+            anchors.margins: Theme.layout.spacing * 1.5
+            spacing: Theme.layout.spacing
+        }
+    }
+
+    component Benefits: ColumnLayout {
+        id: benefits
+        property var items: []
+
+        Layout.fillWidth: true
+        spacing: 2
+
+        Repeater {
+            model: benefits.items
+            RowLayout {
+                id: benefit
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing / 2
+                Label {
+                    Layout.alignment: Qt.AlignTop
+                    text: benefit.modelData.yes ? "✓" : "–"
+                    color: benefit.modelData.yes ? Theme.settingsWindow.optionBenefit : Theme.controls.placeholderColor
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                }
+                SettingsNote {
+                    Layout.fillWidth: true
+                    text: benefit.modelData.text
+                }
+            }
+        }
+    }
+
     Line {
-        label: qsTr("Import the whole library")
-        note: root.on ? qsTr("Every game your account owns, and the ones your Steam Family shares with you, installed "
-                             + "or not. Install starts the download in Steam.")
+        label: qsTr("Show games that aren't installed")
+        note: root.on ? ""
                       : qsTr("Off: only the games installed in Steam show up.")
 
         SettingsSwitch {
@@ -91,69 +150,73 @@ SettingsCard {
         }
     }
 
-    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
+    SettingsDivider {
+        outset: true
+        visible: Theme.settingsWindow.rowDividers && root.on
+        Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+    }
 
-    Line {
+    Way {
         visible: root.on
-        label: root.signedIn ? qsTr("Signed in as %1").arg(SteamLibrary.accountName)
-               : root.auth === "waiting" ? qsTr("Waiting for the Steam app")
-               : qsTr("Steam account")
-        note: root.signedIn
-              ? (!SteamLibrary.keyringAvailable ? qsTr("No keyring found: the sign-in lasts until Lattis quits.")
-                 : SteamLibrary.keyringRefused ? qsTr("Your keyring refused the sign-in: it lasts only until Lattis quits.")
-                 : qsTr("The sign-in is kept in your keyring."))
-              : qsTr("Approve a QR code in the Steam app on your phone. Steam lists it as a browser session on your account, and Lattis never sees your password.")
 
-        SettingsButton {
-            visible: root.signedIn
-            text: qsTr("Sign out")
-            danger: true
-            tip: qsTr("Forget the sign-in here; remove it from Steam's authorized devices to end it there too")
-            onClicked: root.signOut()
+        Line {
+            label: root.signedIn ? qsTr("Signed in as %1").arg(SteamLibrary.accountName)
+                   : root.auth === "waiting" ? qsTr("Waiting for the Steam app")
+                   : qsTr("Sign in with Steam")
+            tag: qsTr("Recommended")
+            tagTint: Theme.settingsWindow.optionRecommended
+            note: root.signedIn
+                  ? (!SteamLibrary.keyringAvailable ? qsTr("No keyring found: the sign-in lasts until Lattis quits.")
+                     : SteamLibrary.keyringRefused ? qsTr("Your keyring refused the sign-in: it lasts only until Lattis quits.")
+                     : qsTr("Kept in your keyring. Lattis never sees your password."))
+                  : qsTr("Approve a QR code in the Steam app on your phone. Steam lists it as a browser session on your account, and Lattis never sees your password.")
+
+            SettingsButton {
+                visible: root.signedIn
+                text: qsTr("Sign out")
+                tip: qsTr("Forget the sign-in here; remove it from Steam's authorized devices to end it there too")
+                onClicked: root.signOut()
+            }
+            SettingsButton {
+                visible: !root.signedIn
+                primary: true
+                text: qsTr("Sign in with Steam")
+                onClicked: root.signInRequested()
+            }
         }
-        SettingsButton {
-            visible: !root.signedIn
-            primary: true
-            text: qsTr("Sign in with Steam")
-            onClicked: root.signInRequested()
+        Benefits {
+            items: [
+                { yes: true, text: qsTr("Your games and your Steam Family's") },
+                { yes: true, text: qsTr("Works with a private profile") }
+            ]
         }
-    }
-
-    Line {
-        visible: root.on && !root.signedIn && !SteamLibrary.keyringAvailable
-        label: qsTr("No keyring found")
-        note: qsTr("A sign-in lasts until Lattis quits, then you sign in again. Install GNOME Keyring or KWallet "
-                   + "to keep it.")
-    }
-
-    Line {
-        visible: root.on && SteamLibrary.messageKind !== ""
-        label: SteamLibrary.message
-        labelColor: Theme.controls.problemsText
-
-        SettingsButton {
-            visible: SteamLibrary.messageKind === "private"
-            text: qsTr("Open privacy settings")
-            onClicked: GameRunner.openUrl(SteamLibrary.privacyUrl())
+        Line {
+            visible: !root.signedIn && !SteamLibrary.keyringAvailable
+            label: qsTr("No keyring found")
+            note: qsTr("A sign-in lasts until Lattis quits, then you sign in again. Install GNOME Keyring or KWallet "
+                       + "to keep it.")
         }
     }
 
-    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
-
-    ColumnLayout {
+    RowLayout {
         visible: root.on
         Layout.fillWidth: true
         spacing: Theme.layout.spacing
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.settingsWindow.rowDivider }
+        SettingsNote { text: qsTr("or") }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.settingsWindow.rowDivider }
+    }
 
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("Web API key")
-            color: Theme.controls.labelColor
-            font.pixelSize: Theme.controls.labelFontSize
-            font.weight: Theme.font.strongWeight
+    Way {
+        visible: root.on
+
+        Line {
+            label: qsTr("Web API key")
+            note: qsTr("For when you'd rather not sign in. <a href=\"%1\">Get a key</a>").arg(SteamLibrary.keyUrl())
         }
         KeyRow {
             id: keyRow
+            field.fieldBackground: Theme.settingsWindow.cardBackground
             secret: true
             buttonWidth: showMetric.implicitWidth
             Component.onCompleted: field.text = SteamLibrary.webKey
@@ -166,13 +229,24 @@ SettingsCard {
             }
         }
         SettingsButton { id: showMetric; visible: false; text: qsTr("Show") }
-        SettingsNote {
-            Layout.fillWidth: true
-            linkColor: Theme.gameEditor.linkColor
-            text: qsTr("Fetches the games you own, not the family's, without signing in. Your Game details must be "
-                       + "public. The key also finds which friends play a game; friends who hide their Game details "
-                       + "are simply missing. <a href=\"%1\">Get a key</a>").arg(SteamLibrary.keyUrl())
-            onLinkActivated: link => GameRunner.openUrl(link)
+        Benefits {
+            items: [
+                { yes: true, text: qsTr("Also shows which friends play a game; friends who hide their Game details are simply missing") },
+                { yes: false, text: qsTr("Your own games only, not the Family's") },
+                { yes: false, text: qsTr("Needs Game details set to public on your Steam profile") }
+            ]
+        }
+    }
+
+    Line {
+        visible: root.on && SteamLibrary.messageKind !== ""
+        label: SteamLibrary.message
+        labelColor: Theme.controls.problemsText
+
+        SettingsButton {
+            visible: SteamLibrary.messageKind === "private"
+            text: qsTr("Open privacy settings")
+            onClicked: GameRunner.openUrl(SteamLibrary.privacyUrl())
         }
     }
 
@@ -240,13 +314,19 @@ SettingsCard {
 
     Line {
         visible: root.on
+        Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
         label: SteamLibrary.syncing ? qsTr("Syncing")
-               : SteamLibrary.statusLine !== "" ? SteamLibrary.statusLine
+               : SteamLibrary.statusLine !== "" ? SteamLibrary.statusLine.split(" · ")[0]
                : SteamLibrary.configured ? qsTr("Not synced yet")
                : qsTr("Nothing to fetch with")
-        note: SteamLibrary.configured ? qsTr("Fetched once a day, and when you press Sync now.")
+        note: SteamLibrary.configured ? ""
                                       : qsTr("Sign in or add a key, or nothing is fetched.")
 
+        SettingsNote {
+            visible: !SteamLibrary.syncing && SteamLibrary.statusLine.includes(" · ")
+            text: SteamLibrary.statusLine.split(" · ").slice(1).join(" · ")
+            wrapMode: Text.NoWrap
+        }
         SettingsButton {
             text: qsTr("Sync now")
             enabled: SteamLibrary.configured && !SteamLibrary.syncing

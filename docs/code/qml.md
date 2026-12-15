@@ -663,7 +663,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SteamPage.qml` | Steam settings: import, whole library, shortcuts, presets, queued edits |
 | `settings/ProtonPage.qml` | Proton settings, what a Windows game added from now on starts with: Run with, the default Proton version and the default prefixes folder (a refused folder says why under the row; **Existing games** counts the prefixes outside it and opens `PrefixMoveDialog`, counted while the page shows). The keys stay in `[steam]`; `busy` keeps the page loaded while a move runs |
 | `settings/SettingsField.qml` | A label over a control in a settings card (`label`, `marked` with `markerText`, "found automatically" by default); the Steam and Proton pages |
-| `settings/SteamWholeLibrary.qml` | The Whole library card: switch, account (Sign in / Sign out), API key, status, Sync now |
+| `settings/SteamWholeLibrary.qml` | The Owned and Family games card: switch, the two ways of fetching (sign-in, recommended; Web API key, fallback) as option cards, status, Sync now |
 | `settings/SteamSignInPopup.qml` | The QR sign-in popup (also used by the setup guide) |
 
 ## Reference

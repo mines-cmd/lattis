@@ -144,13 +144,13 @@ SettingsPage {
 
     SettingsSectionHeader {
         id: wholeHeader
-        text: qsTr("Whole library")
+        text: qsTr("Owned and Family games")
     }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Also list the games you own and your Steam Family shares with you that aren't installed. "
-                   + "They show as not installed, and Install hands the download to Steam.")
+        text: qsTr("Show the games you own, and the ones shared through Steam Family, even when they aren't installed. "
+                   + "Install hands the download to Steam.")
     }
     SteamWholeLibrary {
         enabled: root.steam.enabled

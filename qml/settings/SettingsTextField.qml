@@ -29,7 +29,12 @@ TextField {
 
     implicitHeight: Theme.controls.inputHeight
     selectByMouse: true
-    color: root.textColor
+    readonly property bool masked: echoMode === TextInput.Password
+
+    color: masked ? Theme.controls.secretDotColor : root.textColor
+    passwordCharacter: "●"
+    Binding { root.font.pixelSize: Theme.controls.secretDotSize; when: root.masked }
+    Binding { root.font.letterSpacing: Theme.controls.secretDotSpacing; when: root.masked }
     placeholderTextColor: root.placeholderColor
     verticalAlignment: TextInput.AlignVCenter
 

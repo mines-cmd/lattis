@@ -97,6 +97,7 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `input_radius`: their corner roundness.
 - `icon_size`, `icon_color`: icons inside fields and buttons (the magnifier, the dropdown arrow).
 - `input_background`, `input_text`, `placeholder_color`: the field's fill, the text you type, and the grey hint shown while it's empty.
+- `secret_dot_color`, `secret_dot_size`, `secret_dot_spacing`: the dots a hidden key or password shows (small and dim by default).
 - `input_border`, `input_border_width`: the outline while the field isn't selected (0 = none by default).
 - `input_border_focus`, `input_border_focus_width`: the outline while you're typing in it.
 - `input_border_invalid`: the outline when what you typed can't be used (a date that can't be read).

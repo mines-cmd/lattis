@@ -37,6 +37,7 @@ The category list on the left. Follows the rail until set. The Properties dialog
 - `subsection_color`, `subsection_font_size`, `subsection_spacing`: the group headings within a category ("Sidebar").
 - `row_padding`, `row_radius`, `row_label_spacing`: each setting row's inner space, roundness and the gap between its text and its control.
 - `row_dividers`, `row_divider`: the lines between settings.
+- `option_background`: the fill of each of those ways, and `option_recommended`, `option_benefit`: the way a setting recommends over another (Steam's Sign in): its "Recommended" tag, and the check mark before what it gives you.
 - `editor_width`: the width of the controls column on the right.
 - `label_min_width`: the narrowest the names get before the controls shrink.
 - `open_row_header_background`, `open_row_background`, `open_row_darkness`, `open_row_border`, `open_row_border_width`: an expanded emulator or platform row: its header, the darker card below it, and the outline.
