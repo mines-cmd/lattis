@@ -176,6 +176,15 @@ OverviewCard {
         }
         SettingsButton {
             flat: true
+            iconPath: Icons.upload
+            tip: qsTr("Import a backup…")
+            onClicked: {
+                importer.active = true
+                importer.item.pick()
+            }
+        }
+        SettingsButton {
+            flat: true
             iconPath: Icons.folder
             tip: qsTr("Open backups folder")
             onClicked: root.openFolder()
@@ -362,6 +371,12 @@ OverviewCard {
             text: root.unfolded ? qsTr("Show less") : qsTr("Show backups of all %n game(s)", "", root.keyCount)
             onClicked: root.unfolded ? root.fold() : root.unfold()
         }
+    }
+
+    Loader {
+        id: importer
+        active: false
+        sourceComponent: ImportDialog { hostWindow: importer.Window.window }
     }
 
     Loader {

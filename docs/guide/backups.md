@@ -1,6 +1,6 @@
 # Backups
 
-Lattis makes three kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, one of your **saves**, and one of your **save backups**. One **Import** restores any of them. The first two are on Settings → Library and in the app menu; the third is a button on the Save backups card of the [Library overview](playing.md#library-overview). Lattis can also back up a game's saves by itself when the game closes: see [Automatic save backups](#automatic-save-backups).
+Lattis makes three kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, one of your **saves**, and one of your **save backups**. One **Import** restores any of them. The first two are on Settings → Library and in the app menu; the third is a button on the Save backups card (its **Import a backup…** button opens the same Import) of the [Library overview](playing.md#library-overview). Lattis can also back up a game's saves by itself when the game closes: see [Automatic save backups](#automatic-save-backups).
 
 ## Back up library
 
