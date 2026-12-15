@@ -223,17 +223,18 @@ Rectangle {
                 }
             }
 
-            IconButton {
+            Item {
                 id: moreButton
-                Layout.preferredWidth: Theme.settingsWindow.smallButtonSize
-                Layout.preferredHeight: Theme.settingsWindow.smallButtonSize
+                Layout.preferredWidth: moreInner.implicitWidth
+                Layout.preferredHeight: moreInner.implicitHeight
                 Layout.alignment: content.stacked ? Qt.AlignTop : Qt.AlignVCenter
-                plain: true
-                hoverTint: Theme.search.hoverTint
-                iconSize: Theme.settingsWindow.smallIconSize
-                icon: Icons.more
-                iconColor: Theme.settingsWindow.resetButtonColor
-                onClicked: root.openMenu(moreButton)
+
+                ListButton {
+                    id: moreInner
+                    iconPath: Icons.more
+                    tip: qsTr("More")
+                    onClicked: root.openMenu(moreButton)
+                }
             }
         }
     }
