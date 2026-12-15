@@ -448,6 +448,14 @@ Rectangle {
             GradientStop { position: list.height > 0 ? 1 - list.fadeBottom / list.height : 1; color: "white" }
             GradientStop { position: 1; color: list.fadeBottom > 0 ? "transparent" : "white" }
         }
+
+        // The bar is a child of the list, so the fade would dim it too.
+        Rectangle {
+            x: parent.width - scrollBar.width
+            width: scrollBar.width
+            height: parent.height
+            color: "white"
+        }
     }
 
     Component.onCompleted: {
@@ -552,8 +560,7 @@ Rectangle {
                 id: scrollBar
                 thin: true
                 trackless: true
-                handleColor: Theme.list.scrollbarHandle
-                handleHoverColor: Theme.list.scrollbarHandleHover
+                onList: true
             }
             // Always kept clear of the scroll bar, so rows don't change width when a search makes it come and go.
             readonly property int rowWidth: width - scrollBar.thickness - Theme.layout.spacing / 2

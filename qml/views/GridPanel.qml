@@ -238,8 +238,7 @@ Rectangle {
                 thin: true
                 rightPadding: Math.max(0, (Theme.grid.panelPadding - thickness) / 2)
                 trackless: true
-                handleColor: Theme.list.scrollbarHandle
-                handleHoverColor: Theme.list.scrollbarHandleHover
+                onList: true
             }
 
             ColumnLayout {

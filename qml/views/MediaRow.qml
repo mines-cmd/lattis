@@ -190,9 +190,6 @@ ColumnLayout {
                 policy: flick.contentWidth > headRow.width - 2 * Theme.media.cardPadding ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
                 visible: policy === ScrollBar.AlwaysOn
                 bottomPadding: Theme.media.scrollbarGap
-                trackColor: Theme.media.scrollbarTrack
-                handleColor: Theme.media.scrollbarHandle
-                handleHoverColor: Theme.media.scrollbarHandleHover
             }
 
             Row {

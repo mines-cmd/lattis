@@ -274,7 +274,7 @@ The platform (or other) groups when the list is grouped.
 
 ### Scroll and selection bars
 
-- `scrollbar_handle`, `scrollbar_handle_hover`: the list's scroll bar handle.
+- `scrollbar_handle`, `scrollbar_handle_hover`: the handle of the scroll bars over the list and the sidebars (the second set of scroll bar colors; the first is in Controls).
 - `selection_bar_background`, `selection_bar_text`: the bar under the list that says how many games are selected. The collection banner follows it.
 
 ## Grid view (`[grid]`)

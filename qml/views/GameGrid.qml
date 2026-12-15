@@ -723,6 +723,14 @@ Item {
             GradientStop { position: grid.height > 0 ? 1 - grid.fadeBottom / grid.height : 1; color: "white" }
             GradientStop { position: 1; color: grid.fadeBottom > 0 ? "transparent" : "white" }
         }
+
+        // The bar is a child of the list, so the fade would dim it too.
+        Rectangle {
+            x: parent.width - gridBar.width
+            width: gridBar.width
+            height: parent.height
+            color: "white"
+        }
     }
 
     // While the panel slides, the grid is cut at the panel's edge: the covers reflow under it, and
@@ -780,8 +788,7 @@ Item {
                 topPadding: grid.topMargin
                 thin: true
                 trackless: true
-                handleColor: Theme.list.scrollbarHandle
-                handleHoverColor: Theme.list.scrollbarHandleHover
+                onList: true
                 onPressedChanged: if (pressed) root.startReveal = false
             }
 

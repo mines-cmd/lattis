@@ -347,7 +347,16 @@ ApplicationWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                ScrollBar.vertical: SettingsScrollBar { thin: true }
+                ScrollBar.vertical: SettingsScrollBar {
+                    id: sidebarBar
+                    thin: true
+                    trackless: true
+                    onList: true
+                    // Inside the card's rounded corners and clear of its border.
+                    topPadding: sidebarPanel.radius
+                    bottomPadding: sidebarPanel.radius
+                    rightPadding: Theme.layout.spacingSmall / 2
+                }
 
                 function ensureVisible(item) {
                     const top = item.mapToItem(sidebar.contentItem, 0, 0).y - Theme.settingsWindow.sidebarPadding
@@ -364,7 +373,7 @@ ApplicationWindow {
                     id: sidebarColumn
                     x: Theme.settingsWindow.sidebarPadding
                     y: Theme.settingsWindow.sidebarPadding
-                    width: sidebar.width - 2 * Theme.settingsWindow.sidebarPadding
+                    width: sidebar.width - 2 * Theme.settingsWindow.sidebarPadding - (sidebarBar.shown ? sidebarBar.width : 0)
                     spacing: Theme.layout.spacingSmall
 
                     Repeater {

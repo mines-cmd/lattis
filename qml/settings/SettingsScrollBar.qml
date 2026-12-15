@@ -14,17 +14,19 @@ ScrollBar {
     property bool trackless: false
     // Fades out unless hovered, dragged or `active`.
     property bool autoHide: false
+    // The second set of colors, for bars over the list's and the sidebars' backgrounds, where the regular handle vanishes.
+    property bool onList: false
     property color trackColor: Theme.controls.scrollbarTrack
-    property color handleColor: Theme.controls.scrollbarHandle
-    property color handleHoverColor: Theme.controls.scrollbarHandleHover
+    property color handleColor: onList ? Theme.list.scrollbarHandle : Theme.controls.scrollbarHandle
+    property color handleHoverColor: onList ? Theme.list.scrollbarHandleHover : Theme.controls.scrollbarHandleHover
     // For a width that depends on the bar. It follows `visible` a moment later: during one layout pass
     // a view's height lags its content's, and a width that follows at once changes both again, in a loop.
     property bool shown: false
-    function follow() { shown = visible }
+    function syncShown() { shown = visible }
 
     policy: ScrollBar.AlwaysOn
     visible: size < 1
-    onVisibleChanged: Qt.callLater(root.follow)
+    onVisibleChanged: Qt.callLater(root.syncShown)
     padding: 0
     minimumSize: 0.05
     hoverEnabled: true
