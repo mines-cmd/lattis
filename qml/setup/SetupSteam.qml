@@ -163,11 +163,10 @@ ColumnLayout {
                        : qsTr("Sign in with a QR code")
                 note: SteamLibrary.authState === "signed_in"
                       ? qsTr("They're added to the library as not installed when you finish. Settings → Steam has the rest.")
-                      : qsTr("Not available for now: Steam can flag a new sign-in as suspicious. Use a Web API key below.")
+                      : qsTr("Scan it with the Steam app. Lattis never sees your password.")
 
                 SettingsButton {
                     visible: SteamLibrary.authState !== "signed_in"
-                    enabled: false
                     text: qsTr("Sign in with Steam")
                     onClicked: {
                         signIn.active = true

@@ -102,7 +102,7 @@ SettingsCard {
               ? (!SteamLibrary.keyringAvailable ? qsTr("No keyring found: the sign-in lasts until Lattis quits.")
                  : SteamLibrary.keyringRefused ? qsTr("Your keyring refused the sign-in: it lasts only until Lattis quits.")
                  : qsTr("The sign-in is kept in your keyring."))
-              : qsTr("Not available for now: Steam can flag a new sign-in as suspicious. Use a Web API key below.")
+              : qsTr("Approve a QR code in the Steam app on your phone. Steam lists it as a browser session on your account, and Lattis never sees your password.")
 
         SettingsButton {
             visible: root.signedIn
@@ -113,7 +113,7 @@ SettingsCard {
         }
         SettingsButton {
             visible: !root.signedIn
-            enabled: false
+            primary: true
             text: qsTr("Sign in with Steam")
             onClicked: root.signInRequested()
         }
