@@ -748,13 +748,20 @@ QVariantMap Library::buildSteam() const
             steamGames.append(&g);
     }
     QVariantList presets;
+    const QList<SteamPreset> builtins = builtInSteamPresets();
     for (const SteamPreset &p : m_steamSettings.presets) {
-        const auto on = std::count_if(steamGames.cbegin(), steamGames.cend(),
+        const auto on =std::count_if(steamGames.cbegin(), steamGames.cend(),
                                       [&](const Game *g) { return LaunchOptions::isOn(g->launchOptions, p); });
         const QString program = p.wrapper.value(0);
+        const auto original = std::find_if(builtins.cbegin(), builtins.cend(), [&](const SteamPreset &b) { return b.id == p.id; });
+        const bool changed = p.builtIn && original != builtins.cend() && *original != p;
         presets.append(QVariantMap{{QStringLiteral("id"), p.id}, {QStringLiteral("name"), p.name},
                                    {QStringLiteral("note"), p.note}, {QStringLiteral("adds"), p.describe()},
                                    {QStringLiteral("builtIn"), p.builtIn}, {QStringLiteral("games"), int(on)},
+                                   {QStringLiteral("changed"), changed},
+                                   {QStringLiteral("envText"), steamPresetEnvText(p)},
+                                   {QStringLiteral("wrapperText"), steamPresetWords(p.wrapper)},
+                                   {QStringLiteral("argsText"), steamPresetWords(p.args)},
                                    {QStringLiteral("program"), program},
                                    {QStringLiteral("programFound"),
                                     !program.isEmpty() && !QStandardPaths::findExecutable(program).isEmpty()}});
@@ -1474,7 +1481,96 @@ QString Library::addSteamShortcutAsModManager(qint64 appId, const QStringList &g
     return m_store.addShortcutAsModManager(quint32(appId), games).error;
 }
 
+QVariantMap Library::checkSteamPreset(const QString &editing, const QString &name, const QString &note,
+                                      const QString &env, const QString &wrapper, const QString &args) const
+{
+    const SteamPresetCheck check = ::checkSteamPreset({name, env, wrapper, args, note}, m_steamSettings.presets, editing);
+    return {{QStringLiteral("id"), check.preset.id},
+            {QStringLiteral("nameError"), check.nameError},
+            {QStringLiteral("envError"), check.envError},
+            {QStringLiteral("wrapperError"), check.wrapperError},
+            {QStringLiteral("argsError"), check.argsError},
+            {QStringLiteral("adds"), check.adds()},
+            {QStringLiteral("ok"), check.ok()},
+            {QStringLiteral("launch"), check.adds() ? check.preset.describe() : QString()}};
+}
+
+QString Library::saveSteamPreset(const QString &editing, const QString &name, const QString &note,
+                                 const QString &env, const QString &wrapper, const QString &args)
+{
+    const SteamPresetCheck check = ::checkSteamPreset({name, env, wrapper, args, note}, m_steamSettings.presets, editing);
+    if (!check.ok())
+        return tr("The preset isn't complete");
+    if (!ensureSettingsFile())
+        return tr("Couldn't create %1").arg(settingsFile());
+    QString error;
+    bool ok = TomlPatch::setTableInFile(settingsFile(), {QStringLiteral("presets"), check.preset.id},
+                                        steamPresetToml(check.preset), &error);
+    // What they were called before Epic games shared them; the new table would only be merged over it.
+    if (ok)
+        ok = TomlPatch::removeTableInFile(settingsFile(),
+                                          {QStringLiteral("steam"), QStringLiteral("presets"), check.preset.id}, &error);
+    Problems::saved(QStringLiteral("presets"), settingsFile(), ok ? QString() : error);
+    if (!ok)
+        return tr("Couldn't save the preset in settings.toml: %1").arg(error);
+    loadListSettings();
+    m_store.refresh();
+    return {};
+}
+
+QVariantList Library::steamPresetGames(const QString &id) const
+{
+    const SteamPreset *preset = m_steamSettings.preset(id);
+    if (!preset)
+        return {};
+    QList<std::pair<QString, QString>> found;
+    for (const Game &g : m_games) {
+        if (g.platform == kSteamPlatform && LaunchOptions::isOn(g.launchOptions, *preset))
+            found.append({g.title, g.id});
+    }
+    std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) {
+        return QString::localeAwareCompare(a.first, b.first) < 0;
+    });
+    QVariantList out;
+    for (const auto &[title, gameId] : found)
+        out.append(QVariantMap{{QStringLiteral("id"), gameId}, {QStringLiteral("title"), title}});
+    return out;
+}
+
+QString Library::removeSteamPreset(const QString &id)
+{
+    if (!ensureSettingsFile())
+        return tr("Couldn't create %1").arg(settingsFile());
+    const SteamPreset *preset = m_steamSettings.preset(id);
+    QStringList defaults = m_steamSettings.defaultPresets;
+    // A preset that is gone can't stay a default.
+    const bool dropDefault = preset && !preset->builtIn && defaults.removeAll(id) > 0;
+    QString error;
+    bool ok = TomlPatch::removeTableInFile(settingsFile(), {QStringLiteral("presets"), id}, &error);
+    if (ok)
+        ok = TomlPatch::removeTableInFile(settingsFile(), {QStringLiteral("steam"), QStringLiteral("presets"), id}, &error);
+    Problems::saved(QStringLiteral("presets"), settingsFile(), ok ? QString() : error);
+    if (!ok)
+        return tr("Couldn't remove the preset from settings.toml: %1").arg(error);
+    if (dropDefault)
+        return setSteamValue(QStringLiteral("default_presets"), defaults);
+    loadListSettings();
+    m_store.refresh();
+    return {};
+}
+
 QString Library::setSteamPresetForAll(const QString &preset, bool on)
+{
+    return setSteamPresetFor(preset, on, {});
+}
+
+QString Library::setSteamPresetForGames(const QString &preset, const QStringList &ids, bool on)
+{
+    return ids.isEmpty() ? QString() : setSteamPresetFor(preset, on, ids);
+}
+
+// `only` empty: every Steam game.
+QString Library::setSteamPresetFor(const QString &preset, bool on, const QStringList &only)
 {
     const SteamPreset *p = m_steamSettings.preset(preset);
     if (!p)
@@ -1482,7 +1578,7 @@ QString Library::setSteamPresetForAll(const QString &preset, bool on)
     // Copied first: writing a game file changes m_games once the batch ends.
     QList<std::pair<QString, QString>> changes;
     for (const Game &g : std::as_const(m_games)) {
-        if (g.platform != kSteamPlatform)
+        if (g.platform != kSteamPlatform || (!only.isEmpty() && !only.contains(g.id)))
             continue;
         const QString options = on ? LaunchOptions::turnOn(g.launchOptions, *p) : LaunchOptions::turnOff(g.launchOptions, *p);
         if (options != g.launchOptions)

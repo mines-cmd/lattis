@@ -24,6 +24,11 @@ private slots:
     void setKeyInEmptySection();
     void setKeyMissingSection();
     void setKeyMissingSectionNoTrailingNewline();
+    void setTableAddsAtTheEnd();
+    void setTableReplacesWhole();
+    void setTableOverAnInlineTableIsRefused();
+    void removeTableLeavesTheRest();
+    void removeLastTableTakesItsParent();
     void setList();
     void removeExistingKey();
     void removeMiddleKeyKeepsOthers();
@@ -483,6 +488,47 @@ void TomlPatchTest::setKeyMissingSection()
     QVERIFY(r.ok);
     QCOMPARE(r.text, QStringLiteral(
         "extends = \"default\"\n\n[layout]\nradius = 8\n\n[palette]\naccent = \"#ff0000\"\n"));
+}
+
+void TomlPatchTest::setTableAddsAtTheEnd()
+{
+    const QString in = QStringLiteral("[steam]\nenabled = true\n");
+    const auto r = TomlPatch::setTable(in, {"presets", "low-latency"},
+                                       {{"name", "\"Low latency\""}, {"env", "{ A = \"1\" }"}});
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.text, QStringLiteral("[steam]\nenabled = true\n\n[presets.low-latency]\nname = \"Low latency\"\n"
+                                    "env = { A = \"1\" }\n"));
+}
+
+void TomlPatchTest::setTableReplacesWhole()
+{
+    const QString in = QStringLiteral("[presets.a]\n# mine\nname = \"A\"\nargs = [\"-x\"]\n\n[presets.b]\nname = \"B\"\n");
+    const auto r = TomlPatch::setTable(in, {"presets", "a"}, {{"name", "\"A2\""}, {"wrapper", "[\"w\"]"}});
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.text, QStringLiteral("[presets.a]\nname = \"A2\"\nwrapper = [\"w\"]\n\n[presets.b]\nname = \"B\"\n"));
+}
+
+void TomlPatchTest::setTableOverAnInlineTableIsRefused()
+{
+    const QString in = QStringLiteral("[presets]\na = { name = \"A\", args = [\"-x\"] }\n");
+    QVERIFY(!TomlPatch::setTable(in, {"presets", "a"}, {{"name", "\"A2\""}}).ok);
+}
+
+void TomlPatchTest::removeTableLeavesTheRest()
+{
+    const QString in = QStringLiteral("[presets.a]\nname = \"A\"\n\n[presets.b]\nname = \"B\"\n");
+    const auto r = TomlPatch::removeTable(in, {"presets", "a"});
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.text, QStringLiteral("[presets.b]\nname = \"B\"\n"));
+    QCOMPARE(TomlPatch::removeTable(in, {"presets", "zzz"}).text, in);
+}
+
+void TomlPatchTest::removeLastTableTakesItsParent()
+{
+    const QString in = QStringLiteral("[steam]\nenabled = true\n\n[presets.a]\nname = \"A\"\n");
+    const auto r = TomlPatch::removeTable(in, {"presets", "a"});
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.text, QStringLiteral("[steam]\nenabled = true\n"));
 }
 
 void TomlPatchTest::setKeyMissingSectionNoTrailingNewline()

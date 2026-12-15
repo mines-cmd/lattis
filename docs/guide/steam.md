@@ -6,11 +6,11 @@ Changed a folder or a text setting by mistake? Click **Undo** on the message at 
 
 ## Finding Steam
 
-Lattis looks for Steam in `~/.steam/steam` (a native install), then in the Flatpak's folder. The account is the one that logged in last. Settings → Steam shows what was found, with **Change** to pick another folder (or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and a choice of account if there are several.
+Lattis looks for Steam in `~/.steam/steam` (a native install), then in the Flatpak's folder. The account is the one that logged in last. Settings → Steam shows what was found under **Installed games**, with **Change** to pick another folder (or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and a choice of account when there are several.
 
 **Another account.** Lattis remembers, per Steam account, what it last matched with Steam: launch options, Proton versions and the shortcuts it made. When Steam's account changes (someone else signs in), Lattis starts from scratch for the new account: your Proton games and mod managers aren't marked not installed, and their shortcuts are added to the new account's Steam. Signing back in to the first account finds its shortcuts as they were; Lattis removes nothing there. A shortcuts file that is missing is likewise never taken to mean you deleted your shortcuts.
 
-To turn Steam off in Lattis, switch off **Import Steam games** on Settings → Steam. Steam games then show as not installed. The same happens while `settings.toml` has a mistake that keeps it from being read: Lattis leaves Steam alone until the file is fixed, so it never imports from a Steam you didn't choose.
+To turn Steam off in Lattis, switch off **Import installed games** on Settings → Steam → Installed games. Steam games then show as not installed. The same happens while `settings.toml` has a mistake that keeps it from being read: Lattis leaves Steam alone until the file is fixed, so it never imports from a Steam you didn't choose.
 
 ## Your Steam games
 
@@ -155,11 +155,11 @@ Three presets are built in:
 | GameMode | `gamemoderun` before `%command%` |
 | Wayland | `PROTON_ENABLE_WAYLAND=1` (GE-Proton only) |
 
-**Default presets**, on Settings → Steam (or the setup guide), are turned on for each new Steam game as it's imported. Games already in the library keep theirs. **Apply to all** and **Remove from all** turn a preset on or off in every Steam game at once, waiting for Steam like any change. Epic games have no default presets and aren't touched by these.
+**Launch presets**, on Settings → Steam, list them with a check box each: the ticked ones are turned on for each new Steam game as it's imported (the setup guide offers the same). Games already in the library keep theirs. Each row says how many Steam games have it on (**No games** when none); click the count for the list of them. The list can be searched and ticked like the one in a collection: tick games and **Turn off in N selected**, or leave none ticked for **Turn off in all**. Its **•••** menu has **Turn on in all games** and **Turn off in all games** (waiting for Steam like any change), **Edit…**, and **Delete…** for your own or **Back to the built-in version** for a built-in one you changed. Epic games have no default presets and aren't touched by these.
 
 ### Your own presets
 
-Add presets in `settings.toml` (**Open settings.toml** on Settings → Steam). A preset has a name and any of `env` (variables), `wrapper` (a command before `%command%`) and `args` (after it):
+**New preset** at the bottom of the card asks for a name, an optional **Description** (shown under it in the list, like the built-in presets' notes) and any of **Environment variables** (one `NAME=value` per line), **Wrapper** (a command before the game) and **Arguments** (after it), and shows the launch options a game would get. **Create** needs a name no other preset has and at least one of the three. It's written to `settings.toml`, so everything below also works by hand. A preset has a name, an optional `note` (its description) and any of `env` (variables), `wrapper` (a command before `%command%`) and `args` (after it):
 
 ```toml
 [presets.gamescope]
@@ -171,7 +171,7 @@ name = "HDR"
 env = { PROTON_ENABLE_HDR = "1", DXVK_HDR = "1" }
 ```
 
-Save the file and they show up as check boxes in every Steam, Windows, Linux and Epic game's Properties (for an Epic game they go into [Heroic's settings](heroic.md#properties)). They used to be `[steam.presets.<id>]`, which Lattis still reads; `[presets.<id>]` wins when both name the same preset.
+Edit the file and they show up as check boxes in every Steam, Windows, Linux and Epic game's Properties (for an Epic game they go into [Heroic's settings](heroic.md#properties)). They used to be `[steam.presets.<id>]`, which Lattis still reads; `[presets.<id>]` wins when both name the same preset.
 
 ## Restoring on another computer
 

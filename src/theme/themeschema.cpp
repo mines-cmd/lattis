@@ -309,6 +309,8 @@ constexpr Setting kSettings[] = {
     integer("popover", "border_width", "@layout.border_width", 0, 20, "Popover outline thickness; 0 = none"),
     integer("popover", "shadow_size", "@menu.popup_shadow_size", 0, 200, "How far a popover's shadow spreads; 0 = none"),
     color("popover", "shadow_color", "@menu.popup_shadow_color", "Popover shadow"),
+    integer("popover", "list_width", "340", 200, 800, "Width of a popover that lists things, such as the games a preset is on in"),
+    integer("popover", "list_height", "200", 80, 800, "Tallest the list in such a popover gets before it scrolls"),
 
     integer("color_picker", "swatch_size", "24", 8, 100, "Color swatch size"),
     integer("color_picker", "editor_swatch_radius", "@radius.tiny", 0, 100, "Corner radius of color swatches in the color editors"),

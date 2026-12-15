@@ -732,6 +732,138 @@ QString readFile(const QString &path, bool *ok)
 }
 }
 
+namespace {
+const toml::table *tableAtPath(const toml::table &tbl, const QStringList &path)
+{
+    const toml::table *t = &tbl;
+    for (const QString &part : path) {
+        const toml::node *node = t->get(part.toStdString());
+        t = node ? node->as_table() : nullptr;
+        if (!t)
+            return nullptr;
+    }
+    return t;
+}
+
+toml::table *makeTableAtPath(toml::table &tbl, const QStringList &path)
+{
+    toml::table *t = &tbl;
+    for (const QString &part : path) {
+        const std::string name = part.toStdString();
+        if (!t->get(name))
+            t->insert(name, toml::table{});
+        t = t->get(name)->as_table();
+        if (!t)
+            return nullptr;
+    }
+    return t;
+}
+}
+
+Result setTable(const QString &text, const QStringList &path, const QList<std::pair<QString, QString>> &values)
+{
+    const std::string src = text.toStdString();
+    Result failure;
+    const std::optional<toml::table> tbl = parseText(src, &failure);
+    if (!tbl)
+        return failure;
+
+    std::string block = "[" + path.join(u'.').toStdString() + "]\n";
+    toml::table fresh;
+    for (const auto &[key, value] : values) {
+        toml::table holder;
+        if (!parseValue(value.toStdString(), &holder))
+            return fail("'" + value.toStdString() + "' is not a TOML value");
+        fresh.insert_or_assign(key.toStdString(), *holder.get("v"));
+        block += key.toStdString() + " = " + value.toStdString() + "\n";
+    }
+
+    toml::table expected = *tbl;
+    toml::table *parent = makeTableAtPath(expected, path.first(path.size() - 1));
+    if (!parent)
+        return fail("'" + path.join(u'.').toStdString() + "' is inside a value, not a section");
+    parent->insert_or_assign(path.last().toStdString(), fresh);
+
+    const Lines lines(src);
+    if (const toml::table *existing = tableAtPath(*tbl, path)) {
+        if (!isHeaderNode(*existing, lines))
+            return fail("'" + path.join(u'.').toStdString() + "' isn't a [section] with its own header");
+        const Span span = spanOf(*existing, lines, headerLines(*tbl, lines));
+        const size_t begin = lines.start(existing->source().begin.line);
+        std::string out = src;
+        out.replace(begin, lines.start(span.last + 1) - begin, block);
+        return verified({true, QString::fromStdString(out), {}}, expected);
+    }
+    return verified({true, QString::fromStdString(insertBlockText(src, std::string::npos, block)), {}}, expected);
+}
+
+Result removeTable(const QString &text, const QStringList &path)
+{
+    const std::string src = text.toStdString();
+    Result failure;
+    const std::optional<toml::table> tbl = parseText(src, &failure);
+    if (!tbl)
+        return failure;
+
+    const toml::table *existing = tableAtPath(*tbl, path);
+    if (!existing)
+        return {true, text, {}};
+    const Lines lines(src);
+    if (!isHeaderNode(*existing, lines))
+        return fail("'" + path.join(u'.').toStdString() + "' isn't a [section] with its own header");
+
+    const auto [begin, end] = removalRange(spanOf(*existing, lines, headerLines(*tbl, lines)), lines);
+    std::string out = src;
+    out.erase(begin, end - begin);
+
+    // A parent the removal leaves empty has no header of its own, so it goes from the file too.
+    toml::table expected = *tbl;
+    for (qsizetype depth = path.size(); depth > 0; --depth) {
+        toml::table *parent = makeTableAtPath(expected, path.first(depth - 1));
+        parent->erase(path.at(depth - 1).toStdString());
+        if (!parent->empty() || depth == 1)
+            break;
+    }
+    return verified({true, QString::fromStdString(out), {}}, expected);
+}
+
+bool setTableInFile(const QString &path, const QStringList &table, const QList<std::pair<QString, QString>> &values,
+                    QString *error)
+{
+    bool ok = false;
+    const QString original = readFile(path, &ok);
+    if (!ok) {
+        if (error)
+            *error = QStringLiteral("could not read %1").arg(path);
+        return false;
+    }
+    const Result result = setTable(original, table, values);
+    if (!result.ok) {
+        if (error)
+            *error = result.error;
+        return false;
+    }
+    return result.text == original || writeText(path, result.text, error);
+}
+
+bool removeTableInFile(const QString &path, const QStringList &table, QString *error)
+{
+    bool ok = false;
+    const QString original = readFile(path, &ok);
+    if (!ok) {
+        if (error)
+            *error = QStringLiteral("could not read %1").arg(path);
+        return false;
+    }
+    const Result result = removeTable(original, table);
+    if (!result.ok) {
+        if (error)
+            *error = result.error;
+        return false;
+    }
+    return result.text == original || writeText(path, result.text, error);
+}
+
 bool setValueInFile(const QString &path, const QString &section, const QString &key,
                      const QString &formattedValue, QString *error)
 {

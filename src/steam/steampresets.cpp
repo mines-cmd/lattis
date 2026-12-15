@@ -1,7 +1,9 @@
 #include "steampresets.h"
 #include "tomlsection.h"
 #include "suggestion.h"
+#include "tomlstring.h"
 
+#include <QObject>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -159,6 +161,107 @@ bool SteamPreset::worksInFlatpak() const
     return !protonOnly() && (wrapper.isEmpty() || wrapper == QStringList{QStringLiteral("gamemoderun")});
 }
 
+QString steamPresetWords(const QStringList &words)
+{
+    return joinWords(words);
+}
+
+QString steamPresetEnvText(const SteamPreset &preset)
+{
+    QStringList lines;
+    for (const auto &[name, value] : preset.env)
+        lines.append(name + u'=' + value);
+    return lines.join(u'\n');
+}
+
+QList<std::pair<QString, QString>> steamPresetToml(const SteamPreset &preset)
+{
+    const auto array = [](const QStringList &words) {
+        QStringList quoted;
+        for (const QString &w : words)
+            quoted.append(tomlQuote(w));
+        return u'[' + quoted.join(QStringLiteral(", ")) + u']';
+    };
+    QList<std::pair<QString, QString>> out{{QStringLiteral("name"), tomlQuote(preset.name)}};
+    if (!preset.note.isEmpty())
+        out.append({QStringLiteral("note"), tomlQuote(preset.note)});
+    if (!preset.env.isEmpty()) {
+        QStringList pairs;
+        for (const auto &[name, value] : preset.env)
+            pairs.append(name + QStringLiteral(" = ") + tomlQuote(value));
+        out.append({QStringLiteral("env"), QStringLiteral("{ ") + pairs.join(QStringLiteral(", ")) + QStringLiteral(" }")});
+    }
+    if (!preset.wrapper.isEmpty())
+        out.append({QStringLiteral("wrapper"), array(preset.wrapper)});
+    if (!preset.args.isEmpty())
+        out.append({QStringLiteral("args"), array(preset.args)});
+    return out;
+}
+
+namespace {
+QString idFromName(const QString &name, const QList<SteamPreset> &existing)
+{
+    static const QRegularExpression other(QStringLiteral("[^a-z0-9]+"));
+    QString base = name.toLower().replace(other, QStringLiteral("-"));
+    while (base.startsWith(u'-'))
+        base.remove(0, 1);
+    while (base.endsWith(u'-'))
+        base.chop(1);
+    if (base.isEmpty())
+        base = QStringLiteral("preset");
+    const auto taken = [&](const QString &id) {
+        return std::any_of(existing.cbegin(), existing.cend(), [&](const SteamPreset &p) { return p.id == id; });
+    };
+    QString id = base;
+    for (int n = 2; taken(id); ++n)
+        id = base + u'-' + QString::number(n);
+    return id;
+}
+
+QStringList checkedWords(const QString &text, QString *error)
+{
+    QChar unclosed;
+    LaunchOptions::split(text, &unclosed);
+    if (!unclosed.isNull())
+        *error = QObject::tr("A %1 is never closed").arg(unclosed);
+    return LaunchOptions::words(text);
+}
+}
+
+SteamPresetCheck checkSteamPreset(const SteamPresetDraft &draft, const QList<SteamPreset> &existing, const QString &editing)
+{
+    SteamPresetCheck out;
+    out.preset.id = editing.isEmpty() ? QString() : editing;
+    out.preset.name = draft.name.trimmed();
+    out.preset.note = draft.note.trimmed();
+    for (const SteamPreset &p : existing) {
+        if (p.id == editing)
+            out.preset.builtIn = p.builtIn;
+        else if (!out.preset.name.isEmpty() && p.name.compare(out.preset.name, Qt::CaseInsensitive) == 0)
+            out.nameError = QObject::tr("A preset with this name exists");
+    }
+    if (editing.isEmpty())
+        out.preset.id = idFromName(out.preset.name, existing);
+
+    const QStringList lines = draft.env.split(u'\n');
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        const QString line = lines.at(i).trimmed();
+        if (line.isEmpty())
+            continue;
+        const qsizetype eq = line.indexOf(u'=');
+        const QString name = eq < 0 ? QString() : line.first(eq).trimmed();
+        if (!isValidEnvName(name)) {
+            if (out.envError.isEmpty())
+                out.envError = QObject::tr("Line %1 needs NAME=value").arg(i + 1);
+            continue;
+        }
+        out.preset.env.append({name, line.sliced(eq + 1).trimmed()});
+    }
+    out.preset.wrapper = checkedWords(draft.wrapper, &out.wrapperError);
+    out.preset.args = checkedWords(draft.args, &out.argsError);
+    return out;
+}
+
 const SteamPreset *SteamSettings::preset(const QString &id) const
 {
     for (const SteamPreset &p : presets) {
@@ -254,8 +357,8 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
             }
             SteamPreset preset = existing ? *existing : SteamPreset();
             preset.id = id;
-            const QStringList known = {QStringLiteral("name"), QStringLiteral("env"), QStringLiteral("wrapper"),
-                                       QStringLiteral("args")};
+            const QStringList known = {QStringLiteral("name"), QStringLiteral("note"), QStringLiteral("env"),
+                                       QStringLiteral("wrapper"), QStringLiteral("args")};
             for (auto &&[fk, value] : *def) {
                 const QString key = toQString(fk.str());
                 if (key == u"name") {
@@ -264,6 +367,12 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
                         preset.name = toQString(s->get());
                     else
                         out.warnings.append(QStringLiteral("%1: name must be text").arg(from.where(value)));
+                } else if (key == u"note") {
+                    const auto *s = value.as_string();
+                    if (s)
+                        preset.note = toQString(s->get());
+                    else
+                        out.warnings.append(QStringLiteral("%1: note must be text").arg(from.where(value)));
                 } else if (key == u"env") {
                     const toml::table *env = value.as_table();
                     if (!env) {

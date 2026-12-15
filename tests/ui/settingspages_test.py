@@ -117,7 +117,7 @@ def linux_moved_up(result, dirs):
 DEMO_PLATFORMS = ["switch", "3ds", "steam", "proton", "linux"]
 
 
-STEAM = OPEN + "click-first Steam\nwait 800\nexpect Import Steam games\n"
+STEAM = OPEN + "click-first Steam\nwait 800\nexpect Import installed games\n"
 
 
 def quiet_tooltips(dirs):
@@ -172,7 +172,7 @@ def retype(old, new):
 
 SCENARIOS = [
     Scenario("Steam, Heroic, Metadata and Game page switches go back when settings.toml can't be written",
-             [(STEAM + "toggle Import Steam games\nexpect-on Import Steam games\n"
+             [(STEAM + "toggle Import installed games\nexpect-on Import installed games\n"
                + "click-first Heroic\nwait 600\ntoggle Import Epic games\nexpect-on Import Epic games\n"
                + "click Metadata\nwait 600\ntoggle Look up new games\nexpect-on Look up new games\n"
                + "click Game page\nwait 600\ntoggle Show screenshots\nexpect-on Show screenshots\n",
@@ -335,8 +335,8 @@ SCENARIOS = [
     Scenario("Steam: copying the folder's path says so",
              [(STEAM + "expect-not Copied\nclick-first Copy the full path\nexpect Copied\n", None)], quiet_tooltips),
     Scenario("Steam: a folder typed into its box is checked, then kept",
-             [(OPEN_NO_STEAM + "click-first Steam\nwait 800\nexpect Import Steam games\nclick Not found\ntype nowhere\nkey Return\nexpect Type the full path, starting with / or ~\n"
-               + "key Escape\nwait 300\nexpect-not Type the full path, starting with / or ~\nexpect Import Steam games\n"
+             [(OPEN_NO_STEAM + "click-first Steam\nwait 800\nexpect Import installed games\nclick Not found\ntype nowhere\nkey Return\nexpect Type the full path, starting with / or ~\n"
+               + "key Escape\nwait 300\nexpect-not Type the full path, starting with / or ~\nexpect Import installed games\n"
                + "click Not found\ntype ~\nkey Return\nwait 800\nexpect-not Not found\n", steam_path_is_home)],
              no_steam),
     Scenario("Heroic: a typed folder is checked on a click elsewhere on the page, then kept",

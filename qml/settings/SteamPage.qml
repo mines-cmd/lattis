@@ -30,6 +30,12 @@ SettingsPage {
         else if (item === "whole")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(wholeHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
+        else if (item === "presets")
+            Qt.callLater(() => root.flickable.contentY = Math.max(0, root.flickable.contentHeight - root.flickable.height))
+        else if (item === "preset_new")
+            Qt.callLater(openPresetEditor, null)
+        else if (item === "preset_edit")
+            Qt.callLater(() => openPresetEditor(steam.presets[0]))
         else if (item === "queue")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(queueHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -43,6 +49,29 @@ SettingsPage {
     function openSignIn() {
         signIn.active = true
         signIn.item.ask()
+    }
+
+    function openPresetEditor(preset) {
+        presetEditor.active = true
+        if (preset)
+            (presetEditor.item as SteamPresetDialog).openEdit(preset)
+        else
+            (presetEditor.item as SteamPresetDialog).openNew()
+    }
+
+    function openPresetGames(preset, anchor) {
+        presetGames.active = true
+        const popup = presetGames.item as SteamPresetGamesPopup
+        if (popup.opened) {
+            popup.close()
+            return
+        }
+        popup.openFor(preset, steam.games, anchor)
+    }
+
+    function openPresetRemove(preset) {
+        presetRemove.active = true
+        (presetRemove.item as SteamPresetRemoveDialog).openFor(preset)
     }
 
     function setDefault(id, on) {
@@ -64,42 +93,78 @@ SettingsPage {
             active: false
             sourceComponent: SteamSignInPopup {}
         },
+        Loader {
+            id: presetEditor
+            active: false
+            sourceComponent: SteamPresetDialog {
+                onSaved: text => root.message(text, null)
+            }
+        },
+        Loader {
+            id: presetGames
+            active: false
+            sourceComponent: SteamPresetGamesPopup {
+                onTurnOffRequested: (id, ids) => root.errorText = ids.length === 0
+                    ? Library.setSteamPresetForAll(id, false) : Library.setSteamPresetForGames(id, ids, false)
+            }
+        },
+        Loader {
+            id: presetRemove
+            active: false
+            sourceComponent: SteamPresetRemoveDialog {
+                onRemoved: text => root.message(text, null)
+                onFailed: error => root.errorText = error
+            }
+        },
         LazyFolderDialog {
             id: folderDialog
             onPicked: path => root.setFolder(path)
         }
     ]
 
-    SettingsSectionHeader { text: qsTr("Steam") }
+    SettingsSectionHeader { text: qsTr("Installed games") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Steam's installed games show up in the library by themselves, launch through Steam, "
-                   + "and keep the play time Steam records.")
+        text: qsTr("They launch through Steam and keep the play time it records.")
     }
     SettingsCard {
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.layout.spacing
-            Label {
+            spacing: Theme.layout.spacing * 1.5
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: qsTr("Import Steam games")
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Import installed games")
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                }
+                SettingsNote {
+                    Layout.fillWidth: true
+                    text: !root.steam.enabled ? qsTr("Off: Steam's games show as not installed.")
+                          : root.steam.problem || !root.steam.found ? root.steam.status
+                          : qsTr("%n found", "", root.steam.installed)
+                    color: root.steam.enabled && (root.steam.problem || !root.steam.found)
+                           ? Theme.controls.problemsText : Theme.controls.descriptionColor
+                }
             }
             SettingsSwitch {
                 checked: root.steam.enabled
                 onToggled: root.set("enabled", checked)
             }
         }
-        SettingsNote {
-            Layout.fillWidth: true
-            text: root.steam.status
-            color: root.steam.problem ? Theme.controls.problemsText : Theme.controls.descriptionColor
+
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
         }
 
         SettingsField {
-            label: qsTr("Folder")
+            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+            label: qsTr("Steam folder")
             marked: root.steam.found && root.steam.path === ""
             enabled: root.steam.enabled
 
@@ -128,6 +193,7 @@ SettingsPage {
         }
 
         SettingsField {
+            visible: root.steam.users.length > 1 || root.steam.user !== ""
             label: qsTr("Account")
             enabled: root.steam.found && root.steam.users.length > 0
 
@@ -135,10 +201,10 @@ SettingsPage {
                 Layout.fillWidth: true
                 onFailed: message => root.errorText = message
             }
-        }
-        SettingsNote {
-            Layout.fillWidth: true
-            text: qsTr("Play time, launch options and custom art are per account.")
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("Play time, launch options and art are kept per account.")
+            }
         }
     }
 
@@ -164,8 +230,7 @@ SettingsPage {
         visible: FfmpegTool.ownCopy
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Installed by Lattis, to play your Steam clips. Removing it frees the space; "
-                   + "playing a clip offers to install it again.")
+        text: qsTr("Installed by Lattis to play your Steam clips. Removing it frees the space.")
     }
     SettingsCard {
         visible: FfmpegTool.ownCopy
@@ -191,29 +256,40 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Windows games set to run with Steam are non-Steam shortcuts: they launch through "
-                   + "Steam and keep the play time it records. Games run with umu-launcher aren't in Steam.")
+        text: qsTr("Windows games set to run with Steam launch through it and keep its play time.")
     }
     SettingsCard {
         enabled: root.steam.found
 
         RowLayout {
+            id: nonSteam
+            readonly property int missing: root.steam.shortcuts - root.steam.shortcutsInLibrary
+
             Layout.fillWidth: true
-            spacing: Theme.layout.spacing
-            Label {
+            spacing: Theme.layout.spacing * 1.5
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: !root.steam.found ? qsTr("Steam isn't found.")
-                      : !root.steam.shortcutsOk ? qsTr("Steam's list of non-Steam games couldn't be read.")
-                      : root.steam.shortcuts === 0 ? qsTr("Steam has no non-Steam games yet.")
-                      : qsTr("Steam has %n non-Steam game(s), %1 in the library.", "", root.steam.shortcuts)
-                            .arg(root.steam.shortcutsInLibrary)
-                color: Theme.controls.labelColor
-                font.pixelSize: Theme.controls.labelFontSize
-                wrapMode: Text.WordWrap
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    text: !root.steam.found ? qsTr("Steam isn't found.")
+                          : !root.steam.shortcutsOk ? qsTr("Steam's list of non-Steam games couldn't be read.")
+                          : root.steam.shortcuts === 0 ? qsTr("None in Steam yet")
+                          : qsTr("%n in Steam", "", root.steam.shortcuts)
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                    wrapMode: Text.WordWrap
+                }
+                SettingsNote {
+                    visible: root.steam.found && root.steam.shortcutsOk && root.steam.shortcuts > 0
+                    Layout.fillWidth: true
+                    text: nonSteam.missing <= 0 ? qsTr("All in the library")
+                          : qsTr("%1 in the library").arg(root.steam.shortcutsInLibrary)
+                }
             }
             SettingsButton {
+                visible: nonSteam.missing > 0
                 text: qsTr("Add existing shortcuts")
-                enabled: root.steam.shortcuts > root.steam.shortcutsInLibrary
                 tip: qsTr("Choose which of Steam's non-Steam games to bring into the library")
                 onClicked: root.openPicker()
             }
@@ -230,7 +306,7 @@ SettingsPage {
         visible: root.steam.queue.length > 0
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Steam takes these only while it's closed, so they're applied when it next closes.")
+        text: qsTr("Applied when Steam next closes.")
     }
     SettingsCard {
         visible: root.steam.queue.length > 0
@@ -325,59 +401,11 @@ SettingsPage {
         }
     }
 
-    SettingsSectionHeader { text: qsTr("Default presets") }
+    SettingsSectionHeader { text: qsTr("Launch presets") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("New Steam games start with these in their launch options. Games already in the "
-                   + "library keep theirs, unless you apply one to all of them.")
-    }
-    SettingsCard {
-        Repeater {
-            model: root.steam.presets
-            RowLayout {
-                id: defaultRow
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: Theme.layout.spacing
-
-                SettingsCheckBox {
-                    text: defaultRow.modelData.name
-                    checked: root.steam.defaultPresets.includes(defaultRow.modelData.id)
-                    onToggled: root.setDefault(defaultRow.modelData.id, checked)
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: root.steam.games === 0 ? ""
-                          : qsTr("on in %1 of %2 Steam games")
-                                .arg(defaultRow.modelData.games).arg(root.steam.games)
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideRight
-                }
-                SettingsButton {
-                    text: qsTr("Apply to all")
-                    enabled: defaultRow.modelData.games < root.steam.games
-                    tip: qsTr("Turn %1 on in every Steam game's launch options")
-                            .arg(defaultRow.modelData.name)
-                    onClicked: root.errorText = Library.setSteamPresetForAll(defaultRow.modelData.id, true)
-                }
-                SettingsButton {
-                    text: qsTr("Remove from all")
-                    danger: enabled
-                    enabled: defaultRow.modelData.games > 0
-                    tip: qsTr("Turn %1 off in every Steam game's launch options")
-                            .arg(defaultRow.modelData.name)
-                    onClicked: root.errorText = Library.setSteamPresetForAll(defaultRow.modelData.id, false)
-                }
-            }
-        }
-    }
-
-    SettingsSectionHeader { text: qsTr("Presets") }
-    SettingsNote {
-        Layout.fillWidth: true
-        Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Each one is a check box in a Steam game's settings, and adds these to its launch options.")
+        text: qsTr("Ticked ones start on in new Steam games. Games already in the library keep their own.")
     }
     SettingsCard {
         Repeater {
@@ -386,59 +414,152 @@ SettingsPage {
                 id: preset
                 required property var modelData
                 required property int index
+                readonly property real dividerGap: Math.max(0, Theme.settingsWindow.cardPadding
+                                                             + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+
                 Layout.fillWidth: true
-                Layout.topMargin: index > 0 ? Theme.layout.spacing : 0
                 spacing: 2
 
+                SettingsDivider {
+                    outset: true
+                    visible: preset.index > 0 && Theme.settingsWindow.rowDividers
+                    Layout.topMargin: preset.dividerGap
+                    Layout.bottomMargin: preset.dividerGap + Theme.layout.spacing - parent.spacing
+                }
+
                 RowLayout {
+                    id: presetRow
                     Layout.fillWidth: true
                     spacing: Theme.layout.spacing
-                    PlainLabel {
+
+                    SettingsCheckBox {
                         text: preset.modelData.name
-                        color: Theme.controls.labelColor
-                        font.pixelSize: Theme.controls.labelFontSize
-                        font.weight: Theme.font.strongWeight
+                        checked: root.steam.defaultPresets.includes(preset.modelData.id)
+                        onToggled: root.setDefault(preset.modelData.id, checked)
                     }
-                    SettingsNote {
-                        text: preset.modelData.builtIn
-                              ? qsTr("built in, [presets.%1]").arg(preset.modelData.id)
-                              : qsTr("[presets.%1]").arg(preset.modelData.id)
+                    Rectangle {
+                        id: commandTag
+                        readonly property string command: preset.modelData.adds.replace(/ %command%$/, "")
+
+                        Layout.minimumWidth: 0
+                        implicitWidth: commandText.implicitWidth + 2 * Theme.layout.spacing
+                        implicitHeight: commandText.implicitHeight + Theme.layout.spacingSmall
+                        radius: Theme.controls.inputRadius / 2
+                        color: Theme.controls.inputBackground
+
+                        Label {
+                            id: commandText
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.layout.spacing
+                            anchors.rightMargin: Theme.layout.spacing
+                            verticalAlignment: Text.AlignVCenter
+                            text: commandTag.command
+                            textFormat: Text.PlainText
+                            color: Theme.controls.descriptionColor
+                            font.family: Theme.font.monoFamily
+                            font.pixelSize: Theme.controls.descriptionFontSize
+                            elide: Text.ElideRight
+                        }
+                        HoverHandler { id: commandHover }
+                        ToolTip {
+                            visible: commandText.truncated && commandHover.hovered
+                            delay: Theme.tooltip.delay
+                            text: preset.modelData.adds
+                        }
                     }
                     Item { Layout.fillWidth: true }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: preset.modelData.adds
-                    color: Theme.controls.inputText
-                    font.family: Theme.font.monoFamily
-                    font.pixelSize: Theme.controls.descriptionFontSize
-                    wrapMode: Text.WrapAnywhere
+                    SettingsNote {
+                        visible: preset.modelData.games === 0
+                        text: qsTr("No games")
+                        wrapMode: Text.NoWrap
+                    }
+                    SettingsButton {
+                        id: countButton
+                        visible: preset.modelData.games > 0
+                        ghost: true
+                        implicitHeight: Theme.controls.inputHeight - 8
+                        iconPath: Icons.chevronDown
+                        iconTrailing: true
+                        iconSize: Theme.controls.descriptionFontSize
+                        font.pixelSize: Theme.controls.descriptionFontSize
+                        textColor: lit ? Theme.controls.labelColor : Theme.controls.descriptionColor
+                        iconSpacing: Theme.layout.spacingSmall
+                        rightPadding: 0
+                        text: qsTr("%n game(s)", "", preset.modelData.games)
+                        tip: qsTr("On in %1 of %2 Steam games").arg(preset.modelData.games).arg(root.steam.games)
+                        onClicked: root.openPresetGames(preset.modelData, countButton)
+                    }
+                    ListButton {
+                        id: moreButton
+                        iconPath: Icons.more
+                        tip: qsTr("More")
+                        onClicked: presetMenu.toggle(presetRow, moreButton.x + moreButton.width - presetMenu.width,
+                                                     moreButton.y + moreButton.height)
+                    }
+                    SettingsMenu {
+                        id: presetMenu
+                        pops: true
+                        popDirection: "below"
+
+                        SettingsMenuItem {
+                            text: qsTr("Turn on in all %n game(s)", "", root.steam.games)
+                            enabled: preset.modelData.games < root.steam.games
+                            onTriggered: root.errorText = Library.setSteamPresetForAll(preset.modelData.id, true)
+                        }
+                        SettingsMenuItem {
+                            text: qsTr("Turn off in all games")
+                            enabled: preset.modelData.games > 0
+                            onTriggered: root.errorText = Library.setSteamPresetForAll(preset.modelData.id, false)
+                        }
+                        SettingsMenuSeparator {}
+                        SettingsMenuItem {
+                            text: qsTr("Edit…")
+                            onTriggered: root.openPresetEditor(preset.modelData)
+                        }
+                        SettingsMenuItem {
+                            want: !preset.modelData.builtIn
+                            danger: true
+                            text: qsTr("Delete…")
+                            onTriggered: root.openPresetRemove(preset.modelData)
+                        }
+                        SettingsMenuItem {
+                            want: preset.modelData.builtIn && preset.modelData.changed
+                            text: qsTr("Back to the built-in version")
+                            onTriggered: root.openPresetRemove(preset.modelData)
+                        }
+                        SettingsMenuItem {
+                            enabled: false
+                            text: preset.modelData.builtIn ? qsTr("[presets.%1] · built in").arg(preset.modelData.id)
+                                                           : qsTr("[presets.%1]").arg(preset.modelData.id)
+                        }
+                    }
                 }
                 SettingsNote {
                     visible: preset.modelData.note !== ""
                     Layout.fillWidth: true
+                    Layout.leftMargin: Theme.controls.checkboxSize + Theme.layout.spacing
                     text: preset.modelData.note
+                    textFormat: Text.PlainText
                 }
             }
         }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.settingsWindow.sectionSpacing
-        spacing: Theme.layout.spacing
-        SettingsNote {
-            Layout.fillWidth: true
-            text: qsTr("Add your own, or change a built-in one, as [presets.<id>] in settings.toml, "
-                       + "with a name and any of env, wrapper and args.")
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
         }
-        SettingsButton {
-            text: qsTr("Open settings.toml")
-            iconPath: Icons.openExternal
-            onClicked: {
-                const err = GameRunner.openFile(Actions.settingsFile())
-                if (err !== "")
-                    root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(err))
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+            spacing: Theme.layout.spacing
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("Your own presets are kept in settings.toml.")
+            }
+            SettingsButton {
+                text: qsTr("New preset")
+                iconPath: Icons.add
+                onClicked: root.openPresetEditor(null)
             }
         }
     }

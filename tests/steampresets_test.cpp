@@ -19,6 +19,8 @@ private slots:
     void unknownDefaultPreset();
     void words();
     void describe();
+    void draftCheck();
+    void draftToToml();
     void isOn_data();
     void isOn();
     void turnOn_data();
@@ -265,6 +267,55 @@ void SteamPresetsTest::describe()
     QCOMPARE(named(u"skip"_s).describe(), u"%command% -skipintro"_s);
     QCOMPARE(named(u"spaced"_s).describe(),
              u"WINEDLLOVERRIDES=dinput8=n,b TITLE=\"My Game\" \"/opt/my tools/run\" %command%"_s);
+}
+
+void SteamPresetsTest::draftCheck()
+{
+    const QList<SteamPreset> existing = builtInSteamPresets();
+
+    SteamPresetCheck c = checkSteamPreset({u"Low latency"_s, u"DXVK_FRAME_RATE=60\n\nWINEDEBUG = -all"_s,
+                                           u"gamemoderun"_s, u"-windowed \"two words\""_s},
+                                          existing, {});
+    QVERIFY(c.ok());
+    QCOMPARE(c.preset.id, u"low-latency"_s);
+    QCOMPARE(c.preset.env.size(), 2);
+    QCOMPARE(c.preset.env.at(1), (std::pair<QString, QString>{u"WINEDEBUG"_s, u"-all"_s}));
+    QCOMPARE(c.preset.args, (QStringList{u"-windowed"_s, u"two words"_s}));
+    QCOMPARE(c.preset.describe(), u"DXVK_FRAME_RATE=60 WINEDEBUG=-all gamemoderun %command% -windowed \"two words\""_s);
+
+    QVERIFY(!checkSteamPreset({u"mangohud"_s, u"A=1"_s, {}, {}}, existing, {}).ok());
+    QVERIFY(!checkSteamPreset({u"mangohud"_s, u"A=1"_s, {}, {}}, existing, {}).nameError.isEmpty());
+    // Its own name is no duplicate while it is being edited.
+    QVERIFY(checkSteamPreset({u"MangoHud"_s, {}, u"mangohud"_s, {}}, existing, u"mangohud"_s).ok());
+    QCOMPARE(checkSteamPreset({u"MangoHud"_s, {}, u"mangohud"_s, {}}, existing, u"mangohud"_s).preset.id, u"mangohud"_s);
+
+    c = checkSteamPreset({u"X"_s, u"DXVK_FRAME_RATE"_s, {}, {}}, existing, {});
+    QCOMPARE(c.envError, u"Line 1 needs NAME=value"_s);
+    QVERIFY(!c.ok());
+    QVERIFY(!checkSteamPreset({u"X"_s, {}, u"\"oops"_s, {}}, existing, {}).wrapperError.isEmpty());
+    // Nothing to add, or no name.
+    QVERIFY(!checkSteamPreset({u"X"_s, {}, {}, {}}, existing, {}).ok());
+    QVERIFY(!checkSteamPreset({{}, u"A=1"_s, {}, {}}, existing, {}).ok());
+}
+
+void SteamPresetsTest::draftToToml()
+{
+    const SteamPresetCheck c = checkSteamPreset({u"My \"best\" one"_s, u"A=1\nB=two words"_s, u"gamescope -f --"_s,
+                                                 u"-windowed"_s, u"  Needs \"gamescope\".  "_s},
+                                                builtInSteamPresets(), {});
+    QCOMPARE(c.preset.note, u"Needs \"gamescope\"."_s);
+    QByteArray file = "[presets." + c.preset.id.toUtf8() + "]\n";
+    for (const auto &[key, value] : steamPresetToml(c.preset))
+        file += key.toUtf8() + " = " + value.toUtf8() + "\n";
+    const Parsed<SteamSettings> parsed = parse(file);
+    QVERIFY(parsed.warnings.isEmpty());
+    const SteamPreset *back = parsed.value.preset(c.preset.id);
+    QVERIFY(back);
+    QCOMPARE(back->name, c.preset.name);
+    QCOMPARE(back->note, c.preset.note);
+    QCOMPARE(back->env, c.preset.env);
+    QCOMPARE(back->wrapper, c.preset.wrapper);
+    QCOMPARE(back->args, c.preset.args);
 }
 
 void SteamPresetsTest::isOn_data()

@@ -445,6 +445,17 @@ public:
     Q_INVOKABLE QString addSteamShortcuts(const QVariantList &appIds);
     Q_INVOKABLE QString addSteamShortcutAsModManager(qint64 appId, const QStringList &games = {});
     Q_INVOKABLE QString setSteamPresetForAll(const QString &preset, bool on);
+    Q_INVOKABLE QString setSteamPresetForGames(const QString &preset, const QStringList &ids, bool on);
+    // The New preset dialog: what the draft would be (errors per field, `launch` = the launch options it gives a
+    // game), then saving it as [presets.<id>] (`editing` empty for a new one) and removing a preset (a built-in one
+    // goes back to its built-in version).
+    Q_INVOKABLE QVariantMap checkSteamPreset(const QString &editing, const QString &name, const QString &note,
+                                             const QString &env, const QString &wrapper, const QString &args) const;
+    Q_INVOKABLE QString saveSteamPreset(const QString &editing, const QString &name, const QString &note,
+                                        const QString &env, const QString &wrapper, const QString &args);
+    Q_INVOKABLE QString removeSteamPreset(const QString &id);
+    // The Steam games that have the preset on, as `id` and `title`, by title.
+    Q_INVOKABLE QVariantList steamPresetGames(const QString &id) const;
     Q_INVOKABLE QString undoSteamEdits(const QString &id);
     Q_INVOKABLE QString undoAllSteamEdits();
     // The Undo dialog's ticked rows: `steamWaiting` ids and `heroicWaiting` game ids; the first error, or "".
@@ -798,6 +809,7 @@ private:
     QString settingsFile() const { return m_store.dataDir() + QStringLiteral("/settings.toml"); }
     bool ensureSettingsFile() const;
     // An empty value removes the key, leaving its default.
+    QString setSteamPresetFor(const QString &preset, bool on, const QStringList &only);
     QString saveSettingsValue(const QString &section, const QString &key, const QString &formatted);
     QVariantMap buildSteam() const;
     QVariantList buildSteamWaiting() const;

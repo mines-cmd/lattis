@@ -447,6 +447,10 @@ qt_add_qml_module(lattis
         qml/settings/SettingsComboBox.qml
         qml/settings/AppIconField.qml
         qml/settings/SettingsTextField.qml
+        qml/settings/SettingsTextArea.qml
+        qml/settings/SteamPresetDialog.qml
+        qml/settings/SteamPresetGamesPopup.qml
+        qml/settings/SteamPresetRemoveDialog.qml
         qml/settings/SettingsSearchField.qml
         qml/settings/SettingsSlider.qml
         qml/settings/SettingsMenu.qml

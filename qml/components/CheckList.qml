@@ -28,6 +28,8 @@ ColumnLayout {
     // True when the caller sets `model` from `query` itself, so the list doesn't filter by title.
     property bool customSearch: false
     property bool withSelectAll: false
+    // The thin scroll bar, for a list in a popup or a card.
+    property bool thinBar: false
     property string emptyText
     property int maxListHeight: Theme.collections.importListHeight
     // Lets a taller parent squeeze the list below maxListHeight (it never grows past its rows).
@@ -292,7 +294,7 @@ ColumnLayout {
                 keyNavigationEnabled: false
                 activeFocusOnTab: true
                 model: root.shown
-                ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true }
+                ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: root.thinBar }
 
                 // The window's list shortcuts and Ctrl+A would otherwise take these keys.
                 Keys.onShortcutOverride: event => {

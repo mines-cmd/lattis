@@ -62,6 +62,37 @@ struct SteamSettings
 
 QList<SteamPreset> builtInSteamPresets();
 
+// What the New preset dialog holds: text as typed, one `NAME=value` per line in env, shell-style words in the rest.
+struct SteamPresetDraft
+{
+    QString name;
+    QString env;
+    QString wrapper;
+    QString args;
+    QString note;
+};
+
+struct SteamPresetCheck
+{
+    SteamPreset preset;
+    QString nameError;
+    QString envError;
+    QString wrapperError;
+    QString argsError;
+
+    bool adds() const { return !preset.isEmpty(); }
+    bool ok() const { return adds() && !preset.name.isEmpty() && nameError.isEmpty() && envError.isEmpty() && wrapperError.isEmpty() && argsError.isEmpty(); }
+};
+
+// `editing` is the id of the preset being edited (empty for a new one): its own name isn't a duplicate. The id is
+// kept when editing, else made from the name.
+SteamPresetCheck checkSteamPreset(const SteamPresetDraft &draft, const QList<SteamPreset> &existing, const QString &editing);
+// The words as the dialog shows them, quoted where a space needs it.
+QString steamPresetWords(const QStringList &words);
+QString steamPresetEnvText(const SteamPreset &preset);
+// The keys of the preset's [presets.<id>] table, as TOML values.
+QList<std::pair<QString, QString>> steamPresetToml(const SteamPreset &preset);
+
 Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString &displayPath);
 
 namespace LaunchOptions {
