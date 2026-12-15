@@ -5,6 +5,15 @@ project(Lattis VERSION 1.7.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Rebuilds after a header edit, and builds in a fresh worktree, mostly hit the cache. A launcher the caller
+# passed (-DCMAKE_CXX_COMPILER_LAUNCHER=...) wins.
+if(NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    endif()
+endif()
+
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Concurrent Network DBus Multimedia ShaderTools)
 find_package(tomlplusplus 3 REQUIRED)
 # Backups (.tar.zst); zstd threads need 3.6.
