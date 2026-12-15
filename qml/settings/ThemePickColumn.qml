@@ -101,7 +101,7 @@ ColumnLayout {
         spacing: Theme.settingsWindow.themePopupRowSpacing
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: SettingsScrollBar { thickness: Theme.settingsWindow.themePopupScrollbarWidth }
+        ScrollBar.vertical: SettingsScrollBar { thin: true }
 
         readonly property real fadeBottom: Math.min(Theme.settingsWindow.themePopupFadeHeight,
                                                     Math.max(0, contentHeight + originY - contentY - height))
@@ -129,7 +129,7 @@ ColumnLayout {
             }
 
             width: ListView.view.width - scrollBarGap
-            readonly property real scrollBarGap: list.contentHeight > list.height ? Theme.settingsWindow.themePopupScrollbarWidth + Theme.controls.controlSpacing : 0
+            readonly property real scrollBarGap: list.contentHeight > list.height ? Theme.controls.scrollbarWidthThin + Theme.controls.controlSpacing : 0
             implicitHeight: content.implicitHeight + 2 * Theme.settingsWindow.themePopupPadding
             height: implicitHeight
             radius: Theme.settingsWindow.themePopupRowRadius

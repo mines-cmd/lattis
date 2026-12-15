@@ -130,7 +130,7 @@ ComboBox {
                 model: root.popup.visible ? root.delegateModel : null
                 currentIndex: root.highlightedIndex
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollIndicator.vertical: ScrollIndicator {}
+                ScrollBar.vertical: SettingsScrollBar { thin: true }
             }
         }
 

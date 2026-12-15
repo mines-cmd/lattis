@@ -75,7 +75,7 @@ ColumnLayout {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: SettingsScrollBar {
                     id: descriptionBar
-                    thickness: Theme.gameEditor.bulkScrollbarWidth
+                    thin: true
                     trackless: true
                     padding: Theme.layout.spacingSmall
                 }

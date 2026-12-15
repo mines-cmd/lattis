@@ -115,7 +115,7 @@ Games by platform, Status and Release years.
 
 - `saves_tile_background`, `saves_tile_radius`: the three tiles (last backup, number of backups, space used).
 - `saves_icon_background`, `saves_icon`: the shield shown when nothing is backed up.
-- `saves_row_height`, `saves_icon_size`, `saves_inset`: a row of the unfolded list, its icon, and the indent of an open row's backups. `saves_scrollbar_width`, `saves_scrollbar_gap`: that list's scroll bar (it has no track) and its distance from the card's edge.
+- `saves_row_height`, `saves_icon_size`, `saves_inset`: a row of the unfolded list, its icon, and the indent of an open row's backups. `saves_scrollbar_gap`: the distance of that list's scroll bar from the card's edge.
 - `saves_list_height`: how tall the unfolded list grows before it scrolls.
 - `saves_bar_height`: the size bar in a row.
 - `saves_row_hover`: the tint under the row or backup the pointer or keyboard is on.
@@ -160,7 +160,7 @@ The filter sidebar. Follows the filter panel until set.
 
 - `sidebar_width`, `sidebar_padding`, `sidebar_spacing`: its width, inner space and gap between sections.
 - `sidebar_background`, `sidebar_background_end`, `sidebar_gradient_direction`, `sidebar_border`, `sidebar_border_width`, `sidebar_radius`: its box.
-- `sidebar_scrollbar_width`, `sidebar_title_size`: its scroll bars and title.
+- `sidebar_title_size`: its title.
 - `section_color`, `section_size`, `section_uppercase`: section headings.
 - `entry_color`, `entry_size`, `entry_height`, `entry_count_color`: each filter entry and its count.
 - `entry_hover`, `entry_radius`: an entry under the mouse.
@@ -174,7 +174,7 @@ The filter sidebar. Follows the filter panel until set.
 ### Grid
 
 - `tile_width`, `tile_min_width`, `tile_max_width`: a tile's starting width and the size slider's range.
-- `tile_gap`, `scrollbar_width`: the gap between tiles, and the scroll bar.
+- `tile_gap`: the gap between tiles.
 - `tile_radius`, `tile_shadow_color`, `tile_shadow_size`, `tile_hover_scale`, `tile_border_color`: the tiles. Follow the Media row's thumbnails.
 - `placeholder_color`: what a tile shows until its picture arrives.
 - `row_stagger`: the delay between rows fading in when the page opens. 0 = all at once.

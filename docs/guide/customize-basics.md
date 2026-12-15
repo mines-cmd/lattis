@@ -117,7 +117,7 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 
 ### Scroll bars
 
-- `scrollbar_width`: how thick scroll bars are.
+- `scrollbar_width`, `scrollbar_width_thin`: how thick the regular and the thin scroll bars are (the thin one is used inside cards, popups, sidebars and lists).
 - `scrollbar_track`, `scrollbar_handle`, `scrollbar_handle_hover`: the groove, the handle, and the handle under the mouse or while dragging.
 
 ### Text and spacing

@@ -162,7 +162,7 @@ Menu {
             maskSource: growMask
         }
 
-        ScrollIndicator.vertical: ScrollIndicator {}
+        ScrollBar.vertical: SettingsScrollBar { thin: true }
     }
 
     background: Rectangle {

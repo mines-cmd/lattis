@@ -5,10 +5,16 @@ import QtQuick.Controls.Basic
 ScrollBar {
     id: root
 
-    property int thickness: Theme.controls.scrollbarWidth
+    // Two sizes only: the regular bar, and the thin one for lists inside cards, popups and sidebars.
+    property bool thin: false
+    readonly property int thickness: thin ? Theme.controls.scrollbarWidthThin : Theme.controls.scrollbarWidth
+    readonly property bool isHorizontal: orientation === Qt.Horizontal
     // Room a view leaves at its edge so the bar sits beside the content, not over it.
     readonly property real reserve: thickness + Theme.layout.spacingSmall
     property bool trackless: false
+    // Fades out unless hovered, dragged or `active`.
+    property bool autoHide: false
+    property color trackColor: Theme.controls.scrollbarTrack
     property color handleColor: Theme.controls.scrollbarHandle
     property color handleHoverColor: Theme.controls.scrollbarHandleHover
     // For a width that depends on the bar. It follows `visible` a moment later: during one layout pass
@@ -22,11 +28,22 @@ ScrollBar {
     padding: 0
     minimumSize: 0.05
     hoverEnabled: true
+    opacity: autoHide && !(pressed || hovered || active) ? 0 : 1
+    Behavior on opacity { enabled: root.autoHide && Motion.fades; NumberAnimation { duration: 200 } }
 
-    background: Rectangle {
-        implicitWidth: root.thickness
-        radius: width / 2
-        color: root.trackless ? "transparent" : Theme.controls.scrollbarTrack
+    background: Item {
+        implicitWidth: root.isHorizontal ? 0 : root.thickness
+        implicitHeight: root.isHorizontal ? root.thickness : 0
+
+        Rectangle {
+            anchors {
+                fill: parent
+                leftMargin: root.leftPadding; rightMargin: root.rightPadding
+                topMargin: root.topPadding; bottomMargin: root.bottomPadding
+            }
+            radius: (root.isHorizontal ? height : width) / 2
+            color: root.trackless ? "transparent" : root.trackColor
+        }
     }
 
     function glide(fromY, duration) {
@@ -38,15 +55,17 @@ ScrollBar {
     // The control places contentItem from C++, which a Behavior can't intercept, so the handle
     // is drawn inside it with an offset that can be animated.
     contentItem: Item {
-        implicitWidth: root.thickness
+        implicitWidth: root.isHorizontal ? 0 : root.thickness
+        implicitHeight: root.isHorizontal ? root.thickness : 0
 
         Rectangle {
             id: handle
             property real offset: 0
-            y: offset
+            x: root.isHorizontal ? offset : 0
+            y: root.isHorizontal ? 0 : offset
             width: parent.width
             height: parent.height
-            radius: width / 2
+            radius: (root.isHorizontal ? height : width) / 2
             color: root.pressed || root.hovered ? root.handleHoverColor
                  : root.handleColor
 

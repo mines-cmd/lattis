@@ -645,7 +645,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SettingsRadioButton.qml` | Radio button in settings style |
 | `settings/SettingsRadioMark.qml` | A radio button's look without the control (ring, hover fill, focus ring, popping dot); `SettingsRadioButton` and a selectable `PickList` draw it |
 | `settings/SectionJump.qml` | Jumps a sectioned `ListView` to a section with the category switch's slide and crossfade, for `jumpTo` and the Changed toggle |
-| `settings/SettingsScrollBar.qml` | Scroll bar in settings style, shown only while there is something to scroll. A width that makes room for it follows `shown` (`visible`, a moment later) |
+| `settings/SettingsScrollBar.qml` | The one scroll bar of the app, vertical or horizontal, shown only while there is something to scroll. Two sizes only: regular (`controls.scrollbar_width`) and `thin: true` (`controls.scrollbar_width_thin`), for lists inside cards, popups and sidebars; `trackless` drops the groove. Never use a plain `ScrollBar`, `ScrollIndicator` or a hand-built bar. A width that makes room for it follows `shown` (`visible`, a moment later) |
 | `settings/SettingsSearchField.qml` | Search field at the top of a page (and of the Add a game list); `clearHoverBackground` fills behind its ✕ |
 | `settings/SettingsSlider.qml` | Slider in settings style, which `SettingsMenuSlider` reuses |
 | `settings/SettingsSwitch.qml` | Toggle switch in settings style; after a save that failed it reads `checked` from its binding again (see `FailedSaves`) |

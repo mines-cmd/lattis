@@ -247,7 +247,7 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         reuseItems: false
-        ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thickness: Theme.overview.savesScrollbarWidth }
+        ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: true }
 
         // A rebuilt model starts at the top; the rows the user was on stay in view.
         onModelChanged: {

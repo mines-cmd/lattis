@@ -778,7 +778,7 @@ Item {
             ScrollBar.vertical: SettingsScrollBar {
                 id: gridBar
                 topPadding: grid.topMargin
-                thickness: Theme.gameEditor.bulkScrollbarWidth
+                thin: true
                 trackless: true
                 handleColor: Theme.list.scrollbarHandle
                 handleHoverColor: Theme.list.scrollbarHandleHover

@@ -367,7 +367,7 @@ MotionPopup {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.matches
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: SettingsScrollBar {}
 
                     section.property: "group"
                     section.delegate: Label {

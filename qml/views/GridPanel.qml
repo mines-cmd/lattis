@@ -235,7 +235,7 @@ Rectangle {
 
             ScrollBar.vertical: SettingsScrollBar {
                 id: panelBar
-                thickness: Theme.gameEditor.bulkScrollbarWidth
+                thin: true
                 rightPadding: Math.max(0, (Theme.grid.panelPadding - thickness) / 2)
                 trackless: true
                 handleColor: Theme.list.scrollbarHandle

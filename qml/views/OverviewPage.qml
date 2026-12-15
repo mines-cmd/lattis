@@ -901,7 +901,7 @@ FocusScope {
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
                             flickableDirection: Flickable.HorizontalFlick
-                            ScrollBar.horizontal: ScrollBar { visible: coverStrip.contentWidth > coverStrip.width }
+                            ScrollBar.horizontal: SettingsScrollBar { thin: true }
 
                             // The covers share the card's width, so a few games don't leave it mostly empty.
                             readonly property real coverWidth: {
@@ -1470,8 +1470,12 @@ FocusScope {
     SettingsScrollBar {
         id: pageBar
         x: flick.x + content.x + content.width + Theme.layout.spacing
-        y: flick.y
-        height: flick.height
+        // From the top of the tiles (Achievements is the last of them) to the bottom of the last card as the page
+        // rests at either end; hidden cards take no room in either.
+        readonly property real spanTop: content.y + board.y + (tilesSlot.visible ? tilesSlot.y : stacks.y)
+        readonly property real spanBottom: content.y + board.y + stacks.y + stacks.height
+        y: flick.y + spanTop
+        height: Math.max(0, flick.y + flick.height - (flick.contentHeight - spanBottom) - y)
         trackless: true
         size: flick.visibleArea.heightRatio
         position: flick.visibleArea.yPosition

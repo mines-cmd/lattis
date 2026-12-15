@@ -75,7 +75,7 @@ MotionPopup {
             contentHeight: others.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar { id: bar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+            ScrollBar.vertical: SettingsScrollBar { id: bar; thin: true; trackless: true }
 
             Flow {
                 id: others

@@ -347,7 +347,7 @@ ApplicationWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
-                ScrollIndicator.vertical: ScrollIndicator {}
+                ScrollBar.vertical: SettingsScrollBar { thin: true }
 
                 function ensureVisible(item) {
                     const top = item.mapToItem(sidebar.contentItem, 0, 0).y - Theme.settingsWindow.sidebarPadding

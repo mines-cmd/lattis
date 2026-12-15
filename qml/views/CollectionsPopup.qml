@@ -165,7 +165,7 @@ MotionPopup {
             interactive: contentHeight > height
             ScrollBar.vertical: SettingsScrollBar {
                 id: scrollBar
-                thickness: Theme.gameEditor.bulkScrollbarWidth
+                thin: true
                 trackless: true
                 topPadding: root.ringRoom
                 bottomPadding: root.ringRoom

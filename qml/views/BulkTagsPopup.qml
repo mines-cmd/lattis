@@ -87,7 +87,7 @@ MotionPopup {
             model: root.matches
             currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar { id: bar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+            ScrollBar.vertical: SettingsScrollBar { id: bar; thin: true; trackless: true }
             Keys.onUpPressed: {
                 if (currentIndex <= 0)
                     field.forceActiveFocus()

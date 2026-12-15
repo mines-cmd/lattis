@@ -283,7 +283,7 @@ FocusScope {
         contentHeight: sections.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: SettingsScrollBar { trackless: true; thickness: Theme.gallery.sidebarScrollbarWidth }
+        ScrollBar.vertical: SettingsScrollBar { trackless: true; thin: true }
 
         ColumnLayout {
             id: sections
@@ -371,7 +371,7 @@ FocusScope {
                     clip: true
                     model: root.shownGames
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: SettingsScrollBar { trackless: true; thickness: Theme.gallery.sidebarScrollbarWidth }
+                    ScrollBar.vertical: SettingsScrollBar { trackless: true; thin: true }
 
                     delegate: Entry {
                         required property var modelData
@@ -415,7 +415,7 @@ FocusScope {
                     contentHeight: years.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: SettingsScrollBar { trackless: true; thickness: Theme.gallery.sidebarScrollbarWidth }
+                    ScrollBar.vertical: SettingsScrollBar { trackless: true; thin: true }
 
                     ColumnLayout {
                         id: years

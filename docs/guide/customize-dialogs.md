@@ -62,7 +62,7 @@ The panel the theme button on Customize opens, with a column for colors and one 
 - `theme_popup_description_font_size`: the line under a style's name.
 - `theme_popup_scene_height`, `theme_popup_scene_padding`, `theme_popup_scene_background`: a style's small preview scene.
 - `theme_popup_button_height`: the New and Open file buttons.
-- `theme_popup_fade_height`, `theme_popup_scrollbar_width`: the fade at the bottom of the lists and their scroll bar.
+- `theme_popup_fade_height`: the fade at the bottom of the lists.
 
 ### App icon picker
 
@@ -273,7 +273,6 @@ The Copies tab, which lists a game's linked copies.
 - `bulk_window_border`, `bulk_window_border_width`, `bulk_window_border_radius`: the window's outline.
 - `bulk_sidebar_width`, `bulk_sidebar_selected`: the filters beside the games.
 - `bulk_tag_popup_width`, `bulk_tag_list_height`, `bulk_popup_shadow_color`, `bulk_popup_shadow_size`: the tags list.
-- `bulk_scrollbar_width`: the scroll bars.
 - `bulk_row_padding`, `bulk_icon_size`: each game's row.
 - `bulk_progress_track`: behind a lookup's progress bar.
 - `bulk_progress_margin`: space above the progress text and bar.

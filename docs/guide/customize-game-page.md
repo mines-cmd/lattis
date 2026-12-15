@@ -340,7 +340,7 @@ The row of Steam clips, screenshots and your own media on a game's page, and the
 - `more_background`, `more_blur`, `more_scrim`, `more_scrim_opacity`, `more_text`, `more_font_size`: the last tile ("+93 more", opens the Gallery), which blurs the next picture behind its text.
 - `more_hover_scrim`, `more_hover_scrim_opacity`: that tile under the mouse.
 - `edge_fade`: the fade at an edge the row can still scroll past.
-- `scrollbar_gap`, `scrollbar_height`, `scrollbar_track`, `scrollbar_handle`, `scrollbar_handle_hover`: the scroll bar under the thumbnails.
+- `scrollbar_gap`, `scrollbar_track`, `scrollbar_handle`, `scrollbar_handle_hover`: the scroll bar under the thumbnails.
 - `link_color`, `link_hover_color`, `link_inset`: "Show all" after the Media heading, which opens the Gallery.
 
 ### Viewer

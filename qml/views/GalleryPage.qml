@@ -1055,11 +1055,11 @@ FocusScope {
         SettingsScrollBar {
             id: gridBar
             trackless: true
-            thickness: Theme.gallery.scrollbarWidth
             orientation: Qt.Vertical
             x: list.x + list.width + (root.sideMargin - width) / 2
             y: list.y
-            height: list.height
+            // The last row's span ends with the gap after its card, which the bar leaves out.
+            height: list.height - Theme.gallery.groupSpacing
             size: root.contentTotal > 0 ? Math.min(1, list.height / root.contentTotal) : 1
             readonly property real total: root.contentTotal
             onTotalChanged: follow()

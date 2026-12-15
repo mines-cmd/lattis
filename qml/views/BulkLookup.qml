@@ -44,7 +44,7 @@ ApplicationWindow {
     property bool reviewing: false
     onReviewingChanged: if (reviewing) tagsPopup.close()
     property bool closeAnyway: false
-    readonly property int scrollGap: Theme.gameEditor.bulkScrollbarWidth + Theme.layout.spacing / 2
+    readonly property int scrollGap: Theme.controls.scrollbarWidthThin + Theme.layout.spacing / 2
     property var returnTo: null
 
     function show() {
@@ -967,7 +967,7 @@ ApplicationWindow {
                             contentHeight: sideColumn.implicitHeight
                             clip: true
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: SettingsScrollBar { id: sideBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                            ScrollBar.vertical: SettingsScrollBar { id: sideBar; thin: true; trackless: true }
 
                             ColumnLayout {
                                 id: sideColumn
@@ -1203,7 +1203,7 @@ ApplicationWindow {
                             clip: true
                             model: lookupModel.gameModel
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: SettingsScrollBar { id: gameBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                            ScrollBar.vertical: SettingsScrollBar { id: gameBar; thin: true; trackless: true }
                             readonly property int barGap: gameBar.shown ? root.scrollGap : 0
 
                             delegate: Rectangle {
@@ -1396,7 +1396,7 @@ ApplicationWindow {
                         contentHeight: reviewColumn.implicitHeight
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: SettingsScrollBar { id: reviewBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                        ScrollBar.vertical: SettingsScrollBar { id: reviewBar; thin: true; trackless: true }
 
                         ColumnLayout {
                             id: reviewColumn
@@ -1527,7 +1527,7 @@ ApplicationWindow {
                         // Rows differ in height, so the list's size is an estimate that is corrected as rows are
                         // made; made ahead of the view, the correction happens off screen instead of as a jump.
                         cacheBuffer: Math.max(height * 3, Math.min(count * 300, 30000))
-                        ScrollBar.vertical: SettingsScrollBar { id: resultBar; thickness: Theme.gameEditor.bulkScrollbarWidth; trackless: true }
+                        ScrollBar.vertical: SettingsScrollBar { id: resultBar; thin: true; trackless: true }
 
                         delegate: Item {
                             id: result

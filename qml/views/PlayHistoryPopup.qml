@@ -392,7 +392,7 @@ AppDialog {
             clip: true
             model: sessionModel
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: SettingsScrollBar {}
 
             delegate: Item {
                 id: row

@@ -161,7 +161,7 @@ ColumnLayout {
         Layout.maximumWidth: (tiles.width + 2 * Theme.media.cardPadding) * root.reveal
         Layout.preferredHeight: (Theme.media.cardPadding + Theme.media.thumbHeight
                                  + (scrollBar.policy === ScrollBar.AlwaysOn
-                                    ? 2 * Theme.media.scrollbarGap + Theme.media.scrollbarHeight : Theme.media.cardPadding))
+                                    ? 2 * Theme.media.scrollbarGap + Theme.controls.scrollbarWidthThin : Theme.media.cardPadding))
                                 * root.reveal
         radius: Theme.media.cardRadius
         fill: Theme.media.cardBackground
@@ -184,25 +184,15 @@ ColumnLayout {
                 maskThresholdMin: 0.5
                 maskSpreadAtMin: 1.0
             }
-            ScrollBar.horizontal: ScrollBar {
+            ScrollBar.horizontal: SettingsScrollBar {
                 id: scrollBar
+                thin: true
                 policy: flick.contentWidth > headRow.width - 2 * Theme.media.cardPadding ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-                padding: 0
+                visible: policy === ScrollBar.AlwaysOn
                 bottomPadding: Theme.media.scrollbarGap
-                hoverEnabled: true
-                background: Item {
-                    Rectangle {
-                        anchors { fill: parent; bottomMargin: scrollBar.bottomPadding }
-                        radius: height / 2
-                        color: Theme.media.scrollbarTrack
-                    }
-                }
-                contentItem: Rectangle {
-                    implicitHeight: Theme.media.scrollbarHeight
-                    radius: height / 2
-                    color: scrollBar.pressed || scrollBar.hovered ? Theme.media.scrollbarHandleHover : Theme.media.scrollbarHandle
-                    Behavior on color { enabled: Motion.fades; MotionColor {} }
-                }
+                trackColor: Theme.media.scrollbarTrack
+                handleColor: Theme.media.scrollbarHandle
+                handleHoverColor: Theme.media.scrollbarHandleHover
             }
 
             Row {

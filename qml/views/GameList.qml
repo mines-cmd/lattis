@@ -550,7 +550,7 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: SettingsScrollBar {
                 id: scrollBar
-                thickness: Theme.gameEditor.bulkScrollbarWidth
+                thin: true
                 trackless: true
                 handleColor: Theme.list.scrollbarHandle
                 handleHoverColor: Theme.list.scrollbarHandleHover

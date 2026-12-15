@@ -1135,7 +1135,6 @@ FocusScope {
         contentWidth: width
         contentHeight: content.implicitHeight + 2 * root.sideMargin
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
 
         ColumnLayout {
             id: content
@@ -1290,6 +1289,7 @@ FocusScope {
             }
 
             ColumnLayout {
+                id: body
                 visible: root.ready
                 Layout.fillWidth: true
                 spacing: Theme.stats.sectionSpacing
@@ -2053,5 +2053,17 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Not the Flickable's attached bar: Qt pins that one to the Flickable's edge, and this one sits beside the content.
+    SettingsScrollBar {
+        x: flick.x + content.x + content.width + Theme.layout.spacing
+        // Spans the cards, top to bottom as the page rests at either end, and stays put while it scrolls.
+        y: flick.y + content.y + (body.visible ? body.y : 0)
+        height: Math.max(0, flick.y + flick.height - (flick.contentHeight - (content.y + body.y + body.height)) - y)
+        trackless: true
+        size: flick.visibleArea.heightRatio
+        position: flick.visibleArea.yPosition
+        onPositionChanged: if (pressed) flick.contentY = position * flick.contentHeight
     }
 }

@@ -182,7 +182,7 @@ MotionPopup {
         flickableDirection: Flickable.VerticalFlick
         ScrollBar.vertical: SettingsScrollBar {
             id: scrollBar
-            thickness: Theme.gameEditor.bulkScrollbarWidth
+            thin: true
             trackless: true
         }
 
