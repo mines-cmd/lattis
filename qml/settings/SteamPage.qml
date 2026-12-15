@@ -470,6 +470,7 @@ SettingsPage {
                     Item { Layout.fillWidth: true }
                     SettingsNote {
                         visible: preset.modelData.games === 0
+                        Layout.rightMargin: 2
                         text: qsTr("No games")
                         wrapMode: Text.NoWrap
                     }
