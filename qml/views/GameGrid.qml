@@ -715,6 +715,7 @@ Item {
         id: gridFadeMask
         visible: false
         layer.enabled: true
+        layer.textureSize: Qt.size(Math.ceil(width * root.dpr), Math.ceil(height * root.dpr))
         width: grid.width
         height: grid.height
         gradient: Gradient {
@@ -753,9 +754,10 @@ Item {
         ListView {
             id: grid
 
-            y: searchRow.y + searchRow.height
-            width: root.width - gridClip.x - (root.panelWanted ? Theme.grid.panelWidth + Theme.grid.panelMargin : 0) - root.barGap
-            height: root.height - y - Theme.grid.panelMargin
+            // Whole device pixels: the fade layer is a texture, and one at a fraction blurs the covers in it.
+            y: root.snap(searchRow.y + searchRow.height)
+            width: root.snap(root.width - gridClip.x - (root.panelWanted ? Theme.grid.panelWidth + Theme.grid.panelMargin : 0) - root.barGap)
+            height: root.snap(root.height - y - Theme.grid.panelMargin)
             clip: true
             model: lines
             reuseItems: true
