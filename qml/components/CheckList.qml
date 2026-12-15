@@ -357,7 +357,7 @@ ColumnLayout {
 
                     background: Rectangle {
                         radius: root.rowRadius
-                        color: row.hovered ? root.rowHover : "transparent"
+                        color: row.hovered ? root.rowHover : Qt.alpha(root.rowHover, 0)
                         border.color: Theme.controls.inputBorderFocus
                         border.width: list.activeFocus && row.index === list.currentIndex ? Math.max(1, Theme.controls.inputBorderWidth) : 0
                         Behavior on color { enabled: Motion.fades; MotionColor {} }
