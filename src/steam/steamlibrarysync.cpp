@@ -348,9 +348,16 @@ void SteamLibrarySync::fetchFamily(const std::shared_ptr<Job> &job)
                             const QStringList ids = SteamWebApi::parseFamilyMembers(members);                            if (ids.isEmpty())
                                 return;
                             request(job, SteamWebApi::userSummariesRequest(ids, job->auth.accessToken),
-                                    [job](const QJsonDocument &names) {
+                                    [this, job](const QJsonDocument &names) {
                                         const auto parsed = SteamWebApi::parseUserNames(names);                                        for (auto it = parsed.cbegin(); it != parsed.cend(); ++it)
                                             job->cache.names.insert(it.key(), it.value());
+                                        // A sign-in kept from before the name was saved has none to show.
+                                        if (m_accountName.isEmpty() && m_signedInAs == job->steamId
+                                            && parsed.contains(job->steamId)) {
+                                            m_accountName = parsed.value(job->steamId);
+                                            writeState();
+                                            emit stateChanged();
+                                        }
                                     });
                         });
                 request(job, SteamWebApi::sharedAppsRequest(job->steamId, group.groupId, job->auth.accessToken),
