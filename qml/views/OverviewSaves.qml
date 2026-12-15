@@ -375,7 +375,9 @@ OverviewCard {
 
     Loader {
         id: importer
+        parent: root
         active: false
+        visible: false
         sourceComponent: ImportDialog { hostWindow: importer.Window.window }
     }
 
