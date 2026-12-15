@@ -46,6 +46,16 @@ struct Manifest
         QString inPrefix; // the prefix folder it was in, with `~`; older backups don't say
     };
 
+    // A key of a save backups export: <id>/<file> for each of its files.
+    struct SavedKey
+    {
+        QString id;
+        QString title;
+        int backups = 0;
+        qint64 bytes = -1;
+        QStringList files; // archives and their `.name` files
+    };
+
     // A game's saves in a saves backup: games/<id>/files/<n>.
     struct SavedGame
     {
@@ -70,6 +80,7 @@ struct Manifest
     QList<Emulator> emulators;
     QList<ProtonGame> protonGames;
     QList<SavedGame> savedGames;
+    QList<SavedKey> savedKeys; // a save backups export
     QString gameId;
     QString gameTitle;
     QString matched;
@@ -104,7 +115,7 @@ QString checkSavePath(const QString &from, const QString &home, const QStringLis
 
 struct Part
 {
-    enum class Kind { Library, Saves, Keys, BesideRoms, Proton, GameSaves };
+    enum class Kind { Library, Saves, Keys, BesideRoms, Proton, GameSaves, SaveBackups };
 
     Kind kind = Kind::Library;
     QString id;
@@ -132,6 +143,8 @@ struct Plan
     // into the restored data dir unless it has them: the ROMs kept there (moved), and
     // credentials.toml when the backup has none (copied).
     QStringList carriedOver;
+    // Where a save backups export goes: the backup folder.
+    QString saveBackupsFolder;
     QList<Part> parts;
 
     qint64 bytes() const;
@@ -144,6 +157,7 @@ struct Result
     QString error;
     QStringList movedAside;
     int restored = 0;
+    int skipped = 0; // save backups already in the folder
 };
 
 Result apply(const Plan &plan, const QDate &date, const Archive::Control &control = {});

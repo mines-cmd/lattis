@@ -157,6 +157,11 @@ private slots:
     void chosenFolderRestoresElsewhere();
     void restoresAcrossLayouts_data();
     void restoresAcrossLayouts();
+    void importSaveBackupsIntoAnEmptyFolder();
+    void importSaveBackupsSkipsWhatIsThere();
+    void importSaveBackupsAlreadyThere();
+    void saveBackupsAndSavesBackupsAreNotTakenForEachOther();
+    void saveBackupsManifestNamesStayInTheFolder();
 
 private:
     // A saves backup holding two games: a Linux one (a folder in the home) and Cave Story (its
@@ -170,6 +175,8 @@ private:
     BackupPlan::Sources sources() const;
     QString backUpLibrary(const BackupPlan::Settings &settings = {});
     QString backUpSaves();
+    // An export of a backup folder: game-a with two archives (the older named) and old-game with one.
+    QString saveBackupsExport();
     // What restoring the archive would do now.
     Restore::Plan planFor(const QString &archive, const BackupPlan::Sources &now);
     // The saves as they are after a play session: each changed.
@@ -948,6 +955,169 @@ void RestoreTest::failureWhileMoving()
     QFile::setPermissions(m_data + QStringLiteral("/zroms"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     QVERIFY(result.error.startsWith(QStringLiteral("Can't move ") + m_data + QStringLiteral("/zroms/snes")));
     QCOMPARE(snapshot(path(QString())), before);
+}
+
+QString RestoreTest::saveBackupsExport()
+{
+    SavesBackupIndex::Listing listing;
+    listing.folder = path(QStringLiteral("source"));
+    listing.exists = true;
+    const auto key = [&](const QString &name, const QString &title, const QStringList &stamps, const QString &named) {
+        SavesBackupIndex::Key k;
+        k.key = name;
+        k.title = title;
+        for (const QString &stamp : stamps) {
+            SavesBackupIndex::Archive a;
+            a.path = listing.folder + u'/' + name + u'/' + stamp + QStringLiteral(".tar.zst");
+            writeFile(a.path, "archive " + stamp.toUtf8());
+            a.size = QFileInfo(a.path).size();
+            if (stamp == named) {
+                a.name = QStringLiteral("Before the boss");
+                writeFile(a.path + QStringLiteral(".name"), "Before the boss");
+            }
+            k.archives.prepend(a);
+        }
+        listing.keys.append(k);
+    };
+    key(QStringLiteral("game-a"), QStringLiteral("Game A"),
+        {QStringLiteral("2026-12-01-100000"), QStringLiteral("2026-12-02-100000")}, QStringLiteral("2026-12-01-100000"));
+    key(QStringLiteral("old-game"), QStringLiteral("Old Game"), {QStringLiteral("2026-11-01-100000")}, {});
+    const QString file = path(QStringLiteral("export.tar.zst"));
+    const QString error = Backup::write(BackupPlan::planSaveBackups(listing, QStringLiteral("other")), file, kCreated,
+                                        QStringLiteral("0.1"));
+    return error.isEmpty() ? file : QString();
+}
+
+void RestoreTest::importSaveBackupsIntoAnEmptyFolder()
+{
+    const QString file = saveBackupsExport();
+    QVERIFY(!file.isEmpty());
+    const Restore::Opened opened = Restore::open(file);
+    QVERIFY2(opened.manifest, qPrintable(opened.error));
+    QCOMPARE(opened.manifest->kind, Backup::kSaveBackups);
+    QCOMPARE(opened.manifest->savedKeys.size(), 2);
+    QCOMPARE(opened.manifest->savedKeys.first().title, QStringLiteral("Game A"));
+
+    BackupPlan::Sources now = sources();
+    now.saveBackupsFolder = path(QStringLiteral("folder"));
+    const Restore::Plan plan = Restore::plan(file, *opened.manifest, now);
+    QCOMPARE(plan.parts.size(), 1);
+    const Part &part = plan.parts.first();
+    QCOMPARE(part.kind, Part::Kind::SaveBackups);
+    // The plural form is the translation's: "3 backups" in English.
+    QVERIFY2(part.name.startsWith(QStringLiteral("Save backups: 3 backup")) && part.name.endsWith(QStringLiteral("of 2 games")),
+             qPrintable(part.name));
+    QCOMPARE(part.targets.size(), 3); // the archives; their name files come along
+    QVERIFY(part.checked);
+
+    const Restore::Result result = Restore::apply(plan, kToday);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(result.restored, 3);
+    QCOMPARE(result.skipped, 0);
+    QCOMPARE(result.movedAside, QStringList());
+    QFile archive(path(QStringLiteral("folder/game-a/2026-12-01-100000.tar.zst")));
+    QVERIFY(archive.open(QIODevice::ReadOnly));
+    QCOMPARE(archive.readAll(), QByteArray("archive 2026-12-01-100000"));
+    QFile name(path(QStringLiteral("folder/game-a/2026-12-01-100000.tar.zst.name")));
+    QVERIFY(name.open(QIODevice::ReadOnly));
+    QCOMPARE(name.readAll(), QByteArray("Before the boss"));
+    QVERIFY(QFile::exists(path(QStringLiteral("folder/game-a/2026-12-02-100000.tar.zst"))));
+    QVERIFY(!QFile::exists(path(QStringLiteral("folder/game-a/2026-12-02-100000.tar.zst.name"))));
+    QVERIFY(QFile::exists(path(QStringLiteral("folder/old-game/2026-11-01-100000.tar.zst"))));
+    // Nothing is left of the staging.
+    QCOMPARE(QDir(path(QStringLiteral("folder"))).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name),
+             QStringList({QStringLiteral("game-a"), QStringLiteral("old-game")}));
+}
+
+void RestoreTest::importSaveBackupsSkipsWhatIsThere()
+{
+    const QString file = saveBackupsExport();
+    QVERIFY(!file.isEmpty());
+    // The folder has the named archive, with different bytes and no name, and a backup the export doesn't hold.
+    writeFile(path(QStringLiteral("folder/game-a/2026-12-01-100000.tar.zst")), "mine");
+    writeFile(path(QStringLiteral("folder/game-a/2026-12-09-100000.tar.zst")), "newer");
+    const Restore::Opened opened = Restore::open(file);
+    QVERIFY(opened.manifest);
+    BackupPlan::Sources now = sources();
+    now.saveBackupsFolder = path(QStringLiteral("folder"));
+    const Restore::Plan plan = Restore::plan(file, *opened.manifest, now);
+    QCOMPARE(plan.parts.size(), 1);
+    QCOMPARE(std::count_if(plan.parts.first().targets.cbegin(), plan.parts.first().targets.cend(),
+                           [](const Restore::Target &t) { return t.exists; }),
+             1);
+
+    const Restore::Result result = Restore::apply(plan, kToday);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(result.restored, 2);
+    QCOMPARE(result.skipped, 1);
+    QCOMPARE(result.movedAside, QStringList());
+    QFile mine(path(QStringLiteral("folder/game-a/2026-12-01-100000.tar.zst")));
+    QVERIFY(mine.open(QIODevice::ReadOnly));
+    QCOMPARE(mine.readAll(), QByteArray("mine"));
+    QVERIFY(!QFile::exists(path(QStringLiteral("folder/game-a/2026-12-01-100000.tar.zst.name"))));
+    QVERIFY(QFile::exists(path(QStringLiteral("folder/game-a/2026-12-09-100000.tar.zst"))));
+    QVERIFY(QFile::exists(path(QStringLiteral("folder/game-a/2026-12-02-100000.tar.zst"))));
+    QVERIFY(QFile::exists(path(QStringLiteral("folder/old-game/2026-11-01-100000.tar.zst"))));
+}
+
+void RestoreTest::importSaveBackupsAlreadyThere()
+{
+    const QString file = saveBackupsExport();
+    QVERIFY(!file.isEmpty());
+    const Restore::Opened opened = Restore::open(file);
+    QVERIFY(opened.manifest);
+    BackupPlan::Sources now = sources();
+    now.saveBackupsFolder = path(QStringLiteral("folder"));
+    Restore::Plan plan = Restore::plan(file, *opened.manifest, now);
+    QVERIFY(Restore::apply(plan, kToday).error.isEmpty());
+
+    plan = Restore::plan(file, *opened.manifest, now);
+    QCOMPARE(plan.parts.size(), 1);
+    QVERIFY(!plan.parts.first().restorable());
+    QVERIFY(!plan.parts.first().checked);
+    QVERIFY(!plan.parts.first().problem.isEmpty());
+    const Restore::Result again = Restore::apply(plan, kToday);
+    QCOMPARE(again.restored, 0);
+
+    // Without a backup folder there is nowhere to put them.
+    now.saveBackupsFolder.clear();
+    plan = Restore::plan(file, *opened.manifest, now);
+    QVERIFY(!plan.parts.first().restorable());
+}
+
+void RestoreTest::saveBackupsAndSavesBackupsAreNotTakenForEachOther()
+{
+    const QString saves = backUpSaves();
+    const Restore::Opened savesOpened = Restore::open(saves);
+    QVERIFY(savesOpened.manifest);
+    QCOMPARE(savesOpened.manifest->kind, Backup::kSaves);
+    BackupPlan::Sources now = sources();
+    now.saveBackupsFolder = path(QStringLiteral("folder"));
+    const Restore::Plan savesPlan = Restore::plan(saves, *savesOpened.manifest, now);
+    QVERIFY(std::none_of(savesPlan.parts.cbegin(), savesPlan.parts.cend(),
+                         [](const Part &p) { return p.kind == Part::Kind::SaveBackups; }));
+    QVERIFY(savesOpened.manifest->savedKeys.isEmpty());
+
+    const QString exported = saveBackupsExport();
+    const Restore::Opened opened = Restore::open(exported);
+    QVERIFY(opened.manifest);
+    const Restore::Plan plan = Restore::plan(exported, *opened.manifest, now);
+    QVERIFY(std::all_of(plan.parts.cbegin(), plan.parts.cend(),
+                        [](const Part &p) { return p.kind == Part::Kind::SaveBackups; }));
+    QVERIFY(plan.manifest.emulators.isEmpty() && plan.manifest.savedGames.isEmpty());
+}
+
+void RestoreTest::saveBackupsManifestNamesStayInTheFolder()
+{
+    const QByteArray text =
+        "kind = \"save-backups\"\nformat = 1\nbytes = 10\n"
+        "[[key]]\nid = \"../outside\"\ntitle = \"Bad\"\nfiles = [\"a.tar.zst\"]\n"
+        "[[key]]\nid = \"game\"\ntitle = \"Game\"\nbackups = 1\n"
+        "files = [\"2026-12-01-100000.tar.zst\", \"../x.tar.zst\", \"sub/y.tar.zst\", \".hidden.tar.zst\", \"notes.txt\"]\n";
+    const Restore::Opened opened = Restore::parseManifest(text, QStringLiteral("export.tar.zst"));
+    QVERIFY(opened.manifest);
+    QCOMPARE(opened.manifest->savedKeys.size(), 1);
+    QCOMPARE(opened.manifest->savedKeys.first().files, QStringList({QStringLiteral("2026-12-01-100000.tar.zst")}));
 }
 
 Backups::Setup RestoreTest::backupsSetup(QStringList *calls, const QStringList &running)

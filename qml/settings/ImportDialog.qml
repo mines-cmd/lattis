@@ -13,17 +13,20 @@ AppDialog {
     // The plan is gone once done: what was imported names it then.
     readonly property string kind: root.done !== "" ? root.done : (root.plan.kind ?? "")
     title: kind === "library" ? qsTr("Import library") : kind === "saves" ? qsTr("Import saves")
-         : kind === "game-saves" ? qsTr("Import game saves") : qsTr("Import")
+         : kind === "game-saves" ? qsTr("Import game saves") : kind === "save-backups" ? qsTr("Import save backups")
+         : qsTr("Import")
     closable: !busy && done !== "library"
 
     readonly property var plan: Backups.importPlan
     readonly property bool library: plan.kind === "library"
     readonly property bool gameSaves: plan.kind === "game-saves"
+    readonly property bool saveBackups: plan.kind === "save-backups"
     readonly property var parts: plan.parts ?? []
     readonly property bool busy: Backups.importing
     property string done: ""
     property Window hostWindow: null
-    readonly property string blocked: (GameRunner.running, Backups.gamesRunning())
+    // Archives go into a folder no game writes to.
+    readonly property string blocked: (GameRunner.running, saveBackups ? "" : Backups.gamesRunning())
 
     function pick() {
         const hook = Backups.screenshotImport()
@@ -101,7 +104,7 @@ AppDialog {
                 onToggled: Backups.checkImportPart(partRow.part.index, checked)
             }
             Label {
-                visible: (partRow.part.kind === "proton" || partRow.part.kind === "gameSaves") && partRow.part.bytes >= 0
+                visible: (partRow.part.kind === "proton" || partRow.part.kind === "gameSaves" || partRow.part.kind === "saveBackups") && partRow.part.bytes >= 0
                 text: Backups.sizeText(partRow.part.bytes)
                 color: Theme.gameEditor.hintColor
                 font.pixelSize: Theme.gameEditor.hintFontSize
@@ -114,6 +117,11 @@ AppDialog {
         DialogHint {
             visible: text !== ""
             text: partRow.part.installText
+        }
+        DialogHint {
+            visible: partRow.part.kind === "saveBackups" && partRow.part.problem === ""
+            text: (partRow.part.already > 0 ? qsTr("%1 already there; they stay as they are. ").arg(partRow.part.already) : "")
+                  + qsTr("A backup you named keeps its name.")
         }
         Repeater {
             model: partRow.part.problem === "" && (partRow.part.kind === "saves" || partRow.part.kind === "keys" || partRow.part.kind === "gameSaves") ? partRow.fine : []
@@ -200,7 +208,7 @@ AppDialog {
                 }
                 DialogHint {
                     indented: false
-                    visible: !root.gameSaves
+                    visible: !root.gameSaves && !root.saveBackups
                     text: root.plan.sameLibrary ? qsTr("From this library.")
                         : root.library ? qsTr("From another library.")
                         : qsTr("From another library: saves of games that aren't in yours stay in the backup. Import its library first to restore them.")
@@ -249,6 +257,11 @@ AppDialog {
                 kinds: ["gameSaves"]
             }
             PartGroup {
+                visible: members.length > 0
+                title: qsTr("Save backups")
+                kinds: ["saveBackups"]
+            }
+            PartGroup {
                 visible: !root.library && members.length > 0
                 title: qsTr("Emulator saves")
                 kinds: ["saves", "besideRoms"]
@@ -271,7 +284,8 @@ AppDialog {
 
             DialogHint {
                 indented: false
-                text: root.library ? qsTr("What you have now is moved aside, not deleted: %1. The app restarts when it's done.").arg(root.plan.aside ?? "")
+                text: root.saveBackups ? qsTr("Nothing in your backup folder is replaced or removed: only the backups it doesn't have are added.")
+                    : root.library ? qsTr("What you have now is moved aside, not deleted: %1. The app restarts when it's done.").arg(root.plan.aside ?? "")
                                    : qsTr("What you have now is moved aside, not deleted, next to where it is.")
             }
         }
@@ -308,6 +322,7 @@ AppDialog {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: root.done === "library" ? qsTr("Imported. Restarting…")
+                                      : root.done === "save-backups" ? qsTr("Imported. The backups are in your backup folder; the notice on the main window says how many.")
                                       : qsTr("Imported. The notice on the main window shows where what you had went.")
         color: Theme.gameEditor.labelColor
     }
@@ -328,7 +343,7 @@ AppDialog {
     }
     DialogHint {
         indented: false
-        visible: !root.library && root.plan.kind !== undefined && !root.busy && root.done === ""
+        visible: !root.library && !root.saveBackups && root.plan.kind !== undefined && !root.busy && root.done === ""
         text: root.gameSaves ? qsTr("Close the game first.") : qsTr("Close any emulator you started outside the launcher first.")
     }
 

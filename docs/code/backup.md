@@ -8,6 +8,8 @@ The backup code creates and restores the two `.tar.zst` archives the user reache
 - [Building a plan](#building-a-plan)
 - [Writing the archive](#writing-the-archive)
 - [The manifest](#the-manifest)
+- [The save backups export](#the-save-backups-export)
+- [The manifest of an export](#the-manifest-of-an-export)
 - [Saves next to ROMs](#saves-next-to-roms)
 - [Proton saves](#proton-saves)
 - [Import: reading and planning](#import-reading-and-planning)
@@ -67,6 +69,18 @@ Every archive starts with a `manifest.toml` entry written by `BackupPlan::manife
 
 `Restore::open()` reads only this first entry — cheap — and hands back a `Manifest`. It returns an error for a file that isn't a backup or a newer format, and a warning for a library backup whose format version is newer than this app can read (it opens, but only for viewing; writes stay blocked).
 
+## The save backups export
+
+A third kind, `save-backups`, packs the automatic save backups themselves (`<auto folder>/<key>/<date>.tar.zst`, see [saves](saves.md#savesbackup)) into one file, for another drive or a reinstall. It differs from the saves backup, which holds each game's saves as they are now: this one holds every version of every game's backups, the games no longer in the library included, and changes nothing in the backup folder.
+
+`BackupPlan::planSaveBackups(listing, libraryId)` turns a `SavesBackupIndex::Listing` (read on a worker thread by the `saveBackupsReader` that `Backups::Setup` gives, with the library's names for the keys and each stranger's title from its newest archive's manifest) into a `SaveBackupsPlan`: every key that holds an archive, each with its archives (`SaveArchive`: `path`, `file`, `named`, `bytes` counting its `.name` file) newest first and whether the library knows it (`stranger`). The choice is `SaveBackupsOptions`: `newestOnly` takes the newest archive of each key and every named one (the user chose to keep those), `strangers` takes the keys the library doesn't know. `picked()` is the keys with the chosen archives, and `figures(options)` the counts the dialog shows for any choice (`backups`, `games`, `named`: the older named ones a newest-only export adds, and `bytes`), so one listing answers both choices.
+
+`Backup::write(SaveBackupsPlan, …)` adds the archives and their `.name` files under `<key>/<file>` after the manifest, with `Archive::Writer` at zstd level 1 (they are compressed already, so it only packs them), on `BackupJob`'s worker thread, to `<file>.partial`, renamed when complete: a failed or cancelled export leaves nothing, and an old file at the target stays until the new one is done. Progress is the archives' bytes. An archive deleted or pruned since the plan is left out. Unlike the saves backup, it doesn't wait for games to close.
+
+## The manifest of an export
+
+`kind = "save-backups"`, `format = 1` (`kSaveBackupsFormat`), `app_version`, `library_id`, `created`, `newest_only`, `backups` and `bytes` (what it holds), then one `[[key]]` per key with `id` (the folder's name), `title` (what the key was listed under, so Import shows names for games that aren't in the library), `backups`, `bytes` and `files`: the archive names and their `.name` files. An older app doesn't know the kind and says it isn't a backup.
+
 ## Saves next to ROMs
 
 Some emulators (mGBA is the example) write a save file right next to the ROM, with the same base name and a save extension (`.sav`). These follow the ROM, not the emulator's own save folder.
@@ -105,6 +119,7 @@ On a restore, the backed-up saves go into a prefix Proton has already made on th
   - Such a path has a `problem` when the game isn't in the library ("not in your library"), has no prefix folder to give, or its prefix has no `drive_c` yet ("Launch X once first; its saves stay in the backup").
 
   A format-1 saves backup, with `proton/<id>` parts, restores each into the game's prefix folder now, and needs that prefix to list Proton's files.
+- A `save-backups` export is one part, `Part::Kind::SaveBackups` ("Save backups: N backups of M games"), whose targets are the archives, each `<key>/<file>` with its place in the backup folder now (`Plan::saveBackupsFolder`, from `Sources::saveBackupsFolder`) and `exists` when the folder has it. The manifest's names are only used as single path components (no `/`, nothing hidden, `.tar.zst` or `.tar.zst.name`). The part has a `problem` when there is no backup folder, nothing in the file, or every archive is there already. A saves backup makes no such part, and an export makes no other.
 - A `game-saves` archive (see [saves](saves.md#savesbackup)) is one part, `Part::Kind::GameSaves`, named after the game in the library (else the manifest's title). Each `[[path]]` is a target: its `from` with `~` filled in with the home, and its `files/<n>` source in the archive. `Restore::checkSavePath(from, home, roots, &absolute)` checks each one first and puts a `problem` on a target that fails: not a full path, a `..` in it, outside the home (and outside `roots`, the game's own prefix folder), or leading out of them through a link on the way (the place itself is moved aside, never followed). The home itself is refused. A `prefix = true` path (a launcher Proton game's whole prefix, backed up without Proton's files) needs a prefix that lists its own files, and gets the current prefix's Proton files carried over like a Proton part; with an `in_prefix` it goes to the game's prefix folder now. The other paths of the part still restore when one fails.
 
 Each mapping produces a `Target` with where the restored content goes (`path`) and whether something is already there (`exists`). A target that can't be restored — because its path is missing, or a link is in the way — gets a `problem` string explaining why.
@@ -122,6 +137,8 @@ Each mapping produces a `Target` with where the restored content goes (`path`) a
 3. **Rename into place.** Each staged folder is renamed to its destination. What was there first is renamed aside as `<path>.before-import-<date>`. The renames happen one at a time; if any fails, everything already moved is reversed. A failure changes nothing.
 
 Only once all staged folders are in place does `apply()` clean up the (now-empty) staging directories.
+
+Importing a `save-backups` file is separate and only adds: `applySaveBackups()` extracts the archives the folder lacks (and their `.name` files; `Archive::Destination::wanted` passes over the rest) into a hidden `.import-<date>` folder inside the backup folder, so a listing doesn't take it for a key, then moves each into its key's folder with a no-replace rename, creating the key's folder when it is missing. An archive that is there already is skipped, never replaced, and counted (`Result::skipped`; the added ones are `restored`), and so are its `.name`. Nothing is moved aside or removed; a failure takes back the files already moved. It doesn't need games closed, but `Backups::startImport()` refuses while a backup is being written. The notice reads "Save backups imported: N added, M already there" (`MovedAside::Import::added` and `skipped`), and `Setup::saveBackupsAdded` makes `GameSaves` read the folder again.
 
 A library Import restarts the app. After restart, the new library is loaded from the restored data dir. The restarted copy finds the `moved-aside` record in the state dir (written before the restart) and shows a notice.
 
@@ -155,7 +172,7 @@ A failed or cancelled extract removes the folders it created.
 | File | Contents |
 |---|---|
 | `backuparchive.*` | `Archive::Writer`, `extract()`, `readFirst()`, `removeTree()`: the `.tar.zst` format |
-| `backupplan.*` | `planLibrary()`, `planSaves()`, `measure()`, `manifest()`: what each backup takes and how to describe it |
+| `backupplan.*` | `planLibrary()`, `planSaves()`, `planSaveBackups()`, `measure()`, `manifest()`: what each backup takes and how to describe it |
 | `backup.*` | `Backup::write()`, `BackupJob`: writing the archive and tracking the last backup of each kind |
 | `restore.*` | `Restore::plan()`, `apply()`, `RestoreJob`: Import planning and applying |
 | `backups.*` | `Backups`: the QML singleton |
@@ -172,11 +189,13 @@ A failed or cancelled extract removes the folders it created.
 | Property | |
 |---|---|
 | `running` | A backup is in progress |
-| `kind` | `"library"` or `"saves"` while running |
+| `kind` | `"library"`, `"saves"` or `"save-backups"` while running |
+| `exportCount` | How many backups the last save backups export holds |
 | `bytes`, `total` | Progress: file data written so far and the plan's total |
 | `part` | The part being written ("Ryubing's saves") |
 | `libraryPlan` | The library plan for the dialog (see shape below) |
 | `savesPlan` | The saves plan for the dialog (see shape below) |
+| `saveBackupsPlan` | The backup folder as the export dialog needs it: `{measured, folder, every, newest, ownEvery, ownNewest, strangers}`, each a `{backups, games, named, bytes}` (`every` and `newest`: with the games not in the library; `own…`: without; `strangers`: those games) |
 | `choices` | `{credentials, keys, proton}` — `[backup]` in `settings.toml` |
 | `last` | `{library, saves}` — each `{path, folder, text}`, or empty |
 | `notice` | After an Import, until dismissed: `{text, folder, canDelete, places}`, or empty |
@@ -191,10 +210,12 @@ A failed or cancelled extract removes the folders it created.
 |---|---|
 | `planLibrary()` | Builds the library plan and measures it in the background |
 | `planSaves()` | Builds the saves plan and measures it in the background |
+| `planSaveBackups()` | Lists the backup folder on a worker thread into `saveBackupsPlan` |
 | `setChoice(key, value)` | Saves `credentials`, `keys` or `proton` to `[backup]` |
 | `setTaken(rows, taken)` | Checks or unchecks saves-backup rows by id (`saves:<id>`, `keys:<id>`, `proton:<id>`, `game:<id>`) and saves `ignored` |
-| `defaultFile(kind)` | The save dialog's starting URL: last backup's folder + default name, else home |
-| `start(kind, file)` | Writes the plan of `kind` to `file`; refused if already running or (for saves) a game runs |
+| `defaultFile(kind)` | The save dialog's starting URL: last backup's folder + default name (`lattis-save-backups-<date>.tar.zst` for `"save-backups"`), else home |
+| `start(kind, file, options)` | Writes the plan of `kind` to `file`; refused if already running or (for saves) a game runs. `options` is the export's `{newestOnly, strangers}` |
+| `target(path)` | What a file at `path` meets: `{free (bytes, -1 unknown), place (the drive's name, else the folder's), exists, folder}`; `LATTIS_EXPORT_FREE=<bytes>` sets `free`, to show a drive without room |
 | `cancel()` | Cancels the running backup |
 | `gamesRunning()` | Why saves can't be backed up now, or `""` |
 | `openImport(file)` | Reads the manifest and plans the Import; measures what it replaces |
@@ -237,7 +258,7 @@ hasManifest false once measured when the saves list isn't downloaded (the dialog
 `importPlan`:
 
 ```
-kind          "library" or "saves"
+kind          "library", "saves", "game-saves" or "save-backups"
 file          its file name
 made          "2026-09-25, by Lattis 0.1"
 warning       non-empty: the library is newer than this app reads
@@ -249,8 +270,8 @@ aside         the name the data dir gets when moved aside
 carriedOver   paths moved or copied from the current data dir into the restored one
 bytes         the checked parts' bytes (from the manifest)
 anyChecked
-parts   [{index, kind ("library", "saves", "keys", "besideRoms", "proton", "gameSaves"),
-          id, name, installText, bytes, problem, restorable, checked,
+parts   [{index, kind ("library", "saves", "keys", "besideRoms", "proton", "gameSaves", "saveBackups"),
+          id, name, installText, already (a save backups part: archives in the folder), bytes, problem, restorable, checked,
           targets: [{label, problem, exists,
                      bytes (what's there now; -1 until measured or not measured)}]}]
 ```

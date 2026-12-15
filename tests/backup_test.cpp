@@ -94,10 +94,20 @@ private slots:
     void lastBackups();
     void job();
     void jobRefusedWhileGameRuns();
+    void exportEveryBackup();
+    void exportNewestOnly();
+    void exportWithoutStrangers();
+    void exportFigures();
+    void exportManifest();
+    void exportFailedWriteLeavesNothing();
+    void exportJobKeepsLast();
 
 private:
     QString path(const QString &relative) const { return m_dir->filePath(relative); }
     BackupPlan::Sources sources() const;
+    SavesBackupIndex::Listing exportListing();
+    // The files of an export made with the options, or what went wrong.
+    QStringList exported(const BackupPlan::SaveBackupsOptions &options, const QString &name);
 
     std::unique_ptr<QTemporaryDir> m_dir;
     QString m_data;
@@ -484,6 +494,175 @@ void BackupTest::jobRefusedWhileGameRuns()
     QVERIFY(finished.wait());
     QCOMPARE(finished.last().at(2).toString(), QString());
     QVERIFY(QFile::exists(archive));
+}
+
+// A backup folder: game-a with three archives (the oldest named), emulator-x with one, and old-game, which the
+// library doesn't know, with two.
+SavesBackupIndex::Listing BackupTest::exportListing()
+{
+    SavesBackupIndex::Listing listing;
+    listing.folder = path(QStringLiteral("backups"));
+    listing.exists = true;
+    const auto key = [&](const QString &name, const QString &title, SavesBackupIndex::Key::Kind kind,
+                         const QStringList &stamps, const QString &named = {}) {
+        SavesBackupIndex::Key k;
+        k.key = name;
+        k.title = title;
+        k.kind = kind;
+        for (const QString &stamp : stamps) {
+            SavesBackupIndex::Archive a;
+            a.path = listing.folder + u'/' + name + u'/' + stamp + QStringLiteral(".tar.zst");
+            a.size = 100 + stamp.size();
+            a.when = QDateTime::fromString(stamp, QStringLiteral("yyyy-MM-dd-HHmmss"));
+            writeFile(a.path, "archive " + stamp.toUtf8());
+            a.size = QFileInfo(a.path).size();
+            if (stamp == named) {
+                a.name = QStringLiteral("Before the boss");
+                writeFile(a.path + QStringLiteral(".name"), "Before the boss");
+            }
+            k.archives.prepend(a); // newest first
+        }
+        listing.keys.append(k);
+    };
+    key(QStringLiteral("game-a"), QStringLiteral("Game A"), SavesBackupIndex::Key::Kind::Game,
+        {QStringLiteral("2026-12-01-100000"), QStringLiteral("2026-12-02-100000"), QStringLiteral("2026-12-03-100000")},
+        QStringLiteral("2026-12-01-100000"));
+    key(QStringLiteral("emulator-x"), QStringLiteral("Xemu"), SavesBackupIndex::Key::Kind::Emulator,
+        {QStringLiteral("2026-12-04-100000")});
+    key(QStringLiteral("old-game"), QStringLiteral("Old Game"), SavesBackupIndex::Key::Kind::Stranger,
+        {QStringLiteral("2026-11-01-100000"), QStringLiteral("2026-11-02-100000")});
+    return listing;
+}
+
+QStringList BackupTest::exported(const BackupPlan::SaveBackupsOptions &options, const QString &name)
+{
+    BackupPlan::SaveBackupsPlan plan = BackupPlan::planSaveBackups(exportListing(), QStringLiteral("library-1"));
+    plan.options = options;
+    const QString archive = path(name);
+    const QString error = Backup::write(plan, archive, kCreated, QStringLiteral("0.1"));
+    if (!error.isEmpty())
+        return {QStringLiteral("error: ") + error};
+    return files(entries(archive));
+}
+
+void BackupTest::exportEveryBackup()
+{
+    const QStringList all = exported({}, QStringLiteral("every.tar.zst"));
+    QCOMPARE(all, QStringList({QStringLiteral("emulator-x/2026-12-04-100000.tar.zst"),
+                               QStringLiteral("game-a/2026-12-01-100000.tar.zst"),
+                               QStringLiteral("game-a/2026-12-01-100000.tar.zst.name"),
+                               QStringLiteral("game-a/2026-12-02-100000.tar.zst"),
+                               QStringLiteral("game-a/2026-12-03-100000.tar.zst"), QStringLiteral("manifest.toml"),
+                               QStringLiteral("old-game/2026-11-01-100000.tar.zst"),
+                               QStringLiteral("old-game/2026-11-02-100000.tar.zst")}));
+    QVERIFY(!QFile::exists(path(QStringLiteral("every.tar.zst.partial"))));
+    QCOMPARE(entries(path(QStringLiteral("every.tar.zst"))).first(), QStringLiteral("manifest.toml"));
+
+    // The backup folder is as it was.
+    QVERIFY(QFile::exists(path(QStringLiteral("backups/game-a/2026-12-01-100000.tar.zst"))));
+}
+
+void BackupTest::exportNewestOnly()
+{
+    // The newest of each key, and the named archive of game-a that isn't its newest.
+    QCOMPARE(exported({true, true}, QStringLiteral("newest.tar.zst")),
+             QStringList({QStringLiteral("emulator-x/2026-12-04-100000.tar.zst"),
+                          QStringLiteral("game-a/2026-12-01-100000.tar.zst"),
+                          QStringLiteral("game-a/2026-12-01-100000.tar.zst.name"),
+                          QStringLiteral("game-a/2026-12-03-100000.tar.zst"), QStringLiteral("manifest.toml"),
+                          QStringLiteral("old-game/2026-11-02-100000.tar.zst")}));
+}
+
+void BackupTest::exportWithoutStrangers()
+{
+    const QStringList own = exported({false, false}, QStringLiteral("own.tar.zst"));
+    QVERIFY2(!own.join(u',').contains(QStringLiteral("old-game")), qPrintable(own.join(u',')));
+    QVERIFY(own.contains(QStringLiteral("game-a/2026-12-03-100000.tar.zst")));
+    QVERIFY(own.contains(QStringLiteral("emulator-x/2026-12-04-100000.tar.zst")));
+}
+
+void BackupTest::exportFigures()
+{
+    const BackupPlan::SaveBackupsPlan plan = BackupPlan::planSaveBackups(exportListing(), {});
+    const BackupPlan::SaveBackupsFigures every = plan.figures({false, true});
+    QCOMPARE(every.backups, 6);
+    QCOMPARE(every.games, 3);
+    const BackupPlan::SaveBackupsFigures newest = plan.figures({true, true});
+    QCOMPARE(newest.backups, 4); // three newest, and the named one
+    QCOMPARE(newest.named, 1);
+    QCOMPARE(newest.games, 3);
+    const BackupPlan::SaveBackupsFigures own = plan.figures({false, false});
+    QCOMPARE(own.backups, 4);
+    QCOMPARE(own.games, 2);
+    QVERIFY(every.bytes > newest.bytes && newest.bytes > 0);
+    // What the file holds, with each archive's name file.
+    qint64 sum = 0;
+    for (const BackupPlan::SaveKey &key : plan.keys) {
+        for (const BackupPlan::SaveArchive &archive : key.archives)
+            sum += archive.bytes;
+    }
+    QCOMPARE(every.bytes, sum);
+    QVERIFY(plan.keys.first().archives.last().named);
+}
+
+void BackupTest::exportManifest()
+{
+    BackupPlan::SaveBackupsPlan plan = BackupPlan::planSaveBackups(exportListing(), QStringLiteral("library-1"));
+    plan.options = {true, false};
+    const QByteArray text = BackupPlan::manifest(plan, kCreated, QStringLiteral("0.1"));
+    const toml::table root = toml::parse(std::string_view(text.constData(), size_t(text.size())));
+    QCOMPARE(QString::fromStdString(root["kind"].value_or(std::string())), QStringLiteral("save-backups"));
+    QCOMPARE(root["format"].value_or(0), BackupPlan::kSaveBackupsFormat);
+    QCOMPARE(QString::fromStdString(root["library_id"].value_or(std::string())), QStringLiteral("library-1"));
+    QCOMPARE(root["newest_only"].value_or(false), true);
+    QCOMPARE(root["backups"].value_or(0), 3); // game-a's newest and named, emulator-x's
+    const toml::array *keys = root["key"].as_array();
+    QVERIFY(keys);
+    QCOMPARE(int(keys->size()), 2);
+    const toml::table *game = (*keys)[0].as_table();
+    QCOMPARE(QString::fromStdString((*game)["id"].value_or(std::string())), QStringLiteral("game-a"));
+    QCOMPARE(QString::fromStdString((*game)["title"].value_or(std::string())), QStringLiteral("Game A"));
+    QCOMPARE(int((*game)["files"].as_array()->size()), 3); // two archives and the name of one
+    // Strangers aren't listed.
+    QVERIFY(!text.contains("old-game"));
+}
+
+void BackupTest::exportFailedWriteLeavesNothing()
+{
+    BackupPlan::SaveBackupsPlan plan = BackupPlan::planSaveBackups(exportListing(), {});
+    const QString missing = path(QStringLiteral("no/such/folder/export.tar.zst"));
+    QVERIFY(!Backup::write(plan, missing, kCreated, QStringLiteral("0.1")).isEmpty());
+    QVERIFY(!QFile::exists(missing));
+    QVERIFY(!QFile::exists(missing + QStringLiteral(".partial")));
+
+    // A cancelled one leaves neither the file nor its temporary name.
+    const std::atomic_bool cancelled = true;
+    const QString target = path(QStringLiteral("cancelled.tar.zst"));
+    QCOMPARE(Backup::write(plan, target, kCreated, QStringLiteral("0.1"), {{}, &cancelled}), QStringLiteral("Cancelled"));
+    QVERIFY(!QFile::exists(target));
+    QVERIFY(!QFile::exists(target + QStringLiteral(".partial")));
+
+    // An existing file stays until the new one is complete, and is then replaced.
+    writeFile(target, "old");
+    QVERIFY(Backup::write(plan, target, kCreated, QStringLiteral("0.1")).isEmpty());
+    QVERIFY(QFileInfo(target).size() > 3);
+}
+
+void BackupTest::exportJobKeepsLast()
+{
+    BackupJob job(path(QStringLiteral("state/backups.toml")), [] { return QStringList(); });
+    QSignalSpy finished(&job, &BackupJob::finished);
+    const QString archive = path(QStringLiteral("job.tar.zst"));
+    BackupPlan::SaveBackupsPlan plan = BackupPlan::planSaveBackups(exportListing(), {});
+    // Backing up saves needs no game closed: this archives what is already in the folder.
+    QVERIFY(job.start(plan, archive).isEmpty());
+    QCOMPARE(job.kind(), Backup::kSaveBackups);
+    QCOMPARE(job.total(), plan.bytes());
+    QVERIFY(finished.wait());
+    QCOMPARE(finished.first(), QVariantList({Backup::kSaveBackups, archive, QString()}));
+    QCOMPARE(job.last(Backup::kSaveBackups).path, archive);
+    QCOMPARE(BackupPlan::fileName(Backup::kSaveBackups, QDate(2026, 12, 14)),
+             QStringLiteral("lattis-save-backups-2026-12-14.tar.zst"));
 }
 
 void BackupTest::failedLastBackupGoesToProblems()

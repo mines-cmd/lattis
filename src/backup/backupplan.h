@@ -8,6 +8,7 @@
 #include "libraryfiles.h"
 #include "parsed.h"
 #include "protonsaves.h"
+#include "savesbackupindex.h"
 #include "savesfinder.h"
 
 #include <QByteArray>
@@ -80,6 +81,8 @@ struct Sources
     QList<GameQueries> saveGames;
     SavesFinder::Env savesEnv;
     QString manifestDir;
+    // The automatic saves backups' folder (empty: unknown), where an Import of save backups goes.
+    QString saveBackupsFolder;
 };
 
 struct LibraryPlan
@@ -188,8 +191,56 @@ SavesPlan planSaves(const Sources &sources, const Settings &settings);
 void applyChoices(SavesPlan &plan, const Settings &settings);
 void measure(SavesPlan &plan);
 
+// The save backups export: archives picked out of the backup folder, each under `<key>/` with its `.name` file.
+constexpr int kSaveBackupsFormat = 1;
+
+struct SaveArchive
+{
+    QString path;
+    QString file; // its name in the key's folder
+    bool named = false;
+    qint64 bytes = 0; // with its `.name` file
+};
+
+struct SaveKey
+{
+    QString key;
+    QString title;
+    bool stranger = false; // not in the library
+    QList<SaveArchive> archives; // newest first
+};
+
+struct SaveBackupsOptions
+{
+    bool newestOnly = false; // the newest of each key; named archives come along
+    bool strangers = true;   // the keys the library doesn't know
+};
+
+struct SaveBackupsFigures
+{
+    int backups = 0;
+    int games = 0;
+    int named = 0; // of `backups`, the named ones that aren't the key's newest
+    qint64 bytes = 0;
+};
+
+struct SaveBackupsPlan
+{
+    QString folder;
+    QString libraryId;
+    QList<SaveKey> keys; // every key holding an archive
+    SaveBackupsOptions options;
+
+    QList<SaveKey> picked() const;
+    SaveBackupsFigures figures(const SaveBackupsOptions &chosen) const;
+    qint64 bytes() const { return figures(options).bytes; }
+};
+
+SaveBackupsPlan planSaveBackups(const SavesBackupIndex::Listing &listing, const QString &libraryId);
+
 QByteArray manifest(const LibraryPlan &plan, const QDateTime &created, const QString &appVersion);
 QByteArray manifest(const SavesPlan &plan, const QDateTime &created, const QString &appVersion);
+QByteArray manifest(const SaveBackupsPlan &plan, const QDateTime &created, const QString &appVersion);
 
 QString fileName(const QString &kind, const QDate &date);
 }

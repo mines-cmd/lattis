@@ -202,6 +202,35 @@ QString write(BackupPlan::SavesPlan plan, const QString &path, const QDateTime &
     return finish(w, partial, path);
 }
 
+QString write(BackupPlan::SaveBackupsPlan plan, const QString &path, const QDateTime &created,
+              const QString &appVersion, const Control &control)
+{
+    const QString partial = partialPath(path);
+    PartWriter w(control);
+    // The archives are zstd already: the lowest level only packs them into one file.
+    if (!w.writer.open(partial, 1))
+        return w.writer.error();
+    if (!w.addManifest(BackupPlan::manifest(plan, created, appVersion)))
+        return w.writer.error();
+    for (const BackupPlan::SaveKey &key : plan.picked()) {
+        w.setPart(key.title);
+        for (const BackupPlan::SaveArchive &archive : key.archives) {
+            // Deleted or pruned since the plan was made: it isn't in the file.
+            if (!QFileInfo::exists(archive.path)) {
+                qCInfo(lcBackup).noquote() << archive.path << "is gone; not exported";
+                continue;
+            }
+            const QString name = key.key + u'/' + archive.file;
+            if (!w.writer.addPath(archive.path, name))
+                return w.writer.error();
+            if (archive.named && QFileInfo::exists(archive.path + QStringLiteral(".name"))
+                && !w.writer.addPath(archive.path + QStringLiteral(".name"), name + QStringLiteral(".name")))
+                return w.writer.error();
+        }
+    }
+    return finish(w, partial, path);
+}
+
 QString lastFile(const QString &stateDir, const QString &dataDirKey)
 {
     return QDir(stateDir).filePath(QStringLiteral("backups-%1.toml").arg(dataDirKey));
@@ -221,7 +250,7 @@ QHash<QString, Last> readLast(const QString &file)
         qCWarning(lcBackup).noquote() << file << "doesn't parse; the last backups are forgotten";
         return out;
     }
-    for (const QString &kind : {kLibrary, kSaves}) {
+    for (const QString &kind : {kLibrary, kSaves, kSaveBackups}) {
         const toml::table *table = root[kind.toStdString()].as_table();
         if (!table)
             continue;
@@ -246,7 +275,7 @@ bool writeLast(const QString &file, const QString &kind, const Last &last, QStri
     QHash<QString, Last> all = readLast(file);
     all.insert(kind, last);
     QString text = QStringLiteral("# The last backup of each kind, for Settings → Library.\n");
-    for (const QString &k : {kLibrary, kSaves}) {
+    for (const QString &k : {kLibrary, kSaves, kSaveBackups}) {
         if (!all.contains(k))
             continue;
         const Last &l = all.value(k);
@@ -296,6 +325,13 @@ QString BackupJob::start(const BackupPlan::SavesPlan &plan, const QString &path)
     if (const QString why = gamesRunning(); !why.isEmpty())
         return why;
     return begin(Backup::kSaves, path, plan.bytes(), [=, this](const Backup::Control &control) {
+        return Backup::write(plan, path, m_created, m_appVersion, control);
+    });
+}
+
+QString BackupJob::start(const BackupPlan::SaveBackupsPlan &plan, const QString &path)
+{
+    return begin(Backup::kSaveBackups, path, plan.bytes(), [=, this](const Backup::Control &control) {
         return Backup::write(plan, path, m_created, m_appVersion, control);
     });
 }

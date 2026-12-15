@@ -264,6 +264,12 @@ FocusScope {
             if (options.includes("scroll"))
                 steps.push(() => { flick.contentY = Math.max(0, flick.contentHeight - flick.height) })
         }
+        // ";export" opens the Export all backups dialog; ";export=newest,nostrangers" with the other choices.
+        const exportOption = options.find(o => o === "export" || o.startsWith("export="))
+        if (exportOption !== undefined) {
+            const choices = exportOption.slice(7).split(",")
+            steps.push(() => savesCard.askExport(choices.includes("newest"), !choices.includes("nostrangers")))
+        }
         savesTimer.steps = steps
         savesTimer.restart()
     }

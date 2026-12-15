@@ -46,7 +46,6 @@ OverviewCard {
 
     signal undoOffered(string text, var link)
     signal failed(string title, string error)
-    signal exportRequested()
     // The card folded or unfolded: the page deals the cards after it again.
     signal redealRequested()
     // The list has grown after an unfold, for the page to bring into view.
@@ -102,6 +101,12 @@ OverviewCard {
 
     function deleteBackup() {
         listLoader.item?.deleteCurrent()
+    }
+
+    // The Export all backups dialog; what it starts runs on in Backups, which the window shows as a toast.
+    function askExport(newestFirst = false, withStrangers = true) {
+        exporter.active = true
+        exporter.item.ask(newestFirst, withStrangers)
     }
 
     function openFolder() {
@@ -167,7 +172,7 @@ OverviewCard {
             flat: true
             iconPath: Icons.download
             tip: qsTr("Export all backups…")
-            onClicked: root.exportRequested()
+            onClicked: root.askExport()
         }
         SettingsButton {
             flat: true
@@ -357,6 +362,14 @@ OverviewCard {
             text: root.unfolded ? qsTr("Show less") : qsTr("Show backups of all %n game(s)", "", root.keyCount)
             onClicked: root.unfolded ? root.fold() : root.unfold()
         }
+    }
+
+    Loader {
+        id: exporter
+        parent: root
+        active: false
+        visible: false
+        source: "OverviewSavesExport.qml"
     }
 
     Loader {

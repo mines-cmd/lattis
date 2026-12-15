@@ -170,7 +170,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
     QObject::connect(&library.store(), &LibraryStore::gamesAdded, &steamArtFetch, &SteamArtFetch::add);
     QObject::connect(&library.store(), &LibraryStore::gamesAdded, &scanLookup, &ScanLookup::add);
     Backups::setup({dataDir, AppPaths::stateDir(), AppPaths::dataDirKey(dataDir),
-                    [&library] {
+                    [&library, &dataDir] {
                         const LibraryStore &store = library.store();
                         const LibrarySnapshot &snapshot = store.snapshot();
                         BackupPlan::Sources s;
@@ -185,6 +185,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                         s.savesEnv = SavesFinder::Env::system();
                         s.savesEnv.home = s.home;
                         s.manifestDir = SavesManifest::defaultDir();
+                        s.saveBackupsFolder = SavesBackup::autoFolder(library, dataDir);
                         s.prefixOf = GamePrefix::lookup(snapshot.steam.libraries, s.home);
                         return s;
                     },
@@ -203,7 +204,14 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                         else
                             qCCritical(lcStartup).noquote() << "can't start the app again after the import:" << error;
                         QCoreApplication::quit();
-                    }});
+                    },
+                    [&library, &dataDir] {
+                        return std::function<SavesBackupIndex::Listing()>(
+                            [folder = SavesBackup::autoFolder(library, dataDir), owners = SavesBackup::owners(library)] {
+                                return SavesBackupIndex::read(folder, owners, &SavesBackup::archiveTitle);
+                            });
+                    },
+                    [] { GameSaves::instance()->refreshAll(); }});
     DataMove::setup({dataDir, QDir::homePath(),
                      [&library, &runner]() -> DataMove::Busy {
                          DataMove::Busy busy;

@@ -492,6 +492,109 @@ void measure(SavesPlan &plan)
     plan.measured = true;
 }
 
+SaveBackupsPlan planSaveBackups(const SavesBackupIndex::Listing &listing, const QString &libraryId)
+{
+    SaveBackupsPlan plan;
+    plan.folder = listing.folder;
+    plan.libraryId = libraryId;
+    for (const SavesBackupIndex::Key &key : listing.keys) {
+        if (key.archives.isEmpty())
+            continue;
+        SaveKey out;
+        out.key = key.key;
+        out.title = key.title;
+        out.stranger = key.kind == SavesBackupIndex::Key::Kind::Stranger;
+        for (const SavesBackupIndex::Archive &archive : key.archives) {
+            const bool named = !archive.name.isEmpty();
+            qint64 bytes = archive.size;
+            if (named)
+                bytes += qMax<qint64>(QFileInfo(archive.path + QStringLiteral(".name")).size(), 0);
+            out.archives.append({archive.path, QFileInfo(archive.path).fileName(), named, bytes});
+        }
+        plan.keys.append(out);
+    }
+    return plan;
+}
+
+namespace {
+QList<SaveArchive> chosen(const SaveKey &key, const SaveBackupsOptions &options)
+{
+    if (!options.newestOnly)
+        return key.archives;
+    QList<SaveArchive> out;
+    for (qsizetype i = 0; i < key.archives.size(); ++i) {
+        if (i == 0 || key.archives.at(i).named)
+            out.append(key.archives.at(i));
+    }
+    return out;
+}
+}
+
+QList<SaveKey> SaveBackupsPlan::picked() const
+{
+    QList<SaveKey> out;
+    for (const SaveKey &key : keys) {
+        if (key.stranger && !options.strangers)
+            continue;
+        SaveKey kept = key;
+        kept.archives = chosen(key, options);
+        out.append(kept);
+    }
+    return out;
+}
+
+SaveBackupsFigures SaveBackupsPlan::figures(const SaveBackupsOptions &options) const
+{
+    SaveBackupsFigures out;
+    for (const SaveKey &key : keys) {
+        if (key.stranger && !options.strangers)
+            continue;
+        ++out.games;
+        const QList<SaveArchive> archives = chosen(key, options);
+        for (qsizetype i = 0; i < archives.size(); ++i) {
+            ++out.backups;
+            out.bytes += archives.at(i).bytes;
+            if (options.newestOnly && archives.at(i).file != key.archives.first().file)
+                ++out.named;
+        }
+    }
+    return out;
+}
+
+QByteArray manifest(const SaveBackupsPlan &plan, const QDateTime &created, const QString &appVersion)
+{
+    const SaveBackupsFigures total = plan.figures(plan.options);
+    QString out = QStringLiteral(
+        "# A Lattis save backups export: the automatic backups of each game's saves, as they are in\n"
+        "# the backup folder. Restore it with Import in the app, or by hand: tar --zstd -xf <this\n"
+        "# file>, then copy each <key>/ folder into the backup folder.\n");
+    out += QStringLiteral("kind = \"save-backups\"\n");
+    out += QStringLiteral("format = %1\n").arg(kSaveBackupsFormat);
+    out += QStringLiteral("app_version = %1\n").arg(tomlString(appVersion));
+    if (!plan.libraryId.isEmpty())
+        out += QStringLiteral("library_id = %1\n").arg(tomlString(plan.libraryId));
+    out += QStringLiteral("created = %1\n").arg(timestamp(created));
+    out += QStringLiteral("newest_only = %1\n").arg(plan.options.newestOnly ? QStringLiteral("true") : QStringLiteral("false"));
+    out += QStringLiteral("backups = %1\n").arg(total.backups);
+    out += QStringLiteral("bytes = %1\n").arg(total.bytes);
+    for (const SaveKey &key : plan.picked()) {
+        QStringList files;
+        qint64 bytes = 0;
+        for (const SaveArchive &archive : key.archives) {
+            files.append(archive.file);
+            if (archive.named)
+                files.append(archive.file + QStringLiteral(".name"));
+            bytes += archive.bytes;
+        }
+        out += QStringLiteral("\n[[key]]\nid = %1\ntitle = %2\nbackups = %3\nbytes = %4\nfiles = %5\n")
+                   .arg(tomlString(key.key), tomlString(key.title))
+                   .arg(key.archives.size())
+                   .arg(bytes)
+                   .arg(list(files));
+    }
+    return out.toUtf8();
+}
+
 QByteArray manifest(const LibraryPlan &plan, const QDateTime &created, const QString &appVersion)
 {
     QString out = QStringLiteral(

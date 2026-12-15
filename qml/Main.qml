@@ -841,6 +841,40 @@ ApplicationWindow {
         }
     }
 
+    // The Export all backups job (the Library overview's Save backups card): one toast with a fixed id that shows
+    // its progress, then what came of it. The dialog closed when it started.
+    Connections {
+        target: Backups
+        function onProgressChanged() {
+            if (!Backups.running || Backups.kind !== "save-backups")
+                return
+            const percent = Backups.total > 0 ? Math.min(99, Math.floor(100 * Backups.bytes / Backups.total)) : 0
+            toast.push({ id: "save-backups-export", kind: "loading", text: qsTr("Exporting save backups · %1%").arg(percent) })
+        }
+        function onFinished(kind, path, error) {
+            if (kind !== "save-backups")
+                return
+            if (error === "") {
+                const folder = path.slice(0, path.lastIndexOf("/"))
+                toast.push({
+                    id: "save-backups-export",
+                    kind: "success",
+                    text: qsTr("Exported %n backup(s) to %1", "", Backups.exportCount).arg(Backups.target(path).place),
+                    action: { text: qsTr("Show"), run: () => {
+                        const failure = GameRunner.openPath(folder)
+                        if (failure !== "")
+                            toast.fail(qsTr("Couldn't open the folder"), failure)
+                    } }
+                })
+            } else if (error === qsTr("Cancelled")) {
+                toast.dismissLoading("save-backups-export")
+            } else {
+                toast.dismiss("save-backups-export")
+                toast.fail(qsTr("Couldn't export save backups"), error)
+            }
+        }
+    }
+
     // A toast's action from the description a C++ `message` gives: `kind` and what it needs.
     function toastAction(action): var {
         const open = (title, error) => { if (error !== "") toast.fail(title, error) }

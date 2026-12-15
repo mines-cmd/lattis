@@ -16,6 +16,9 @@ struct Import
     QDateTime time;
     QStringList paths;
     bool notice = true;
+    // Of a save backups Import: the archives added and the ones already there.
+    int added = 0;
+    int skipped = 0;
 };
 
 QString file(const QString &stateDir, const QString &dataDirKey);

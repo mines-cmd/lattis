@@ -9,6 +9,7 @@
 #include <QJSEngine>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QStorageInfo>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
@@ -107,6 +108,11 @@ Backups::Backups(const Setup &setup, QObject *parent)
         m_library.credentials = credentials;
         updateLibraryMap();
     });
+    connect(&m_measureSaveBackups, &QFutureWatcher<BackupPlan::SaveBackupsPlan>::finished, this, [this] {
+        m_saveBackups = m_measureSaveBackups.result();
+        m_saveBackupsMeasured = true;
+        updateSaveBackupsMap();
+    });
     connect(&m_measureSaves, &QFutureWatcher<BackupPlan::SavesPlan>::finished, this, [this] {
         m_saves = m_measureSaves.result();
         BackupPlan::applyChoices(m_saves, readSettings());
@@ -120,6 +126,7 @@ Backups::~Backups()
         s_instance = nullptr;
     m_measureLibrary.waitForFinished();
     m_measureSaves.waitForFinished();
+    m_measureSaveBackups.waitForFinished();
     m_measureImports.waitForFinished();
     m_measureImport.waitForFinished();
 }
@@ -212,6 +219,52 @@ void Backups::planSaves()
         BackupPlan::measure(plan);
         return plan;
     }));
+}
+
+void Backups::planSaveBackups()
+{
+    m_saveBackupsMeasured = false;
+    m_saveBackups = {};
+    updateSaveBackupsMap();
+    std::function<SavesBackupIndex::Listing()> read = m_setup.saveBackupsReader ? m_setup.saveBackupsReader() : nullptr;
+    m_measureSaveBackups.setFuture(QtConcurrent::run([read = std::move(read)] {
+        return BackupPlan::planSaveBackups(read ? read() : SavesBackupIndex::Listing(), {});
+    }));
+}
+
+namespace {
+QVariantMap figuresMap(const BackupPlan::SaveBackupsFigures &f)
+{
+    return {{QStringLiteral("backups"), f.backups},
+            {QStringLiteral("games"), f.games},
+            {QStringLiteral("named"), f.named},
+            {QStringLiteral("bytes"), f.bytes}};
+}
+}
+
+void Backups::updateSaveBackupsMap()
+{
+    BackupPlan::SaveBackupsFigures strangers;
+    for (const BackupPlan::SaveKey &key : std::as_const(m_saveBackups.keys)) {
+        if (!key.stranger)
+            continue;
+        ++strangers.games;
+        for (const BackupPlan::SaveArchive &archive : key.archives) {
+            ++strangers.backups;
+            strangers.bytes += archive.bytes;
+        }
+    }
+    // Each choice of the dialog's: every backup or the newest of each, with the games not in the library or without.
+    m_saveBackupsMap = {
+        {QStringLiteral("measured"), m_saveBackupsMeasured},
+        {QStringLiteral("folder"), m_saveBackups.folder},
+        {QStringLiteral("every"), figuresMap(m_saveBackups.figures({false, true}))},
+        {QStringLiteral("newest"), figuresMap(m_saveBackups.figures({true, true}))},
+        {QStringLiteral("ownEvery"), figuresMap(m_saveBackups.figures({false, false}))},
+        {QStringLiteral("ownNewest"), figuresMap(m_saveBackups.figures({true, false}))},
+        {QStringLiteral("strangers"), figuresMap(strangers)},
+    };
+    emit saveBackupsPlanChanged();
 }
 
 void Backups::updateLibraryMap()
@@ -332,7 +385,7 @@ QUrl Backups::defaultFile(const QString &kind) const
     return QUrl::fromLocalFile(QDir(folder).filePath(BackupPlan::fileName(kind, QDate::currentDate())));
 }
 
-QString Backups::start(const QString &kind, const QUrl &file)
+QString Backups::start(const QString &kind, const QUrl &file, const QVariantMap &options)
 {
     const QString path = file.toLocalFile();
     if (path.isEmpty())
@@ -341,7 +394,41 @@ QString Backups::start(const QString &kind, const QUrl &file)
         return m_job.start(m_library, path);
     if (kind == Backup::kSaves)
         return m_job.start(m_saves, path);
+    if (kind == Backup::kSaveBackups) {
+        if (!m_saveBackupsMeasured || m_saveBackups.keys.isEmpty())
+            return tr("There are no save backups to export.");
+        m_saveBackups.options = {options.value(QStringLiteral("newestOnly")).toBool(),
+                                 options.value(QStringLiteral("strangers"), true).toBool()};
+        if (m_saveBackups.figures(m_saveBackups.options).backups == 0)
+            return tr("There are no save backups to export.");
+        m_exportCount = m_saveBackups.figures(m_saveBackups.options).backups;
+        return m_job.start(m_saveBackups, path);
+    }
     return tr("Unknown backup: %1").arg(kind);
+}
+
+QVariantMap Backups::target(const QString &path) const
+{
+    QFileInfo info(path);
+    QDir folder = info.dir();
+    while (!folder.exists() && folder.cdUp()) {
+    }
+    const QStorageInfo storage(folder.absolutePath());
+    qint64 free = storage.isValid() && storage.isReady() ? storage.bytesAvailable() : -1;
+    // Only to show a drive too small for the file.
+    if (const QByteArray hook = qgetenv("LATTIS_EXPORT_FREE"); !hook.isEmpty())
+        free = hook.toLongLong();
+    // A drive other than the one holding the system or the home is named; a folder on those by its own name.
+    const QStorageInfo home(QDir::homePath());
+    const bool other = storage.isValid() && storage.rootPath() != QStringLiteral("/") && storage.rootPath() != home.rootPath();
+    QString place = other ? (storage.name().isEmpty() ? QFileInfo(storage.rootPath()).fileName() : storage.name())
+                          : QFileInfo(folder.absolutePath()).fileName();
+    if (place.isEmpty())
+        place = folder.absolutePath();
+    return {{QStringLiteral("free"), free},
+            {QStringLiteral("place"), place},
+            {QStringLiteral("exists"), info.isFile()},
+            {QStringLiteral("folder"), QUrl::fromLocalFile(info.absolutePath())}};
 }
 
 QString Backups::sizeText(qint64 bytes) const
@@ -403,7 +490,8 @@ QString Backups::openImport(const QUrl &file)
     for (const Restore::Part &part : std::as_const(m_import->parts)) {
         QStringList targets;
         for (const Restore::Target &t : part.targets)
-            targets.append(part.kind != Restore::Part::Kind::BesideRoms && t.exists && t.problem.isEmpty() ? t.path : QString());
+            targets.append(part.kind != Restore::Part::Kind::BesideRoms && part.kind != Restore::Part::Kind::SaveBackups
+                               && t.exists && t.problem.isEmpty() ? t.path : QString());
         m_importNow.append(QList<qint64>(targets.size(), -1));
         paths.append(targets);
     }
@@ -461,6 +549,7 @@ QString partKind(Restore::Part::Kind kind)
     case Restore::Part::Kind::BesideRoms: return QStringLiteral("besideRoms");
     case Restore::Part::Kind::Proton: return QStringLiteral("proton");
     case Restore::Part::Kind::GameSaves: return QStringLiteral("gameSaves");
+    case Restore::Part::Kind::SaveBackups: return QStringLiteral("saveBackups");
     }
     return {};
 }
@@ -492,8 +581,14 @@ void Backups::updateImportMap()
         const Restore::Part &part = plan.parts[i];
         anyChecked = anyChecked || part.checked;
         QVariantList targets;
+        int already = 0;
+        const bool archives = part.kind == Restore::Part::Kind::SaveBackups;
         for (qsizetype j = 0; j < part.targets.size(); ++j) {
             const Restore::Target &t = part.targets[j];
+            // An export holds hundreds of archives: only how many are there already is shown.
+            already += archives && t.exists ? 1 : 0;
+            if (archives)
+                continue;
             targets.append(QVariantMap{
                 {QStringLiteral("label"), t.label},
                 {QStringLiteral("problem"), t.problem},
@@ -511,6 +606,7 @@ void Backups::updateImportMap()
             {QStringLiteral("id"), part.id},
             {QStringLiteral("name"), part.name},
             {QStringLiteral("installText"), installText},
+            {QStringLiteral("already"), already},
             {QStringLiteral("bytes"), part.bytes},
             {QStringLiteral("problem"), part.problem},
             {QStringLiteral("restorable"), part.restorable()},
@@ -595,11 +691,16 @@ void Backups::onImportFinished(const QString &error)
     import.archive = m_restoreArchive;
     import.time = QDateTime::currentDateTime();
     import.paths = result.movedAside;
+    import.added = result.restored;
+    import.skipped = result.skipped;
     // Losing it loses only the notice: what was moved aside stays where it is.
     QString saveError;
     if (!MovedAside::record(m_importsFile, import, &saveError))
         qCWarning(lcBackup).noquote() << "Couldn't remember what the import moved aside:" << saveError;
     emit importFinished(m_restoreKind, {});
+    if (m_restoreKind == Backup::kSaveBackups)
+        if (m_setup.saveBackupsAdded)
+            m_setup.saveBackupsAdded();
     if (library) {
         // The data dir under this copy is another one now: the restarted copy reads it.
         if (m_setup.restart)
@@ -719,6 +820,21 @@ QVariantMap Backups::noticeAt(int index) const
     if (index < 0 || index >= m_imports.size())
         return {};
     const MovedAside::Import &import = m_imports[index];
+    if (import.kind == Backup::kSaveBackups) {
+        // Nothing of the folder was replaced, so there is nothing to show or delete.
+        QString text = tr("Save backups imported: %n added", "", import.added);
+        if (import.skipped > 0)
+            text += tr(", %1 already there").arg(import.skipped);
+        text += QLatin1Char('.');
+        return {
+            {QStringLiteral("index"), index},
+            {QStringLiteral("text"), text},
+            {QStringLiteral("parts"), QVariantList{QVariantMap{{QStringLiteral("text"), text}, {QStringLiteral("chip"), false}}}},
+            {QStringLiteral("folder"), QUrl()},
+            {QStringLiteral("canDelete"), false},
+            {QStringLiteral("places"), QString()},
+        };
+    }
     QString text;
     QVariantList parts;
     appendParts(parts, text, import.kind == Backup::kLibrary ? tr("Library restored.")

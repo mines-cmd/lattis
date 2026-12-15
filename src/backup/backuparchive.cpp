@@ -383,6 +383,7 @@ bool extract(const QString &path, const QList<Destination> &destinations, const 
         QByteArray prefix;
         QByteArray folder;
         bool anyLinks = false;
+        std::function<bool(const QString &)> wanted;
     };
     std::vector<Part> parts;
     for (const QString &prefix : allowed)
@@ -399,6 +400,7 @@ bool extract(const QString &path, const QList<Destination> &destinations, const 
             it = parts.insert(parts.end(), {prefix, {}});
         it->folder = QFile::encodeName(QFileInfo(d.folder).canonicalFilePath());
         it->anyLinks = d.anyLinks;
+        it->wanted = d.wanted;
     }
 
     struct WriteCloser
@@ -454,6 +456,10 @@ bool extract(const QString &path, const QList<Destination> &destinations, const 
         if (archive_entry_hardlink(entry))
             return failed(tr("%1 holds a hard link, %2").arg(path, shown));
         const QByteArray relative = name.mid(part->prefix.size() + 1);
+        if (part->wanted && !part->wanted(QString::fromUtf8(relative))) {
+            archive_read_data_skip(in.get());
+            continue;
+        }
         const auto type = archive_entry_filetype(entry);
         if (type == AE_IFLNK) {
             if (!part->anyLinks && !linkStaysInside(relative, archive_entry_symlink(entry)))

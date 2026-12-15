@@ -6,6 +6,7 @@
 #include "restore.h"
 
 #include <QFutureWatcher>
+#include <QHash>
 #include <QObject>
 #include <QUrl>
 #include <QVariantMap>
@@ -26,11 +27,13 @@ class Backups : public QObject
 
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(QString kind READ kind NOTIFY runningChanged)
+    Q_PROPERTY(int exportCount READ exportCount NOTIFY runningChanged)
     Q_PROPERTY(qint64 bytes READ bytes NOTIFY progressChanged)
     Q_PROPERTY(qint64 total READ total NOTIFY runningChanged)
     Q_PROPERTY(QString part READ part NOTIFY progressChanged)
     Q_PROPERTY(QVariantMap libraryPlan READ libraryPlan NOTIFY libraryPlanChanged)
     Q_PROPERTY(QVariantMap savesPlan READ savesPlan NOTIFY savesPlanChanged)
+    Q_PROPERTY(QVariantMap saveBackupsPlan READ saveBackupsPlan NOTIFY saveBackupsPlanChanged)
     Q_PROPERTY(QVariantMap choices READ choices NOTIFY choicesChanged)
     Q_PROPERTY(QVariantMap last READ last NOTIFY lastChanged)
     Q_PROPERTY(QVariantList notices READ notices NOTIFY importsChanged)
@@ -52,6 +55,11 @@ public:
         // goes on after a failure (false).
         std::function<void(bool)> holdLibrary;
         std::function<void()> restart;
+        // The save backups export reads the backup folder: this is called on the main thread and returns what
+        // runs on a worker (the folder's listing, with what the library says about each key).
+        std::function<std::function<SavesBackupIndex::Listing()>()> saveBackupsReader;
+        // An Import added archives to the backup folder.
+        std::function<void()> saveBackupsAdded;
     };
     // Called once at startup; nothing is made until QML uses it.
     static void setup(const Setup &setup) { s_setup = setup; }
@@ -63,11 +71,14 @@ public:
 
     bool running() const { return m_job.running(); }
     QString kind() const { return m_job.kind(); }
+    // How many backups the save backups export last started holds.
+    int exportCount() const { return m_exportCount; }
     qint64 bytes() const { return m_job.bytes(); }
     qint64 total() const { return m_job.total(); }
     QString part() const { return m_job.part(); }
     QVariantMap libraryPlan() const { return m_libraryMap; }
     QVariantMap savesPlan() const { return m_savesMap; }
+    QVariantMap saveBackupsPlan() const { return m_saveBackupsMap; }
     QVariantMap choices() const;
     QVariantMap last() const;
     QVariantMap notice() const;
@@ -95,11 +106,16 @@ public:
 
     Q_INVOKABLE void planLibrary();
     Q_INVOKABLE void planSaves();
+    // Lists the backup folder on a worker thread into saveBackupsPlan, for the export dialog.
+    Q_INVOKABLE void planSaveBackups();
     Q_INVOKABLE QString setChoice(const QString &key, bool value);
     // Checks or unchecks rows of the saves backup: "saves:<emulator>", "keys:<emulator>", "proton:<game>".
     Q_INVOKABLE QString setTaken(const QStringList &rows, bool taken);
     Q_INVOKABLE QUrl defaultFile(const QString &kind) const;
-    Q_INVOKABLE QString start(const QString &kind, const QUrl &file);
+    // `options` is the save backups export's {newestOnly, strangers}.
+    Q_INVOKABLE QString start(const QString &kind, const QUrl &file, const QVariantMap &options = {});
+    // What a file written at `path` meets: {free (bytes, -1 unknown), place (the drive's name, else the folder's), exists (a file is there), folder}.
+    Q_INVOKABLE QVariantMap target(const QString &path) const;
     Q_INVOKABLE void cancel() { m_job.cancel(); }
     Q_INVOKABLE QString gamesRunning() const { return m_job.gamesRunning(); }
     Q_INVOKABLE QString sizeText(qint64 bytes) const;
@@ -110,6 +126,7 @@ signals:
     void progressChanged();
     void libraryPlanChanged();
     void savesPlanChanged();
+    void saveBackupsPlanChanged();
     void choicesChanged();
     void lastChanged();
     void importsChanged();
@@ -123,6 +140,7 @@ private:
     BackupPlan::Settings readSettings() const;
     void updateLibraryMap();
     void updateSavesMap();
+    void updateSaveBackupsMap();
     void updateImportMap();
     void onImportFinished(const QString &error);
     void loadImports();
@@ -137,6 +155,11 @@ private:
     BackupPlan::SavesPlan m_saves;
     QVariantMap m_libraryMap;
     QVariantMap m_savesMap;
+    BackupPlan::SaveBackupsPlan m_saveBackups;
+    bool m_saveBackupsMeasured = false;
+    int m_exportCount = 0;
+    QVariantMap m_saveBackupsMap;
+    QFutureWatcher<BackupPlan::SaveBackupsPlan> m_measureSaveBackups;
     QFutureWatcher<BackupPlan::LibraryPlan> m_measureLibrary;
     QFutureWatcher<BackupPlan::SavesPlan> m_measureSaves;
     RestoreJob m_restore;

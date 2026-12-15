@@ -1952,6 +1952,8 @@ constexpr Setting kSettings[] = {
             "Width of the Move data folder dialog, which shows folder paths and a table of what the move needs"),
     integer("game_editor", "move_region_height", "84", 0, 400,
             "Least height of the area under the folder field (the hint, or what the move needs, or why it can't start), so that choosing a folder doesn't resize the dialog"),
+    integer("game_editor", "export_option_height", "52", 24, 200,
+            "Height of each choice (every backup, the newest of each game) in the Export save backups dialog: a title and a line of counts"),
     color("game_editor", "lead_color", "#c4c9d1", "The sentence under the title of a dialog that moves something, and the names of its fields"),
     integer("game_editor", "swap_duration", "180", 0, 2000,
             "Fade-in of a dialog's content when it changes to another state (a folder chosen, the copy starting), in ms"),

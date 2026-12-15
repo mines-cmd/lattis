@@ -31,6 +31,11 @@ Rectangle {
     // selectedIndex on picked.
     property bool selectable: false
     property int selectedIndex: -1
+    // The second line in the mono font (a path, a version) or the hint text (a count).
+    property bool monoDetail: true
+    // An outline on each row, and on the chosen one.
+    property color rowBorder: "transparent"
+    property color chosenBorder: rowBorder
     default property alias empty: emptyHolder.data
 
     readonly property alias count: list.count
@@ -107,6 +112,8 @@ Rectangle {
             height: root.rowHeight
             radius: root.rowRadius
             readonly property bool chosen: root.selectable && root.selectedIndex === index
+            border.color: chosen ? root.chosenBorder : root.rowBorder
+            border.width: Theme.layout.borderWidth
             color: tap.pressed && root.keyboard ? root.rowPressed
                  : (root.keyboard ? current : hover.hovered) || chosen ? root.rowHighlight : "transparent"
 
@@ -162,8 +169,8 @@ Rectangle {
                         Layout.fillWidth: true
                         text: row.entry.detail ?? ""
                         color: Theme.gameEditor.hintColor
-                        font.family: Theme.font.monoFamily
-                        font.pixelSize: Theme.font.smallSize
+                        font.family: root.monoDetail ? Theme.font.monoFamily : Theme.font.family
+                        font.pixelSize: root.monoDetail ? Theme.font.smallSize : Theme.gameEditor.hintFontSize
                         elide: Text.ElideRight
                     }
                 }

@@ -16,6 +16,7 @@ namespace Backup {
 inline const QString kLibrary = QStringLiteral("library");
 inline const QString kSaves = QStringLiteral("saves");
 inline const QString kGameSaves = QStringLiteral("game-saves");
+inline const QString kSaveBackups = QStringLiteral("save-backups");
 
 struct Control
 {
@@ -26,6 +27,9 @@ struct Control
 QString write(BackupPlan::LibraryPlan plan, const QString &path, const QDateTime &created,
               const QString &appVersion, const Control &control = {});
 QString write(BackupPlan::SavesPlan plan, const QString &path, const QDateTime &created,
+              const QString &appVersion, const Control &control = {});
+
+QString write(BackupPlan::SaveBackupsPlan plan, const QString &path, const QDateTime &created,
               const QString &appVersion, const Control &control = {});
 
 QString gamesRunning(const QStringList &titles);
@@ -67,6 +71,7 @@ public:
 
     QString start(const BackupPlan::LibraryPlan &plan, const QString &path);
     QString start(const BackupPlan::SavesPlan &plan, const QString &path);
+    QString start(const BackupPlan::SaveBackupsPlan &plan, const QString &path);
     void cancel();
 
     QString gamesRunning() const;

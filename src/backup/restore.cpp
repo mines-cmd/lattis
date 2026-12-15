@@ -95,6 +95,12 @@ QList<Manifest::SavePath> savePathsOf(const toml::table &table)
     return out;
 }
 
+// A key or a file name from a manifest, which becomes a path in the backup folder: one component, nothing hidden.
+bool plainName(const QString &name)
+{
+    return !name.isEmpty() && !name.startsWith(u'.') && !name.contains(u'/') && !name.contains(QChar(0));
+}
+
 bool present(const QString &path)
 {
     struct stat st;
@@ -246,7 +252,9 @@ Opened parseManifest(const QByteArray &text, const QString &display)
     Manifest m;
     m.kind = string(root, "kind");
     m.format = int(integer(root, "format", 0));
-    if ((m.kind != Backup::kLibrary && m.kind != Backup::kSaves && m.kind != Backup::kGameSaves) || m.format < 1) {
+    if ((m.kind != Backup::kLibrary && m.kind != Backup::kSaves && m.kind != Backup::kGameSaves
+         && m.kind != Backup::kSaveBackups)
+        || m.format < 1) {
         out.error = notABackup;
         return out;
     }
@@ -268,6 +276,23 @@ Opened parseManifest(const QByteArray &text, const QString &display)
             out.warning = tr("Its library is from a newer version of Lattis (%1): it opens read-only until "
                              "you update the app.")
                               .arg(m.appVersion);
+    } else if (m.kind == Backup::kSaveBackups) {
+        m.bytes = integer(root, "bytes", -1);
+        if (const toml::array *keys = root.get_as<toml::array>("key")) {
+            for (const toml::node &node : *keys) {
+                const toml::table *t = node.as_table();
+                if (!t || !plainName(string(*t, "id")))
+                    continue;
+                Manifest::SavedKey key{string(*t, "id"), string(*t, "title"), int(integer(*t, "backups", 0)),
+                                       integer(*t, "bytes", -1), {}};
+                for (const QString &file : strings(*t, "files")) {
+                    if (plainName(file) && (file.endsWith(QLatin1String(".tar.zst"))
+                                            || file.endsWith(QLatin1String(".tar.zst.name"))))
+                        key.files.append(file);
+                }
+                m.savedKeys.append(key);
+            }
+        }
     } else if (m.kind == Backup::kGameSaves) {
         m.gameId = string(root, "game");
         m.gameTitle = string(root, "title");
@@ -509,6 +534,42 @@ Plan plan(const QString &archive, const Manifest &manifest, const BackupPlan::So
         p.parts.append(part);
     };
 
+    if (manifest.kind == Backup::kSaveBackups) {
+        p.saveBackupsFolder = now.saveBackupsFolder;
+        int backups = 0;
+        int missing = 0;
+        Part part;
+        part.kind = Part::Kind::SaveBackups;
+        part.id = QStringLiteral("save-backups");
+        part.bytes = manifest.bytes;
+        for (const Manifest::SavedKey &key : manifest.savedKeys) {
+            for (const QString &file : key.files) {
+                if (!file.endsWith(QLatin1String(".tar.zst")))
+                    continue;
+                ++backups;
+                Target t;
+                t.source = key.id + u'/' + file;
+                t.label = t.source;
+                t.gameId = key.id;
+                if (!now.saveBackupsFolder.isEmpty()) {
+                    t.path = QDir(now.saveBackupsFolder).filePath(t.source);
+                    t.exists = present(t.path);
+                    missing += t.exists ? 0 : 1;
+                }
+                part.targets.append(t);
+            }
+        }
+        part.name = QCoreApplication::translate("Restore", "Save backups: %n backup(s) of %1 games", nullptr, backups)
+                        .arg(manifest.savedKeys.size());
+        if (now.saveBackupsFolder.isEmpty())
+            part.problem = tr("There is no folder for save backups here yet.");
+        else if (missing == 0 && backups > 0)
+            part.problem = tr("All of them are in your backup folder already.");
+        else if (backups == 0)
+            part.problem = tr("This file holds no backups.");
+        p.parts.append(part);
+    }
+
     if (manifest.kind == Backup::kGameSaves)
         gameSaves(manifest.gameId, manifest.gameTitle, manifest.bytes, manifest.savePaths, QStringLiteral("files"));
 
@@ -698,8 +759,109 @@ struct Undo
 };
 }
 
+namespace {
+// Adds the archives the folder doesn't have: nothing in it is replaced or removed.
+Result applySaveBackups(const Plan &plan, const QDate &date, const Archive::Control &control)
+{
+    Result result;
+    const QString folder = plan.saveBackupsFolder;
+    QHash<QString, QSet<QString>> wanted; // key -> files to take, the archives and their names
+    QHash<QString, QStringList> archives; // key -> its missing archives
+    for (const Part &part : plan.parts) {
+        if (!part.checked || !part.restorable())
+            continue;
+        for (const Target &target : part.targets) {
+            if (!target.problem.isEmpty())
+                continue;
+            if (present(target.path)) {
+                ++result.skipped;
+                continue;
+            }
+            const QString key = target.source.section(u'/', 0, 0);
+            const QString file = target.source.section(u'/', 1);
+            wanted[key].insert(file);
+            wanted[key].insert(file + QStringLiteral(".name"));
+            archives[key].append(file);
+        }
+    }
+    if (archives.isEmpty())
+        return result;
+
+    QStringList allowed = {kManifest};
+    for (const Manifest::SavedKey &key : plan.manifest.savedKeys)
+        allowed.append(key.id);
+
+    QString stamp;
+    for (int n = 1; stamp.isEmpty(); ++n) {
+        const QString candidate =
+            n == 1 ? date.toString(Qt::ISODate) : QStringLiteral("%1-%2").arg(date.toString(Qt::ISODate)).arg(n);
+        if (!present(folder + u'/' + importName(candidate)))
+            stamp = candidate;
+    }
+    // Hidden, so a listing of the folder doesn't take it for a key.
+    const QString staging = folder + u'/' + importName(stamp);
+
+    QStringList moved;
+    QStringList created;
+    const auto fail = [&](const QString &error) {
+        for (const QString &path : std::as_const(moved))
+            QFile::remove(path);
+        for (auto it = created.crbegin(); it != created.crend(); ++it)
+            QDir().rmdir(*it);
+        Archive::removeTree(staging);
+        result.error = error;
+        result.restored = 0;
+        qCInfo(lcBackup).noquote() << "Import from" << plan.archive << "failed:" << error;
+        return result;
+    };
+
+    QList<Archive::Destination> destinations;
+    for (auto it = archives.cbegin(); it != archives.cend(); ++it) {
+        const QSet<QString> files = wanted.value(it.key());
+        destinations.append({it.key(), staging + u'/' + it.key(), false,
+                             [files](const QString &relative) { return files.contains(relative); }});
+    }
+    QString error;
+    if (!makePath(staging, created))
+        return fail(tr("Can't create %1").arg(staging));
+    if (!Archive::extract(plan.archive, destinations, allowed, &error, control))
+        return fail(error);
+    if (control.cancel && control.cancel->load())
+        return fail(tr("Cancelled"));
+
+    for (auto it = archives.cbegin(); it != archives.cend(); ++it) {
+        const QString into = folder + u'/' + it.key();
+        if (!present(into)) {
+            if (!QDir().mkdir(into))
+                return fail(tr("Can't create %1").arg(into));
+            created.append(into);
+        }
+        for (const QString &file : it.value()) {
+            const QString from = staging + u'/' + it.key() + u'/' + file;
+            if (!present(from))
+                continue;
+            for (const QString &name : {file, file + QStringLiteral(".name")}) {
+                const QString source = staging + u'/' + it.key() + u'/' + name;
+                const QString to = into + u'/' + name;
+                if (!present(source) || present(to))
+                    continue;
+                if (!rename(source, to, &error))
+                    return fail(error);
+                moved.append(to);
+            }
+            ++result.restored;
+        }
+    }
+    Archive::removeTree(staging);
+    qCInfo(lcBackup).noquote() << "Imported" << result.restored << "save backups from" << plan.archive;
+    return result;
+}
+}
+
 Result apply(const Plan &plan, const QDate &date, const Archive::Control &control)
 {
+    if (plan.manifest.kind == Backup::kSaveBackups)
+        return applySaveBackups(plan, date, control);
     Result result;
     QList<Step> steps;
     for (const Part &part : plan.parts) {
@@ -862,6 +1024,8 @@ Result apply(const Plan &plan, const QDate &date, const Archive::Control &contro
                 ++result.restored;
             break;
         }
+        case Part::Kind::SaveBackups:
+            break;
         case Part::Kind::Proton:
             if (step.seen == Archive::Seen::Nothing) {
                 leftovers.append(step.staging);
@@ -904,7 +1068,11 @@ QString RestoreJob::start(const Restore::Plan &plan)
 {
     if (running())
         return tr("An import is running already.");
-    if (const QString why = Backup::gamesRunning(m_runningGames ? m_runningGames() : QStringList()); !why.isEmpty())
+    // Archives only go into a folder no game writes to.
+    if (const QString why = plan.manifest.kind == Backup::kSaveBackups
+                                ? QString()
+                                : Backup::gamesRunning(m_runningGames ? m_runningGames() : QStringList());
+        !why.isEmpty())
         return why;
     m_cancel = false;
     m_bytes = 0;

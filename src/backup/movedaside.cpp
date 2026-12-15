@@ -88,6 +88,8 @@ QList<Import> read(const QString &file)
                     import.paths.append(toQString(s->get()));
             }
         }
+        import.added = int(table->get_as<int64_t>("added") ? table->get_as<int64_t>("added")->get() : 0);
+        import.skipped = int(table->get_as<int64_t>("skipped") ? table->get_as<int64_t>("skipped")->get() : 0);
         if (const auto *b = table->get_as<bool>("notice"))
             import.notice = b->get();
         out.append(import);
@@ -102,13 +104,18 @@ bool write(const QString &file, const QList<Import> &imports, QString *error)
         toml::array paths;
         for (const QString &path : import.paths)
             paths.push_back(path.toStdString());
-        array.push_back(toml::table{
+        toml::table entry{
             {"kind", import.kind.toStdString()},
             {"archive", import.archive.toStdString()},
             {"time", toToml(import.time)},
             {"moved_aside", std::move(paths)},
             {"notice", import.notice},
-        });
+        };
+        if (import.added > 0 || import.skipped > 0) {
+            entry.insert("added", import.added);
+            entry.insert("skipped", import.skipped);
+        }
+        array.push_back(std::move(entry));
     }
     std::ostringstream text;
     text << "# What each Import moved aside, until it's deleted (Settings → Library).\n\n";

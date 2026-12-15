@@ -387,3 +387,9 @@ The calendar that opens from a date field (Add session). Follows the popovers un
 - `divider`: the lines above the credits and above the footer.
 - `footer_spacing`, `footer_padding`, `footer_font_size`, `footer_color`: the footer under the credits, with the version at the left and the note about covers at the right.
 - `version_color`, `version_hover_color`: "Version 0.1" in the footer. Clicking it opens that version's release page.
+
+### Exporting save backups
+
+The dialog the Save backups card's **Export all backups…** button opens.
+
+- `export_option_height`: the height of each of its two choices (every backup, the newest of each game).

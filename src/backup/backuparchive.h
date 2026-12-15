@@ -69,6 +69,8 @@ struct Destination
     // Its links may lead anywhere, kept as they were (the library's: the user's own). Nothing
     // is ever written through a link either way.
     bool anyLinks = false;
+    // Entries under the prefix it says no to (their path under it) are passed over; none = all.
+    std::function<bool(const QString &relative)> wanted;
 };
 
 enum class Seen {

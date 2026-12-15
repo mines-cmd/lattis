@@ -92,7 +92,7 @@ Item {
     }
 
     // "edit" also turns on edit mode; "edit/<card>:<dx>:<dy>" shows that card held and dragged that far. "saves" unfolds
-    // the Save backups card, "saves/<key>" also opens that key's row, and ";place=<n|last>", ";folded" and ";cycle" are
+    // the Save backups card, "saves/<key>" also opens that key's row, ";export[=newest,nostrangers]" opens its export dialog, and ";place=<n|last>", ";folded" and ";cycle" are
     // in OverviewPage.savesForScreenshot().
     function overviewForScreenshot(mode) {
         window.setOverviewOpen(true)
