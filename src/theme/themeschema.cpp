@@ -1596,6 +1596,8 @@ constexpr Setting kSettings[] = {
             "How far the opened backups of a game are indented from the start of its row's text, past the icon"),
     integer("overview", "saves_bar_height", "@overview.storage_size_bar_height", 1, 20,
             "Height of the bar under a game's size that shows it against the largest"),
+    integer("overview", "saves_scrollbar_width", "4", 1, 40, "Thickness of the scroll bar of the unfolded list of backups"),
+    integer("overview", "saves_scrollbar_gap", "@layout.spacing", 0, 100, "Space between that scroll bar and the card's right edge"),
     color("overview", "saves_row_hover", "@overview.tile_hover_tint", "A row of that list under the pointer, and an opened one"),
     real("overview", "saves_action_opacity", "@controls.skipped_opacity", 0, 1,
          "How faint a backup's Restore, Rename and Delete are until its line is hovered or focused"),

@@ -240,13 +240,14 @@ ColumnLayout {
         id: list
         Layout.fillWidth: true
         Layout.topMargin: -Theme.layout.spacing / 2
+        Layout.rightMargin: Theme.overview.savesScrollbarGap
         Layout.preferredHeight: root.listHeight
         clip: true
         model: root.rows
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         reuseItems: false
-        ScrollBar.vertical: SettingsScrollBar { id: bar }
+        ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thickness: Theme.overview.savesScrollbarWidth }
 
         // A rebuilt model starts at the top; the rows the user was on stay in view.
         onModelChanged: {
