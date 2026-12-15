@@ -65,8 +65,10 @@ ArtThumb {
     Rectangle {
         id: scrim
         readonly property bool fromTop: Theme.media.thumbScrimStyle === "top"
+        // Both edges are antialiased; reaching half a pixel past the picture keeps its corner pixels from showing through.
         anchors.fill: parent
-        radius: parent.radius
+        anchors.margins: -0.5
+        radius: parent.radius + 0.5
         visible: tile.isClip && Theme.media.thumbScrim.a > 0
         color: Theme.media.thumbScrimStyle === "full" ? Theme.media.thumbScrim : "transparent"
         gradient: Theme.media.thumbScrimStyle === "full" ? null : scrimGradient
