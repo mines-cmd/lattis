@@ -494,13 +494,21 @@ SettingsPage {
                         id: moreButton
                         iconPath: Icons.more
                         tip: qsTr("More")
-                        onClicked: presetMenu.toggle(presetRow, moreButton.x + moreButton.width - presetMenu.width,
-                                                     moreButton.y + moreButton.height)
+                        onClicked: {
+                            // From the row, not the button: it is still shrunk by its press when the click lands.
+                            const at = moreButton.parent.mapToItem(presetRow, moreButton.x + moreButton.width, moreButton.y + moreButton.height)
+                            presetMenu.rightEdge = at.x
+                            presetMenu.toggle(presetRow, at.x - presetMenu.width, at.y + 2)
+                        }
                     }
                     SettingsMenu {
                         id: presetMenu
                         pops: true
                         popDirection: "below"
+                        textColor: Theme.menu.rowMenuText
+                        property real rightEdge
+                        // Its entries are measured once it opens, so the width at the click can be short.
+                        onWidthChanged: if (visible) x = rightEdge - width
 
                         SettingsMenuItem {
                             text: qsTr("Turn on in all %n game(s)", "", root.steam.games)
