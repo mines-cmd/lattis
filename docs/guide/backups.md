@@ -1,6 +1,6 @@
 # Backups
 
-Lattis makes two kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, and one of your **saves**. One **Import** restores either. All three are on Settings → Library and in the app menu. Lattis can also back up a game's saves by itself when the game closes: see [Automatic save backups](#automatic-save-backups).
+Lattis makes three kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, one of your **saves**, and one of your **save backups**. One **Import** restores any of them. The first two are on Settings → Library and in the app menu; the third is a button on the Save backups card of the [Library overview](playing.md#library-overview). Lattis can also back up a game's saves by itself when the game closes: see [Automatic save backups](#automatic-save-backups).
 
 ## Back up library
 
@@ -45,6 +45,16 @@ The whole-prefix copy, made when no saves are known for a game, leaves out some 
 
 Add a save location in Properties for saves kept in any of those. A plain Wine prefix that Proton has never run can't be copied this way and is listed as not covered, though saves the list knows are still found in it.
 
+## Save backups export
+
+The [automatic save backups](#automatic-save-backups) pile up in their own folder, one archive per game per backup. **Export all backups…**, the button at the top of the Save backups card on the Library overview, packs them into one file you can keep on another drive or carry across a reinstall.
+
+It is not the same as **Back up saves**. That one holds each game's saves as they are now, found again from the games' folders. This one holds the automatic backups themselves: every version of every game's, including the games you have since removed from your library, which Back up saves can't know about. It changes nothing in the backup folder.
+
+The dialog asks what to include: **Every backup**, or **The newest of each game** (the backups you named always come along, since you chose to keep them), and whether to include the games that aren't in your library. It shows how big each choice is, and where to save the file, with the drive's free room; **Export** is off, with the reason, when the file wouldn't fit. The export runs in the background and a toast follows it, with **Show** to open the folder when it's done. The file is written under a temporary name and renamed at the end, so a cancelled or failed export leaves nothing half-written.
+
+Import recognises the file and offers one part, **Save backups**, with how many backups it holds and how many are already in your backup folder. It only adds: a backup that is there already is skipped, nothing is replaced or removed, and a backup's name comes back with it. Games that aren't in your library are brought back too, and stay in the card's **Not in your library** list.
+
 ## What isn't backed up
 
 - ROMs.
@@ -87,6 +97,7 @@ A game played for less than the minimum session length makes no backup, and neit
 
 - **A library backup** replaces your whole data folder, then restarts Lattis.
 - **A game's saves backup** (from automatic backup) restores that game's files, as above.
+- **A save backups export** adds the backups it holds to your backup folder, as above; it replaces nothing.
 - **A saves backup** lets you pick what to restore, part by part (an emulator's saves, its keys, a game's saves), each with where it'll go. Saves go into each emulator as it's installed now, even if it's installed differently than when you backed up (a Flatpak instead of an AppImage). Saves kept next to a ROM follow the ROM to wherever it is now.
 
 **Nothing is overwritten.** What a restore replaces is moved aside, to a folder named `<folder>.before-import-<date>`, and a notice names each one. The notice is a green banner right of the toolbar, with **Show** to open the folder, **Delete** to move what was set aside to the trash, and an X to hide it; it stays until you do. If another banner is showing too (Steam changes waiting, a read-only library), that one is in front and this one peeks out under it: hover the stack to fan them out. When you're happy with the result, delete them from Settings → Library's Backup section.
@@ -106,6 +117,7 @@ Restoring a whole-prefix copy replaces the prefix, keeping the files of the Prot
 3. Point any ROM folders that moved at their new place, on Settings → Platforms. A Windows game with a [prefix folder](windows-games.md#prefix-folder) you chose keeps that path: connect its drive, or choose another folder in the game's Properties.
 4. Restore the saves with Import.
 5. Launch each Windows game once, then Import the saves again for them, if they were skipped.
+6. If you exported your [save backups](#save-backups-export), Import that file too: the backups come back to the folder, and the Save backups card lists them again.
 
 Steam games come back as not installed until Steam installs them; their launch options are written into Steam again.
 
