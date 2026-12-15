@@ -189,6 +189,8 @@ struct SaveBackups
     int archives = 0;
     qint64 bytes = 0;
     QDateTime last; // invalid: none
+    int keys = 0; // every folder of the backup folder: games, emulators and strangers
+    QString folder;
 };
 
 struct SaveCoverage
@@ -198,6 +200,8 @@ struct SaveCoverage
     int archives = 0;
     qint64 bytes = 0;
     QDateTime last;
+    int keys = 0;
+    QString folder;
 };
 
 struct LongestSession

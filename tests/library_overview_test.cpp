@@ -980,7 +980,7 @@ void LibraryOverviewTest::savesCoverage()
     removed.playMinutes = 5;
     removed.installed = false;
     LibraryOverview::Sources sources;
-    sources.saves = LibraryOverview::SaveBackups{7, 3 << 20, day(9)};
+    sources.saves = LibraryOverview::SaveBackups{7, 3 << 20, day(9), 4, QStringLiteral("/backups")};
 
     const LibraryOverview::Overview o = LibraryOverview::overview(
         {played, also, unplayed, rom, hidden, removed}, {}, day(20), QSet<QString>{"steam-1", "steam-3", "emulator-x"}, std::nullopt, sources);
@@ -995,6 +995,8 @@ void LibraryOverviewTest::savesCoverage()
     QCOMPARE(map.value("played").toInt(), 2);
     QCOMPARE(map.value("backedUp").toInt(), 1);
     QCOMPARE(map.value("archives").toInt(), 7);
+    QCOMPARE(map.value("keys").toInt(), 4);
+    QCOMPARE(map.value("folder").toString(), QStringLiteral("/backups"));
 }
 
 void LibraryOverviewTest::savesFolderUnknown()

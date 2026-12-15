@@ -115,6 +115,12 @@ Games by platform, Status and Release years.
 
 - `saves_tile_background`, `saves_tile_radius`: the three tiles (last backup, number of backups, space used).
 - `saves_icon_background`, `saves_icon`: the shield shown when nothing is backed up.
+- `saves_row_height`, `saves_icon_size`, `saves_inset`: a row of the unfolded list, its icon, and the indent of an open row's backups.
+- `saves_list_height`: how tall the unfolded list grows before it scrolls.
+- `saves_bar_height`: the size bar in a row.
+- `saves_row_hover`: the tint under the row or backup the pointer or keyboard is on.
+- `saves_action_opacity`: how faint a row's actions are until it is hovered.
+- `saves_orphan_heading`: the "Not in your library" heading.
 
 ### Top tags
 

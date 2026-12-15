@@ -5080,7 +5080,8 @@ void Library::overview()
             const SavesBackupIndex::Listing listing = SavesBackupIndex::read(backupFolder);
             backedUp = listing.backedUp();
             nothingFound = listing.nothingFound();
-            sources.saves = LibraryOverview::SaveBackups{listing.archives, listing.bytes, listing.last};
+            sources.saves = LibraryOverview::SaveBackups{listing.archives, listing.bytes, listing.last, int(listing.keys.size()),
+                                                         listing.folder};
         }
 
         // A backup that looked and found no saves leaves a marker: such a game isn't one to back up.

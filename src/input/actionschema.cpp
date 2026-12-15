@@ -5,6 +5,7 @@ namespace {
 constexpr Group kGroups[] = {
     {"list", "Game list", Scope::Main},
     {"views", "Views", Scope::Main},
+    {"overview", "Library overview", Scope::Main},
     {"search", "Search", Scope::Main},
     {"game", "Selected game", Scope::Main},
     {"window", "Main window", Scope::Main},
@@ -39,6 +40,8 @@ constexpr Action kActions[] = {
     {"views", "show_platform_8", "Ctrl+9", "8th platform in the rail"},
     {"views", "next_view", "Ctrl+Tab", "Next entry in the rail"},
     {"views", "previous_view", "Ctrl+Shift+Tab", "Previous entry in the rail"},
+
+    {"overview", "delete_backup", "Delete", "Delete the backup picked in the Save backups list"},
 
     {"search", "focus_search", "Ctrl+F /", "Focus the search box"},
     {"search", "open_filters", "Ctrl+Shift+F", "Filters"},

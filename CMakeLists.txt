@@ -297,6 +297,7 @@ qt_add_qml_module(lattis
         qml/views/OverviewYears.qml
         qml/views/OverviewCompatibility.qml
         qml/views/OverviewSaves.qml
+        qml/views/OverviewSavesList.qml
         qml/views/OverviewFacts.qml
         qml/views/GalleryFilters.qml
         qml/views/GalleryPage.qml

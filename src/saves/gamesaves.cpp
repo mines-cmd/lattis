@@ -134,6 +134,30 @@ GameSaves::Loaded GameSaves::read(const SavesBackup::Input &input, std::shared_p
     return out;
 }
 
+// A game's backups through the library, else the folder of that name in the backup folder: a key whose game is gone
+// (or an emulator's) still has archives to rename and delete. True for a game; `id` stays empty when there is neither.
+bool GameSaves::locate(const QString &gameId, QString *folder, QString *id) const
+{
+    const std::optional<SavesBackup::Input> input = m_setup.input ? m_setup.input(gameId) : std::nullopt;
+    if (input) {
+        if (folder)
+            *folder = input->options.folder;
+        if (id)
+            *id = SavesBackup::backupKey(*input);
+        return true;
+    }
+    const QString root = m_setup.folder ? m_setup.folder() : QString();
+    if (root.isEmpty() || gameId.isEmpty() || gameId.contains(u'/') || gameId.startsWith(u'.'))
+        return false;
+    if (!QFileInfo(root + u'/' + gameId).isDir())
+        return false;
+    if (folder)
+        *folder = root;
+    if (id)
+        *id = gameId;
+    return false;
+}
+
 void GameSaves::open(const QString &gameId)
 {
     m_openGame = gameId;
@@ -308,7 +332,8 @@ void GameSaves::publishAll()
             backups.append(QVariantMap{{QStringLiteral("path"), archive.path},
                                        {QStringLiteral("when"), whenText(archive.when)},
                                        {QStringLiteral("name"), archive.name},
-                                       {QStringLiteral("size"), sizeText(archive.size)}});
+                                       {QStringLiteral("size"), sizeText(archive.size)},
+                                       {QStringLiteral("bytes"), archive.size}});
         }
         const bool stranger = key.kind == SavesBackupIndex::Key::Kind::Stranger;
         strangers += stranger ? 1 : 0;
@@ -351,14 +376,16 @@ void GameSaves::publishAll()
 
 QString GameSaves::rename(const QString &gameId, const QString &archive, const QString &name)
 {
-    const std::optional<SavesBackup::Input> input = m_setup.input ? m_setup.input(gameId) : std::nullopt;
-    if (!input)
+    QString folder;
+    QString id;
+    const bool isGame = locate(gameId, &folder, &id);
+    if (id.isEmpty())
         return {};
-    const QString id = SavesBackup::backupKey(*input);
-    if (!SavesBackup::backups(input->options.folder, id).contains(archive))
+    if (!SavesBackup::backups(folder, id).contains(archive))
         return tr("That backup is gone.");
     const QString error = SavesBackup::setBackupName(archive, name);
-    load(gameId);
+    if (isGame)
+        load(gameId);
     refreshLast();
     refreshAll();
     return error;
@@ -366,11 +393,12 @@ QString GameSaves::rename(const QString &gameId, const QString &archive, const Q
 
 QString GameSaves::remove(const QString &gameId, const QString &archive)
 {
-    const std::optional<SavesBackup::Input> input = m_setup.input ? m_setup.input(gameId) : std::nullopt;
-    if (!input)
+    QString folder;
+    QString id;
+    const bool isGame = locate(gameId, &folder, &id);
+    if (id.isEmpty())
         return {};
-    const QString id = SavesBackup::backupKey(*input);
-    if (!SavesBackup::backups(input->options.folder, id).contains(archive))
+    if (!SavesBackup::backups(folder, id).contains(archive))
         return tr("That backup is gone.");
     QString error;
     Removed removed;
@@ -395,7 +423,8 @@ QString GameSaves::remove(const QString &gameId, const QString &archive)
     }
     name.remove();
     m_removed.insert(archive, removed);
-    load(gameId);
+    if (isGame)
+        load(gameId);
     refreshLast();
     refreshAll();
     return {};
@@ -425,7 +454,8 @@ QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
         }
     }
     m_removed.erase(it);
-    load(gameId);
+    if (locate(gameId, nullptr, nullptr))
+        load(gameId);
     refreshLast();
     refreshAll();
     return {};

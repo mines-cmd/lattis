@@ -37,15 +37,36 @@ Item {
         onTapped: point => reveal.menuRequested(point.position)
     }
 
+    // Set by the page while the Save backups card folds or unfolds: the cards that stay in their column slide to
+    // their new place, and one that changes column appears there (`arrive()`) instead of crossing the page.
+    property bool reflowing: false
+    property bool jumping: false
+    property real arrival: 1
+    property real arrivalScale: 1
+
+    // A card that keeps a height of its own while it grows (the Save backups card) says what it grows to, so the
+    // page deals the others by that.
+    readonly property real settledHeight: holder.children[0]?.settledHeight ?? holder.implicitHeight
+
+    function arrive(delay: int) {
+        arriveAnimation.stop()
+        arrival = 0
+        arrivalDelay.duration = Motion.fades ? delay : 0
+        arriveAnimation.restart()
+    }
+
     visible: editing || (has && !hiddenCard)
     z: dragged ? 10 : 0
     implicitWidth: holder.implicitWidth
-    implicitHeight: placeholder ? note.implicitHeight : holder.implicitHeight
+    implicitHeight: placeholder ? note.implicitHeight : settledHeight
     opacity: 0
 
     // The others slide aside while a card is dragged; the card under the pointer follows it directly.
     Behavior on x { enabled: Motion.on && reveal.editing && !reveal.dragged; MotionNumber { speed: "normal" } }
-    Behavior on y { enabled: Motion.on && reveal.editing && !reveal.dragged; MotionNumber { speed: "normal" } }
+    Behavior on y {
+        enabled: Motion.on && !reveal.jumping && ((reveal.editing && !reveal.dragged) || reveal.reflowing)
+        MotionNumber { speed: "normal" }
+    }
     Behavior on contentOpacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
     onStretchChanged: {
@@ -70,13 +91,23 @@ Item {
         MotionNumber { target: reveal; property: "opacity"; to: 1; speed: "normal"; fade: true; linear: true }
     }
 
+    SequentialAnimation {
+        id: arriveAnimation
+        PauseAnimation { id: arrivalDelay }
+        ParallelAnimation {
+            MotionNumber { target: reveal; property: "arrival"; from: 0; to: 1; speed: "normal"; fade: true }
+            MotionNumber { target: reveal; property: "arrivalScale"; from: Theme.motion.reflowScale; to: 1; speed: "normal" }
+        }
+    }
+
     ColumnLayout {
         id: holder
         width: parent.width
         height: parent.height
         spacing: 0
         visible: !reveal.placeholder
-        opacity: reveal.contentOpacity
+        opacity: reveal.contentOpacity * reveal.arrival
+        scale: reveal.arrivalScale
     }
 
     ColumnLayout {

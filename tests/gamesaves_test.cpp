@@ -235,6 +235,7 @@ private slots:
     void renameAndRemoveRefuseABackupThatIsntTheGames();
     void aTrashThatRefusesKeepsTheBackup();
     void removeTrashesTheBackupAndItsName();
+    void aKeyWithoutAGameStillRenamesAndRemoves();
     void renameNamesAndClears();
     void loadShowsTheSavesAndTheBackups();
     void loadForAnEmulatorShowsItsPlaces();
@@ -370,6 +371,24 @@ void GameSavesTest::removeTrashesTheBackupAndItsName()
     QVERIFY(saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
     QCOMPARE(SavesBackup::backupName(newer), QStringLiteral("Chapter 7"));
     QVERIFY(!saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
+}
+
+// A key whose game left the library (or an emulator's) keeps archives in its folder; the overview list manages them.
+void GameSavesTest::aKeyWithoutAGameStillRenamesAndRemoves()
+{
+    start();
+    writeSave(QStringLiteral("Hades"));
+    const QString archive = backUp(game(QStringLiteral("linux-hades"), QStringLiteral("Hades")), 0);
+    GameSaves saves(setup());
+
+    QVERIFY(saves.rename(QStringLiteral("linux-hades"), archive, QStringLiteral("Before the boss")).isEmpty());
+    QCOMPARE(SavesBackup::backupName(archive), QStringLiteral("Before the boss"));
+    QCOMPARE(saves.rename(QStringLiteral("linux-hades"), m_folder + QStringLiteral("/linux-hades/other.tar.zst"), QStringLiteral("x")),
+             QStringLiteral("That backup is gone."));
+    QVERIFY(saves.remove(QStringLiteral("linux-hades"), archive).isEmpty());
+    QCOMPARE(m_trashed, QStringList{archive});
+    QVERIFY(saves.undoRemove(QStringLiteral("linux-hades"), archive).isEmpty());
+    QCOMPARE(SavesBackup::backupName(archive), QStringLiteral("Before the boss"));
 }
 
 void GameSavesTest::renameNamesAndClears()

@@ -189,6 +189,85 @@ FocusScope {
         dragMove(name, Qt.point(center.x + parseInt(dx), center.y + parseInt(dy)))
     }
 
+    // After unfolding Save backups: the page scrolls just enough to show the list's first rows, never past the card's top.
+    function showSavesList() {
+        const area = savesCard.listArea()
+        const at = savesCard.mapToItem(flick.contentItem, area.x, area.y).y
+        const cardTop = savesCard.mapToItem(flick.contentItem, 0, 0).y
+        const want = at + area.height - (flick.contentY + flick.height - Theme.layout.margin - Theme.layout.spacing)
+        if (want <= 0)
+            return
+        scrollTo.stop()
+        scrollTo.to = Math.min(flick.contentY + want, cardTop - Theme.layout.margin,
+                               Math.max(0, flick.contentHeight - flick.height))
+        scrollTo.restart()
+    }
+
+    function deleteBackup() {
+        if (visible && !editing)
+            savesCard.deleteBackup()
+    }
+
+    // Each shown card's column, place and height, one line, for comparing the page before and after the Save backups card unfolds.
+    function cardPlaces(): string {
+        const places = []
+        for (let i = 0; i < stacks.children.length; ++i) {
+            const card = stacks.children[i]
+            if (card.visible)
+                places.push("%1:%2@%3,%4/%5".arg(card.name).arg(card.column).arg(Math.round(card.x)).arg(Math.round(card.y)).arg(Math.round(card.height)))
+        }
+        return places.join(" ")
+    }
+
+    // "<key>" opens that key's row; ";place=<n|last>" moves the card to that place among the shown ones in the deal order;
+    // ";cycle" unfolds it, folds it again and logs where every card is at each step (the window's screenshot is of the end);
+    // ";scroll" scrolls the page to its end after unfolding; ";folded" only logs.
+    function savesForScreenshot(spec: string) {
+        const [head, ...options] = spec.split(";")
+        const key = head.split("/")[1] ?? ""
+        const option = name => options.find(o => o.startsWith(name))?.slice(name.length)
+        const place = option("place=")
+        // Once the page has its results, so that the cards that are shown are known.
+        const placeCard = () => {
+            // The children are in the deal order, which only putting them back one after the other changes.
+            const reveal = stacks.cardNamed("saves")
+            const others = Array.from(stacks.children).filter(card => card !== reveal)
+            const shown = others.filter(card => card.visible)
+            const index = place === "last" ? shown.length : Math.max(0, parseInt(place) - 1)
+            const at = index >= shown.length ? others.length : others.indexOf(shown[index])
+            others.splice(at, 0, reveal)
+            for (const card of others) {
+                card.parent = null
+                card.parent = stacks
+            }
+            stacks.reset()
+        }
+        const steps = place !== undefined ? [placeCard] : []
+        const log = label => console.info("overview %1: %2".arg(label).arg(cardPlaces()))
+        const unfold = () => {
+            savesCard.unfold()
+            if (key !== "")
+                Qt.callLater(() => savesCard.openKey(key))
+        }
+        if (options.includes("cycle")) {
+            steps.push(() => log("folded"), unfold, () => log("unfolded"), () => savesCard.fold(), () => log("folded again"))
+        } else if (options.includes("folded")) {
+            const seeCard = () => {
+                const top = savesCard.mapToItem(flick.contentItem, 0, 0).y - Theme.layout.margin
+                flick.contentY = Math.max(0, Math.min(top, flick.contentHeight - flick.height))
+            }
+            // The page settles for a few seconds (answers arrive, cards re-deal), so ask more than once.
+            steps.push(() => log("folded"), seeCard, seeCard, seeCard)
+        } else {
+            // The list has no rows until the folder is read: ask for the key again once it has.
+            steps.push(unfold, () => key !== "" && savesCard.openKey(key), () => log("unfolded"))
+            if (options.includes("scroll"))
+                steps.push(() => { flick.contentY = Math.max(0, flick.contentHeight - flick.height) })
+        }
+        savesTimer.steps = steps
+        savesTimer.restart()
+    }
+
     function stopEditing() {
         cancelDrag()
         editing = false
@@ -377,6 +456,7 @@ FocusScope {
     }
 
     function start() {
+        savesCard.reset()
         stopAskingProtonDb()
         Library.overview()
         revealed = false
@@ -939,6 +1019,12 @@ FocusScope {
                     id: stacks
 
                     property real stackHeight: 0
+                    // The card the columns are dealt again after, asked for by the card's fold and unfold only.
+                    property string pendingRedeal: ""
+                    // True while the cards slide after such a deal; a card that changed column fades in at its place.
+                    property bool reflowing: false
+                    property int arriveDelay: 0
+                    Behavior on stackHeight { enabled: Motion.on && stacks.reflowing; MotionNumber { speed: "normal" } }
                     // While a card is dragged: the columns as a drop now would leave them, and the lists from before.
                     property var preview: null
                     property var origin: null
@@ -1064,7 +1150,26 @@ FocusScope {
                         }
                     }
 
-                    function relayout() {
+                    // The cards after `name` are dealt again, in order, into the shorter column, seen or not: what
+                    // makes the columns level when the card changes height by hundreds of pixels, and puts every
+                    // card back where it was when it folds. Nothing else deals a seen card again.
+                    function redeal(name, folding) {
+                        pendingRedeal = name
+                        arriveDelay = folding ? Math.round(Motion.duration(Motion.speedMs("normal")) * 2 / 3) : 0
+                        reflowing = Motion.fades
+                        reflowTimer.restart()
+                        Qt.callLater(relayout)
+                    }
+
+                    Timer {
+                        id: reflowTimer
+                        interval: Motion.duration(Motion.speedMs("normal")) + stacks.arriveDelay + 100
+                        onTriggered: stacks.reflowing = false
+                    }
+
+                    function relayout(after) {
+                        const redealAfter = after ?? pendingRedeal
+                        pendingRedeal = ""
                         markSeen()
                         const bottoms = new Array(count).fill(0)
                         const last = new Array(count).fill(null)
@@ -1073,12 +1178,18 @@ FocusScope {
                         const fixed = preview !== null || !General.overviewAutomatic
                         const lists = preview ?? { left: General.overviewLeft, right: General.overviewRight }
                         const byName = {}
+                        let reached = redealAfter === ""
                         for (let i = 0; i < children.length; ++i) {
                             const card = children[i]
                             if (!card.visible)
                                 continue
                             byName[card.name] = card
-                            if (!fixed && card.seen && card.column >= 0 && card.column < count)
+                            const placed = card.column >= 0 && card.column < count
+                            // Up to and including the card the deal is after, whatever has been seen stays.
+                            const stays = redealAfter !== "" ? !reached && placed : card.seen && placed
+                            if (card.name === redealAfter)
+                                reached = true
+                            if (!fixed && stays)
                                 kept.push(card)
                             else if (!fixed)
                                 dealt.push(card)
@@ -1099,11 +1210,19 @@ FocusScope {
                         }
                         // Seen cards go first: an unseen card dealt above one would push it down in view.
                         for (const card of kept.concat(dealt)) {
+                            const was = card.column
                             if (dealt.includes(card))
                                 card.column = bottoms.indexOf(Math.min(...bottoms))
+                            // A card that changes column doesn't slide across the page: it is at its new place at once
+                            // and fades in there.
+                            const moved = reflowing && was >= 0 && was !== card.column && !card.dragged && preview === null
                             if (!card.dragged) {
+                                card.jumping = moved
                                 card.x = card.column * (columnWidth + gap)
                                 card.y = bottoms[card.column]
+                                card.jumping = false
+                                if (moved)
+                                    card.arrive(arriveDelay)
                             }
                             card.width = columnWidth
                             card.height = card.implicitHeight
@@ -1112,6 +1231,12 @@ FocusScope {
                             last[card.column] = card
                         }
                         stackHeight = Math.max(0, Math.max(...bottoms) - gap)
+                        // Dealt, so every card on the page counts as seen: the relayouts the card's growing and its
+                        // list bring keep every column.
+                        if (redealAfter !== "") {
+                            for (const card of kept.concat(dealt))
+                                card.seen = true
+                        }
                         if (count === 2) {
                             const shorter = bottoms[0] < bottoms[1] ? 0 : 1
                             const difference = Math.abs(bottoms[0] - bottoms[1])
@@ -1142,6 +1267,7 @@ FocusScope {
                             const card = children[i]
                             card.implicitHeightChanged.connect(() => Qt.callLater(relayout))
                             card.visibleChanged.connect(() => Qt.callLater(relayout))
+                            card.reflowing = Qt.binding(() => stacks.reflowing)
                             card.menuRequested.connect(position => root.openCardMenu(card.name, card, position))
                             card.editing = Qt.binding(() => root.editing)
                             card.canDrag = Qt.binding(() => count === 2)
@@ -1302,9 +1428,14 @@ FocusScope {
                         order: root.tiles.length + 10
 
                         OverviewSaves {
+                            id: savesCard
                             regrow: root.barsGrow
                             Layout.fillWidth: true
                             overview: root.overview
+                            onUndoOffered: (text, link) => root.undoOffered(text, link)
+                            onFailed: (title, error) => root.failed(title, error)
+                            onRedealRequested: stacks.redeal("saves", !savesCard.unfolded)
+                            onListShown: root.showSavesList()
                         }
                     }
 
@@ -1349,6 +1480,28 @@ FocusScope {
     Timer {
         id: rowSettleTimer
         onTriggered: root.finishRowDrag()
+    }
+
+    MotionNumber {
+        id: scrollTo
+        target: flick
+        property: "contentY"
+        speed: "normal"
+    }
+
+    // The steps of a screenshot hook, a second and a half apart so each one has settled.
+    Timer {
+        id: savesTimer
+        property var steps: []
+        interval: 1500
+        repeat: true
+        onTriggered: {
+            const step = steps.shift()
+            if (step)
+                step()
+            if (steps.length === 0)
+                stop()
+        }
     }
 
     Loader {

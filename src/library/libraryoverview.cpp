@@ -318,6 +318,8 @@ void addSaves(Overview &out, const QList<Unit> &units, const std::optional<QSet<
     coverage.archives = saves->archives;
     coverage.bytes = saves->bytes;
     coverage.last = saves->last;
+    coverage.keys = saves->keys;
+    coverage.folder = saves->folder;
     for (const Unit &unit : units) {
         const Game &g = *unit.shown;
         const bool played = (unit.grouped ? g.groupPlayMinutes : g.playMinutes) > 0
@@ -523,7 +525,9 @@ QVariantMap toVariantMap(const Overview &overview)
                                                         {QStringLiteral("backedUp"), c.backedUp},
                                                         {QStringLiteral("archives"), c.archives},
                                                         {QStringLiteral("bytes"), c.bytes},
-                                                        {QStringLiteral("last"), c.last}});
+                                                        {QStringLiteral("last"), c.last},
+                                                        {QStringLiteral("keys"), c.keys},
+                                                        {QStringLiteral("folder"), c.folder}});
     }
     if (overview.longest) {
         const LongestSession &l = *overview.longest;

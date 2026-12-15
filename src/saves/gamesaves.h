@@ -120,6 +120,7 @@ signals:
 
 private:
     void setMessage(const QString &text);
+    bool locate(const QString &gameId, QString *folder, QString *id) const;
     void readAll();
     void publishAll();
 

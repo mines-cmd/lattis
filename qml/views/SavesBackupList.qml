@@ -19,6 +19,9 @@ Rectangle {
     property bool columns: false
     // The actions dim until the row is hovered or has focus.
     property bool faintActions: false
+    // Restore first and plain with an icon, then the icon buttons, as in the Library overview's list; the game page
+    // puts the filled Restore last.
+    property bool restoreFirst: false
     // The newest this many archives; the rest wait behind "Show all". 0 shows every one.
     property int limit: 0
     // Where the list stops and scrolls; 0 lets it grow with its rows.
@@ -29,6 +32,10 @@ Rectangle {
     property bool showAll: false
     readonly property var shown: limit > 0 && !showAll ? backups.slice(0, limit) : backups
     readonly property int older: backups.length - shown.length
+    readonly property real olderBytes: backups.slice(shown.length).reduce((sum, b) => sum + (b.bytes ?? 0), 0)
+    // The line the keys are on (-1: none), drawn like a hovered one.
+    property int current: -1
+    readonly property int count: shown.length
 
     signal undoOffered(string text, var link)
     signal failed(string title, string error)
@@ -43,6 +50,11 @@ Rectangle {
         const error = GameSaves.rename(gameId, archive, name)
         if (error !== "")
             failed(qsTr("Couldn't rename the backup"), error)
+    }
+
+    function removeCurrent() {
+        if (current >= 0 && current < shown.length)
+            remove(shown[current].path)
     }
 
     function remove(archive) {
@@ -122,6 +134,12 @@ Rectangle {
                     color: Theme.gameEditor.hintColor
                     font.pixelSize: Theme.gameEditor.hintFontSize
                 }
+                Label {
+                    visible: root.olderBytes > 0
+                    text: Library.sizeText(root.olderBytes)
+                    color: Theme.gameEditor.hintColor
+                    font.pixelSize: Theme.gameEditor.hintFontSize
+                }
                 SettingsButton {
                     text: qsTr("Show all")
                     flat: true
@@ -142,11 +160,16 @@ Rectangle {
             property bool confirming: false
             readonly property bool named: modelData.name !== ""
             readonly property bool idle: !renaming && !confirming
-            readonly property bool actionsLit: !root.faintActions || rowHover.hovered
+            readonly property bool actionsLit: !root.faintActions || rowHover.hovered || backupRow.index === root.current
                 || restoreButton.activeFocus || renameButton.activeFocus || deleteButton.activeFocus
 
             HoverHandler { id: rowHover }
 
+            Rectangle {
+                anchors.fill: parent
+                visible: backupRow.index === root.current
+                color: Theme.overview.savesRowHover
+            }
             Rectangle {
                 visible: backupRow.index > 0
                 width: parent.width
@@ -281,14 +304,17 @@ Rectangle {
                         font.pixelSize: Theme.gameEditor.hintFontSize
                     }
                 }
-                RowLayout {
+                GridLayout {
                     visible: backupRow.idle
-                    spacing: Theme.layout.spacing
+                    rows: 1
+                    flow: GridLayout.TopToBottom
+                    columnSpacing: Theme.layout.spacing
                     opacity: backupRow.actionsLit ? 1 : root.faintOpacity
                     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
                     SettingsButton {
                         id: renameButton
+                        Layout.column: root.restoreFirst ? 1 : 0
                         iconPath: root.iconActions ? Icons.editLine : ""
                         text: root.iconActions ? "" : qsTr("Rename")
                         flat: true
@@ -297,6 +323,7 @@ Rectangle {
                     }
                     SettingsButton {
                         id: deleteButton
+                        Layout.column: root.restoreFirst ? 2 : 1
                         iconPath: root.iconActions ? Icons.deleteBin6Line : ""
                         text: root.iconActions ? "" : qsTr("Delete")
                         flat: true
@@ -305,6 +332,9 @@ Rectangle {
                     }
                     SettingsButton {
                         id: restoreButton
+                        Layout.column: root.restoreFirst ? 0 : 2
+                        iconPath: root.restoreFirst ? Icons.undo : ""
+                        flat: root.restoreFirst
                         text: qsTr("Restore")
                         enabled: !root.restoring
                         onClicked: backupRow.confirming = true

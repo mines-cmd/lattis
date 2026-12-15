@@ -1151,6 +1151,7 @@ ApplicationWindow {
         case "import_backup": openSettingsAt("library", "import"); break
         case "show_shortcuts": openSettingsAt("keyboard"); break
         case "quit": requestQuit(); break
+        case "delete_backup": overviewPage.item?.deleteBackup(); break
         default:
             // The list is under a covering page: its keys would move the selection and take focus from the page.
             if (!(pageCovering && (browser.coveredActions ?? []).includes(name)))

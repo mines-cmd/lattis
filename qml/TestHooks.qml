@@ -91,11 +91,15 @@ Item {
         galleryPage.item.autoOpen = spec
     }
 
-    // "edit" also turns on edit mode; "edit/<card>:<dx>:<dy>" shows that card held and dragged that far.
+    // "edit" also turns on edit mode; "edit/<card>:<dx>:<dy>" shows that card held and dragged that far. "saves" unfolds
+    // the Save backups card, "saves/<key>" also opens that key's row, and ";place=<n|last>", ";folded" and ";cycle" are
+    // in OverviewPage.savesForScreenshot().
     function overviewForScreenshot(mode) {
         window.setOverviewOpen(true)
         if (mode.startsWith("edit"))
             overviewPage.item.editForScreenshot(mode.split("/")[1] ?? "")
+        else if (mode.startsWith("saves"))
+            overviewPage.item.savesForScreenshot(mode)
     }
 
     function statsForScreenshot(spec) {
