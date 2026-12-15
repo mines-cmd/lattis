@@ -90,7 +90,8 @@ SteamLibrarySync::SteamLibrarySync(const Setup &setup, QObject *parent) : QObjec
 SteamAuth *SteamLibrarySync::auth()
 {
     if (!m_auth) {
-        m_auth = std::make_unique<SteamAuth>(m_setup.secrets ? m_setup.secrets : SecretStore::create(), m_setup.authBase);
+        m_auth = std::make_unique<SteamAuth>(m_setup.secrets ? m_setup.secrets : SecretStore::create(), m_setup.authBase,
+                                           m_setup.loginBase, m_setup.storeBase);
         connect(m_auth.get(), &SteamAuth::statusChanged, this, [this] {
             const bool signedIn = m_auth->status() == SteamAuth::Status::SignedIn;
             if (signedIn == (m_signedInAs == m_auth->steamId()) && signedIn)

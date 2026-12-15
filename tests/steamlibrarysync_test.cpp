@@ -1,5 +1,6 @@
 #include "problemsread.h"
 #include "fakehttpserver.h"
+#include "steamsession.h"
 #include "credentials.h"
 #include "metadatahttp.h"
 #include "steamlibrarysync.h"
@@ -121,6 +122,8 @@ class SteamLibrarySyncTest : public QObject
         m_setup.changed = [this] { ++m_changed; };
         m_setup.secrets = m_store;
         m_setup.authBase = m_server->url();
+        m_setup.loginBase = m_server->url();
+        m_setup.storeBase = m_server->url();
         m_sync = new SteamLibrarySync(m_setup);
     }
 
@@ -128,7 +131,8 @@ class SteamLibrarySyncTest : public QObject
 
     void signedIn()
     {
-        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe), jwt(kMe, 86400 * 100));
+        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe),
+                      steamJwt(kMe, 86400 * 100, {"client", "renew"}));
         m_server->on(kAccess, json({{"access_token", QString::fromUtf8(jwt(kMe, 86400))}}));
     }
 
@@ -322,7 +326,8 @@ private slots:
 
     void aRefusedSignInNeedsASignInAgain()
     {
-        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe), jwt(kMe, 86400 * 100));
+        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe),
+                      steamJwt(kMe, 86400 * 100, {"client", "renew"}));
         m_server->on(kAccess, {200, QJsonDocument(QJsonObject{{"response", QJsonObject()}}).toJson(), 0, "x-eresult: 5\r\n"});
         makeSync();
         m_sync->syncNow();
@@ -342,7 +347,8 @@ private slots:
 
     void signOutDuringASyncEndsTheSync()
     {
-        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe), jwt(kMe, 86400 * 100));
+        m_store->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe),
+                      steamJwt(kMe, 86400 * 100, {"client", "renew"}));
         m_server->on(kAccess, {200,
                                QJsonDocument(QJsonObject{{"response", QJsonObject{{"access_token", QString::fromUtf8(jwt(kMe, 86400))}}}})
                                    .toJson(QJsonDocument::Compact),

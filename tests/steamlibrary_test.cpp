@@ -1,4 +1,5 @@
 #include "fakehttpserver.h"
+#include "steamsession.h"
 #include "testfiles.h"
 #include "credentials.h"
 #include "metadatahttp.h"
@@ -100,7 +101,10 @@ class SteamLibraryTest : public QObject
         m_setup.http = [this] { return m_http; };
         m_setup.secrets = m_keyring;
         m_setup.authBase = m_server->url();
+        m_setup.loginBase = m_server->url();
+        m_setup.storeBase = m_server->url();
         m_setup.fixturesDir = fixturesDir;
+        answerBrowserSession(*m_server, kMe);
         m_sync = new SteamLibrarySync(m_setup);
         m_library = new SteamLibrary(m_sync);
     }
@@ -120,7 +124,8 @@ class SteamLibraryTest : public QObject
     }
     void tokenInKeyring()
     {
-        m_keyring->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe), jwt(kMe, 86400 * 100));
+        m_keyring->store(QStringLiteral("x"), SteamAuth::itemAttributes(kMe),
+                      steamJwt(kMe, 86400 * 100, {"client", "renew"}));
     }
     void signedInHereBefore() { writeFile(stateFile(), "signed_in = \"" + kMe.toUtf8() + "\"\n"); }
     bool keptInKeyring() { return m_keyring->read(SteamAuth::itemAttributes(kMe)).has_value(); }

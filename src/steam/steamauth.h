@@ -3,6 +3,7 @@
 #include "secretstore.h"
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -12,8 +13,12 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 
+class QNetworkAccessManager;
 class QNetworkReply;
+class QNetworkRequest;
+class SteamCookieJar;
 
 // See docs/code/steam.md.
 class SteamAuth : public QObject
@@ -28,6 +33,7 @@ public:
     {
         QString subject;
         QDateTime expires;
+        QStringList audience;
         bool valid = false;
     };
 
@@ -35,6 +41,8 @@ public:
 
     explicit SteamAuth(std::shared_ptr<SecretStore> store,
                        QUrl apiBase = QUrl(QStringLiteral("https://api.steampowered.com")),
+                       QUrl loginBase = QUrl(QStringLiteral("https://login.steampowered.com")),
+                       QUrl storeBase = QUrl(QStringLiteral("https://store.steampowered.com")),
                        QObject *parent = nullptr);
     ~SteamAuth() override;
 
@@ -75,8 +83,27 @@ private:
         QString networkError;
     };
     using AnswerCallback = std::function<void(const Answer &)>;
+    struct Raw
+    {
+        int status = 0;
+        QByteArray body;
+        QString networkError;
+    };
+    using RawCallback = std::function<void(const Raw &)>;
 
     void post(const QString &method, const QJsonObject &input, AnswerCallback done);
+    // A GET, or a POST with `body`, through the session's own manager.
+    void send(const QUrl &url, const std::optional<QByteArray> &body, RawCallback done);
+    QNetworkRequest requestFor(const QUrl &url) const;
+    bool isSteamHost(const QUrl &url) const;
+    void refreshAppToken();
+    void refreshBrowserToken();
+    void finalizeLogin();
+    void transfer(const QJsonArray &transfers, qsizetype index, const QString &steamId, int generation);
+    // Takes the Web API token out of the store cookie; false when there is none worth using.
+    bool takeCookieToken();
+    void finishRefresh(const QString &error);
+    void refuseSignIn();
     void poll();
     void schedulePoll();
     void finishSignIn(const QJsonObject &response);
@@ -91,6 +118,12 @@ private:
 
     std::shared_ptr<SecretStore> m_store;
     QUrl m_base;
+    QUrl m_loginBase;
+    QUrl m_storeBase;
+    QNetworkAccessManager *m_net = nullptr;
+    SteamCookieJar *m_jar = nullptr;
+    // The kept refresh token comes from an earlier version's app session, not a browser one.
+    bool m_appSession = false;
     QTimer m_pollTimer;
     QPointer<QNetworkReply> m_pending;
     int m_generation = 0;

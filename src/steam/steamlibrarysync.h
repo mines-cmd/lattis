@@ -35,6 +35,8 @@ public:
         std::function<void()> changed;
         std::shared_ptr<SecretStore> secrets;
         QUrl authBase = QUrl(QStringLiteral("https://api.steampowered.com"));
+        QUrl loginBase = QUrl(QStringLiteral("https://login.steampowered.com"));
+        QUrl storeBase = QUrl(QStringLiteral("https://store.steampowered.com"));
         // LATTIS_STEAM_WEB_FIXTURES: a folder of canned answers; signin.json in it stands for a signed-in account.
         QString fixturesDir;
     };
