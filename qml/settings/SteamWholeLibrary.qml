@@ -150,10 +150,13 @@ SettingsCard {
         }
     }
 
+    readonly property real dividerGap: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+
     SettingsDivider {
         outset: true
         visible: Theme.settingsWindow.rowDividers && root.on
-        Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+        Layout.topMargin: root.dividerGap
+        Layout.bottomMargin: root.dividerGap
     }
 
     Way {
@@ -250,7 +253,11 @@ SettingsCard {
         }
     }
 
-    SettingsDivider { outset: true; visible: Theme.settingsWindow.rowDividers && root.on }
+    SettingsDivider {
+        outset: true
+        visible: Theme.settingsWindow.rowDividers && root.on
+        Layout.topMargin: root.dividerGap
+    }
 
     component Progress: ColumnLayout {
         id: progress
@@ -314,7 +321,7 @@ SettingsCard {
 
     Line {
         visible: root.on
-        Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+        Layout.topMargin: root.dividerGap
         label: SteamLibrary.syncing ? qsTr("Syncing")
                : SteamLibrary.statusLine !== "" ? SteamLibrary.statusLine.split(" · ")[0]
                : SteamLibrary.configured ? qsTr("Not synced yet")
