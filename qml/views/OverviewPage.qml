@@ -1437,6 +1437,9 @@ FocusScope {
                             id: savesCard
                             regrow: root.barsGrow
                             Layout.fillWidth: true
+                            // The slot is its settled height at once while the card grows to it; centred, it would
+                            // start low and rise instead of expanding downwards.
+                            Layout.alignment: Qt.AlignTop
                             overview: root.overview
                             onUndoOffered: (text, link) => root.undoOffered(text, link)
                             onFailed: (title, error) => root.failed(title, error)
