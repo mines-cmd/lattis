@@ -360,10 +360,42 @@ void LibrarySteamImportTest::steamSettingsPage()
 
     // Each setting is written to [steam] and shows right away; its default removes the key.
     QCOMPARE(library->setSteamValue(QStringLiteral("default_presets"), QStringList{"mangohud", "wayland"}), QString());
-    QCOMPARE(readFile(file).trimmed(), QByteArray("[steam]\ndefault_presets = [\"mangohud\", \"wayland\"]"));
+    // The other lists were empty (absent keys copy Steam's), so they keep being empty.
+    QCOMPARE(readFile(file).trimmed(), QByteArray("[steam]\ndefault_proton_presets = []\ndefault_linux_presets = []\n"
+                                                  "default_presets = [\"mangohud\", \"wayland\"]"));
     QCOMPARE(steam().value("defaultPresets").toStringList(), (QStringList{"mangohud", "wayland"}));
     QCOMPARE(library->setSteamValue(QStringLiteral("default_presets"), QStringList()), QString());
     QVERIFY(!readFile(file).contains("default_presets"));
+
+    // Proton's and Linux's ticks: absent keys follow Steam's list, a write makes them their own, an empty list is
+    // written as [] (an absent key would read as Steam's again).
+    writeFile(file, "[steam]\ndefault_presets = [\"mangohud\", \"wayland\"]\n\n[presets.mine]\nname = \"Mine\"\nargs = \"-x\"\n");
+    QTRY_COMPARE_WITH_TIMEOUT(steam().value("defaultProtonPresets").toStringList(), (QStringList{"mangohud", "wayland"}), 5000);
+    QCOMPARE(steam().value("defaultLinuxPresets").toStringList(), (QStringList{"mangohud", "wayland"}));
+    QCOMPARE(library->setSteamValue(QStringLiteral("default_proton_presets"), QStringList{"wayland", "mine"}), QString());
+    QVERIFY(readFile(file).contains("default_proton_presets = [\"wayland\", \"mine\"]"));
+    QVERIFY(!readFile(file).contains("default_linux_presets"));
+    QCOMPARE(steam().value("defaultProtonPresets").toStringList(), (QStringList{"wayland", "mine"}));
+    // Steam's own list changing doesn't move Linux's: it takes its copy first.
+    QCOMPARE(library->setSteamValue(QStringLiteral("default_presets"), QStringList{"mangohud", "mine"}), QString());
+    QCOMPARE(steam().value("defaultLinuxPresets").toStringList(), (QStringList{"mangohud", "wayland"}));
+    QVERIFY(readFile(file).contains("default_linux_presets = [\"mangohud\", \"wayland\"]"));
+    QCOMPARE(library->setSteamValue(QStringLiteral("default_linux_presets"), QStringList()), QString());
+    QVERIFY(readFile(file).contains("default_linux_presets = []"));
+    QVERIFY(steam().value("defaultLinuxPresets").toStringList().isEmpty());
+    QCOMPARE(library->setHeroicValue(QStringLiteral("default_presets"), QStringList{"mine", "gamemode"}), QString());
+    QVERIFY(readFile(file).contains("[heroic]\ndefault_presets = [\"mine\", \"gamemode\"]"));
+    QCOMPARE(library->heroic().value("defaultPresets").toStringList(), (QStringList{"mine", "gamemode"}));
+
+    // A deleted preset leaves every list.
+    QCOMPARE(library->removeSteamPreset(QStringLiteral("mine")), QString());
+    QCOMPARE(steam().value("defaultPresets").toStringList(), QStringList{"mangohud"});
+    QCOMPARE(steam().value("defaultProtonPresets").toStringList(), QStringList{"wayland"});
+    QCOMPARE(library->heroic().value("defaultPresets").toStringList(), QStringList{"gamemode"});
+    QVERIFY(!readFile(file).contains("mine"));
+    writeFile(file, "[steam]\n");
+    QTRY_VERIFY_WITH_TIMEOUT(steam().value("defaultProtonPresets").toStringList().isEmpty()
+                                 && library->heroic().value("defaultPresets").toStringList().isEmpty(), 5000);
 
     // The account: a number, as the userdata folder reads.
     QCOMPARE(library->setSteamValue(QStringLiteral("user"), QStringLiteral("39734274")), QString());

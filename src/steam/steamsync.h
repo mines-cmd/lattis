@@ -123,8 +123,10 @@ struct Result
 Result sync(const QList<Game> &games, const SteamState &steam, const Record &record,
             const QList<ShortcutGame> &shortcutGames = {});
 
-QString withDefaults(const QString &launchOptions, const SteamSettings &settings, bool forLinux = false,
-                     bool forFlatpak = false);
+// `presets` is the ticked list for the kind of game (settings.defaultPresets, defaultProtonPresets or
+// defaultLinuxPresets); settings supplies the preset definitions.
+QString withDefaults(const QString &launchOptions, const SteamSettings &settings, const QStringList &presets,
+                     bool forLinux = false, bool forFlatpak = false);
 
 struct Edit
 {

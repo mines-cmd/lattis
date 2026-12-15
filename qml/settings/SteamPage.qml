@@ -397,7 +397,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Ticked ones start on in new Steam and Windows games. Games already in the library keep their own.")
+        text: qsTr("Ticked ones start on in new Steam games. Games already in the library keep their own.")
     }
     SettingsCard {
         Repeater {

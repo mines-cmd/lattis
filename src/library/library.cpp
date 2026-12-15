@@ -36,6 +36,7 @@
 #include "videothumbnails.h"
 
 #include <QCryptographicHash>
+#include <tuple>
 #include <QDir>
 #include <QFile>
 #include <QImageReader>
@@ -569,7 +570,7 @@ void Library::loadListSettings()
         m_steamSettings = steam.value;
         updateSteam();
     }
-    if (const Parsed<HeroicSettings> heroic = parseHeroicSettings(bytes, QStringLiteral("settings.toml")); heroic.ok) {
+    if (const Parsed<HeroicSettings> heroic = parseHeroicSettings(bytes, QStringLiteral("settings.toml"), m_steamSettings.presetIds()); heroic.ok) {
         m_heroicSettings = heroic.value;
         updateHeroic();
     }
@@ -924,6 +925,8 @@ QVariantMap Library::buildSteam() const
         {QStringLiteral("userId"), install.userId},
         {QStringLiteral("installed"), installed},
         {QStringLiteral("defaultPresets"), m_steamSettings.defaultPresets},
+        {QStringLiteral("defaultProtonPresets"), m_steamSettings.defaultProtonPresets},
+        {QStringLiteral("defaultLinuxPresets"), m_steamSettings.defaultLinuxPresets},
         {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
         {QStringLiteral("defaultRunWith"), m_steamSettings.defaultRunWith == QLatin1String("umu") ? QStringLiteral("umu") : QStringLiteral("steam")},
         {QStringLiteral("prefixFolder"), m_steamSettings.prefixFolder},
@@ -1295,12 +1298,26 @@ QString Library::setSteamValue(const QString &key, const QVariant &value)
                 return tr("%1 isn't a folder").arg(folder);
             formatted = tomlString(m_store.writtenPath(QDir::cleanPath(folder)));
         }
-    } else if (key == u"default_presets") {
+    } else if (key == u"default_presets" || key == u"default_proton_presets" || key == u"default_linux_presets") {
         QStringList ids;
         for (const QString &id : value.toStringList())
             ids.append(tomlString(id));
-        if (!ids.isEmpty())
+        // An empty Proton or Linux list is written as [], since an absent key reads as a copy of Steam's.
+        if (!ids.isEmpty() || key != u"default_presets")
             formatted = u'[' + ids.join(QStringLiteral(", ")) + u']';
+        if (key == u"default_presets") {
+            // The other lists follow Steam's only while they are absent, so they take their own copy before it changes.
+            for (const auto &[other, inFile, list] :
+                 {std::tuple{QStringLiteral("default_proton_presets"), m_steamSettings.protonPresetsInFile,
+                             m_steamSettings.defaultProtonPresets},
+                  std::tuple{QStringLiteral("default_linux_presets"), m_steamSettings.linuxPresetsInFile,
+                             m_steamSettings.defaultLinuxPresets}}) {
+                if (inFile || list == value.toStringList())
+                    continue;
+                if (const QString error = setSteamValue(other, list); !error.isEmpty())
+                    return error;
+            }
+        }
     } else {
         return tr("[steam] has no setting %1").arg(key);
     }
@@ -1357,6 +1374,7 @@ QVariantMap Library::buildHeroic() const
         {QStringLiteral("path"), m_heroicSettings.path},
         {QStringLiteral("wholeLibrary"), m_heroicSettings.wholeLibrary},
         {QStringLiteral("checkUpdates"), m_heroicSettings.checkUpdates},
+        {QStringLiteral("defaultPresets"), m_heroicSettings.defaultPresets},
         {QStringLiteral("found"), m_heroicSettings.enabled && install.found()},
         {QStringLiteral("programFound"), install.program.found()},
         {QStringLiteral("flatpak"), install.kind == HeroicInstall::Kind::Flatpak},
@@ -1391,6 +1409,12 @@ QString Library::setHeroicValue(const QString &key, const QVariant &value)
     } else if (key == u"path" || key == u"epic_install_folder" || key == u"epic_install_wine") {
         if (const QString path = value.toString().trimmed(); !path.isEmpty())
             formatted = tomlString(path);
+    } else if (key == u"default_presets") {
+        QStringList ids;
+        for (const QString &id : value.toStringList())
+            ids.append(tomlString(id));
+        if (!ids.isEmpty())
+            formatted = u'[' + ids.join(QStringLiteral(", ")) + u']';
     } else {
         return tr("[heroic] has no setting %1").arg(key);
     }
@@ -1542,9 +1566,16 @@ QString Library::removeSteamPreset(const QString &id)
     if (!ensureSettingsFile())
         return tr("Couldn't create %1").arg(settingsFile());
     const SteamPreset *preset = m_steamSettings.preset(id);
+    // A preset that is gone can't stay a default, in any of the lists.
+    const bool removable = preset && !preset->builtIn;
     QStringList defaults = m_steamSettings.defaultPresets;
-    // A preset that is gone can't stay a default.
-    const bool dropDefault = preset && !preset->builtIn && defaults.removeAll(id) > 0;
+    QStringList protonDefaults = m_steamSettings.defaultProtonPresets;
+    QStringList linuxDefaults = m_steamSettings.defaultLinuxPresets;
+    const bool dropDefault = removable && defaults.removeAll(id) > 0;
+    const bool dropProton = removable && protonDefaults.removeAll(id) > 0;
+    const bool dropLinux = removable && linuxDefaults.removeAll(id) > 0;
+    QStringList epicDefaults = m_heroicSettings.defaultPresets;
+    const bool dropEpic = removable && epicDefaults.removeAll(id) > 0;
     QString error;
     bool ok = TomlPatch::removeTableInFile(settingsFile(), {QStringLiteral("presets"), id}, &error);
     if (ok)
@@ -1552,6 +1583,20 @@ QString Library::removeSteamPreset(const QString &id)
     Problems::saved(QStringLiteral("presets"), settingsFile(), ok ? QString() : error);
     if (!ok)
         return tr("Couldn't remove the preset from settings.toml: %1").arg(error);
+    // Proton's and Linux's first: Steam's list is what an absent key copies, and setSteamValue gives them their own
+    // copy before Steam's changes.
+    if (dropProton) {
+        if (const QString e = setSteamValue(QStringLiteral("default_proton_presets"), protonDefaults); !e.isEmpty())
+            return e;
+    }
+    if (dropEpic) {
+        if (const QString e = setHeroicValue(QStringLiteral("default_presets"), epicDefaults); !e.isEmpty())
+            return e;
+    }
+    if (dropLinux) {
+        if (const QString e = setSteamValue(QStringLiteral("default_linux_presets"), linuxDefaults); !e.isEmpty())
+            return e;
+    }
     if (dropDefault)
         return setSteamValue(QStringLiteral("default_presets"), defaults);
     loadListSettings();
@@ -6697,7 +6742,7 @@ QVariantMap Library::inspectFlatpak(const QString &appId) const
         {QStringLiteral("icon"), app.icon},
         {QStringLiteral("executable"), true},
         {QStringLiteral("installDir"), QString()},
-        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, true, true)},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, m_steamSettings.defaultLinuxPresets, true, true)},
         {QStringLiteral("steamPresets"), linuxPresets(true)},
     };
 }
@@ -6829,7 +6874,7 @@ QVariantMap Library::inspectProgram(const QString &path) const
         {QStringLiteral("installDir"), installDir},
         {QStringLiteral("shortcut"), qint64(m_store.shortcutWithProgram(path))},
         {QStringLiteral("protonVersion"), proton},
-        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings)},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, m_steamSettings.defaultProtonPresets)},
     });
     return out;
 }
@@ -6851,7 +6896,7 @@ QVariantMap Library::installerInfo(const QString &file) const
         {QStringLiteral("kind"), kind == WinInstaller::Kind::Inno ? QStringLiteral("inno")
                                  : kind == WinInstaller::Kind::Nsis ? QStringLiteral("nsis")
                                                                     : QStringLiteral("other")},
-        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings)},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, m_steamSettings.defaultProtonPresets)},
         {QStringLiteral("defaultProton"), m_steamSettings.defaultProton},
     });
     return out;
@@ -7007,7 +7052,7 @@ QVariantMap Library::inspectLinuxProgram(const QString &path, LinuxProgramKind k
                                                                     : QStringLiteral("elf")},
         {QStringLiteral("executable"), QFileInfo(path).isExecutable()},
         {QStringLiteral("installDir"), installDir},
-        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, true)},
+        {QStringLiteral("launchOptions"), SteamSync::withDefaults(QString(), m_steamSettings, m_steamSettings.defaultLinuxPresets, true)},
         {QStringLiteral("steamPresets"), linuxPresets()},
     };
 }

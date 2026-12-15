@@ -168,7 +168,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Ticked ones start on in new Windows games, and in new Steam games too.")
+        text: qsTr("Ticked ones start on in new Proton games.")
     }
     SettingsCard {
         Repeater {
@@ -177,6 +177,7 @@ SettingsPage {
                 required property var modelData
                 Layout.fillWidth: true
                 entry: modelData
+                key: "default_proton_presets"
                 onFailed: error => root.errorText = error
             }
         }

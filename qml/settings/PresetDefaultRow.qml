@@ -9,6 +9,13 @@ RowLayout {
     id: row
 
     required property var entry
+    // The [steam] setting this row edits: "default_presets" (Steam), "default_proton_presets" or
+    // "default_linux_presets".
+    property string key: "default_presets"
+
+    readonly property var ticked: key === "default_proton_presets" ? Library.steam.defaultProtonPresets
+        : key === "default_linux_presets" ? Library.steam.defaultLinuxPresets
+        : Library.steam.defaultPresets
 
     signal failed(string error)
 
@@ -16,13 +23,13 @@ RowLayout {
 
     SettingsCheckBox {
         text: row.entry.name
-        checked: Library.steam.defaultPresets.includes(row.entry.id)
+        checked: row.ticked.includes(row.entry.id)
         onToggled: {
-            const ids = Library.steam.defaultPresets.filter(p => p !== row.entry.id)
+            const ids = row.ticked.filter(p => p !== row.entry.id)
             if (checked)
                 ids.push(row.entry.id)
             // In the presets' order, so the file doesn't depend on the clicks'.
-            const error = Library.setSteamValue("default_presets",
+            const error = Library.setSteamValue(row.key,
                 Library.steam.presets.map(p => p.id).filter(p => ids.includes(p)))
             if (error !== "")
                 row.failed(error)

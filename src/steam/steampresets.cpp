@@ -427,8 +427,9 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
     const toml::table *table = section.table;
 
     const QStringList known = {QStringLiteral("enabled"), QStringLiteral("path"), QStringLiteral("user"),
-                               QStringLiteral("default_presets"), QStringLiteral("default_proton"), QStringLiteral("default_run_with"), QStringLiteral("whole_library"),
+                               QStringLiteral("default_presets"), QStringLiteral("default_proton_presets"), QStringLiteral("default_linux_presets"), QStringLiteral("default_proton"),QStringLiteral("default_run_with"), QStringLiteral("whole_library"),
                                QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("install_folder"), QStringLiteral("presets")};
+    bool protonGiven = false, linuxGiven = false;
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
         if (key == u"presets") {
@@ -495,27 +496,39 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
                 out.warnings.append(QStringLiteral("%1: install_folder must be a folder's full path, like "
                                                    "\"~/Games\"")
                                         .arg(section.where(node)));
-        } else if (key == u"default_presets") {
+        } else if (key == u"default_presets" || key == u"default_proton_presets" || key == u"default_linux_presets") {
             const auto *array = node.as_array();
             if (!array || (!array->empty() && !array->is_homogeneous(toml::node_type::string))) {
-                out.warnings.append(QStringLiteral("%1: default_presets must be a list of preset ids, like "
-                                                   "[\"mangohud\"]")
-                                        .arg(section.where(node)));
+                out.warnings.append(QStringLiteral("%1: %2 must be a list of preset ids, like [\"mangohud\"]")
+                                        .arg(section.where(node), key));
                 continue;
             }
+            QStringList &list = key == u"default_presets" ? out.value.defaultPresets
+                : key == u"default_proton_presets"        ? out.value.defaultProtonPresets
+                                                          : out.value.defaultLinuxPresets;
+            if (key == u"default_proton_presets")
+                protonGiven = true;
+            else if (key == u"default_linux_presets")
+                linuxGiven = true;
             const QStringList ids = out.value.presetIds();
             for (const toml::node &item : *array) {
                 const QString id = toQString(item.as_string()->get());
                 if (!ids.contains(id))
                     out.warnings.append(
                         QStringLiteral("%1: unknown preset %2%3").arg(section.where(item), id, suggestion(id, ids)));
-                else if (!out.value.defaultPresets.contains(id))
-                    out.value.defaultPresets.append(id);
+                else if (!list.contains(id))
+                    list.append(id);
             }
         } else {
             out.warnings.append(QStringLiteral("%1: unknown key %2%3").arg(section.where(node), key, suggestion(key, known)));
         }
     }
+    out.value.protonPresetsInFile = protonGiven;
+    out.value.linuxPresetsInFile = linuxGiven;
+    if (!protonGiven)
+        out.value.defaultProtonPresets = out.value.defaultPresets;
+    if (!linuxGiven)
+        out.value.defaultLinuxPresets = out.value.defaultPresets;
     return out;
 }
 

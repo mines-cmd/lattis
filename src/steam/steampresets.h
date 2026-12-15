@@ -41,7 +41,14 @@ struct SteamSettings
     bool wholeLibrary = true;
     // Friends' play for the game page; fetched only with a Web API key set.
     bool friendsActivity = true;
+    // Which presets new Steam games start with, and new Proton and Linux/Flatpak games. A Proton or Linux key that is
+    // absent from the file reads as a copy of defaultPresets, so nothing changes for a file that never had them.
     QStringList defaultPresets;
+    QStringList defaultProtonPresets;
+    QStringList defaultLinuxPresets;
+    // Whether the file has the key itself (not the copy of defaultPresets an absent one reads as).
+    bool protonPresetsInFile = false;
+    bool linuxPresetsInFile = false;
     // The compatibility tool new Proton games start with; empty = the one Steam uses for other
     // titles (CompatToolMapping "0"), else proton_experimental
     QString defaultProton;

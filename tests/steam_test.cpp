@@ -1136,13 +1136,24 @@ void SteamTest::defaultPresets()
 {
     SteamSettings settings;
     settings.presets = builtInSteamPresets();
-    QCOMPARE(SteamSync::withDefaults(QStringLiteral("-novid"), settings), QStringLiteral("-novid"));
+    QCOMPARE(SteamSync::withDefaults(QStringLiteral("-novid"), settings, settings.defaultPresets), QStringLiteral("-novid"));
     settings.defaultPresets = {QStringLiteral("mangohud"), QStringLiteral("gamemode"), QStringLiteral("nonexistent")};
-    QCOMPARE(SteamSync::withDefaults(QString(), settings), QStringLiteral("mangohud gamemoderun %command%"));
-    QCOMPARE(SteamSync::withDefaults(QStringLiteral("mangohud %command% -novid"), settings),
+    const QStringList &steam = settings.defaultPresets;
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, steam), QStringLiteral("mangohud gamemoderun %command%"));
+    QCOMPARE(SteamSync::withDefaults(QStringLiteral("mangohud %command% -novid"), settings, steam),
              QStringLiteral("mangohud gamemoderun %command% -novid"));
     // MangoHud doesn't reach into a Flatpak's sandbox.
-    QCOMPARE(SteamSync::withDefaults(QString(), settings, true, true), QStringLiteral("gamemoderun %command%"));
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, steam, true, true), QStringLiteral("gamemoderun %command%"));
+
+    // Each kind of game uses the list it is given, not Steam's.
+    settings.defaultProtonPresets = {QStringLiteral("wayland")};
+    settings.defaultLinuxPresets = {QStringLiteral("gamemode")};
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, settings.defaultProtonPresets),
+             SteamSync::withDefaults(QString(), settings, {QStringLiteral("wayland")}));
+    QVERIFY(!SteamSync::withDefaults(QString(), settings, settings.defaultProtonPresets).contains(QStringLiteral("mangohud")));
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, settings.defaultLinuxPresets, true, true),
+             QStringLiteral("gamemoderun %command%"));
+    QCOMPARE(SteamSync::withDefaults(QString(), settings, QStringList()), QString());
 }
 
 namespace {

@@ -721,7 +721,8 @@ QHash<qint64, QHash<QString, QString>> shortcutArt(const LibrarySnapshot &s)
 void scanHeroic(LibrarySnapshot &s, ScanResult &out, const QByteArray &settings, const ScanOptions &options,
                 const QString &dataDir, const HeroicState &previous)
 {
-    Parsed<HeroicSettings> parsed = parseHeroicSettings(settings, QStringLiteral("settings.toml"));
+    Parsed<HeroicSettings> parsed = parseHeroicSettings(
+        settings, QStringLiteral("settings.toml"), parseSteamSettings(settings, QStringLiteral("settings.toml")).value.presetIds());
     if (QString &path = parsed.value.path; !path.isEmpty() && !path.startsWith(u'~'))
         path = QDir(dataDir).absoluteFilePath(path);
 
@@ -772,7 +773,7 @@ void syncSteam(LibrarySnapshot &s, ScanResult &out, const SteamSettings &setting
             const QString id = GameId::forSteamApp(e.appId);
             if (!s.content.games.value(id).launchOptions.isEmpty())
                 continue;
-            const QString options = SteamSync::withDefaults(s.steam.apps.value(e.appId).launchOptions, settings);
+            const QString options = SteamSync::withDefaults(s.steam.apps.value(e.appId).launchOptions, settings, settings.defaultPresets);
             if (!options.isEmpty())
                 defaults.insert(id, options);
         }

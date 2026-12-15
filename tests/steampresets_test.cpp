@@ -12,6 +12,7 @@ private slots:
     void defaults();
     void parseSection();
     void userPresets();
+    void ticksPerKind();
     void sharedPresets();
     void overrideBuiltIn();
     void badValues_data();
@@ -118,6 +119,36 @@ void SteamPresetsTest::parseSection()
     QCOMPARE(parsed.value.user, u"151861781"_s);
     QCOMPARE(parsed.value.defaultPresets, (QStringList{u"mangohud"_s, u"wayland"_s}));
     QCOMPARE(parse("[steam]\nuser = \"151861781\"\n").value.user, u"151861781"_s);
+}
+
+void SteamPresetsTest::ticksPerKind()
+{
+    // Absent Proton and Linux keys read as a copy of Steam's list, and the file says so.
+    const Parsed<SteamSettings> absent = parse("[steam]\ndefault_presets = [\"mangohud\", \"gamemode\"]\n");
+    QVERIFY(absent.warnings.isEmpty());
+    QCOMPARE(absent.value.defaultProtonPresets, (QStringList{u"mangohud"_s, u"gamemode"_s}));
+    QCOMPARE(absent.value.defaultLinuxPresets, absent.value.defaultPresets);
+    QVERIFY(!absent.value.protonPresetsInFile);
+    QVERIFY(!absent.value.linuxPresetsInFile);
+    QVERIFY(parse("").value.defaultProtonPresets.isEmpty());
+
+    // Present ones are their own, validated like default_presets (a list, known ids, no duplicates), whatever the
+    // order of the keys; an empty list is not the same as an absent key.
+    const Parsed<SteamSettings> own = parse("[steam]\n"
+                                            "default_linux_presets = []\n"
+                                            "default_proton_presets = [\"wayland\", \"nope\", \"wayland\"]\n"
+                                            "default_presets = [\"mangohud\"]\n");
+    QCOMPARE(own.value.defaultPresets, QStringList{u"mangohud"_s});
+    QCOMPARE(own.value.defaultProtonPresets, QStringList{u"wayland"_s});
+    QVERIFY(own.value.defaultLinuxPresets.isEmpty());
+    QVERIFY(own.value.protonPresetsInFile);
+    QVERIFY(own.value.linuxPresetsInFile);
+    QCOMPARE(own.warnings.size(), 1);
+    QVERIFY(own.warnings.first().contains(u"unknown preset nope"_s));
+
+    const Parsed<SteamSettings> wrong = parse("[steam]\ndefault_linux_presets = \"mangohud\"\n");
+    QCOMPARE(wrong.warnings.size(), 1);
+    QVERIFY(wrong.warnings.first().contains(u"default_linux_presets must be a list"_s));
 }
 
 void SteamPresetsTest::userPresets()
