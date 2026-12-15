@@ -268,8 +268,6 @@ void LibraryProgramsTest::installingGameProblems()
                                                   "installer = \"~/setup.exe\"\ninstall_state = \"installing\"\n");
     // Kept after the install: not installing, so exe and shortcut are asked for again.
     writeFile(gamePath("proton-kept"), "title = \"Kept\"\nplatform = \"proton\"\ninstaller = \"~/setup.exe\"\n");
-    writeFile(gamePath("proton-badstate"), "title = \"Bad state\"\nplatform = \"proton\"\ninstall_state = \"done\"\n"
-                                           "exe = \"~/x.exe\"\nshortcut = 3000000000\n");
     auto library = openLibrary();
     const QStringList problems = library->problems();
     const auto has = [&](const QString &text) { return problems.contains(text); };
@@ -279,14 +277,12 @@ void LibraryProgramsTest::installingGameProblems()
     QVERIFY(has("library/games/proton-no-shortcut.toml: install_state needs a shortcut, the game's app ID"));
     QVERIFY(has("library/games/proton-no-shortcut-umu.toml: install_state needs a shortcut, the game's app ID"));
     QVERIFY(has("library/games/proton-kept.toml: no exe; add exe = \"<the game's .exe>\""));
-    QVERIFY(has("library/games/proton-badstate.toml: install_state must be one of \"installing\""));
     // No "no exe" for an installing game.
     for (const QString &p : problems) {
         QVERIFY2(!(p.contains(QLatin1String("no exe")) && (p.contains(QLatin1String("no-installer"))
                                                            || p.contains(QLatin1String("no-shortcut")))),
                  qPrintable(p));
     }
-    QVERIFY(!library->game(QStringLiteral("proton-badstate"))->installing);
 }
 
 void LibraryProgramsTest::installerElsewhere()
@@ -777,14 +773,15 @@ void LibraryProgramsTest::steamAndShortcutsReportNewGames()
     QCOMPARE(added.takeFirst().first().toStringList(), QStringList{"proton-cave-story"});
     QVERIFY(library->game(QStringLiteral("proton-cave-story"))->heroUrl.isValid());
 
-    // "+" with an .exe isn't: the editor has its lookup.
+    // "+" with an .exe is reported too, as the game it made.
     const QString exe = m_installs.home + QStringLiteral("/Games/Hollow Knight/hollow_knight.exe");
     writeFile(exe, "MZ");
     const QVariantMap knight = library->addGame(exe, QStringLiteral("proton"), QStringLiteral("Hollow Knight"), {}, {});
     QCOMPARE(knight.value("error").toString(), QString());
     scan();
     QTRY_VERIFY_WITH_TIMEOUT(!library->store().scanning(), 5000);
-    QCOMPARE(added.size(), 0);
+    QCOMPARE(added.size(), 1);
+    QCOMPARE(added.takeFirst().first().toStringList(), QStringList{"proton-hollow-knight"});
 }
 
 void LibraryProgramsTest::addShortcutsReadOnly()

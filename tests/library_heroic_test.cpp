@@ -223,6 +223,14 @@ void LibraryHeroicTest::parsesTheSettings()
     const auto wrong = parseHeroicSettings("[heroic]\nwhole_library = 1\nwhole_libary = true\n", u"settings.toml"_s);
     QVERIFY(wrong.value.wholeLibrary);
     QCOMPARE(wrong.warnings.size(), 2);
+
+    // Epic's ticked presets: none when the key is absent, whatever Steam's are; unknown ids drop with a warning.
+    QVERIFY(parseHeroicSettings({}, u"settings.toml"_s).value.defaultPresets.isEmpty());
+    const auto ticks = parseHeroicSettings("[heroic]\ndefault_presets = [\"mangohud\", \"nope\", \"mangohud\"]\n",
+                                           u"settings.toml"_s, {u"mangohud"_s, u"gamemode"_s});
+    QCOMPARE(ticks.value.defaultPresets, QStringList{u"mangohud"_s});
+    QCOMPARE(ticks.warnings.size(), 1);
+    QVERIFY(ticks.warnings.first().contains(u"unknown preset nope"_s));
 }
 
 void LibraryHeroicTest::mergeNeverRemovesALine()
@@ -312,7 +320,7 @@ void LibraryHeroicTest::aRemovedEpicGameStaysRemoved()
     QCOMPARE(library->removeGame(id, true), QString());
     QVERIFY(!library->game(id));
     QVERIFY(!readFile(heroicIndexPath()).contains("FezApp"));
-    QVERIFY(readFile(m_data + u"/library/removed.toml"_s).contains("[epic]\nFezApp = \"Fez\"\n"));
+    QVERIFY(readFile(m_data + u"/library/removed.toml"_s).contains("[epic]\n\"FezApp\" = \"Fez\"\n"));
     QCOMPARE(library->removedGames().size(), 1);
     QCOMPARE(library->removedGames().first().toMap().value("key").toString(), u"FezApp"_s);
 
@@ -325,7 +333,10 @@ void LibraryHeroicTest::aRemovedEpicGameStaysRemoved()
 
     QCOMPARE(library->undo(offered.last().at(0).value<quint64>()), QString());
     QTRY_VERIFY(library->game(id));
-    QCOMPARE(readFile(heroicIndexPath()), indexBefore);
+    // The restored game gets the play time Heroic has by now (30 minutes, written above).
+    QByteArray restored = indexBefore;
+    restored.replace("app_name = \"FezApp\", heroic_minutes = 0", "app_name = \"FezApp\", heroic_minutes = 30");
+    QCOMPARE(readFile(heroicIndexPath()), restored);
     QTRY_VERIFY(library->removedGames().isEmpty());
 
     QCOMPARE(library->removeGame(id, true), QString());
