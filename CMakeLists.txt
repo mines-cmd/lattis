@@ -628,6 +628,7 @@ qt_add_qml_module(lattis
         src/saves/savesfinder.h src/saves/savesfinder.cpp
         src/saves/savesmanifest.h src/saves/savesmanifest.cpp
         src/saves/savesbackup.h src/saves/savesbackup.cpp
+        src/saves/savesbackupindex.h src/saves/savesbackupindex.cpp
         src/saves/savesbackuplibrary.h src/saves/savesbackuplibrary.cpp
         src/saves/savessettings.h src/saves/savessettings.cpp
         src/saves/gamesaves.h src/saves/gamesaves.cpp

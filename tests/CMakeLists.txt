@@ -121,6 +121,7 @@ set(LIBRARY_SOURCES
     ../src/library/librarycache.h ../src/library/librarycache.cpp
     ../src/library/romfoldermatch.h ../src/library/romfoldermatch.cpp
     ../src/core/searchtext.h ../src/core/searchtext.cpp
+    ../src/saves/savesbackupindex.h ../src/saves/savesbackupindex.cpp
     ../src/core/apppaths.h ../src/core/apppaths.cpp
     ../src/core/dateformat.h ../src/core/dateformat.cpp
     ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
@@ -674,6 +675,7 @@ lattis_test(savesbackup_test
             ../src/heroic/heroicsaves.h ../src/heroic/heroicsaves.cpp
             ../src/saves/savesmanifest.h ../src/saves/savesmanifest.cpp
             ../src/saves/savesbackup.h ../src/saves/savesbackup.cpp
+            ../src/saves/savesbackupindex.h ../src/saves/savesbackupindex.cpp
             ../src/core/searchtext.h ../src/core/searchtext.cpp ../src/core/parsed.h
             ../src/core/apppaths.h ../src/core/apppaths.cpp
             ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp

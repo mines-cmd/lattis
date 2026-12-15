@@ -191,12 +191,19 @@ QStringList backups(const QString &folder, const QString &gameId)
     return out;
 }
 
-QString backupName(const QString &archive)
+QString archiveTitle(const QString &archive)
 {
-    QFile file(archive + QStringLiteral(".name"));
-    if (!file.open(QIODevice::ReadOnly))
+    QString error;
+    const std::optional<QByteArray> bytes = Archive::readFirst(archive, QStringLiteral("manifest.toml"), &error);
+    if (!bytes)
         return {};
-    return QString::fromUtf8(file.readAll()).trimmed();
+    try {
+        const toml::table table = toml::parse(std::string_view(bytes->constData(), size_t(bytes->size())));
+        if (const auto title = table["title"].value<std::string>())
+            return QString::fromStdString(*title).simplified();
+    } catch (const toml::parse_error &) {
+    }
+    return {};
 }
 
 QString setBackupName(const QString &archive, const QString &name)

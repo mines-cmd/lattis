@@ -25,7 +25,7 @@
 #include "peicon.h"
 #include "romfoldermatch.h"
 #include "romscan.h"
-#include "savesbackup.h"
+#include "savesbackupindex.h"
 #include "searchtext.h"
 #include "steamart.h"
 #include "steamachievements.h"
@@ -5073,30 +5073,14 @@ void Library::overview()
             drives.append({QString::fromUtf8(v.device()), name, v.rootPath(), v.bytesTotal(), v.bytesAvailable()});
         }
 
-        // One listing per backup folder; no archive is opened. A folder holding an archive is a game (or an emulator)
-        // that has been backed up.
+        // The same walk the backups list uses, so the card's tiles and its list agree; no archive is opened.
         std::optional<QSet<QString>> backedUp;
         QSet<QString> nothingFound;
         if (!backupFolder.isEmpty()) {
-            backedUp.emplace();
-            LibraryOverview::SaveBackups saves;
-            const QDir root(backupFolder);
-            for (const QString &name : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-                const QFileInfoList archives = QDir(root.filePath(name)).entryInfoList({QStringLiteral("*.tar.zst")}, QDir::Files);
-                if (archives.isEmpty()) {
-                    if (QFileInfo::exists(root.filePath(name) + u'/' + SavesBackup::kNothingFound))
-                        nothingFound.insert(name);
-                    continue;
-                }
-                backedUp->insert(name);
-                for (const QFileInfo &archive : archives) {
-                    ++saves.archives;
-                    saves.bytes += archive.size();
-                    if (!saves.last.isValid() || archive.lastModified() > saves.last)
-                        saves.last = archive.lastModified();
-                }
-            }
-            sources.saves = saves;
+            const SavesBackupIndex::Listing listing = SavesBackupIndex::read(backupFolder);
+            backedUp = listing.backedUp();
+            nothingFound = listing.nothingFound();
+            sources.saves = LibraryOverview::SaveBackups{listing.archives, listing.bytes, listing.last};
         }
 
         // A backup that looked and found no saves leaves a marker: such a game isn't one to back up.

@@ -72,6 +72,7 @@ private slots:
     void compatibilityVariantMap();
     void savesCoverage();
     void savesFolderUnknown();
+    void savesCardShowsWheneverTheFolderIsKnown();
     void longestSession();
     void waitingLongest();
     void factsVariantMap();
@@ -625,6 +626,49 @@ void LibraryOverviewTest::attentionLeavesOutHiddenAndCountsGroupsOnce()
     main.updateWaiting = true;
     copy.updateWaiting = true;
     QCOMPARE(attentionCount(LibraryOverview::overview({main, copy}), "updates"), 2);
+}
+
+// The card is left out only while `saves` is missing from the map, so each folder state below must have it.
+void LibraryOverviewTest::savesCardShowsWheneverTheFolderIsKnown()
+{
+    const auto cardOf = [](const QList<Game> &games, const QSet<QString> &backedUp, const LibraryOverview::SaveBackups &saves) {
+        LibraryOverview::Sources sources;
+        sources.saves = saves;
+        return LibraryOverview::toVariantMap(
+            LibraryOverview::overview(games, {}, day(20), backedUp, std::nullopt, sources));
+    };
+    Game played = steamGame("steam-1", 1);
+    played.backupKey = "steam-1";
+    played.playMinutes = 30;
+
+    // Every played game backed up.
+    QVariantMap map = cardOf({played}, {"steam-1"}, {3, 1 << 20, day(9)});
+    QVERIFY(map.contains("saves"));
+    QCOMPARE(map.value("saves").toMap().value("played").toInt(), 1);
+    QCOMPARE(map.value("saves").toMap().value("backedUp").toInt(), 1);
+
+    // Only archives of games that are no longer in the library.
+    map = cardOf({game("a")}, {"gone"}, {2, 1 << 20, day(9)});
+    QVERIFY(map.contains("saves"));
+    QCOMPARE(map.value("saves").toMap().value("played").toInt(), 0);
+    QCOMPARE(map.value("saves").toMap().value("archives").toInt(), 2);
+
+    // Only `nothing-found` markers: no archive, and the played game it marks isn't one to back up.
+    Game checked = played;
+    checked.backupKey.clear();
+    map = cardOf({checked}, {}, {0, 0, {}});
+    QVERIFY(map.contains("saves"));
+    QCOMPARE(map.value("saves").toMap().value("archives").toInt(), 0);
+
+    // An empty folder, and the library's own empty state.
+    map = cardOf({played}, {}, {0, 0, {}});
+    QVERIFY(map.contains("saves"));
+    QCOMPARE(map.value("saves").toMap().value("played").toInt(), 1);
+    QCOMPARE(map.value("saves").toMap().value("backedUp").toInt(), 0);
+    QVERIFY(cardOf({}, {}, {0, 0, {}}).contains("saves"));
+
+    // No backup folder.
+    QVERIFY(!LibraryOverview::toVariantMap(LibraryOverview::overview({played})).contains("saves"));
 }
 
 void LibraryOverviewTest::savesNeverBackedUp()

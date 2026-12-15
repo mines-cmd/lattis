@@ -35,17 +35,20 @@ QString matchName(SavesFinder::Match match)
     return {};
 }
 
-QString whenText(const QString &archive)
+QString whenText(const QDateTime &when)
 {
-    const QString stamp = QFileInfo(archive).fileName().left(17);
-    const QDateTime when = QDateTime::fromString(stamp, QStringLiteral("yyyy-MM-dd-HHmmss"));
-    if (!when.isValid())
-        return QFileInfo(archive).fileName();
     const QDate today = QDate::currentDate();
     const QString day = when.date() == today ? QObject::tr("Today")
                       : when.date() == today.addDays(-1) ? QObject::tr("Yesterday")
                       : DateFormat::shortDate(when.date());
     return QStringLiteral("%1, %2").arg(day, DateFormat::shortTime(when.time()));
+}
+
+QString whenText(const QString &archive)
+{
+    const QString stamp = QFileInfo(archive).fileName().left(17);
+    const QDateTime when = QDateTime::fromString(stamp, QStringLiteral("yyyy-MM-dd-HHmmss"));
+    return when.isValid() ? whenText(when) : QFileInfo(archive).fileName();
 }
 
 QString sizeText(qint64 bytes)
@@ -237,6 +240,115 @@ QVariantMap GameSaves::lastFor(const QString &gameId) const
     return m_lasts.value(gameId, {{QStringLiteral("pending"), true}});
 }
 
+void GameSaves::loadAll(const QString &order)
+{
+    m_listOpen = true;
+    m_listOrder = order;
+    readAll();
+}
+
+void GameSaves::sortAll(const QString &order)
+{
+    m_listOrder = order;
+    if (m_listOpen && !m_listLoading)
+        publishAll();
+}
+
+void GameSaves::closeAll()
+{
+    m_listOpen = false;
+    m_listLoading = false;
+    ++m_listToken;
+    m_listing = {};
+    m_backupList.clear();
+    emit backupListChanged();
+}
+
+void GameSaves::refreshAll()
+{
+    if (m_listOpen)
+        readAll();
+    emit backupsChanged();
+}
+
+void GameSaves::readAll()
+{
+    const int token = ++m_listToken;
+    const QString folder = m_setup.folder ? m_setup.folder() : QString();
+    auto owners = m_setup.owners ? m_setup.owners() : QHash<QString, SavesBackupIndex::Owner>();
+    m_listLoading = true;
+    if (m_backupList.value(QStringLiteral("loading")) != true) {
+        m_backupList.insert(QStringLiteral("loading"), true);
+        emit backupListChanged();
+    }
+    auto *watcher = new QFutureWatcher<SavesBackupIndex::Listing>(this);
+    connect(watcher, &QFutureWatcher<SavesBackupIndex::Listing>::finished, this, [this, watcher, token] {
+        SavesBackupIndex::Listing listing = watcher->result();
+        watcher->deleteLater();
+        if (token != m_listToken)
+            return;
+        m_listing = std::move(listing);
+        m_listLoading = false;
+        publishAll();
+    });
+    watcher->setFuture(QtConcurrent::run([folder, owners = std::move(owners)] {
+        return SavesBackupIndex::read(folder, owners, &SavesBackup::archiveTitle);
+    }));
+}
+
+void GameSaves::publishAll()
+{
+    QList<SavesBackupIndex::Key> keys = m_listing.keys;
+    SavesBackupIndex::sortKeys(keys, SavesBackupIndex::orderFrom(m_listOrder));
+    QVariantList list;
+    int strangers = 0;
+    for (const SavesBackupIndex::Key &key : std::as_const(keys)) {
+        QVariantList backups;
+        for (const SavesBackupIndex::Archive &archive : key.archives) {
+            backups.append(QVariantMap{{QStringLiteral("path"), archive.path},
+                                       {QStringLiteral("when"), whenText(archive.when)},
+                                       {QStringLiteral("name"), archive.name},
+                                       {QStringLiteral("size"), sizeText(archive.size)}});
+        }
+        const bool stranger = key.kind == SavesBackupIndex::Key::Kind::Stranger;
+        strangers += stranger ? 1 : 0;
+        list.append(QVariantMap{
+            {QStringLiteral("key"), key.key},
+            {QStringLiteral("title"), key.title},
+            {QStringLiteral("untitled"), key.untitled},
+            {QStringLiteral("kind"), stranger ? QStringLiteral("stranger")
+                                   : key.kind == SavesBackupIndex::Key::Kind::Emulator ? QStringLiteral("emulator")
+                                                                                        : QStringLiteral("game")},
+            {QStringLiteral("gameId"), key.gameId},
+            {QStringLiteral("games"), key.games},
+            {QStringLiteral("platform"), key.platform},
+            {QStringLiteral("count"), int(key.archives.size())},
+            {QStringLiteral("named"), key.named},
+            {QStringLiteral("bytes"), key.bytes},
+            {QStringLiteral("size"), sizeText(key.bytes)},
+            {QStringLiteral("newest"), key.archives.isEmpty() ? QString() : whenText(key.newest)},
+            {QStringLiteral("nothingFound"), key.nothingFound},
+            {QStringLiteral("checked"), key.nothingFound ? whenText(key.checked) : QString()},
+            {QStringLiteral("backups"), backups},
+        });
+    }
+    m_backupList = {
+        {QStringLiteral("keys"), list},
+        {QStringLiteral("totals"),
+         QVariantMap{{QStringLiteral("keys"), int(keys.size())},
+                     {QStringLiteral("strangers"), strangers},
+                     {QStringLiteral("archives"), m_listing.archives},
+                     {QStringLiteral("named"), m_listing.named},
+                     {QStringLiteral("bytes"), m_listing.bytes},
+                     {QStringLiteral("size"), sizeText(m_listing.bytes)}}},
+        {QStringLiteral("folder"), m_listing.folder},
+        {QStringLiteral("exists"), m_listing.exists},
+        {QStringLiteral("order"), m_listOrder},
+        {QStringLiteral("loading"), m_listLoading},
+    };
+    emit backupListChanged();
+}
+
 QString GameSaves::rename(const QString &gameId, const QString &archive, const QString &name)
 {
     const std::optional<SavesBackup::Input> input = m_setup.input ? m_setup.input(gameId) : std::nullopt;
@@ -248,6 +360,7 @@ QString GameSaves::rename(const QString &gameId, const QString &archive, const Q
     const QString error = SavesBackup::setBackupName(archive, name);
     load(gameId);
     refreshLast();
+    refreshAll();
     return error;
 }
 
@@ -284,6 +397,7 @@ QString GameSaves::remove(const QString &gameId, const QString &archive)
     m_removed.insert(archive, removed);
     load(gameId);
     refreshLast();
+    refreshAll();
     return {};
 }
 
@@ -313,6 +427,7 @@ QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
     m_removed.erase(it);
     load(gameId);
     refreshLast();
+    refreshAll();
     return {};
 }
 
@@ -358,6 +473,7 @@ void GameSaves::backUpAll()
         emit workingChanged();
         emit backedUpAll(failed > 0 ? tr("Couldn't back up all saves") : QString(), written > 0);
         refreshLast();
+        refreshAll();
     });
     // One after another: games of one emulator share a backup folder.
     watcher->setFuture(QtConcurrent::run([inputs = std::move(inputs)] {
@@ -427,6 +543,7 @@ void GameSaves::backUpNow(const QString &gameId)
         if (stillOpen)
             load(gameId);
         refreshLast();
+        refreshAll();
         emit backedUp(gameId, text, title);
     });
     watcher->setFuture(QtConcurrent::run([in = std::move(*input)] { return SavesBackup::run(in); }));

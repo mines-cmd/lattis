@@ -220,6 +220,39 @@ std::optional<Input> inputFor(const Library &library, const QString &gameId, con
     return input;
 }
 
+QHash<QString, SavesBackupIndex::Owner> owners(const Library &library)
+{
+    QHash<QString, SavesBackupIndex::Owner> out;
+    QHash<QString, QSet<QString>> platforms; // per emulator key
+    for (const Game &game : library.allGames()) {
+        const Platform *platform = library.platform(game.platform);
+        if (game.rom) {
+            // A game with saves of its own is backed up under its own id, whatever its emulator's.
+            out.insert(game.id, {game.title, false, game.id, 0, {}});
+            const QString chosen =
+                Emulators::choose(game.emulator, platform ? platform->emulators : QStringList(), library.installs());
+            const EmulatorDef *def = Emulators::find(library.emulators(), chosen);
+            if (!def)
+                continue;
+            const QString key = QStringLiteral("emulator-") + def->id;
+            SavesBackupIndex::Owner &owner = out[key];
+            owner.emulator = true;
+            owner.title = def->name.isEmpty() ? def->id : def->name;
+            ++owner.games;
+            platforms[key].insert(platform ? platform->name : game.platform);
+        } else {
+            const QString main = game.groupId.isEmpty() ? game.id : game.groupId;
+            const Game *mainGame = library.game(main);
+            out.insert(main, {mainGame ? mainGame->title : game.title, false, main, 0, {}});
+        }
+    }
+    for (auto it = platforms.cbegin(); it != platforms.cend(); ++it) {
+        if (it->size() == 1)
+            out[it.key()].platform = *it->begin();
+    }
+    return out;
+}
+
 QList<Input> inputsForPlayed(const Library &library, const QString &dataDir, const QString &appVersion)
 {
     QList<Input> out;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "savesbackup.h"
+#include "savesbackupindex.h"
 
 #include <QHash>
 #include <QObject>
@@ -27,6 +28,7 @@ class GameSaves : public QObject
 
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap last READ last NOTIFY lastChanged)
+    Q_PROPERTY(QVariantMap backupList READ backupList NOTIFY backupListChanged)
     Q_PROPERTY(bool working READ working NOTIFY workingChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
 
@@ -41,6 +43,9 @@ public:
         std::function<QString(const QString &gameId, const QString &name)> choose;
         // Where remove() sends a backup, saying where it went; empty = the system trash.
         std::function<bool(const QString &path, QString *error, QString *movedTo)> trash;
+        // The backup folder (empty: unknown) and what the library says about each key in it, for loadAll().
+        std::function<QString()> folder;
+        std::function<QHash<QString, SavesBackupIndex::Owner>()> owners;
     };
     // Called once at startup; nothing is read until QML uses it.
     static void setup(const Setup &setup) { s_setup = setup; }
@@ -62,6 +67,7 @@ public:
 
     QVariantMap state() const { return m_state; }
     QVariantMap last() const { return m_last; }
+    QVariantMap backupList() const { return m_backupList; }
     bool working() const { return m_working; }
     QString message() const { return m_message; }
 
@@ -82,6 +88,16 @@ public:
     Q_INVOKABLE QString remove(const QString &gameId, const QString &archive);
     // Takes a remove()d backup back out of the trash, with its name; returns an error or nothing. Reloads.
     Q_INVOKABLE QString undoRemove(const QString &gameId, const QString &archive);
+    // Every key in the backup folder, for the Library overview's Save backups card: lists the folder on a worker
+    // thread into `backupList` (`keys` sorted by `order`: "size" (default), "last" or "title"; `totals`, `folder`,
+    // `loading`), and keeps it current (a backup, rename, delete or restore reads it again) until closeAll().
+    Q_INVOKABLE void loadAll(const QString &order = QString());
+    // Sorts the list read last by another order without reading the folder again.
+    Q_INVOKABLE void sortAll(const QString &order);
+    // The card folded: forgets the list, and stops reading the folder when something changes.
+    Q_INVOKABLE void closeAll();
+    // Something changed in the backup folder: reads the list again when it's open and says so for the tiles.
+    Q_INVOKABLE void refreshAll();
     Q_INVOKABLE void backUpNow(const QString &gameId);
     Q_INVOKABLE void backUpAll();
     Q_INVOKABLE QVariantList search(const QString &text) const;
@@ -90,6 +106,9 @@ public:
 signals:
     void stateChanged();
     void lastChanged();
+    void backupListChanged();
+    // The backup folder changed (not for a list that was merely read again): the overview's tiles are out of date.
+    void backupsChanged();
     void workingChanged();
     void messageChanged();
     // `title` names the failure where some games couldn't be backed up; empty otherwise. `written`: at
@@ -101,6 +120,8 @@ signals:
 
 private:
     void setMessage(const QString &text);
+    void readAll();
+    void publishAll();
 
     inline static Setup s_setup;
     Setup m_setup;
@@ -110,6 +131,12 @@ private:
     QVariantMap m_state;
     QVariantMap m_last;
     QHash<QString, QVariantMap> m_lasts;
+    QVariantMap m_backupList;
+    SavesBackupIndex::Listing m_listing;
+    QString m_listOrder;
+    bool m_listOpen = false;
+    bool m_listLoading = false;
+    int m_listToken = 0;
     QString m_lastGame;
     int m_lastToken = 0;
     struct Removed

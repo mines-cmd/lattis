@@ -156,6 +156,13 @@ class GameSavesTest : public LibraryTestBase
             return QString();
         };
         out.trash = movingTrash();
+        out.folder = [this] { return m_folder; };
+        out.owners = [this] {
+            QHash<QString, SavesBackupIndex::Owner> owners;
+            owners.insert(QStringLiteral("linux-celeste"), {QStringLiteral("Celeste"), false, QStringLiteral("linux-celeste"), 0, {}});
+            owners.insert(QStringLiteral("emulator-azahar"), {QStringLiteral("Azahar"), true, {}, 2, QStringLiteral("Nintendo 3DS")});
+            return owners;
+        };
         return out;
     }
 
@@ -240,6 +247,7 @@ private slots:
     void searchLooksInTheManifestOnceItIsRead();
     void chooseWritesTheChoiceAndReloads();
     void theNewestBackupStaysNewestWhenTheClockGoesBack();
+    void loadAllListsTheBackupFolderAndKeepsItCurrent();
 
     void anEmulatedGameGetsItsEmulatorsSavePlaces();
     void anEmulatedGameWithItsOwnSavePathsIsBackedUpAlone();
@@ -659,6 +667,102 @@ void GameSavesTest::chooseWritesTheChoiceAndReloads()
 
 // Archive names are the local time: when the clocks go back, a backup made in the repeated hour sorts before one
 // made in the first pass of it.
+void GameSavesTest::loadAllListsTheBackupFolderAndKeepsItCurrent()
+{
+    start();
+    m_inputs.insert(QStringLiteral("linux-celeste"), celeste());
+    GameSaves saves(setup());
+    QSignalSpy listed(&saves, &GameSaves::backupListChanged);
+    QSignalSpy changed(&saves, &GameSaves::backupsChanged);
+    const auto keysOf = [&saves] {
+        QStringList out;
+        for (const QVariant &key : saves.backupList().value(QStringLiteral("keys")).toList())
+            out.append(key.toMap().value(QStringLiteral("key")).toString());
+        return out;
+    };
+    const auto waitLoaded = [&] {
+        QTRY_VERIFY_WITH_TIMEOUT(!saves.backupList().value(QStringLiteral("loading")).toBool()
+                                     && saves.backupList().contains(QStringLiteral("totals")),
+                                 5000);
+    };
+
+    // Nothing asked for yet: nothing read, and a change doesn't read.
+    QVERIFY(saves.backupList().isEmpty());
+    saves.refreshAll();
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(saves.backupList().isEmpty());
+
+    // A folder that doesn't exist yet.
+    saves.loadAll();
+    QVERIFY(saves.backupList().value(QStringLiteral("loading")).toBool());
+    waitLoaded();
+    QVERIFY(keysOf().isEmpty());
+    QVERIFY(!saves.backupList().value(QStringLiteral("exists")).toBool());
+
+    // A game, an emulator and a stranger; the library's titles, the manifest's for the stranger.
+    writeSave(QStringLiteral("Celeste"));
+    backUp(celeste(), 0);
+    writeFile(m_home + QStringLiteral("/emu/sdmc/a.sav"), "x");
+    backUp(azahar(), 0);
+    Input gone = game(QStringLiteral("gone-game"), QStringLiteral("Gone Game"));
+    writeSave(QStringLiteral("Gone Game"));
+    backUp(gone, 0);
+    saves.refreshAll();
+    QCOMPARE(changed.size(), 2);
+    waitLoaded();
+    QCOMPARE(keysOf().size(), 3);
+    QCOMPARE(keysOf().last(), QStringLiteral("gone-game")); // Not in your library last
+    const QVariantMap totals = saves.backupList().value(QStringLiteral("totals")).toMap();
+    QCOMPARE(totals.value(QStringLiteral("keys")).toInt(), 3);
+    QCOMPARE(totals.value(QStringLiteral("strangers")).toInt(), 1);
+    QCOMPARE(totals.value(QStringLiteral("archives")).toInt(), 3);
+    QCOMPARE(saves.backupList().value(QStringLiteral("folder")).toString(), m_folder);
+    const QVariantList keys = saves.backupList().value(QStringLiteral("keys")).toList();
+    for (const QVariant &value : keys) {
+        const QVariantMap key = value.toMap();
+        if (key.value(QStringLiteral("key")) == QStringLiteral("gone-game")) {
+            QCOMPARE(key.value(QStringLiteral("title")).toString(), QStringLiteral("Gone Game"));
+            QCOMPARE(key.value(QStringLiteral("kind")).toString(), QStringLiteral("stranger"));
+        } else if (key.value(QStringLiteral("key")) == QStringLiteral("emulator-azahar")) {
+            QCOMPARE(key.value(QStringLiteral("kind")).toString(), QStringLiteral("emulator"));
+            QCOMPARE(key.value(QStringLiteral("games")).toInt(), 2);
+        } else {
+            QCOMPARE(key.value(QStringLiteral("title")).toString(), QStringLiteral("Celeste"));
+            QCOMPARE(key.value(QStringLiteral("backups")).toList().size(), 1);
+        }
+    }
+
+    // Another order doesn't read the folder again.
+    saves.sortAll(QStringLiteral("title"));
+    QCOMPARE(keysOf().first(), QStringLiteral("emulator-azahar"));
+    QCOMPARE(saves.backupList().value(QStringLiteral("order")).toString(), QStringLiteral("title"));
+
+    // A rename and a delete refresh the list and the tiles.
+    const QString archive = SavesBackup::backups(m_folder, QStringLiteral("linux-celeste")).first();
+    changed.clear();
+    QVERIFY(saves.rename(QStringLiteral("linux-celeste"), archive, QStringLiteral("Before the boss")).isEmpty());
+    QCOMPARE(changed.size(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        [&] {
+            for (const QVariant &key : saves.backupList().value(QStringLiteral("keys")).toList()) {
+                if (key.toMap().value(QStringLiteral("key")) == QStringLiteral("linux-celeste"))
+                    return key.toMap().value(QStringLiteral("named")).toInt() == 1;
+            }
+            return false;
+        }(),
+        5000);
+    QVERIFY(saves.remove(QStringLiteral("linux-celeste"), archive).isEmpty());
+    QCOMPARE(changed.size(), 2);
+    QTRY_COMPARE_WITH_TIMEOUT(keysOf().size(), 2, 5000);
+
+    // Folded: forgotten, and a change doesn't read it.
+    saves.closeAll();
+    QVERIFY(saves.backupList().isEmpty());
+    saves.refreshAll();
+    QTest::qWait(50);
+    QVERIFY(saves.backupList().isEmpty());
+}
+
 void GameSavesTest::theNewestBackupStaysNewestWhenTheClockGoesBack()
 {
     start();

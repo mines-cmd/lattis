@@ -1,5 +1,6 @@
 #include "savesbackup.h"
 #include "backuparchive.h"
+#include "savesbackupindex.h"
 #include "savesmanifest.h"
 
 #include <QDir>
@@ -111,6 +112,14 @@ private slots:
     void aFailureLeavesNoPartialFile();
     void anEmulatorBacksUpItsWholeSaveFolders();
     void twoGamesOfOneEmulatorShareOneBackup();
+
+    void theIndexListsAKeyPerGameAndEmulator();
+    void aStrangerKeyTakesItsTitleFromTheNewestManifest();
+    void aMissingOrBrokenManifestFallsBackToTheFolderName();
+    void aNothingFoundFolderIsListedQuietly();
+    void aNamedArchiveIsCounted();
+    void anEmptyOrMissingFolderListsNothing();
+    void theIndexSortsYourKeysFirst();
 
     void aSessionEndMakesTheBackup();
     void anEpicGameSessionEndBacksUpEpicsSaveFolder();
@@ -324,6 +333,183 @@ void SavesBackupTest::aFailureLeavesNoPartialFile()
     QCOMPARE(result.status, Status::Failed);
     QVERIFY(!result.error.isEmpty());
     QVERIFY(backups(m_folder, "linux-celeste").isEmpty());
+}
+
+namespace {
+// An archive holding only a manifest (empty `manifest`: an archive with no manifest in it).
+void makeArchive(const QString &path, const QByteArray &manifest)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    Archive::Writer writer;
+    QVERIFY(writer.open(path));
+    QVERIFY(writer.addData(manifest.isEmpty() ? QStringLiteral("other.txt") : QStringLiteral("manifest.toml"),
+                           manifest.isEmpty() ? QByteArray("x") : manifest));
+    QVERIFY(writer.finish());
+}
+
+const SavesBackupIndex::Key *keyOf(const SavesBackupIndex::Listing &listing, const QString &name)
+{
+    for (const SavesBackupIndex::Key &key : listing.keys) {
+        if (key.key == name)
+            return &key;
+    }
+    return nullptr;
+}
+}
+
+void SavesBackupTest::theIndexListsAKeyPerGameAndEmulator()
+{
+    makeArchive(m_folder + "/linux-celeste/2026-11-01-100000.tar.zst", "title = \"Celeste\"\n");
+    makeArchive(m_folder + "/linux-celeste/2026-11-03-120000.tar.zst", "title = \"Celeste\"\n");
+    makeArchive(m_folder + "/emulator-ryujinx/2026-11-02-090000.tar.zst", "title = \"Ryujinx\"\n");
+    QHash<QString, SavesBackupIndex::Owner> owners;
+    owners.insert("linux-celeste", {"Celeste", false, "linux-celeste", 0, {}});
+    owners.insert("emulator-ryujinx", {"Ryujinx", true, {}, 3, "Nintendo Switch"});
+
+    const SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder, owners);
+    QVERIFY(listing.exists);
+    QCOMPARE(listing.keys.size(), 2);
+    QCOMPARE(listing.archives, 3);
+    QVERIFY(listing.bytes > 0);
+    QCOMPARE(listing.backedUp(), (QSet<QString>{"linux-celeste", "emulator-ryujinx"}));
+
+    const SavesBackupIndex::Key *game = keyOf(listing, "linux-celeste");
+    QVERIFY(game);
+    QCOMPARE(game->kind, SavesBackupIndex::Key::Kind::Game);
+    QCOMPARE(game->title, QString("Celeste"));
+    QCOMPARE(game->gameId, QString("linux-celeste"));
+    QCOMPARE(game->archives.size(), 2);
+    QCOMPARE(game->archives.first().path, m_folder + "/linux-celeste/2026-11-03-120000.tar.zst"); // newest first
+    QCOMPARE(game->archives.first().when, QDateTime(QDate(2026, 11, 3), QTime(12, 0, 0)));
+    QCOMPARE(game->newest, game->archives.first().when);
+    QCOMPARE(game->bytes, game->archives.at(0).size + game->archives.at(1).size);
+
+    const SavesBackupIndex::Key *emulator = keyOf(listing, "emulator-ryujinx");
+    QVERIFY(emulator);
+    QCOMPARE(emulator->kind, SavesBackupIndex::Key::Kind::Emulator);
+    QCOMPARE(emulator->title, QString("Ryujinx"));
+    QCOMPARE(emulator->games, 3);
+    QCOMPARE(emulator->platform, QString("Nintendo Switch"));
+}
+
+void SavesBackupTest::aStrangerKeyTakesItsTitleFromTheNewestManifest()
+{
+    makeArchive(m_folder + "/gone-game/2026-11-01-100000.tar.zst", "title = \"Old name\"\n");
+    makeArchive(m_folder + "/gone-game/2026-11-03-120000.tar.zst", "title = \"Gone Game\"\n");
+    QStringList opened;
+    const SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder, {}, [&opened](const QString &archive) {
+        opened.append(archive);
+        return SavesBackup::archiveTitle(archive);
+    });
+    const SavesBackupIndex::Key *key = keyOf(listing, "gone-game");
+    QVERIFY(key);
+    QCOMPARE(key->kind, SavesBackupIndex::Key::Kind::Stranger);
+    QCOMPARE(key->title, QString("Gone Game"));
+    QVERIFY(!key->untitled);
+    QCOMPARE(opened, QStringList{m_folder + "/gone-game/2026-11-03-120000.tar.zst"}); // only the newest is opened
+
+    // Without a way to read titles, nothing is opened: the folder's name stands in.
+    const SavesBackupIndex::Listing plain = SavesBackupIndex::read(m_folder);
+    QCOMPARE(keyOf(plain, "gone-game")->title, QString("gone-game"));
+}
+
+void SavesBackupTest::aMissingOrBrokenManifestFallsBackToTheFolderName()
+{
+    makeArchive(m_folder + "/no-manifest/2026-11-03-120000.tar.zst", {});
+    makeArchive(m_folder + "/bad-toml/2026-11-03-120000.tar.zst", "title = \n[[");
+    makeArchive(m_folder + "/no-title/2026-11-03-120000.tar.zst", "game = \"no-title\"\n");
+    write(m_folder + "/not-an-archive/2026-11-03-120000.tar.zst", "garbage");
+    const SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder, {}, &SavesBackup::archiveTitle);
+    for (const QString &name : {"no-manifest", "bad-toml", "no-title", "not-an-archive"}) {
+        const SavesBackupIndex::Key *key = keyOf(listing, name);
+        QVERIFY2(key, qPrintable(name));
+        QCOMPARE(key->title, name);
+        QVERIFY(key->untitled);
+        QCOMPARE(key->archives.size(), 1);
+    }
+}
+
+void SavesBackupTest::aNothingFoundFolderIsListedQuietly()
+{
+    write(m_folder + "/checked-game/" + kNothingFound, {});
+    makeArchive(m_folder + "/linux-celeste/2026-11-03-120000.tar.zst", "title = \"Celeste\"\n");
+    QDir().mkpath(m_folder + "/empty-folder"); // neither an archive nor the marker: not a key
+    QHash<QString, SavesBackupIndex::Owner> owners;
+    owners.insert("checked-game", {"Checked", false, "checked-game", 0, {}});
+    const SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder, owners);
+    QCOMPARE(listing.keys.size(), 2);
+    const SavesBackupIndex::Key *key = keyOf(listing, "checked-game");
+    QVERIFY(key);
+    QVERIFY(key->nothingFound);
+    QVERIFY(key->archives.isEmpty());
+    QCOMPARE(key->bytes, qint64(0));
+    QVERIFY(key->checked.isValid());
+    QCOMPARE(key->title, QString("Checked"));
+    QVERIFY(!keyOf(listing, "empty-folder"));
+    QCOMPARE(listing.nothingFound(), QSet<QString>{"checked-game"});
+    QCOMPARE(listing.backedUp(), QSet<QString>{"linux-celeste"}); // the marker isn't a backup
+    QCOMPARE(listing.archives, 1);
+
+    // The marker of a key that has since been backed up is no key's state: the archive wins.
+    write(m_folder + "/linux-celeste/" + kNothingFound, {});
+    QVERIFY(!keyOf(SavesBackupIndex::read(m_folder), "linux-celeste")->nothingFound);
+}
+
+void SavesBackupTest::aNamedArchiveIsCounted()
+{
+    const QString a = m_folder + "/linux-celeste/2026-11-01-100000.tar.zst";
+    makeArchive(a, "title = \"Celeste\"\n");
+    makeArchive(m_folder + "/linux-celeste/2026-11-03-120000.tar.zst", "title = \"Celeste\"\n");
+    QVERIFY(setBackupName(a, "Before the boss").isEmpty());
+    const SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder);
+    const SavesBackupIndex::Key *key = keyOf(listing, "linux-celeste");
+    QVERIFY(key);
+    QCOMPARE(key->named, 1);
+    QCOMPARE(listing.named, 1);
+    QCOMPARE(key->archives.at(0).name, QString());
+    QCOMPARE(key->archives.at(1).name, QString("Before the boss"));
+    QCOMPARE(listing.archives, 2); // the .name file isn't an archive
+}
+
+void SavesBackupTest::anEmptyOrMissingFolderListsNothing()
+{
+    QDir().mkpath(m_folder);
+    SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder);
+    QVERIFY(listing.exists);
+    QVERIFY(listing.keys.isEmpty());
+    QCOMPARE(listing.archives, 0);
+    QVERIFY(!listing.last.isValid());
+
+    listing = SavesBackupIndex::read(m_dir.filePath("no/such/folder"));
+    QVERIFY(!listing.exists);
+    QVERIFY(listing.keys.isEmpty());
+    QVERIFY(!SavesBackupIndex::read(QString()).exists);
+}
+
+void SavesBackupTest::theIndexSortsYourKeysFirst()
+{
+    makeArchive(m_folder + "/a-game/2026-11-01-100000.tar.zst", "title = \"A\"\n");
+    makeArchive(m_folder + "/b-game/2026-11-03-100000.tar.zst", "title = \"B\"\n");
+    makeArchive(m_folder + "/b-game/2026-11-03-110000.tar.zst", "title = \"B\"\n");
+    makeArchive(m_folder + "/stranger/2026-11-04-100000.tar.zst", "title = \"Zed\"\n");
+    write(m_folder + "/c-game/" + kNothingFound, {});
+    QHash<QString, SavesBackupIndex::Owner> owners;
+    for (const QString &id : {"a-game", "b-game", "c-game"})
+        owners.insert(id, {id.left(1).toUpper(), false, id, 0, {}});
+    SavesBackupIndex::Listing listing = SavesBackupIndex::read(m_folder, owners, &SavesBackup::archiveTitle);
+    const auto order = [&](SavesBackupIndex::Order by) {
+        QList<SavesBackupIndex::Key> keys = listing.keys;
+        SavesBackupIndex::sortKeys(keys, by);
+        QStringList names;
+        for (const SavesBackupIndex::Key &key : keys)
+            names.append(key.key);
+        return names;
+    };
+    QCOMPARE(order(SavesBackupIndex::Order::Size), (QStringList{"b-game", "a-game", "c-game", "stranger"}));
+    QCOMPARE(order(SavesBackupIndex::Order::Title), (QStringList{"a-game", "b-game", "c-game", "stranger"}));
+    QCOMPARE(order(SavesBackupIndex::Order::Last), (QStringList{"b-game", "a-game", "c-game", "stranger"}));
+    QCOMPARE(SavesBackupIndex::orderFrom("last"), SavesBackupIndex::Order::Last);
+    QCOMPARE(SavesBackupIndex::orderFrom("whatever"), SavesBackupIndex::Order::Size);
 }
 
 void SavesBackupTest::anEmulatorBacksUpItsWholeSaveFolders()

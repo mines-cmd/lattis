@@ -4,6 +4,7 @@
 
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFuture>
 #include <QHash>
 #include <QList>
@@ -94,7 +95,16 @@ QStringList backups(const QString &folder, const QString &gameId);
 QString archiveName(const QDateTime &when);
 
 // A name the user gave an archive, kept beside it as `<archive>.name`; empty = none.
-QString backupName(const QString &archive);
+inline QString backupName(const QString &archive)
+{
+    QFile file(archive + QStringLiteral(".name"));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(file.readAll()).trimmed();
+}
+
+// The `title` in the archive's manifest, empty when there is none or it can't be read; opens the archive.
+QString archiveTitle(const QString &archive);
 // Empty `name` clears it; returns an error or nothing.
 QString setBackupName(const QString &archive, const QString &name);
 

@@ -535,7 +535,7 @@ FocusScope {
 
     Connections {
         target: GameSaves
-        function onBackedUpAll() {
+        function onBackupsChanged() {
             if (root.loaded)
                 Library.overview()
         }
@@ -1298,7 +1298,7 @@ FocusScope {
                         shown: root.revealedCards
                         name: "saves"
                         title: qsTr("Save backups")
-                        has: ((root.overview.saves?.played ?? 0) > 0 || (root.overview.saves?.archives ?? 0) > 0)
+                        has: root.overview.saves !== undefined
                         order: root.tiles.length + 10
 
                         OverviewSaves {
