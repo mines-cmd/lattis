@@ -718,7 +718,6 @@ FocusScope {
         contentWidth: width
         contentHeight: content.implicitHeight + 2 * root.sideMargin
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
 
         ColumnLayout {
             id: content
@@ -1465,6 +1464,18 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Not the Flickable's attached bar: Qt pins that one to the Flickable's edge, and this one sits beside the content.
+    SettingsScrollBar {
+        id: pageBar
+        x: flick.x + content.x + content.width + Theme.layout.spacing
+        y: flick.y
+        height: flick.height
+        trackless: true
+        size: flick.visibleArea.heightRatio
+        position: flick.visibleArea.yPosition
+        onPositionChanged: if (pressed) flick.contentY = position * flick.contentHeight
     }
 
     Rectangle {
