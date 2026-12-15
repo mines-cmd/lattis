@@ -7,10 +7,11 @@ import QtQuick.Layouts
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("What Windows games you add start with: how they run, the Proton version and where their prefixes go.")
+    readonly property string description: qsTr("What new Windows games start with.")
 
     signal message(string text, var link)
     signal failed(string title, string error)
+    signal showSteamPresets()
 
     readonly property var steam: Library.steam
 
@@ -111,16 +112,20 @@ SettingsPage {
         }
     ]
 
-    SettingsSectionHeader { text: qsTr("Defaults for new games") }
+    readonly property real dividerGap: Math.max(0, Theme.settingsWindow.cardPadding
+                                                 + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+
+    SettingsSectionHeader { text: qsTr("New games") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Applies to games you add from now on; each game can still be changed in its Properties.")
+        text: qsTr("What a game starts with when you add it. Its Properties can change it later.")
     }
     SettingsCard {
         SettingsLabeledRow {
             label: qsTr("Run with")
-            note: qsTr("Steam runs the game as a non-Steam shortcut. umu-launcher runs it from Lattis, with no Steam needed.")
+            note: root.steam.found ? qsTr("Steam keeps the play time. umu-launcher needs no Steam.")
+                                   : qsTr("Steam isn't installed, so new games use umu-launcher.")
 
             SegmentedToggle {
                 accessibleName: qsTr("Run new Proton games with")
@@ -131,12 +136,18 @@ SettingsPage {
             }
         }
 
-        SettingsField {
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: root.dividerGap
+        }
+
+        SettingsLabeledRow {
+            Layout.topMargin: root.dividerGap
             label: qsTr("Proton version")
             enabled: root.steam.found
 
             SettingsComboBox {
-                Layout.fillWidth: true
                 readonly property var names: {
                     const n = [""].concat(root.steam.tools.map(t => t.name))
                     if (root.steam.defaultProton !== "" && !n.includes(root.steam.defaultProton))
@@ -151,12 +162,63 @@ SettingsPage {
                 onActivated: index => root.set("default_proton", names[index])
             }
         }
+    }
 
+    SettingsSectionHeader { text: qsTr("Launch presets") }
+    SettingsNote {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Ticked ones start on in new Windows games, and in new Steam games too.")
+    }
+    SettingsCard {
+        Repeater {
+            model: root.steam.presets
+            PresetDefaultRow {
+                required property var modelData
+                Layout.fillWidth: true
+                entry: modelData
+                onFailed: error => root.errorText = error
+            }
+        }
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: root.dividerGap
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: root.dividerGap
+            spacing: Theme.layout.spacing
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("Add your own, edit them, or turn one on in the games you already have, in Settings → Steam.")
+            }
+            SettingsButton {
+                text: qsTr("Steam settings")
+                iconPath: Icons.chevronRight
+                iconTrailing: true
+                onClicked: root.showSteamPresets()
+            }
+        }
+    }
+
+    SettingsSectionHeader { text: qsTr("Folders") }
+    SettingsNote {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Where new games' files go.")
+    }
+    SettingsCard {
         SettingsField {
             id: prefixField
-            label: qsTr("Default prefixes folder")
+            Layout.topMargin: 0
+            label: qsTr("Prefixes")
             readonly property var shown: { void root.steam; return Library.prefixFolderState(root.steam.prefixFolder) }
 
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("One folder per game.")
+            }
             PathField {
                 Layout.fillWidth: true
                 path: prefixField.shown.path
@@ -202,9 +264,7 @@ SettingsPage {
             }
             SettingsLabeledRow {
                 Layout.topMargin: Theme.layout.spacing
-                Layout.bottomMargin: Theme.layout.spacing / 2
                 visible: root.steam.prefixFolder !== "" && prefixField.shown.there && root.movablePrefixes > 0
-                label: qsTr("Existing games")
                 note: root.movablePrefixes === 1 ? qsTr("1 game keeps its prefix outside this folder.")
                       : qsTr("%1 games keep their prefix outside this folder.").arg(root.movablePrefixes)
 
@@ -213,17 +273,24 @@ SettingsPage {
                     onClicked: root.openPrefixMove()
                 }
             }
-            SettingsNote {
-                Layout.fillWidth: true
-                text: qsTr("New games get their own folder in it. Games already in the library keep their prefix until you move them.")
-            }
+        }
+
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: root.dividerGap
         }
 
         SettingsField {
             id: installField
-            label: qsTr("Install folder")
+            Layout.topMargin: root.dividerGap
+            label: qsTr("Installs")
             readonly property var shown: { void root.steam; return Library.installFolderFor("") }
 
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("Games installed from an installer go in a folder named after them.")
+            }
             PathField {
                 Layout.fillWidth: true
                 path: installField.shown.shown
@@ -249,10 +316,6 @@ SettingsPage {
                 textFormat: Text.PlainText
                 color: Theme.controls.problemsText
                 text: root.installRefusal
-            }
-            SettingsNote {
-                Layout.fillWidth: true
-                text: qsTr("A game installed from an installer gets its own folder in it, named after its title. Each install can still pick another one.")
             }
         }
     }

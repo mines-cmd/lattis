@@ -832,6 +832,7 @@ ApplicationWindow {
                     Connections {
                         target: proton.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onShowSteamPresets() { root.showCategory("steam", "presets") }
                         function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }

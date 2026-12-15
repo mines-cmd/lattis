@@ -34,7 +34,7 @@ A Windows game added without an icon of its own gets its program's icon, the one
 
 Click **+** and pick an installer (a `setup.exe`, a GOG offline installer, an Inno Setup or NSIS package). When the file looks like one, Lattis asks: **Install the game** or **Add as the game**. For another `.exe` the **It's an installer** switch in the dialog does the same. Installing needs [umu-launcher](#installing-umu-launcher), whichever you run the game with.
 
-The **Install a game** dialog has the title (from the installer's name), **Run with**, the **Proton version** (for a game run through Steam, only the ones Steam has too), the **Prefix** and the **Install folder**, which starts as `~/Games/<title>` (change the start on Settings → Proton → **Install folder**). For Inno Setup and NSIS installers Lattis gives the installer the folder itself and **Show the installer's windows** can be turned off to run them silently; most game installers ignore that, so leave it on for a GOG one. For any other installer, pick the folder in its wizard: the Copy button gives it as the installer sees it (`Z:\home\…`).
+The **Install a game** dialog has the title (from the installer's name), **Run with**, the **Proton version** (for a game run through Steam, only the ones Steam has too), the **Prefix** and the **Install folder**, which starts as `~/Games/<title>` (change the start on Settings → Proton → Folders → **Installs**). For Inno Setup and NSIS installers Lattis gives the installer the folder itself and **Show the installer's windows** can be turned off to run them silently; most game installers ignore that, so leave it on for a GOG one. For any other installer, pick the folder in its wizard: the Copy button gives it as the installer sees it (`Z:\home\…`).
 
 If the game is already in your library but isn't installed (you uninstalled it, or its folder is gone), click **Already in the library?** beside the title and pick it from the list. The installer then runs into that game instead of making a second one: it keeps its prefix (and with it the saves there), play time, tags and art, and Run with stays as it is. The Proton version and install folder start as the game's and can be changed. **New game instead** goes back to a new game.
 
@@ -84,7 +84,7 @@ Change **Run with** on the Launch tab and save. Either way the game keeps its pr
 
 ### The default for new games
 
-**Run with**, on Settings → Proton, is the choice Add a game starts from: Steam unless you change it. It applies to games you add from now on; each game can still be changed on its Launch tab. Without Steam installed, new games use umu-launcher whatever it says.
+**Run with**, on Settings → Proton → New games, is the choice Add a game starts from: Steam unless you change it. It applies to games you add from now on; each game can still be changed on its Launch tab. Without Steam installed, new games use umu-launcher whatever it says.
 
 ## Playing
 
@@ -129,13 +129,13 @@ For a Steam game, Steam learns of the folder through its shortcut, so a change w
 
 ### A folder for new games
 
-Choose a **Default prefixes folder** on Settings → Proton (**Change**, or click the box and type or paste a folder's full path, then press Enter or click elsewhere; Esc takes it back; a folder that isn't there yet is made), and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
+Choose the **Prefixes** folder on Settings → Proton → Folders (**Change**, or click the box and type or paste a folder's full path, then press Enter or click elsewhere; Esc takes it back; a folder that isn't there yet is made), and each Windows game you add with **+** and a Proton version gets a folder of its own in it, named after the game (with `-2` and so on when the name is taken). The Prefix row shows it while you add the game, where you can still pick another folder or go back to Steam's.
 
 The default folder may hold other things, but it can't be a prefix itself. Changing it, or renaming a game, moves nothing: games already in the library, and shortcuts you bring in from Steam, keep their prefix until you [move it](#moving-existing-prefixes-there). If the default folder isn't there when you add a game (its drive isn't connected, say), the game is added with that path but can't launch until the folder is back.
 
 ### Moving existing prefixes there
 
-While games keep their prefix outside the default folder, Settings → Proton says how many under **Existing games**. **Move them here** lists every Windows game with a Proton version whose prefix is elsewhere, with where it is and its size. An uninstalled game is listed only if it left a prefix behind. Over the list a bar has a piece for each ticked game, with their number and size, how much goes to another drive and the room free there. Prefixes in Steam's folder, folders Lattis made and games with no prefix yet are ticked; a folder Lattis didn't make isn't, as another launcher such as Lutris may still use it. A game that can't be moved is dimmed and says why.
+While games keep their prefix outside the default folder, Settings → Proton → Folders says how many under **Prefixes**. **Move them here** lists every Windows game with a Proton version whose prefix is elsewhere, with where it is and its size. An uninstalled game is listed only if it left a prefix behind. Over the list a bar has a piece for each ticked game, with their number and size, how much goes to another drive and the room free there. Prefixes in Steam's folder, folders Lattis made and games with no prefix yet are ticked; a folder Lattis didn't make isn't, as another launcher such as Lutris may still use it. A game that can't be moved is dimmed and says why.
 
 Each ticked prefix goes into its own folder, named after the game, one after another, [as a single move does](#changing-a-games-prefix); a game with no prefix yet only gets the folder as its setting. While the other drive lacks room, the bar says how much is needed and the button stays off. With Steam running it reads **Close Steam and move**, and Lattis starts Steam again afterwards; while a game runs in Steam, the dialog names it and the button stays off. No game or mod manager can be launched from Lattis until the move ends.
 

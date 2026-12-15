@@ -74,14 +74,6 @@ SettingsPage {
         (presetRemove.item as SteamPresetRemoveDialog).openFor(preset)
     }
 
-    function setDefault(id, on) {
-        const ids = steam.defaultPresets.filter(p => p !== id)
-        if (on)
-            ids.push(id)
-        // In the presets' order, so the file doesn't depend on the clicks'.
-        set("default_presets", steam.presets.map(p => p.id).filter(p => ids.includes(p)))
-    }
-
     extras: [
         Loader {
             id: picker
@@ -405,7 +397,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("Ticked ones start on in new Steam games. Games already in the library keep their own.")
+        text: qsTr("Ticked ones start on in new Steam and Windows games. Games already in the library keep their own.")
     }
     SettingsCard {
         Repeater {
@@ -427,46 +419,12 @@ SettingsPage {
                     Layout.bottomMargin: preset.dividerGap + Theme.layout.spacing - parent.spacing
                 }
 
-                RowLayout {
+                PresetDefaultRow {
                     id: presetRow
                     Layout.fillWidth: true
-                    spacing: Theme.layout.spacing
+                    entry: preset.modelData
+                    onFailed: error => root.errorText = error
 
-                    SettingsCheckBox {
-                        text: preset.modelData.name
-                        checked: root.steam.defaultPresets.includes(preset.modelData.id)
-                        onToggled: root.setDefault(preset.modelData.id, checked)
-                    }
-                    Rectangle {
-                        id: commandTag
-                        readonly property string command: preset.modelData.adds.replace(/ %command%$/, "")
-
-                        Layout.minimumWidth: 0
-                        implicitWidth: commandText.implicitWidth + 2 * Theme.layout.spacing
-                        implicitHeight: commandText.implicitHeight + Theme.layout.spacingSmall
-                        radius: Theme.controls.inputRadius / 2
-                        color: Theme.controls.inputBackground
-
-                        Label {
-                            id: commandText
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.layout.spacing
-                            anchors.rightMargin: Theme.layout.spacing
-                            verticalAlignment: Text.AlignVCenter
-                            text: commandTag.command
-                            textFormat: Text.PlainText
-                            color: Theme.controls.descriptionColor
-                            font.family: Theme.font.monoFamily
-                            font.pixelSize: Theme.controls.descriptionFontSize
-                            elide: Text.ElideRight
-                        }
-                        HoverHandler { id: commandHover }
-                        ToolTip {
-                            visible: commandText.truncated && commandHover.hovered
-                            delay: Theme.tooltip.delay
-                            text: preset.modelData.adds
-                        }
-                    }
                     Item { Layout.fillWidth: true }
                     SettingsNote {
                         visible: preset.modelData.games === 0
