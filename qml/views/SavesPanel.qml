@@ -15,7 +15,6 @@ ColumnLayout {
     readonly property bool matched: (saves.matched ?? "") !== ""
     readonly property bool fallback: saves.fallback ?? false
     readonly property string emulator: saves.emulator ?? ""
-    readonly property bool restoring: Backups.importing
     readonly property int keep: saves.keep ?? 0
     readonly property bool empty: !fallback && paths.length === 0 && backups.length === 0
 
@@ -23,18 +22,6 @@ ColumnLayout {
     signal failed(string title, string error)
     signal chooseRequested()
     signal chooseFolderRequested()
-
-    function restore(archive) {
-        const error = Backups.restoreGameSaves(archive)
-        if (error !== "")
-            failed(qsTr("Couldn't restore the backup"), error)
-    }
-
-    function rename(archive, name) {
-        const error = GameSaves.rename(game.id, archive, name)
-        if (error !== "")
-            failed(qsTr("Couldn't rename the backup"), error)
-    }
 
     Layout.fillWidth: true
     spacing: Theme.gameEditor.rowSpacing
@@ -180,190 +167,12 @@ ColumnLayout {
         color: Theme.gameEditor.hintColor
     }
 
-    Rectangle {
-        visible: root.backups.length > 0
-        Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(list.contentHeight, 4 * (Theme.controls.buttonHeight + 2 * Theme.gameEditor.rowSpacing))
-        radius: Theme.controls.inputRadius
-        color: Theme.gameEditor.background
-        border.color: Theme.gameEditor.cardBorder
-        border.width: Theme.gameEditor.cardBorderWidth
-        clip: true
-
-        ListView {
-            id: list
-            anchors.fill: parent
-            spacing: 0
-            clip: true
-            model: root.backups
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar {}
-
-            delegate: Item {
-                id: backupRow
-                required property var modelData
-                required property int index
-                width: ListView.view.width
-                implicitHeight: rowContent.implicitHeight + 2 * Theme.gameEditor.rowSpacing
-                height: implicitHeight
-
-                property bool renaming: false
-                property bool confirming: false
-                readonly property bool named: modelData.name !== ""
-
-                Rectangle {
-                    visible: backupRow.index > 0
-                    width: parent.width
-                    height: 1
-                    color: Theme.settingsWindow.rowDivider
-                }
-                RowLayout {
-                    id: rowContent
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: Theme.gameEditor.cardPadding
-                    anchors.rightMargin: Theme.gameEditor.cardPadding
-                    spacing: Theme.layout.spacing
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !backupRow.renaming && !backupRow.confirming
-                        spacing: 0
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.layout.spacing
-
-                            PlainLabel {
-                                Layout.maximumWidth: backupRow.width / 2
-                                text: backupRow.named ? backupRow.modelData.name : backupRow.modelData.when
-                                color: Theme.palette.text
-                                elide: Text.ElideRight
-                            }
-                            Icon {
-                                visible: backupRow.named
-                                path: Icons.save2Line
-                                size: Theme.controls.iconSize
-                                color: Theme.gameEditor.hintColor
-                                ToolTip.visible: pinHover.hovered
-                                ToolTip.delay: Theme.tooltip.delay
-                                ToolTip.text: qsTr("A backup with a name is always kept")
-                                HoverHandler { id: pinHover }
-                            }
-                            Item { Layout.fillWidth: true }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: backupRow.named ? qsTr("%1 · %2").arg(backupRow.modelData.when).arg(backupRow.modelData.size)
-                                : backupRow.modelData.size
-                            color: Theme.gameEditor.hintColor
-                            font.pixelSize: Theme.gameEditor.hintFontSize
-                            elide: Text.ElideRight
-                        }
-                    }
-                    SettingsTextField {
-                        id: nameField
-                        visible: backupRow.renaming
-                        Layout.fillWidth: true
-                        placeholderText: qsTr("Name")
-                        text: backupRow.modelData.name
-                        onVisibleChanged: if (visible) forceActiveFocus()
-                        onAccepted: backupRow.renaming = false
-                        Keys.onEscapePressed: event => {
-                            text = backupRow.modelData.name
-                            backupRow.renaming = false
-                            event.accepted = true
-                        }
-                        onActiveFocusChanged: if (!activeFocus && backupRow.renaming) backupRow.renaming = false
-                        onEditingFinished: {
-                            if (text.trim() !== backupRow.modelData.name)
-                                root.rename(backupRow.modelData.path, text)
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: backupRow.confirming
-                        spacing: 0
-
-                        Label {
-                            text: qsTr("Replace your current saves?")
-                            color: Theme.gameEditor.labelColor
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: qsTr("They're moved aside next to where they are first.")
-                            color: Theme.gameEditor.hintColor
-                            font.pixelSize: Theme.gameEditor.hintFontSize
-                        }
-                        Label {
-                            visible: root.saves.cloudSync ?? false
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: qsTr("Heroic syncs this game's saves with Epic; turn sync off in Heroic first or it may overwrite this.")
-                            color: Theme.gameEditor.hintColor
-                            font.pixelSize: Theme.gameEditor.hintFontSize
-                        }
-                    }
-                    SettingsButton {
-                        visible: !backupRow.confirming && !backupRow.renaming
-                        iconPath: Icons.editLine
-                        flat: true
-                        tip: qsTr("Rename")
-                        onClicked: backupRow.renaming = true
-                    }
-                    SettingsButton {
-                        visible: !backupRow.confirming && !backupRow.renaming
-                        iconPath: Icons.deleteBin6Line
-                        flat: true
-                        tip: qsTr("Delete")
-                        onClicked: {
-                            // Held here: the row is gone once the backup is.
-                            const panel = root
-                            const gameId = root.game.id
-                            const path = backupRow.modelData.path
-                            const error = GameSaves.remove(gameId, path)
-                            if (error !== "") {
-                                panel.failed(qsTr("Couldn't delete the backup"), error)
-                                return
-                            }
-                            panel.undoOffered(qsTr("Backup deleted"), {
-                                text: qsTr("Undo"),
-                                isUndo: true,
-                                run: () => {
-                                    const problem = GameSaves.undoRemove(gameId, path)
-                                    if (problem !== "")
-                                        SettingUndo.failed(qsTr("Couldn't undo"), problem)
-                                    return problem === ""
-                                }
-                            })
-                        }
-                    }
-                    SettingsButton {
-                        visible: !backupRow.confirming && !backupRow.renaming
-                        text: qsTr("Restore")
-                        enabled: !root.restoring
-                        onClicked: backupRow.confirming = true
-                    }
-                    SettingsButton {
-                        visible: backupRow.confirming
-                        text: qsTr("Cancel")
-                        flat: true
-                        onClicked: backupRow.confirming = false
-                    }
-                    SettingsButton {
-                        visible: backupRow.confirming
-                        text: qsTr("Restore")
-                        primary: true
-                        enabled: !root.restoring
-                        onClicked: {
-                            backupRow.confirming = false
-                            root.restore(backupRow.modelData.path)
-                        }
-                    }
-                }
-            }
-        }
+    SavesBackupList {
+        backups: root.backups
+        gameId: root.game.id
+        cloudSync: root.saves.cloudSync ?? false
+        maxHeight: 4 * (Theme.controls.buttonHeight + 2 * Theme.gameEditor.rowSpacing)
+        onFailed: (title, error) => root.failed(title, error)
+        onUndoOffered: (text, link) => root.undoOffered(text, link)
     }
 }
