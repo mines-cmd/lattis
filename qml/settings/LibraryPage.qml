@@ -431,24 +431,37 @@ SettingsPage {
             Rectangle {
                 id: asideRow
                 required property var modelData
+                required property int index
+                readonly property real bleed: Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding
                 property bool open: false
+                // Reaches the card's edges, as the dividers do. The card's spacing above the first
+                // row stays, as it does above every divider, so the row before isn't cut; between
+                // two of these it is taken back, and the last one also takes back the padding below.
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.layout.spacing
-                implicitHeight: asideColumn.implicitHeight + 2 * Theme.layout.spacingSmall
-                radius: Theme.notice.radius
-                color: Qt.alpha(Theme.notice.warningTint, Theme.notice.tintOpacity)
-                border.color: Theme.notice.warningBorder
-                border.width: Theme.notice.borderWidth
+                Layout.leftMargin: -bleed
+                Layout.rightMargin: -bleed
+                Layout.topMargin: index > 0 ? -Theme.layout.spacing : 0
+                Layout.bottomMargin: index === root.movedAside.length - 1 ? -bleed : 0
+                implicitHeight: asideColumn.implicitHeight
+                bottomLeftRadius: index === root.movedAside.length - 1 ? Theme.settingsWindow.cardRadius : 0
+                bottomRightRadius: bottomLeftRadius
+                // A row like the others, only tinted: it is something left to clean up.
+                color: Qt.alpha(Theme.notice.warningTint, Theme.notice.tintOpacity / 2)
 
                 ColumnLayout {
                     id: asideColumn
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.notice.padding
-                    anchors.rightMargin: Theme.notice.padding
-                    spacing: Theme.layout.spacingSmall
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: 0
+
+                    SettingsDivider {}
 
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.leftMargin: asideRow.bleed
+                        Layout.rightMargin: asideRow.bleed
+                        Layout.topMargin: Theme.settingsWindow.rowPadding
+                        Layout.bottomMargin: Theme.settingsWindow.rowPadding
                         spacing: Theme.layout.spacing
 
                         AbstractButton {
@@ -477,7 +490,7 @@ SettingsPage {
                             PlainLabel {
                                 Layout.fillWidth: true
                                 text: asideRow.modelData.title
-                                color: Theme.notice.warningText
+                                color: Theme.controls.labelColor
                                 font.pixelSize: Theme.controls.labelFontSize
                                 elide: Text.ElideMiddle
                             }
@@ -488,12 +501,14 @@ SettingsPage {
                         }
                         SettingsButton {
                             text: qsTr("Show")
-                            iconPath: Icons.folder
+                            flat: true
                             onClicked: GameRunner.openUrl(asideRow.modelData.folder)
                         }
                         SettingsButton {
                             text: qsTr("Delete")
-                            danger: true
+                            flat: true
+                            // Flat takes the fill away, so the danger color goes to the text.
+                            textColor: Theme.menu.dangerText
                             onClicked: {
                                 trashDialog.entry = asideRow.modelData
                                 trashDialog.open()
@@ -503,8 +518,9 @@ SettingsPage {
                     ColumnLayout {
                         visible: asideRow.open
                         Layout.fillWidth: true
-                        Layout.leftMargin: Theme.controls.iconSize + Theme.layout.spacing
-                        Layout.bottomMargin: Theme.layout.spacingSmall
+                        Layout.leftMargin: asideRow.bleed + Theme.controls.iconSize + Theme.layout.spacing
+                        Layout.rightMargin: asideRow.bleed
+                        Layout.bottomMargin: Theme.settingsWindow.rowPadding
                         spacing: 2
 
                         Repeater {
@@ -699,12 +715,13 @@ SettingsPage {
     }
 
     SettingsSectionHeader { id: tagsHeader; visible: root.tagsShown; text: qsTr("Tags") }
-    SettingsCard {
+    RowCard {
         visible: root.tagsShown
 
         RowLayout {
             visible: !root.searching
             Layout.fillWidth: true
+            Layout.margins: Theme.settingsWindow.rowPadding
             spacing: Theme.layout.spacing
 
             Swatch {
@@ -738,7 +755,9 @@ SettingsPage {
                 : Library.tags.find(t => t.name.toLowerCase() === typed.toLowerCase())?.name ?? ""
             visible: !root.searching && twin !== ""
             Layout.fillWidth: true
-            Layout.topMargin: Theme.layout.spacing
+            Layout.leftMargin: Theme.settingsWindow.rowPadding
+            Layout.rightMargin: Theme.settingsWindow.rowPadding
+            Layout.bottomMargin: Theme.settingsWindow.rowPadding
             text: qsTr("A tag called %1 exists. Tags are case-sensitive, so this adds another.").arg(twin)
             color: Theme.controls.problemsText
             font.pixelSize: Theme.controls.descriptionFontSize
@@ -748,17 +767,12 @@ SettingsPage {
         SettingsNote {
             visible: !root.searching && Library.tags.length === 0
             Layout.fillWidth: true
-            Layout.topMargin: Theme.layout.spacing * 2
-            Layout.bottomMargin: Theme.layout.spacing
+            Layout.margins: Theme.settingsWindow.rowPadding
             horizontalAlignment: Text.AlignHCenter
             text: qsTr("No tags yet. Add one here, or to a game in its settings.")
         }
 
-        SettingsDivider {
-            visible: !root.searching && root.tags.length > 0
-            outset: true
-            Layout.topMargin: Theme.layout.spacing
-        }
+        SettingsDivider { visible: !root.searching && root.tags.length > 0 }
         GridLayout {
             id: tagGrid
             // The counts share a width, so the buttons line up down the column.
@@ -771,20 +785,34 @@ SettingsPage {
             Layout.fillWidth: true
             flow: GridLayout.TopToBottom
             rows: Math.ceil(root.tags.length / 2)
-            columnSpacing: Theme.settingsWindow.rowPadding
+            columnSpacing: 0
             rowSpacing: 0
 
             Repeater {
                 model: root.tags
 
-                ColumnLayout {
-                    id: tagRow
+                Item {
+                    id: tagCell
                     required property var modelData
                     required property int index
-                    readonly property bool renamingThis: root.renaming === modelData.name
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
+                    implicitHeight: tagRow.implicitHeight
+
+                    Rectangle {
+                        visible: tagCell.index >= tagGrid.rows && Theme.settingsWindow.rowDividers
+                        width: 1
+                        height: parent.height
+                        color: Theme.settingsWindow.rowDivider
+                    }
+
+                ColumnLayout {
+                    id: tagRow
+                    readonly property var modelData: tagCell.modelData
+                    readonly property int index: tagCell.index
+                    readonly property bool renamingThis: root.renaming === modelData.name
+                    width: parent.width
                     spacing: 0
 
                     SettingsDivider { visible: tagRow.index % tagGrid.rows !== 0 && Theme.settingsWindow.rowDividers }
@@ -809,7 +837,9 @@ SettingsPage {
                         PlainLabel {
                             visible: !tagRow.renamingThis
                             Layout.fillWidth: tagRow.modelData.listed
-                            Layout.maximumWidth: tagRow.width / 2
+                            // Only an unlisted tag's name is capped, to leave room for its pill;
+                            // a cap on every name would leave the rest of a wide row empty.
+                            Layout.maximumWidth: tagRow.modelData.listed ? Number.POSITIVE_INFINITY : tagRow.width / 2
                             text: tagRow.modelData.name
                             color: Theme.controls.labelColor
                             font.pixelSize: Theme.controls.labelFontSize
@@ -844,6 +874,7 @@ SettingsPage {
 
                         SettingsNote {
                             Layout.preferredWidth: countWidth.width
+                            wrapMode: Text.NoWrap
                             horizontalAlignment: Text.AlignRight
                             text: tagRow.modelData.games === 1 ? qsTr("1 game")
                                                                : qsTr("%1 games").arg(tagRow.modelData.games)
@@ -879,26 +910,36 @@ SettingsPage {
                         }
                     }
                 }
+                }
             }
 
             // An odd number: the right column's empty last place has the line
             // above it too, level with the left column's.
-            SettingsDivider {
-                visible: root.tags.length % 2 === 1 && root.tags.length > 1 && Theme.settingsWindow.rowDividers
+            Item {
+                visible: root.tags.length % 2 === 1 && Theme.settingsWindow.rowDividers
                 Layout.preferredWidth: 1
-                Layout.alignment: Qt.AlignTop
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                Rectangle {
+                    visible: root.tags.length > 1
+                    width: parent.width
+                    height: 1
+                    color: Theme.settingsWindow.rowDivider
+                }
+                Rectangle {
+                    width: 1
+                    height: parent.height
+                    color: Theme.settingsWindow.rowDivider
+                }
             }
         }
 
-        SettingsDivider {
-            visible: !root.searching
-            outset: true
-            Layout.topMargin: Theme.layout.spacing
-        }
+        SettingsDivider { visible: !root.searching }
         RowLayout {
             visible: !root.searching
             Layout.fillWidth: true
-            Layout.topMargin: Theme.layout.spacing
+            Layout.margins: Theme.settingsWindow.rowPadding
             spacing: Theme.layout.spacing
 
             SettingsNote {
