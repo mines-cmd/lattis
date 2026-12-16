@@ -275,6 +275,9 @@ constexpr Setting kSettings[] = {
     integer("controls", "description_font_size", "@font.small_size", 6, 48, "Setting description size"),
     integer("controls", "path_font_size", "@game_editor.path_font_size", 6, 48,
             "Size of a folder's path (Steam's), in font.mono_family"),
+    color("controls", "own_tag_background", "@palette.accent", "Pill that marks a preset you made (\"yours\"), drawn at own_tag_opacity"),
+    real("controls", "own_tag_opacity", "0.2", 0, 1, "Opacity of that pill's background; the text stays solid"),
+    color("controls", "own_tag_text", "@palette.accent", "Text of that pill"),
     color("controls", "problems_background", "#3a2410", "Background of a Settings page's problems button"),
     color("controls", "problems_text", "#f2c14e", "Warnings: the problems button's text, the triangle beside each problem, error lines"),
 

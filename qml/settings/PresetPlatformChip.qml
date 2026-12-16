@@ -52,10 +52,16 @@ AbstractButton {
         }
     }
 
+    // A platform with nothing on is quiet text until pointed at, so only the ones in use are filled.
+    readonly property bool quiet: on === 0 && !lit
+
     background: Surface {
         radius: Theme.radius.pill
+        opacity: root.quiet ? 0 : 1
         fill: root.lit ? Theme.controls.buttonHoverBackground : Theme.controls.buttonBackground
         fillEnd: root.lit ? Theme.controls.buttonHoverBackgroundEnd : Theme.controls.buttonBackgroundEnd
+
+        Behavior on opacity { enabled: Motion.fades; MotionNumber {} }
         direction: Theme.controls.gradientDirection
 
         Behavior on fill { enabled: Motion.fades; MotionColor {} }

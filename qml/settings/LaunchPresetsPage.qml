@@ -156,6 +156,7 @@ SettingsPage {
                 spacing: Theme.layout.spacingSmall
 
                 RowLayout {
+                    id: nameRow
                     Layout.fillWidth: true
                     spacing: Theme.layout.spacing
 
@@ -170,10 +171,6 @@ SettingsPage {
                         Layout.fillWidth: false
                         adds: preset.modelData.adds
                     }
-                    PresetCommandTag {
-                        visible: !preset.modelData.builtIn
-                        adds: qsTr("yours")
-                    }
                     Item { Layout.fillWidth: true }
                 }
                 SettingsNote {
@@ -184,8 +181,10 @@ SettingsPage {
                 }
                 Flow {
                     Layout.fillWidth: true
-                    Layout.topMargin: Theme.layout.spacingSmall
-                    spacing: Theme.layout.spacing
+                    Layout.topMargin: Theme.layout.spacing
+                    // A chip's own padding hangs left of the name, so the text of a quiet one lines up under it.
+                    Layout.leftMargin: -Theme.layout.spacing
+                    spacing: Theme.layout.spacingSmall
 
                     Repeater {
                         id: chips
@@ -206,9 +205,29 @@ SettingsPage {
                 }
             }
 
+            Rectangle {
+                visible: !preset.modelData.builtIn
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: (nameRow.height - height) / 2
+                implicitWidth: ownText.implicitWidth + 2 * Theme.layout.spacing
+                implicitHeight: ownText.implicitHeight + Theme.layout.spacingSmall
+                radius: height / 2
+                color: Qt.alpha(Theme.controls.ownTagBackground, Theme.controls.ownTagOpacity)
+
+                Label {
+                    id: ownText
+                    anchors.centerIn: parent
+                    text: qsTr("yours")
+                    color: Theme.controls.ownTagText
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                }
+            }
+
             ListButton {
                 id: moreButton
                 Layout.alignment: Qt.AlignTop
+                // Centered on the name's line, not hung from the row's top.
+                Layout.topMargin: (nameRow.height - height) / 2
                 iconPath: Icons.more
                 tip: qsTr("More")
                 onClicked: {
@@ -247,6 +266,12 @@ SettingsPage {
         }
     }
 
+    SettingsSectionHeader { text: qsTr("Presets") }
+    SettingsNote {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Shared by every platform. Editing one changes it in every game that has it on.")
+    }
     SettingsCard {
         Repeater {
             id: rows
@@ -262,10 +287,7 @@ SettingsPage {
             Layout.fillWidth: true
             Layout.topMargin: root.dividerGap
             spacing: Theme.layout.spacing
-            SettingsNote {
-                Layout.fillWidth: true
-                text: qsTr("Presets are shared by every platform. Editing one changes it in every game that has it on.")
-            }
+            Item { Layout.fillWidth: true }
             SettingsButton {
                 text: qsTr("New preset")
                 iconPath: Icons.add
@@ -274,10 +296,7 @@ SettingsPage {
         }
     }
 
-    SettingsSectionHeader {
-        Layout.topMargin: Theme.layout.spacing
-        text: qsTr("New Linux games")
-    }
+    SettingsSectionHeader { text: qsTr("New Linux games") }
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
