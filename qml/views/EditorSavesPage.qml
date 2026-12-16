@@ -431,12 +431,5 @@ ColumnLayout {
                 }
             }
         }
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("Linking or unlinking a mod manager waits for Save.")
-            color: Theme.gameEditor.hintColor
-            font.pixelSize: Theme.gameEditor.hintFontSize
-            wrapMode: Text.WordWrap
-        }
     }
 }
