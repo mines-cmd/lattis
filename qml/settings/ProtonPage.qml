@@ -7,7 +7,7 @@ import QtQuick.Layouts
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("What new Windows games start with.")
+    readonly property string description: qsTr("What new Proton games start with.")
 
     signal message(string text, var link)
     signal failed(string title, string error)

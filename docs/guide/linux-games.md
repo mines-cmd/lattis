@@ -12,7 +12,7 @@ For a program or an AppImage, the dialog fills in:
 
 - **The install folder:** the program's folder, skipping generic ones like `bin/x86_64`, so `SuperTuxKart/bin/x86_64/supertuxkart` gets `SuperTuxKart`. An AppImage is the whole game, so it gets no install folder.
 - **The title**, from that folder's name (or the AppImage's).
-- **The presets** you've set as defaults (see [Presets](steam.md#presets)), and the launch options.
+- **The presets** ticked under **New Linux games** (see [Presets for new games](#presets-for-new-games)), and the launch options.
 
 A program that isn't marked as executable gets **Make it executable**, checked; without it, the game can't start.
 
@@ -31,6 +31,10 @@ When the app isn't installed, the game reads "Not installed"; it comes back by i
 ## Launch options
 
 Linux games take launch options the way Steam does: `gamemoderun %command% --fullscreen`. Variables come first, a wrapper (like `mangohud` or `gamemoderun`) goes before `%command%`, and the game's own arguments after it. Without `%command%`, it's all arguments. The presets work the same as for Steam games.
+
+## Presets for new games
+
+Linux and Flatpak games have their own set of ticked presets, separate from Steam's, Proton's and Epic's: the **New Linux games** card at the foot of Settings → **Launch presets**, with a check box per [preset](steam.md#presets). A new game starts with the ticked ones, and its Properties can change them afterwards; games already in the library keep theirs. Until you tick or untick one there, the set is a copy of Steam's. Presets that can't work for a game aren't applied to it: Proton's Wayland setting does nothing for a native game, and a Flatpak game only gets GameMode and the presets that add variables or arguments.
 
 ## Playing
 

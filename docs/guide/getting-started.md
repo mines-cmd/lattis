@@ -72,8 +72,10 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 | Library | The data folder (move it to another drive), backups, hidden games, tags and their colors, and problems found in your library |
 | Platforms | Your platforms, their emulators and their ROM folders |
 | Emulators | The emulators Lattis knows, where each is installed, and their arguments; add your own |
-| Steam | Steam's folder and account, presets, and changes waiting for Steam to close |
-| Heroic | Importing Epic games, Heroic's folder, the whole library, Open Heroic |
+| Steam | Steam's folder and account, the presets new Steam games start with, and changes waiting for Steam to close |
+| Proton | What new Proton games start with (Run with, Proton version, presets) and where their prefixes and installs go |
+| Heroic | Importing Epic games, Heroic's folder, the whole library, updates, the presets new Epic games start with, Open Heroic |
+| Launch presets | Every preset and what it adds, your own presets, which games have each on, and the presets new Linux games start with |
 | Metadata | Your IGDB and SteamGridDB keys, and **Look up missing info** |
 | Keyboard | Every shortcut, and changing them |
 

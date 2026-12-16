@@ -155,11 +155,26 @@ Three presets are built in:
 | GameMode | `gamemoderun` before `%command%` |
 | Wayland | `PROTON_ENABLE_WAYLAND=1` (GE-Proton only) |
 
-**Launch presets**, on Settings → Steam, list them with a check box each: the ticked ones are turned on for each new Steam game as it's imported, and for each new Windows game you add (the setup guide offers the same). Settings → Proton → **Launch presets** has the same check boxes, and **Steam settings** there brings you here for the rest. Games already in the library keep theirs. Each row says how many Steam games have it on (**No games** when none); click the count for the list of them. The list can be searched and ticked like the one in a collection: tick games and **Turn off in N selected**, or leave none ticked for **Turn off in all**. Its **•••** menu has **Turn on in all games** and **Turn off in all games** (waiting for Steam like any change), **Edit…**, and **Delete…** for your own or **Back to the built-in version** for a built-in one you changed. Epic games have no default presets and aren't touched by these.
+Which presets a new game starts with depends on its platform, because you may want MangoHud on Steam games and off for Epic ones. There are four sets of ticks, each a check box per preset under **Launch presets**:
+
+| Set | Where | New games it covers |
+|---|---|---|
+| Steam | Settings → Steam | Steam games, as they're imported (the setup guide's Steam step offers the same) |
+| Proton | Settings → Proton | Proton games you add ([Windows games](windows-games.md#presets-for-new-games)) |
+| Epic | Settings → Heroic | Epic games, when first seen installed ([Epic games](heroic.md#presets-for-new-games)) |
+| Linux | Settings → Launch presets, **New Linux games** | Linux programs, AppImages and Flatpak games |
+
+Nothing was ticked before you chose, and games already in the library keep their own presets. If you used Lattis before the sets were separate, your Proton and Linux ticks start as a copy of Steam's, and the first time you change one on its own page it becomes yours. The Epic set starts empty.
+
+### The Launch presets page
+
+The presets themselves are managed in one place, Settings → **Launch presets** (the Steam, Proton and Heroic pages end in **Manage presets ›**, which opens it). It lists every preset with what it adds, a **yours** mark on your own, and under each description a chip per platform that has games, like **Steam 2 of 8** or **Epic none**. Click a chip for the games of that platform: a search box, a check box per game that turns the preset on or off for it at once, and **Turn on in all** and **Turn off in all** at the foot. Steam and Epic changes wait for Steam or Heroic to close, like any other (see above and [Epic games](heroic.md#changes-wait-for-heroic-to-close)).
+
+Each row's **•••** menu has **Edit…**, and **Delete…** for your own preset or **Back to the built-in version** for a built-in one you changed. Presets are shared by every platform, so editing or deleting one changes it in every game that has it on, and deleting one also unticks it everywhere. **New preset** at the foot of the list adds your own, and **New Linux games** below it has the Linux set's ticks.
 
 ### Your own presets
 
-**New preset** at the bottom of the card asks for a name, an optional **Description** (shown under it in the list, like the built-in presets' notes) and any of **Environment variables** (one `NAME=value` per line), **Wrapper** (a command before the game) and **Arguments** (after it), and shows the launch options a game would get. **Create** needs a name no other preset has and at least one of the three. It's written to `settings.toml`, so everything below also works by hand. A preset has a name, an optional `note` (its description) and any of `env` (variables), `wrapper` (a command before `%command%`) and `args` (after it):
+**New preset** at the bottom of the Launch presets page asks for a name, an optional **Description** (shown under it in the list, like the built-in presets' notes) and any of **Environment variables** (one `NAME=value` per line), **Wrapper** (a command before the game) and **Arguments** (after it), and shows the launch options a game would get. **Create** needs a name no other preset has and at least one of the three. It's written to `settings.toml`, so everything below also works by hand. A preset has a name, an optional `note` (its description) and any of `env` (variables), `wrapper` (a command before `%command%`) and `args` (after it):
 
 ```toml
 [presets.gamescope]
@@ -171,7 +186,7 @@ name = "HDR"
 env = { PROTON_ENABLE_HDR = "1", DXVK_HDR = "1" }
 ```
 
-Edit the file and they show up as check boxes in every Steam, Windows, Linux and Epic game's Properties (for an Epic game they go into [Heroic's settings](heroic.md#properties)). They used to be `[steam.presets.<id>]`, which Lattis still reads; `[presets.<id>]` wins when both name the same preset.
+Edit the file and they show up as check boxes in every Steam, Proton, Linux and Epic game's Properties (for an Epic game they go into [Heroic's settings](heroic.md#properties)). They used to be `[steam.presets.<id>]`, which Lattis still reads; `[presets.<id>]` wins when both name the same preset.
 
 ## Restoring on another computer
 

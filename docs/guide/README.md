@@ -9,7 +9,7 @@ Lattis is a game launcher for Linux. It keeps your emulated games, Steam games, 
 ## Your games
 
 - [Emulators and ROM folders](emulators.md): platforms, emulators, and the folders your ROMs are in.
-- [Steam games](steam.md): installed Steam games, launch options, Proton versions and presets.
+- [Steam games](steam.md): installed Steam games, launch options, Proton versions and the launch presets of every platform.
 - [Epic games through Heroic](heroic.md): your Epic library, launched through Heroic, and its play time.
 - [Windows games](windows-games.md): Windows games run through Proton as Steam shortcuts.
 - [Linux games](linux-games.md): native programs, scripts, AppImages and Flatpaks.

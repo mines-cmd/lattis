@@ -18,7 +18,7 @@ Click **+** and pick the game's `.exe` (with a [list of installed apps](adding-g
 - **The title**, from that folder's name.
 - **The Proton version:** the one set as **Proton version** on Settings → Proton, else the one Steam uses for other games. With umu-launcher it's "umu's Proton (latest)", which umu downloads itself, unless the one you set is in its list too.
 - **The prefix folder:** Steam's, or a new one in your [default prefixes folder](#a-folder-for-new-games). A umu-launcher game with neither gets [a folder of its own](#prefix-folder) when it first launches.
-- **The presets** you've set as defaults, and the launch options.
+- **The presets** ticked on Settings → Proton (see [Presets for new games](#presets-for-new-games)), and the launch options.
 
 Change any of them, then Add. A Steam game's shortcut goes into Steam right away if Steam is closed, or as soon as it closes (see [Changes wait for Steam to close](steam.md#changes-wait-for-steam-to-close)); a umu-launcher game has none.
 
@@ -126,6 +126,10 @@ A umu-launcher game has no Steam folder, so with no folder chosen its first laun
 The change takes effect when you save. When the game already has a prefix, Lattis asks [what to do with it](#changing-a-games-prefix). The prefix can't be changed while the game, a [mod manager](mod-managers.md) in its prefix or a [program run in it](#running-a-program-in-a-games-prefix) is running.
 
 For a Steam game, Steam learns of the folder through its shortcut, so a change waits for Steam to close, like other changes; until then, **Old options** on the restart question starts the game with the folder Steam still has. Lattis does this with a `STEAM_COMPAT_DATA_PATH` entry in the shortcut's launch options. You don't see it in the launch options in Lattis, and if you change or remove it in Steam, Lattis puts it back.
+
+### Presets for new games
+
+A new Proton game starts with the presets ticked under **Launch presets** on Settings → Proton. That is a set of its own, next to Steam's, Epic's and Linux's, so MangoHud can be on for Steam games and off here. It starts as a copy of Steam's ticks, and the first time you tick or untick one on this page it becomes its own. Games already in the library keep their presets, and each game's Properties can change them. **Manage presets ›** opens the page where you add, edit and delete presets and see which games have each one (see [Presets](steam.md#presets)).
 
 ### A folder for new games
 

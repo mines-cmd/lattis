@@ -8,9 +8,20 @@ Changed a folder or a text setting by mistake? Click **Undo** on the message at 
 
 ## Finding Heroic
 
-Lattis looks for Heroic in `~/.config/heroic` (a native install or AppImage), then in the Flatpak's folder. Settings → Heroic shows what was found, with **Change** to pick another folder (the one with `store_cache` in it; or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and **Find automatically** to go back.
+Lattis looks for Heroic in `~/.config/heroic` (a native install or AppImage), then in the Flatpak's folder. Settings → Heroic shows what was found under **Heroic folder** (marked as found automatically unless you chose it), with **Change** to pick another folder (the one with `store_cache` in it; or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and **Find automatically** to go back.
 
 To turn Heroic off in Lattis, switch off **Import installed games** on Settings → Heroic. Epic games then show as not installed.
+
+## Settings → Heroic
+
+The page is laid out like Settings → Steam, in four cards:
+
+- **Installed games:** **Import installed games** (with how many were found) and the **Heroic folder**.
+- **Owned games:** **Show games that aren't installed**, with how many more you own.
+- **Updates:** **Check for updates daily**. It is off and says why when Legendary isn't there, as with a Flatpak Heroic.
+- **Launch presets:** the presets new Epic games start with (see [below](#presets-for-new-games)), and **Manage presets ›**, which opens the [Launch presets page](steam.md#the-launch-presets-page). These stay available when Heroic is off or missing.
+
+**Open Heroic** is at the foot of the page.
 
 ## In the setup guide
 
@@ -74,12 +85,18 @@ An Epic game's play time and last played are kept by Lattis, and you can correct
 The Launch tab shows the folder Heroic installed the game in, and **Open Heroic**. Below it, a Run card has the game's settings, read from Heroic's files for the game (or Heroic's defaults, for a game you never configured in Heroic) and written back when you save:
 
 - **Wine version:** the Proton and Wine builds Heroic has installed, the compatibility tools in Steam's `compatibilitytools.d` (GE-Proton and the like) and the Wine on your system. If the game's build is gone, it's listed as "(not installed)".
-- **Presets:** a check box per [preset](steam.md#presets). MangoHud and GameMode are Heroic's own switches for the game; your own presets add to Heroic's environment variables, wrapper commands and launch options. There are no default presets for Epic games: a new game keeps Heroic's settings until you change them.
+- **Presets:** a check box per [preset](steam.md#presets). MangoHud and GameMode are Heroic's own switches for the game; your own presets add to Heroic's environment variables, wrapper commands and launch options. A new game starts with the [presets ticked for Epic games](#presets-for-new-games), and you can change them here.
 - **Launch options:** Heroic's launch arguments for the game, written like Steam's: variables, a wrapper, then `%command%` and arguments after it. Typing a preset's part by hand checks its box.
 
 An installed Epic game whose build is older than the newest one Epic lists (Heroic keeps that list up to date) shows the same "Update available" chip and list arrow as a Steam game with an update (see [Steam](steam.md#updates)). **Update** on the Launch button, the chip or the game's right-click menu runs Heroic's own Legendary in the background; the button reads **Updating** with the percentage, or **Queued** while another game's update runs (one at a time), and the download bar along the bottom of the game's page shows the running one. Click the bar to open the game's page, × to cancel it: Legendary keeps what it downloaded, so Update resumes. Quitting Lattis during an update, or while an Epic game is being uninstalled (it warns that part of its files would stay deleted), asks first, then stops it: a "Stopping downloads…" message shows until Legendary and its helpers have stopped (ten seconds at most, then they are ended), so nothing keeps writing into the game's folder after Lattis is gone. A Flatpak Heroic has no Legendary for Lattis to run, so Update tells you to update in Heroic. Heroic's other settings (Esync, Fsync, DXVK, the Wine prefix) are in Heroic. Tags, art, status and the rest work as for any game. Epic games can show the [ProtonDB chip](steam.md) too once a lookup has matched them to a game with a Steam app ID, and count in the overview's Compatibility card while installed.
 
 Once a day, shortly after Lattis starts, it asks Epic for the newest builds through Heroic's own Legendary (`legendary list-installed --check-updates`, about 2.4 seconds, in the background), so the chip and arrow are right even if you haven't opened Heroic. This contacts Epic and changes nothing in your games. Switch **Check for updates daily** off on Settings → Heroic to stop it. It needs Legendary, so a Flatpak Heroic is left out, and a failed check (you are offline) is only written to the log.
+
+### Presets for new games
+
+Epic games have their own set of ticked presets, separate from Steam's, Proton's and Linux's: **Launch presets** on Settings → Heroic lists every preset with a check box. None is ticked at first, so nothing changes until you tick one.
+
+The ticked ones are turned on for an installed Epic game the first time Lattis sees it installed, whether Lattis installed it or Heroic did. That happens once per game: if you untick a preset in Properties, or reinstall the game, it isn't turned on again. A game that is only owned gets nothing until it is installed. Only what is missing is added, so a game you already configured in Heroic keeps its settings. Games that were installed before this existed aren't touched. If Heroic is running, the presets wait like any other change (see below).
 
 ### Changes wait for Heroic to close
 
