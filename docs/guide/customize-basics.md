@@ -90,6 +90,7 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `button_text`: an ordinary button's label.
 - `button_primary_background`, `button_primary_background_end`, `button_primary_text`: the main button of a dialog (Create, Save): accent colored by default.
 - `button_danger_background`, `button_danger_text`: buttons that remove something (Remove), red by default.
+- `quiet_opacity`: how faint a row's edit and delete buttons are until the row is under the mouse or one of them has keyboard focus (the tag list in Settings → Library).
 
 ### Text fields
 
