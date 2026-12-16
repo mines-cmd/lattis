@@ -352,7 +352,7 @@ AppDialog {
             anchors.right: parent.right
             anchors.topMargin: Theme.gameEditor.cardPadding
             anchors.leftMargin: Theme.gameEditor.cardPadding + 10
-            anchors.rightMargin: Theme.gameEditor.cardPadding + 10
+            anchors.rightMargin: Theme.gameEditor.cardPadding + 10 + (bar.shown ? bar.reserve : 0)
             spacing: Theme.layout.spacing
             visible: root.sessions.length > 0
 
@@ -392,7 +392,7 @@ AppDialog {
             clip: true
             model: sessionModel
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar {}
+            ScrollBar.vertical: SettingsScrollBar { id: bar }
 
             delegate: Item {
                 id: row
@@ -410,7 +410,7 @@ AppDialog {
                 property bool present: !root.opened || !root.syncing || sessionModel.rebuilt
                 Component.onCompleted: present = true
 
-                width: ListView.view.width
+                width: ListView.view.width - (bar.shown ? bar.reserve : 0)
                 height: leaving || !present ? 0 : Theme.playHistory.rowHeight
                 opacity: leaving || !present ? 0 : 1
                 clip: true

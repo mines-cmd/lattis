@@ -10,7 +10,7 @@ ScrollBar {
     readonly property int thickness: thin ? Theme.controls.scrollbarWidthThin : Theme.controls.scrollbarWidth
     readonly property bool isHorizontal: orientation === Qt.Horizontal
     // Room a view leaves at its edge so the bar sits beside the content, not over it.
-    readonly property real reserve: thickness + Theme.layout.spacingSmall
+    readonly property real reserve: thickness + Theme.layout.spacing
     property bool trackless: false
     // Fades out unless hovered, dragged or `active`.
     property bool autoHide: false

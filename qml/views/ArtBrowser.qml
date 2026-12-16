@@ -776,14 +776,14 @@ Item {
                 clip: true
                 model: root.searchResults
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: SettingsScrollBar {}
+                ScrollBar.vertical: SettingsScrollBar { id: resultBar }
 
                 delegate: Item {
                     id: resultRow
                     required property var modelData
                     required property int index
                     readonly property bool highlighted: root.searchHighlight === index
-                    width: ListView.view.width
+                    width: ListView.view.width - (resultBar.shown ? resultBar.reserve : 0)
                     height: Theme.settingsWindow.toolbarHeight
 
                     Rectangle {
@@ -895,8 +895,9 @@ Item {
             cellWidth: thumbWidth + Theme.gameEditor.browserSpacing
             cellHeight: thumbHeight + Theme.gameEditor.browserSpacing
             boundsBehavior: Flickable.StopAtBounds
+            rightMargin: gridBar.shown ? gridBar.reserve : 0
             cacheBuffer: 0
-            ScrollBar.vertical: SettingsScrollBar {}
+            ScrollBar.vertical: SettingsScrollBar { id: gridBar }
 
             MotionNumber {
                 id: tabFade

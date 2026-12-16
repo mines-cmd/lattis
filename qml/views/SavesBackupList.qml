@@ -111,7 +111,7 @@ Rectangle {
         model: root.shown
         boundsBehavior: Flickable.StopAtBounds
         interactive: root.maxHeight > 0 && contentHeight > height
-        ScrollBar.vertical: SettingsScrollBar {}
+        ScrollBar.vertical: SettingsScrollBar { id: bar }
 
         footer: Item {
             width: ListView.view.width
@@ -133,7 +133,7 @@ Rectangle {
             id: backupRow
             required property var modelData
             required property int index
-            width: ListView.view.width
+            width: ListView.view.width - (bar.shown ? bar.reserve : 0)
             implicitHeight: rowContent.implicitHeight + 2 * Theme.gameEditor.rowSpacing
             height: implicitHeight
 

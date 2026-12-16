@@ -367,13 +367,13 @@ MotionPopup {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.matches
-                    ScrollBar.vertical: SettingsScrollBar {}
+                    ScrollBar.vertical: SettingsScrollBar { id: bar }
 
                     section.property: "group"
                     section.delegate: Label {
                         required property string section
                         x: list.glowPad
-                        width: ListView.view.width - list.glowPad
+                        width: ListView.view.width - list.glowPad - (bar.shown ? bar.reserve : 0)
                         height: implicitHeight + Theme.layout.spacing
                         verticalAlignment: Text.AlignBottom
                         text: root.groupNames[Number(section)].toUpperCase()
@@ -387,7 +387,7 @@ MotionPopup {
                         id: slot
                         required property var modelData
                         required property int index
-                        width: ListView.view.width
+                        width: ListView.view.width - (bar.shown ? bar.reserve : 0)
                         height: row.height
 
                         Item {

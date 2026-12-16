@@ -55,7 +55,7 @@ MotionPopup {
             clip: true
             model: Theme.sessionChanges
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: SettingsScrollBar {}
+            ScrollBar.vertical: SettingsScrollBar { id: bar }
 
             delegate: Rectangle {
                 id: change
@@ -63,7 +63,7 @@ MotionPopup {
                 required property var modelData
                 required property int index
 
-                width: changes.width
+                width: changes.width - (bar.shown ? bar.reserve : 0)
                 implicitHeight: changeRow.implicitHeight + Theme.settingsWindow.rowPadding * 2
                 radius: Theme.settingsWindow.rowRadius
                 color: changeHover.hovered ? Theme.controls.hover : "transparent"

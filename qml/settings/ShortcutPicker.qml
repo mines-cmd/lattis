@@ -73,12 +73,12 @@ AppDialog {
         boundsBehavior: Flickable.StopAtBounds
         model: root.shortcuts
         spacing: Theme.layout.spacing
-        ScrollBar.vertical: SettingsScrollBar {}
+        ScrollBar.vertical: SettingsScrollBar { id: bar }
 
         delegate: RowLayout {
             id: row
             required property var modelData
-            width: ListView.view.width
+            width: ListView.view.width - (bar.shown ? bar.reserve : 0)
             spacing: Theme.layout.spacing
 
             SettingsCheckBox {

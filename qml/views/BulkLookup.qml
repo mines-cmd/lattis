@@ -44,7 +44,7 @@ ApplicationWindow {
     property bool reviewing: false
     onReviewingChanged: if (reviewing) tagsPopup.close()
     property bool closeAnyway: false
-    readonly property int scrollGap: Theme.controls.scrollbarWidthThin + Theme.layout.spacing / 2
+    readonly property int scrollGap: Theme.controls.scrollbarWidthThin + Theme.layout.spacing
     property var returnTo: null
 
     function show() {

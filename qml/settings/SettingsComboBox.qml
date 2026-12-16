@@ -78,7 +78,7 @@ ComboBox {
         required property var modelData
         required property int index
 
-        width: ListView.view.width
+        width: ListView.view.width - (ListView.view.contentHeight > ListView.view.height ? Theme.controls.scrollbarWidthThin + Theme.layout.spacing : 0)
         height: Theme.menu.itemHeight
         leftPadding: Theme.layout.spacing
         highlighted: root.highlightedIndex === index
