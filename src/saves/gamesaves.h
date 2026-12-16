@@ -88,6 +88,13 @@ public:
     Q_INVOKABLE QString remove(const QString &gameId, const QString &archive);
     // Takes a remove()d backup back out of the trash, with its name; returns an error or nothing. Reloads.
     Q_INVOKABLE QString undoRemove(const QString &gameId, const QString &archive);
+    // Moves every backup but the newest and the named ones to the trash; returns the first error or nothing
+    // (the ones that did move stay moved). Reloads once.
+    Q_INVOKABLE QString removeOlder(const QString &gameId);
+    // Moves every backup, named ones too, to the trash; returns the first error or nothing. Reloads once.
+    Q_INVOKABLE QString removeAll(const QString &gameId);
+    // undoRemove() for several at once, reloading once; returns the first error or nothing.
+    Q_INVOKABLE QString undoRemoveMany(const QString &gameId, const QStringList &archives);
     // Every key in the backup folder, for the Library overview's Save backups card: lists the folder on a worker
     // thread into `backupList` (`keys` sorted by `order`: "size" (default), "last" or "title"; `totals`, `folder`,
     // `loading`), and keeps it current (a backup, rename, delete or restore reads it again) until closeAll().
@@ -123,6 +130,10 @@ private:
     bool locate(const QString &gameId, QString *folder, QString *id) const;
     void readAll();
     void publishAll();
+    QString trashOne(const QString &archive);
+    QString restoreOne(const QString &archive);
+    QString removeMany(const QString &gameId, bool keepNewestAndNamed);
+    void reloaded(const QString &gameId);
 
     inline static Setup s_setup;
     Setup m_setup;

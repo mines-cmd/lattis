@@ -391,15 +391,8 @@ QString GameSaves::rename(const QString &gameId, const QString &archive, const Q
     return error;
 }
 
-QString GameSaves::remove(const QString &gameId, const QString &archive)
+QString GameSaves::trashOne(const QString &archive)
 {
-    QString folder;
-    QString id;
-    const bool isGame = locate(gameId, &folder, &id);
-    if (id.isEmpty())
-        return {};
-    if (!SavesBackup::backups(folder, id).contains(archive))
-        return tr("That backup is gone.");
     QString error;
     Removed removed;
     bool trashed = false;
@@ -423,14 +416,10 @@ QString GameSaves::remove(const QString &gameId, const QString &archive)
     }
     name.remove();
     m_removed.insert(archive, removed);
-    if (isGame)
-        load(gameId);
-    refreshLast();
-    refreshAll();
     return {};
 }
 
-QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
+QString GameSaves::restoreOne(const QString &archive)
 {
     const auto it = m_removed.constFind(archive);
     if (it == m_removed.constEnd())
@@ -454,11 +443,85 @@ QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
         }
     }
     m_removed.erase(it);
+    return {};
+}
+
+void GameSaves::reloaded(const QString &gameId)
+{
     if (locate(gameId, nullptr, nullptr))
         load(gameId);
     refreshLast();
     refreshAll();
+}
+
+QString GameSaves::remove(const QString &gameId, const QString &archive)
+{
+    QString folder;
+    QString id;
+    locate(gameId, &folder, &id);
+    if (id.isEmpty())
+        return {};
+    if (!SavesBackup::backups(folder, id).contains(archive))
+        return tr("That backup is gone.");
+    const QString error = trashOne(archive);
+    if (!error.isEmpty())
+        return error;
+    reloaded(gameId);
     return {};
+}
+
+QString GameSaves::removeMany(const QString &gameId, bool keepNewestAndNamed)
+{
+    QString folder;
+    QString id;
+    locate(gameId, &folder, &id);
+    if (id.isEmpty())
+        return {};
+    const QStringList all = SavesBackup::backups(folder, id);
+    QString error;
+    for (qsizetype i = 0; i < all.size(); ++i) {
+        if (keepNewestAndNamed && (i == 0 || !SavesBackup::backupName(all.at(i)).isEmpty()))
+            continue;
+        const QString problem = trashOne(all.at(i));
+        if (error.isEmpty())
+            error = problem;
+    }
+    reloaded(gameId);
+    return error;
+}
+
+QString GameSaves::removeOlder(const QString &gameId)
+{
+    return removeMany(gameId, true);
+}
+
+QString GameSaves::removeAll(const QString &gameId)
+{
+    return removeMany(gameId, false);
+}
+
+QString GameSaves::undoRemove(const QString &gameId, const QString &archive)
+{
+    const QString error = restoreOne(archive);
+    if (error.isEmpty())
+        reloaded(gameId);
+    return error;
+}
+
+QString GameSaves::undoRemoveMany(const QString &gameId, const QStringList &archives)
+{
+    QString error;
+    bool any = false;
+    for (const QString &archive : archives) {
+        const QString problem = restoreOne(archive);
+        if (problem.isEmpty())
+            any = true;
+        else if (error.isEmpty())
+            error = problem;
+    }
+    if (any)
+        reloaded(gameId);
+    return error;
 }
 
 void GameSaves::backUpAll()

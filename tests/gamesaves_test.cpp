@@ -235,6 +235,8 @@ private slots:
     void renameAndRemoveRefuseABackupThatIsntTheGames();
     void aTrashThatRefusesKeepsTheBackup();
     void removeTrashesTheBackupAndItsName();
+    void removeOlderKeepsTheNewestAndNamedOnes();
+    void removeAllTakesNamedOnesAndOneUndoRestoresAll();
     void aKeyWithoutAGameStillRenamesAndRemoves();
     void renameNamesAndClears();
     void loadShowsTheSavesAndTheBackups();
@@ -371,6 +373,62 @@ void GameSavesTest::removeTrashesTheBackupAndItsName()
     QVERIFY(saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
     QCOMPARE(SavesBackup::backupName(newer), QStringLiteral("Chapter 7"));
     QVERIFY(!saves.undoRemove(QStringLiteral("linux-celeste"), newer).isEmpty());
+}
+
+void GameSavesTest::removeOlderKeepsTheNewestAndNamedOnes()
+{
+    start();
+    const QString id = QStringLiteral("linux-celeste");
+    m_inputs.insert(id, celeste());
+    writeSave(QStringLiteral("Celeste"), "one");
+    const QString oldest = backUp(celeste(), 0);
+    writeSave(QStringLiteral("Celeste"), "two");
+    const QString named = backUp(celeste(), 60);
+    QVERIFY(SavesBackup::setBackupName(named, QStringLiteral("Chapter 7")).isEmpty());
+    writeSave(QStringLiteral("Celeste"), "three");
+    const QString middle = backUp(celeste(), 120);
+    writeSave(QStringLiteral("Celeste"), "four");
+    const QString newest = backUp(celeste(), 180);
+    GameSaves saves(setup());
+
+    QVERIFY(saves.removeOlder(id).isEmpty());
+    QCOMPARE(QSet<QString>(m_trashed.cbegin(), m_trashed.cend()), (QSet<QString>{oldest, middle}));
+    QVERIFY(QFileInfo::exists(newest));
+    QVERIFY(QFileInfo::exists(named));
+    QCOMPARE(SavesBackup::backupName(named), QStringLiteral("Chapter 7"));
+
+    // Nothing older is left: a second call takes nothing.
+    m_trashed.clear();
+    QVERIFY(saves.removeOlder(id).isEmpty());
+    QVERIFY(m_trashed.isEmpty());
+
+    QVERIFY(saves.undoRemoveMany(id, {oldest, middle}).isEmpty());
+    QVERIFY(QFileInfo::exists(oldest));
+    QVERIFY(QFileInfo::exists(middle));
+}
+
+void GameSavesTest::removeAllTakesNamedOnesAndOneUndoRestoresAll()
+{
+    start();
+    const QString id = QStringLiteral("linux-celeste");
+    m_inputs.insert(id, celeste());
+    writeSave(QStringLiteral("Celeste"), "one");
+    const QString older = backUp(celeste(), 0);
+    writeSave(QStringLiteral("Celeste"), "two");
+    const QString newer = backUp(celeste(), 60);
+    QVERIFY(SavesBackup::setBackupName(newer, QStringLiteral("Chapter 7")).isEmpty());
+    GameSaves saves(setup());
+
+    QVERIFY(saves.removeAll(id).isEmpty());
+    QCOMPARE(QSet<QString>(m_trashed.cbegin(), m_trashed.cend()), (QSet<QString>{older, newer}));
+    QVERIFY(SavesBackup::backups(m_folder, id).isEmpty());
+    QVERIFY(!QFileInfo::exists(newer + QStringLiteral(".name")));
+
+    QVERIFY(saves.undoRemoveMany(id, {older, newer}).isEmpty());
+    QCOMPARE(SavesBackup::backups(m_folder, id).size(), 2);
+    QCOMPARE(SavesBackup::backupName(newer), QStringLiteral("Chapter 7"));
+    QVERIFY(SavesBackup::backupName(older).isEmpty());
+    QVERIFY(!saves.undoRemoveMany(id, {older}).isEmpty());
 }
 
 // A key whose game left the library (or an emulator's) keeps archives in its folder; the overview list manages them.
