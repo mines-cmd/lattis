@@ -189,7 +189,7 @@ SettingsPage {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
+                    Layout.fillHeight: true
                     implicitHeight: stepText.implicitHeight + 2 * Theme.layout.spacing
                     radius: Theme.radius.small
                     color: Theme.controls.inputBackground
@@ -213,6 +213,7 @@ SettingsPage {
                             color: Theme.controls.descriptionColor
                             font.pixelSize: Theme.controls.descriptionFontSize
                         }
+                        Item { Layout.fillHeight: true }
                     }
                 }
             }
