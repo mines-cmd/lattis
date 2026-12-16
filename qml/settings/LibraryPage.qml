@@ -7,7 +7,7 @@ import QtQuick.Layouts
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("Backups, hidden and removed games, tags, and anything wrong in the library's files.")
+    readonly property string description: qsTr("Your library's data, backups and tags.")
 
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool searching: query !== ""
@@ -42,7 +42,8 @@ SettingsPage {
         search.clear()
         return true
     }
-    readonly property bool dataShown: matches(qsTr("Data folder"), qsTr("Move data folder"), qsTr("Move again"), qsTr("Move back to default"))
+    readonly property bool dataShown: matches(qsTr("Data folder"), qsTr("Move data folder"), qsTr("Move again"), qsTr("Move back"),
+                                              qsTr("Removes the link"))
     // DataMove is made on first use: not before this page is shown.
     readonly property string dataPath: visible ? DataMove.path : ""
     readonly property string dataMovedTo: visible ? DataMove.movedTo : ""
@@ -55,8 +56,9 @@ SettingsPage {
     readonly property var lastBackups: visible ? Backups.last : ({})
     readonly property var movedAside: visible ? Backups.movedAside : []
 
-    readonly property bool gameSavesShown: matches(qsTr("Game saves"), qsTr("Ludusavi manifest"), qsTr("Update now"),
-                                                   qsTr("Backup folder"), qsTr("Backups kept per game"))
+    readonly property bool gameSavesShown: matches(qsTr("Game saves"), qsTr("Save locations list"), qsTr("Ludusavi"),
+                                                   qsTr("Update now"), qsTr("Backup folder"),
+                                                   qsTr("Backups kept per game"))
     // SavesSettings is made on first use: not before this page is shown.
     readonly property string savesStatus: visible ? SavesSettings.status : ""
     readonly property bool savesUpdating: visible && SavesSettings.updating
@@ -113,6 +115,10 @@ SettingsPage {
         } else if (item === "import") {
             importBackup()
             item = "backup"
+        }
+        if (item === "saves_update") {
+            SavesSettings.update()
+            item = "saves"
         }
         if (item === "data_move") {
             // For screenshots: LATTIS_DATA_MOVE_TO names the folder to check, _START moves into it.
@@ -249,7 +255,7 @@ SettingsPage {
         SettingsSearchField {
             id: search
             Layout.fillWidth: true
-            placeholderText: qsTr("Search tags, hidden and removed games and problems")
+            placeholderText: qsTr("Search tags, games and problems")
         },
         ProblemsButton {
             sources: ["library"]
@@ -264,211 +270,101 @@ SettingsPage {
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
 
-    SettingsSectionHeader { id: dataHeader; visible: root.dataShown; text: qsTr("Data folder") }
+    SettingsSectionHeader {
+        id: dataHeader
+        visible: root.dataShown
+        text: qsTr("Data folder")
+        trailingText: root.dataBytes >= 0 ? DataMove.sizeText(root.dataBytes) : ""
+    }
     SettingsCard {
         visible: root.dataShown
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 0
+            spacing: Theme.layout.spacing
 
-            RowLayout {
+            PathField {
                 Layout.fillWidth: true
-                spacing: Theme.layout.spacing
-
-                Label {
-                    text: root.dataMovedTo !== "" ? qsTr("Stored in another folder") : qsTr("Location")
-                    Layout.alignment: Qt.AlignBaseline
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                }
-                Label {
-                    visible: root.dataBytes >= 0
-                    Layout.alignment: Qt.AlignBaseline
-                    text: DataMove.sizeText(root.dataBytes)
-                    color: Theme.controls.descriptionColor
-                    font.pixelSize: Theme.controls.descriptionFontSize
-                }
+                Layout.alignment: Qt.AlignTop
+                path: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
+                keepTail: true
+                onCopied: root.message(qsTr("Copied"), null)
             }
-            RowLayout {
-                visible: root.dataMovedTo !== ""
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                spacing: 0
-
-                SettingsNote { text: qsTr("Linked from "); Layout.fillWidth: false }
-                PlainLabel {
-                    elide: Text.ElideMiddle
-                    text: root.dataPath
-                    color: Theme.controls.descriptionColor
-                    font.family: Theme.font.monoFamily
-                    font.pixelSize: Theme.controls.descriptionFontSize
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.layout.spacing
-                spacing: Theme.layout.spacing
-
-                PathField {
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    path: root.dataMovedTo !== "" ? root.dataMovedTo : root.dataPath
-                    keepTail: true
-                    onCopied: root.message(qsTr("Copied"), null)
-                }
-                SettingsButton {
-                    Layout.alignment: Qt.AlignTop
-                    text: root.dataMovedTo !== "" ? qsTr("Move again…") : qsTr("Move data folder…")
-                    iconPath: Icons.folder
-                    unavailable: root.dataLocked !== ""
-                    tip: root.dataLocked
-                    onClicked: if (root.dataLocked === "") root.moveData("", false)
-                }
-            }
-            RowLayout {
-                visible: root.dataLocked !== ""
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.layout.spacingSmall + 2
-                spacing: Theme.layout.spacing
-
-                Icon {
-                    Layout.alignment: Qt.AlignTop
-                    path: Icons.lock
-                    size: Theme.controls.descriptionFontSize + 2
-                    color: Theme.controls.descriptionColor
-                }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    // The reasons are the app's own words; only the variable's name is set in monospace.
-                    textFormat: Text.RichText
-                    color: Theme.gameEditor.leadColor
-                    font.pixelSize: Theme.controls.descriptionFontSize
-                    text: root.dataLocked.replace("LATTIS_DATA", "<span style=\"font-family:" + Theme.font.monoFamily
-                                                                 + "\">LATTIS_DATA</span>")
-                }
+            SettingsButton {
+                Layout.alignment: Qt.AlignTop
+                text: root.dataMovedTo !== "" ? qsTr("Move again…") : qsTr("Move data folder…")
+                iconPath: Icons.folder
+                unavailable: root.dataLocked !== ""
+                tip: root.dataLocked
+                onClicked: if (root.dataLocked === "") root.moveData("", false)
             }
         }
         SettingsDivider {
             visible: root.dataMovedTo !== ""
             outset: true
         }
-        RowLayout {
+        SettingsLabeledRow {
             visible: root.dataMovedTo !== ""
-            Layout.fillWidth: true
-            spacing: Theme.layout.spacing
+            label: qsTr("Move back to %1").arg(DataMove.shown(root.dataPath))
+            note: qsTr("Removes the link.")
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 0
-                Layout.minimumWidth: 0
-                Layout.maximumWidth: Number.POSITIVE_INFINITY
-                spacing: 2
-
-                Label {
-                    text: qsTr("Bring it back")
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    SettingsNote { text: qsTr("Back to "); Layout.fillWidth: false }
-                    PlainLabel {
-                        elide: Text.ElideMiddle
-                        text: root.dataPath
-                        color: Theme.controls.descriptionColor
-                        font.family: Theme.font.monoFamily
-                        font.pixelSize: Theme.controls.descriptionFontSize
-                    }
-                    SettingsNote { text: qsTr(", without the link."); Layout.fillWidth: false }
-                }
-            }
             SettingsButton {
-                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 text: qsTr("Move back…")
                 unavailable: root.dataLocked !== ""
                 tip: root.dataLocked
                 onClicked: if (root.dataLocked === "") root.moveDataBack(false)
             }
         }
+        SettingsStrip {
+            visible: root.dataLocked !== ""
+            warning: true
+            iconPath: Icons.lock
+            // The reasons are the app's own words; only the variable's name is set in monospace.
+            textFormat: Text.RichText
+            text: root.dataLocked.replace("LATTIS_DATA", "<span style=\"font-family:" + Theme.font.monoFamily
+                                                         + "\">LATTIS_DATA</span>")
+        }
     }
 
     SettingsSectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }
-    RowCard {
+    SettingsCard {
         visible: root.backupShown
 
         Repeater {
             model: [
                 { kind: "library", name: qsTr("Library"), button: qsTr("Back up library"),
-                  what: qsTr("Games, art, themes, settings and the API keys. Never ROMs.") },
+                  what: qsTr("Games, art, themes, settings and API keys. Never ROMs.") },
                 { kind: "saves", name: qsTr("Saves"), button: qsTr("Back up saves"),
-                  what: qsTr("Emulator saves, keys and firmware, saves next to ROMs, and the saves of Linux, Steam and Proton games.") },
+                  what: qsTr("Emulator saves, keys and firmware, plus Linux, Steam and Proton games.") },
             ]
 
             ColumnLayout {
                 id: backupRow
                 required property var modelData
-                required property int index
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: Theme.layout.spacing
 
-                SettingsDivider { visible: backupRow.index > 0 && Theme.settingsWindow.rowDividers }
+                SettingsLabeledRow {
+                    label: backupRow.modelData.name
+                    note: backupRow.modelData.what
+                    status: root.lastBackups[backupRow.modelData.kind]?.text ?? qsTr("Not backed up yet")
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: Theme.settingsWindow.rowPadding
-                    spacing: Theme.layout.spacing
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        PlainLabel {
-                            text: backupRow.modelData.name
-                            color: Theme.controls.labelColor
-                            font.pixelSize: Theme.controls.labelFontSize
-                        }
-                        SettingsNote {
-                            Layout.fillWidth: true
-                            text: backupRow.modelData.what
-                        }
-                        SettingsNote {
-                            Layout.fillWidth: true
-                            text: root.lastBackups[backupRow.modelData.kind]?.text ?? qsTr("Not backed up yet.")
-                        }
-                    }
                     SettingsButton {
                         text: backupRow.modelData.button
                         iconPath: Icons.download
                         onClicked: root.backUp(backupRow.modelData.kind)
                     }
                 }
+                SettingsDivider { outset: true }
             }
         }
 
-        SettingsDivider {}
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Theme.settingsWindow.rowPadding
-            spacing: Theme.layout.spacing
+        SettingsLabeledRow {
+            label: qsTr("Import")
+            note: qsTr("Restores a backup. What it replaces is moved aside.")
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: qsTr("Import")
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: qsTr("Restores either backup. What it replaces is moved aside, not deleted.")
-                }
-            }
             SettingsButton {
-                text: qsTr("Import")
+                text: qsTr("Import…")
                 iconPath: Icons.upload
                 onClicked: root.importBackup()
             }
@@ -477,33 +373,85 @@ SettingsPage {
         Repeater {
             model: root.movedAside
 
-            ColumnLayout {
+            Rectangle {
                 id: asideRow
                 required property var modelData
+                property bool open: false
                 Layout.fillWidth: true
-                spacing: 0
+                Layout.topMargin: Theme.layout.spacing
+                implicitHeight: asideColumn.implicitHeight + 2 * Theme.layout.spacingSmall
+                radius: Theme.notice.radius
+                color: Qt.alpha(Theme.notice.warningTint, Theme.notice.tintOpacity)
+                border.color: Theme.notice.warningBorder
+                border.width: Theme.notice.borderWidth
 
-                SettingsDivider {}
+                ColumnLayout {
+                    id: asideColumn
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.notice.padding
+                    anchors.rightMargin: Theme.notice.padding
+                    spacing: Theme.layout.spacingSmall
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: Theme.settingsWindow.rowPadding
-                    spacing: Theme.layout.spacing
-
-                    ColumnLayout {
+                    RowLayout {
                         Layout.fillWidth: true
-                        spacing: 0
-                        PlainLabel {
-                            Layout.fillWidth: true
-                            text: asideRow.modelData.title
-                            color: Theme.controls.labelColor
-                            font.pixelSize: Theme.controls.labelFontSize
-                            elide: Text.ElideMiddle
+                        spacing: Theme.layout.spacing
+
+                        AbstractButton {
+                            id: chevron
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: Theme.controls.iconSize
+                            implicitHeight: Theme.controls.iconSize
+                            hoverEnabled: true
+                            ToolTip.visible: hovered
+                            ToolTip.delay: Theme.tooltip.delay
+                            ToolTip.text: asideRow.open ? qsTr("Hide the folders") : qsTr("Show the folders")
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            background: null
+                            contentItem: Icon {
+                                path: Icons.chevronRight
+                                size: Theme.controls.iconSize
+                                color: Theme.notice.warningIcon
+                                rotation: asideRow.open ? 90 : 0
+                                Behavior on rotation { enabled: Motion.on; MotionNumber {} }
+                            }
+                            onClicked: asideRow.open = !asideRow.open
                         }
-                        SettingsNote {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: asideRow.modelData.text
+                            spacing: 2
+                            PlainLabel {
+                                Layout.fillWidth: true
+                                text: asideRow.modelData.title
+                                color: Theme.notice.warningText
+                                font.pixelSize: Theme.controls.labelFontSize
+                                elide: Text.ElideMiddle
+                            }
+                            SettingsNote {
+                                Layout.fillWidth: true
+                                text: asideRow.modelData.text
+                            }
                         }
+                        SettingsButton {
+                            text: qsTr("Show")
+                            iconPath: Icons.folder
+                            onClicked: GameRunner.openUrl(asideRow.modelData.folder)
+                        }
+                        SettingsButton {
+                            text: qsTr("Delete")
+                            danger: true
+                            onClicked: {
+                                trashDialog.entry = asideRow.modelData
+                                trashDialog.open()
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        visible: asideRow.open
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Theme.controls.iconSize + Theme.layout.spacing
+                        Layout.bottomMargin: Theme.layout.spacingSmall
+                        spacing: 2
+
                         Repeater {
                             model: asideRow.modelData.paths
                             SettingsNote {
@@ -519,52 +467,26 @@ SettingsPage {
                             text: qsTr("and %1 more").arg(asideRow.modelData.more)
                         }
                     }
-                    SettingsButton {
-                        text: qsTr("Show")
-                        iconPath: Icons.folder
-                        onClicked: GameRunner.openUrl(asideRow.modelData.folder)
-                    }
-                    SettingsButton {
-                        text: qsTr("Delete")
-                        danger: true
-                        onClicked: {
-                            trashDialog.entry = asideRow.modelData
-                            trashDialog.open()
-                        }
-                    }
                 }
             }
         }
     }
 
     SettingsSectionHeader { id: gameSavesHeader; visible: root.gameSavesShown; text: qsTr("Game saves") }
-    RowCard {
+    SettingsNote {
+        visible: root.gameSavesShown
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Where automatic save backups go, and how many are kept.")
+    }
+    SettingsCard {
         visible: root.gameSavesShown
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Theme.settingsWindow.rowPadding
-            spacing: Theme.layout.spacing
+        SettingsLabeledRow {
+            label: qsTr("Save locations list")
+            note: qsTr("From Ludusavi. Checked daily while automatic backup is on.")
+            status: root.savesStatus
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: qsTr("Ludusavi manifest")
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: qsTr("Where games keep their saves, from the Ludusavi project (data from PCGamingWiki). "
-                               + "Downloaded the first time automatic backup is turned on, then checked once a day "
-                               + "while it is on.")
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: root.savesStatus
-                }
-            }
             SettingsButton {
                 text: qsTr("Update now")
                 iconPath: Icons.download
@@ -572,63 +494,39 @@ SettingsPage {
                 onClicked: SavesSettings.update()
             }
         }
-
-        SettingsDivider {}
-        RowLayout {
+        SettingsDivider { outset: true }
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.margins: Theme.settingsWindow.rowPadding
             spacing: Theme.layout.spacing
 
-            ColumnLayout {
+            SettingsLabeledRow {
+                label: qsTr("Backup folder")
+                note: qsTr("One folder per game. A synced folder shares them between computers.")
+            }
+            PathField {
                 Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: qsTr("Backup folder")
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
+                path: root.savesFolder
+                editable: true
+                pickable: true
+                mayBeMissing: true
+                keepTail: true
+                onCopied: root.message(qsTr("Copied"), null)
+                onCommitted: p => root.errorText = SavesSettings.setFolder(p)
+                onPickRequested: savesFolderDialog.active = true
+
+                SettingsButton {
+                    visible: root.savesFolder !== SavesSettings.defaultFolder
+                    flat: true
+                    text: qsTr("Reset")
+                    onClicked: root.errorText = SavesSettings.setFolder("")
                 }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: qsTr("Each game gets a folder here. Point it at a synced folder to share saves between computers.")
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: root.savesFolder
-                    wrapMode: Text.NoWrap
-                    elide: Text.ElideMiddle
-                }
-            }
-            SettingsButton {
-                visible: root.savesFolder !== SavesSettings.defaultFolder
-                text: qsTr("Default")
-                onClicked: root.errorText = SavesSettings.setFolder("")
-            }
-            SettingsButton {
-                text: qsTr("Change")
-                iconPath: Icons.folder
-                onClicked: savesFolderDialog.active = true
             }
         }
+        SettingsDivider { outset: true }
+        SettingsLabeledRow {
+            label: qsTr("Backups kept per game")
+            note: qsTr("Older ones go to the trash.")
 
-        SettingsDivider {}
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Theme.settingsWindow.rowPadding
-            spacing: Theme.layout.spacing
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: qsTr("Backups kept per game")
-                    color: Theme.controls.labelColor
-                    font.pixelSize: Theme.controls.labelFontSize
-                }
-                SettingsNote {
-                    Layout.fillWidth: true
-                    text: qsTr("Older ones go to the trash.")
-                }
-            }
             SettingsTextField {
                 Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
                 implicitHeight: Theme.controls.inputHeight

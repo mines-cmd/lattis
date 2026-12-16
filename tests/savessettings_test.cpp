@@ -92,14 +92,14 @@ private slots:
 
         finished(settings, [&] {
             settings.ensureManifest();
-            QCOMPARE(settings.status(), QStringLiteral("Downloading"));
+            QCOMPARE(settings.status(), QStringLiteral("Downloading…"));
             // Pressed again while it runs: one download.
             settings.ensureManifest();
             settings.update();
         });
         QCOMPARE(m_server->requestsTo("/manifest.yaml").size(), 1);
         QVERIFY(settings.downloaded());
-        QVERIFY2(settings.status().startsWith(QStringLiteral("Downloaded ")), qPrintable(settings.status()));
+        QVERIFY2(settings.status().startsWith(QStringLiteral("Updated ")), qPrintable(settings.status()));
         QCOMPARE(readFile(m_manifest + QStringLiteral("/manifest.yaml")), manifest());
         QVERIFY(QFileInfo::exists(m_manifest + QStringLiteral("/index.bin")));
         QVERIFY(state.size() >= 2);
@@ -138,7 +138,7 @@ private slots:
         m_server->clear("/manifest.yaml");
         m_server->on("/manifest.yaml", {200, manifest(), 0, "ETag: \"v2\"\r\n"});
         finished(settings, [&] { settings.update(); });
-        QVERIFY2(settings.status().startsWith(QStringLiteral("Downloaded ")), qPrintable(settings.status()));
+        QVERIFY2(settings.status().startsWith(QStringLiteral("Updated ")), qPrintable(settings.status()));
     }
 
     void quittingStopsTheDownloadWithoutAFailure()

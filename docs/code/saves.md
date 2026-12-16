@@ -62,7 +62,7 @@ How a path is found:
 
 `SavesSettings` (QML singleton, made on first use; `setup({dataDir, manifestDir})` at startup) is what Settings → Library → Game saves and the choices read and write.
 
-- `status`, `downloaded`, `updating`: the manifest's state from `meta.json`. `update()` forces a download on a worker thread, which quitting (or destroying the object, which waits for the thread) cancels; `ensureManifest()` downloads only when there is none, and is what turning automatic backup on (a platform's switch, a game's "On") calls, so the manifest is never fetched before that.
+- `status`, `downloaded`, `updating`: the manifest's state from `meta.json`; `status` is a short line for the Library page ("Not downloaded yet", "Downloading…", "Updated 2 days ago", or "Couldn't download: …"). `update()` forces a download on a worker thread, which quitting (or destroying the object, which waits for the thread) cancels; `ensureManifest()` downloads only when there is none, and is what turning automatic backup on (a platform's switch, a game's "On") calls, so the manifest is never fetched before that.
 - `folder` (the default `~/.local/share/lattis-saves` when unset) and `keep`; `setFolder()` and `setKeep()` write `[backup]` `auto_folder` and `auto_keep` through `BackupPlan::saveAutoFolder` and `saveAutoKeep` (the default is the key's absence) and return an error or nothing.
 - `startDailyCheck(anyOn)` (`Services`, after the first frame): ten seconds later, then every six hours, it updates the manifest when `anyOn()` (`SavesBackup::anyOn`: a platform or game has it on) and the last check is over a day old.
 

@@ -2031,7 +2031,7 @@ void RestoreTest::backupDialogs()
     QCOMPARE(last.size(), 1);
     QVERIFY(QFile::exists(file));
     const QVariantMap lastLibrary = backups.last().value("library").toMap();
-    QCOMPARE(lastLibrary.value("text").toString(), QStringLiteral("Last backed up today to ") + file);
+    QVERIFY2(lastLibrary.value("text").toString().startsWith(QStringLiteral("Today \u00B7 ")), qPrintable(lastLibrary.value("text").toString()));
     QCOMPARE(lastLibrary.value("folder").toUrl(), QUrl::fromLocalFile(path(QStringLiteral("out"))));
     QCOMPARE(backups.defaultFile("library").adjusted(QUrl::RemoveFilename),
              QUrl::fromLocalFile(path(QStringLiteral("out/"))));

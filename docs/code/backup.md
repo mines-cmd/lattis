@@ -197,9 +197,9 @@ A failed or cancelled extract removes the folders it created.
 | `savesPlan` | The saves plan for the dialog (see shape below) |
 | `saveBackupsPlan` | The backup folder as the export dialog needs it: `{measured, folder, every, newest, ownEvery, ownNewest, strangers}`, each a `{backups, games, named, bytes}` (`every` and `newest`: with the games not in the library; `own…`: without; `strangers`: those games) |
 | `choices` | `{credentials, keys, proton}` — `[backup]` in `settings.toml` |
-| `last` | `{library, saves}` — each `{path, folder, text}`, or empty |
+| `last` | `{library, saves}` — each `{path, folder, text}`, or empty. `text` is the row's status: the day ("Today", "Yesterday", "2 days ago", else the short date) and the file's size ("2 days ago · 48 MB"; the day alone when the file is gone) |
 | `notice` | After an Import, until dismissed: `{text, folder, canDelete, places}`, or empty |
-| `movedAside` | What past Imports moved aside, newest first (Settings → Library) |
+| `movedAside` | What past Imports moved aside, newest first (Settings → Library): `{index, title, text, archive, paths, more, places, folder}`. `title` is "Moved aside by the import on <date>", `text` the "7 folders · 1.2 GB" line (the size once it is measured), `paths` the first three, `more` how many are left |
 | `importPlan` | The opened backup's plan for the Import dialog (see shape below) |
 | `importing` | An Import is in progress |
 | `importBytes`, `importTotal` | Import progress |

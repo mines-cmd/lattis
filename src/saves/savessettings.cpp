@@ -1,5 +1,6 @@
 #include "savessettings.h"
 #include "backupplan.h"
+#include "dateformat.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -78,13 +79,20 @@ void SavesSettings::readState()
     const SavesManifest::Meta meta = SavesManifest::readMeta(m_setup.manifestDir);
     m_fetched = meta.fetched;
     if (updating())
-        m_status = tr("Downloading");
+        m_status = tr("Downloading…");
     else if (!m_error.isEmpty())
         m_status = tr("Couldn't download: %1").arg(m_error);
     else if (!m_fetched.isValid())
         m_status = tr("Not downloaded yet");
     else
-        m_status = tr("Downloaded %1").arg(QLocale().toString(m_fetched.toLocalTime(), QLocale::ShortFormat));
+    {
+        const QDate date = m_fetched.toLocalTime().date();
+        const qint64 days = date.daysTo(QDate::currentDate());
+        m_status = days <= 0 ? tr("Updated today")
+            : days == 1      ? tr("Updated yesterday")
+            : days < 7       ? tr("Updated %1 days ago").arg(days)
+                             : tr("Updated %1").arg(DateFormat::shortDate(date));
+    }
     emit stateChanged();
 }
 

@@ -685,6 +685,7 @@ lattis_test(savesbackup_test
     LIBS Qt6::Network Qt6::Concurrent LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp)
 lattis_test(savessettings_test
     SOURCES ../src/saves/savessettings.h ../src/saves/savessettings.cpp
+            ../src/core/dateformat.h ../src/core/dateformat.cpp
             ${BACKUP_SOURCES}
     LIBS Qt6::Qml Qt6::Concurrent Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp
     DEFINES ${SAVES_FIXTURE})

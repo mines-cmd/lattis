@@ -362,15 +362,16 @@ QVariantMap Backups::last() const
     for (auto it = all.cbegin(); it != all.cend(); ++it) {
         const QDate date = it->time.toLocalTime().date();
         const qint64 days = date.daysTo(QDate::currentDate());
-        const QString when = days <= 0 ? tr("today")
-            : days == 1                ? tr("yesterday")
+        const QString when = days <= 0 ? tr("Today")
+            : days == 1                ? tr("Yesterday")
             : days < 7                 ? tr("%1 days ago").arg(days)
-                                       : tr("on %1").arg(DateFormat::shortDate(date));
+                                       : DateFormat::shortDate(date);
         const QString path = Paths::tilde(it->path, home);
+        const QFileInfo file(it->path);
         out.insert(it.key(), QVariantMap{
             {QStringLiteral("path"), path},
             {QStringLiteral("folder"), QUrl::fromLocalFile(QFileInfo(it->path).absolutePath())},
-            {QStringLiteral("text"), tr("Last backed up %1 to %2").arg(when, path)},
+            {QStringLiteral("text"), file.isFile() ? tr("%1 · %2").arg(when, sizeText(file.size())) : when},
         });
     }
     return out;
@@ -878,11 +879,9 @@ QVariantList Backups::movedAside() const
         const QString places = placesText(import.paths);
         out.append(QVariantMap{
             {QStringLiteral("index"), int(i)},
-            {QStringLiteral("title"), import.kind == Backup::kLibrary ? tr("Library imported %1").arg(when)
-                                                                      : tr("Saves imported %1").arg(when)},
-            {QStringLiteral("text"),
-             bytes < 0 ? tr("From %1. What you had is moved aside: %2.").arg(file, places)
-                       : tr("From %1. What you had is moved aside: %2, %3.").arg(file, places, sizeText(bytes))},
+            {QStringLiteral("title"), tr("Moved aside by the import on %1").arg(when)},
+            {QStringLiteral("text"), bytes < 0 ? places : tr("%1 · %2").arg(places, sizeText(bytes))},
+            {QStringLiteral("archive"), file},
             {QStringLiteral("paths"), paths},
             {QStringLiteral("more"), int(import.paths.size() - paths.size())},
             {QStringLiteral("places"), places},
