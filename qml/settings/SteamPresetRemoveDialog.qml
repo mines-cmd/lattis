@@ -18,11 +18,11 @@ AppDialog {
     signal removed(string text)
     signal failed(string error)
 
-    function openFor(preset) {
+    function openFor(preset, uses) {
         presetId = preset.id
         name = preset.name
         builtIn = preset.builtIn
-        games = preset.games
+        games = uses
         open()
     }
 
@@ -38,8 +38,8 @@ AppDialog {
     PlainLabel {
         Layout.fillWidth: true
         text: root.builtIn ? qsTr("Your changes to it go. Launch options keep what they have.")
-              : root.games === 0 ? qsTr("No Steam game has it on.")
-              : qsTr("It's on in %n Steam game(s). Their launch options keep what it added; only the check box goes.", "", root.games)
+              : root.games === 0 ? qsTr("No game has it on.")
+              : qsTr("It's on in %n game(s). Their launch options keep what it added; only the check box goes.", "", root.games)
         wrapMode: Text.WordWrap
         color: Theme.controls.descriptionColor
     }

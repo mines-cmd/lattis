@@ -11,7 +11,7 @@ SettingsPage {
 
     signal message(string text, var link)
     signal failed(string title, string error)
-    signal showSteamPresets()
+    signal showPresets()
 
     readonly property var steam: Library.steam
 
@@ -192,13 +192,13 @@ SettingsPage {
             spacing: Theme.layout.spacing
             SettingsNote {
                 Layout.fillWidth: true
-                text: qsTr("Add your own, edit them, or turn one on in the games you already have, in Settings → Steam.")
+                text: qsTr("Add your own, edit them, or change the games you already have.")
             }
             SettingsButton {
-                text: qsTr("Steam settings")
+                text: qsTr("Manage presets")
                 iconPath: Icons.chevronRight
                 iconTrailing: true
-                onClicked: root.showSteamPresets()
+                onClicked: root.showPresets()
             }
         }
     }

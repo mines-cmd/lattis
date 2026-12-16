@@ -352,7 +352,7 @@ void LibrarySteamSyncTest::steamPresetForAllAndQueue()
     QVERIFY(queued(pizza).isEmpty());
 
     // On in every Steam game, keeping what else they have, and queued for Steam.
-    QCOMPARE(library->setSteamPresetForAll(QStringLiteral("mangohud"), true), QString());
+    QCOMPARE(library->setPresetForAll(QStringLiteral("steam"), QStringLiteral("mangohud"), true), QString());
     QCOMPARE(preset(QStringLiteral("mangohud")).value("games").toInt(), games);
     QCOMPARE(launchOptionsOf(*library, pizza), QStringLiteral("mangohud %command%"));
     QVERIFY(library->steamPresetOn(launchOptionsOf(*library, tomb), QStringLiteral("mangohud")));
@@ -379,14 +379,32 @@ void LibrarySteamSyncTest::steamPresetForAllAndQueue()
     QCOMPARE(library->setGameValue(pizza, QStringLiteral("proton"), QString()), QString());
 
     // Off in every one again: back to what they had, and nothing queued for Pizza Tower.
-    QCOMPARE(library->setSteamPresetForAll(QStringLiteral("mangohud"), false), QString());
+    QCOMPARE(library->setPresetForAll(QStringLiteral("steam"), QStringLiteral("mangohud"), false), QString());
     QCOMPARE(preset(QStringLiteral("mangohud")).value("games").toInt(), 0);
     QCOMPARE(launchOptionsOf(*library, tomb), tombBefore);
     QCOMPARE(launchOptionsOf(*library, pizza), QString());
     QVERIFY(!pending(*library, pizza));
     QVERIFY(queued(pizza).isEmpty());
 
-    QVERIFY(!library->setSteamPresetForAll(QStringLiteral("nope"), true).isEmpty());
+    // One platform's games at a time: Proton's carry their options too, and Steam's aren't touched.
+    const QString diabloId = QStringLiteral("proton-diablo-iv");
+    QCOMPARE(launchOptionsOf(*library, tomb), tombBefore);
+    const QVariantMap usage = library->presetUsage();
+    QCOMPARE(usage.value("on").toMap().value("mangohud").toMap().value("proton").toInt(), 1);
+    QCOMPARE(usage.value("on").toMap().value("mangohud").toMap().value("steam").toInt(), 0);
+    QCOMPARE(usage.value("totals").toMap().value("steam").toInt(), games);
+    bool diabloOn = false;
+    for (const QVariant &g : library->presetGames(QStringLiteral("proton"), QStringLiteral("mangohud")))
+        diabloOn = diabloOn || (g.toMap().value("id") == diabloId && g.toMap().value("on").toBool());
+    QVERIFY(diabloOn);
+    QCOMPARE(library->setPresetForAll(QStringLiteral("proton"), QStringLiteral("mangohud"), false), QString());
+    QVERIFY(!library->steamPresetOn(launchOptionsOf(*library, diabloId), QStringLiteral("mangohud")));
+    QCOMPARE(launchOptionsOf(*library, tomb), tombBefore);
+    QCOMPARE(library->setPresetForGames(QStringLiteral("proton"), QStringLiteral("mangohud"), {diabloId}, true), QString());
+    QCOMPARE(readFile(gamePath(diabloId)), diablo);
+    QVERIFY(!library->setPresetForAll(QStringLiteral("gog"), QStringLiteral("mangohud"), true).isEmpty());
+
+    QVERIFY(!library->setPresetForAll(QStringLiteral("steam"), QStringLiteral("nope"), true).isEmpty());
     steam->kill();
     steam->waitForFinished();
 }

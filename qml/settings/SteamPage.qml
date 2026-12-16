@@ -11,8 +11,11 @@ SettingsPage {
 
     signal message(string text, var link)
     signal failed(string title, string error)
+    signal showPresets()
 
     readonly property var steam: Library.steam
+    readonly property real dividerGap: Math.max(0, Theme.settingsWindow.cardPadding
+                                                 + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
 
     function setFolder(path) {
         root.errorText = SettingUndo.save(qsTr("Steam folder"), "steam", "", "path", root.steam.path, path)
@@ -32,10 +35,6 @@ SettingsPage {
                                    root.flickable.contentHeight - root.flickable.height)))
         else if (item === "presets")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, root.flickable.contentHeight - root.flickable.height))
-        else if (item === "preset_new")
-            Qt.callLater(openPresetEditor, null)
-        else if (item === "preset_edit")
-            Qt.callLater(() => openPresetEditor(steam.presets[0]))
         else if (item === "queue")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(queueHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -51,29 +50,6 @@ SettingsPage {
         signIn.item.ask()
     }
 
-    function openPresetEditor(preset) {
-        presetEditor.active = true
-        if (preset)
-            (presetEditor.item as SteamPresetDialog).openEdit(preset)
-        else
-            (presetEditor.item as SteamPresetDialog).openNew()
-    }
-
-    function openPresetGames(preset, anchor) {
-        presetGames.active = true
-        const popup = presetGames.item as SteamPresetGamesPopup
-        if (popup.opened) {
-            popup.close()
-            return
-        }
-        popup.openFor(preset, steam.games, anchor)
-    }
-
-    function openPresetRemove(preset) {
-        presetRemove.active = true
-        (presetRemove.item as SteamPresetRemoveDialog).openFor(preset)
-    }
-
     extras: [
         Loader {
             id: picker
@@ -84,29 +60,6 @@ SettingsPage {
             id: signIn
             active: false
             sourceComponent: SteamSignInPopup {}
-        },
-        Loader {
-            id: presetEditor
-            active: false
-            sourceComponent: SteamPresetDialog {
-                onSaved: text => root.message(text, null)
-            }
-        },
-        Loader {
-            id: presetGames
-            active: false
-            sourceComponent: SteamPresetGamesPopup {
-                onTurnOffRequested: (id, ids) => root.errorText = ids.length === 0
-                    ? Library.setSteamPresetForAll(id, false) : Library.setSteamPresetForGames(id, ids, false)
-            }
-        },
-        Loader {
-            id: presetRemove
-            active: false
-            sourceComponent: SteamPresetRemoveDialog {
-                onRemoved: text => root.message(text, null)
-                onFailed: error => root.errorText = error
-            }
         },
         LazyFolderDialog {
             id: folderDialog
@@ -402,131 +355,31 @@ SettingsPage {
     SettingsCard {
         Repeater {
             model: root.steam.presets
-            ColumnLayout {
-                id: preset
+            PresetDefaultRow {
                 required property var modelData
-                required property int index
-                readonly property real dividerGap: Math.max(0, Theme.settingsWindow.cardPadding
-                                                             + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
-
                 Layout.fillWidth: true
-                spacing: 2
-
-                SettingsDivider {
-                    outset: true
-                    visible: preset.index > 0 && Theme.settingsWindow.rowDividers
-                    Layout.topMargin: preset.dividerGap
-                    Layout.bottomMargin: preset.dividerGap + Theme.layout.spacing - parent.spacing
-                }
-
-                PresetDefaultRow {
-                    id: presetRow
-                    Layout.fillWidth: true
-                    entry: preset.modelData
-                    onFailed: error => root.errorText = error
-
-                    Item { Layout.fillWidth: true }
-                    SettingsNote {
-                        visible: preset.modelData.games === 0
-                        Layout.rightMargin: 2
-                        text: qsTr("No games")
-                        wrapMode: Text.NoWrap
-                    }
-                    SettingsButton {
-                        id: countButton
-                        visible: preset.modelData.games > 0
-                        ghost: true
-                        implicitHeight: Theme.controls.inputHeight - 8
-                        iconPath: Icons.chevronDown
-                        iconTrailing: true
-                        iconSize: Theme.controls.descriptionFontSize
-                        font.pixelSize: Theme.controls.descriptionFontSize
-                        textColor: lit ? Theme.controls.labelColor : Theme.controls.descriptionColor
-                        iconSpacing: Theme.layout.spacingSmall
-                        rightPadding: 0
-                        text: qsTr("%n game(s)", "", preset.modelData.games)
-                        tip: qsTr("On in %1 of %2 Steam games").arg(preset.modelData.games).arg(root.steam.games)
-                        onClicked: root.openPresetGames(preset.modelData, countButton)
-                    }
-                    ListButton {
-                        id: moreButton
-                        iconPath: Icons.more
-                        tip: qsTr("More")
-                        onClicked: {
-                            // From the row, not the button: it is still shrunk by its press when the click lands.
-                            const at = moreButton.parent.mapToItem(presetRow, moreButton.x + moreButton.width, moreButton.y + moreButton.height)
-                            presetMenu.rightEdge = at.x
-                            presetMenu.toggle(presetRow, at.x - presetMenu.width, at.y + 2)
-                        }
-                    }
-                    SettingsMenu {
-                        id: presetMenu
-                        pops: true
-                        popDirection: "below"
-                        textColor: Theme.menu.rowMenuText
-                        property real rightEdge
-                        // Its entries are measured once it opens, so the width at the click can be short.
-                        onWidthChanged: if (visible) x = rightEdge - width
-
-                        SettingsMenuItem {
-                            text: qsTr("Turn on in all %n game(s)", "", root.steam.games)
-                            enabled: preset.modelData.games < root.steam.games
-                            onTriggered: root.errorText = Library.setSteamPresetForAll(preset.modelData.id, true)
-                        }
-                        SettingsMenuItem {
-                            text: qsTr("Turn off in all games")
-                            enabled: preset.modelData.games > 0
-                            onTriggered: root.errorText = Library.setSteamPresetForAll(preset.modelData.id, false)
-                        }
-                        SettingsMenuSeparator {}
-                        SettingsMenuItem {
-                            text: qsTr("Edit…")
-                            onTriggered: root.openPresetEditor(preset.modelData)
-                        }
-                        SettingsMenuItem {
-                            want: !preset.modelData.builtIn
-                            danger: true
-                            text: qsTr("Delete…")
-                            onTriggered: root.openPresetRemove(preset.modelData)
-                        }
-                        SettingsMenuItem {
-                            want: preset.modelData.builtIn && preset.modelData.changed
-                            text: qsTr("Back to the built-in version")
-                            onTriggered: root.openPresetRemove(preset.modelData)
-                        }
-                        SettingsMenuItem {
-                            enabled: false
-                            text: preset.modelData.builtIn ? qsTr("[presets.%1] · built in").arg(preset.modelData.id)
-                                                           : qsTr("[presets.%1]").arg(preset.modelData.id)
-                        }
-                    }
-                }
-                SettingsNote {
-                    visible: preset.modelData.note !== ""
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Theme.controls.checkboxSize + Theme.layout.spacing
-                    text: preset.modelData.note
-                    textFormat: Text.PlainText
-                }
+                entry: modelData
+                onFailed: error => root.errorText = error
             }
         }
         SettingsDivider {
             outset: true
             visible: Theme.settingsWindow.rowDividers
-            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+            Layout.topMargin: root.dividerGap
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: Math.max(0, Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding - Theme.layout.spacing)
+            Layout.topMargin: root.dividerGap
             spacing: Theme.layout.spacing
             SettingsNote {
                 Layout.fillWidth: true
-                text: qsTr("Your own presets are kept in settings.toml.")
+                text: qsTr("Add your own, edit them, or change the games you already have.")
             }
             SettingsButton {
-                text: qsTr("New preset")
-                iconPath: Icons.add
-                onClicked: root.openPresetEditor(null)
+                text: qsTr("Manage presets")
+                iconPath: Icons.chevronRight
+                iconTrailing: true
+                onClicked: root.showPresets()
             }
         }
     }

@@ -444,8 +444,14 @@ public:
     Q_INVOKABLE QVariantList steamShortcuts() const;
     Q_INVOKABLE QString addSteamShortcuts(const QVariantList &appIds);
     Q_INVOKABLE QString addSteamShortcutAsModManager(qint64 appId, const QStringList &games = {});
-    Q_INVOKABLE QString setSteamPresetForAll(const QString &preset, bool on);
-    Q_INVOKABLE QString setSteamPresetForGames(const QString &preset, const QStringList &ids, bool on);
+    // A preset on or off in the games of one platform ("steam", "proton", "linux" or "epic"; the Launch presets page's
+    // chips): all of them, or `ids`. Steam, Proton and Linux games carry launch options; Epic ones go through Heroic's
+    // settings (and wait for Heroic to close).
+    Q_INVOKABLE QString setPresetForAll(const QString &platform, const QString &preset, bool on);
+    Q_INVOKABLE QString setPresetForGames(const QString &platform, const QString &preset, const QStringList &ids, bool on);
+    // How many games of each platform there are ({totals: {platform: n}}, only platforms that have games) and how many
+    // have each preset on ({on: {preset: {platform: n}}}). Reads each Epic game's settings, so ask while a page shows it.
+    Q_INVOKABLE QVariantMap presetUsage() const;
     // The New preset dialog: what the draft would be (errors per field, `launch` = the launch options it gives a
     // game), then saving it as [presets.<id>] (`editing` empty for a new one) and removing a preset (a built-in one
     // goes back to its built-in version).
@@ -454,8 +460,8 @@ public:
     Q_INVOKABLE QString saveSteamPreset(const QString &editing, const QString &name, const QString &note,
                                         const QString &env, const QString &wrapper, const QString &args);
     Q_INVOKABLE QString removeSteamPreset(const QString &id);
-    // The Steam games that have the preset on, as `id` and `title`, by title.
-    Q_INVOKABLE QVariantList steamPresetGames(const QString &id) const;
+    // The games of the platform, as `id`, `title` and whether the preset is `on`, by title.
+    Q_INVOKABLE QVariantList presetGames(const QString &platform, const QString &id) const;
     Q_INVOKABLE QString undoSteamEdits(const QString &id);
     Q_INVOKABLE QString undoAllSteamEdits();
     // The Undo dialog's ticked rows: `steamWaiting` ids and `heroicWaiting` game ids; the first error, or "".
@@ -809,7 +815,9 @@ private:
     QString settingsFile() const { return m_store.dataDir() + QStringLiteral("/settings.toml"); }
     bool ensureSettingsFile() const;
     // An empty value removes the key, leaving its default.
-    QString setSteamPresetFor(const QString &preset, bool on, const QStringList &only);
+    QString setPresetFor(const QString &platform, const QString &preset, bool on, const QStringList &only);
+    // The games of a platform that can have a preset on (Epic's: the installed ones).
+    QList<const Game *> presetGamesOf(const QString &platform) const;
     QString saveSettingsValue(const QString &section, const QString &key, const QString &formatted);
     QVariantMap buildSteam() const;
     QVariantList buildSteamWaiting() const;

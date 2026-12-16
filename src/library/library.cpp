@@ -1542,22 +1542,117 @@ QString Library::saveSteamPreset(const QString &editing, const QString &name, co
     return {};
 }
 
-QVariantList Library::steamPresetGames(const QString &id) const
+QList<const Game *> Library::presetGamesOf(const QString &platform) const
+{
+    QList<const Game *> out;
+    for (const Game &g : m_games) {
+        if (g.platform != platform || g.installing)
+            continue;
+        if (platform == kEpicPlatform && !g.installed)
+            continue;
+        out.append(&g);
+    }
+    return out;
+}
+
+namespace {
+// A game's Heroic settings as they will be once what waits for Heroic is written.
+bool heroicSettingsWithPending(const QString &root, const QString &appName, const HeroicGameEdits &pending,
+                               HeroicGameSettings &out)
+{
+    if (!HeroicGameConfig::read(root, appName, out))
+        return false;
+    HeroicGameConfig::apply(out, pending);
+    return true;
+}
+
+// What to write to Heroic so a game that has `before` ends up with `after`.
+HeroicGameEdits heroicEditsBetween(const HeroicGameSettings &before, const HeroicGameSettings &after)
+{
+    HeroicGameEdits edits;
+    if (after.launcherArgs.trimmed() != before.launcherArgs.trimmed())
+        edits.launcherArgs = after.launcherArgs.trimmed();
+    if (after.showMangohud != before.showMangohud)
+        edits.showMangohud = after.showMangohud;
+    if (after.useGameMode != before.useGameMode)
+        edits.useGameMode = after.useGameMode;
+    if (after.environment != before.environment)
+        edits.environment = after.environment;
+    if (after.wrappers != before.wrappers)
+        edits.wrappers = after.wrappers;
+    if (after.wine.bin != before.wine.bin && !after.wine.bin.isEmpty())
+        edits.wine = after.wine;
+    return edits;
+}
+}
+
+QVariantMap Library::presetUsage() const
+{
+    QVariantMap totals;
+    QVariantMap on;
+    for (const SteamPreset &p : m_steamSettings.presets)
+        on.insert(p.id, QVariantMap());
+    const auto add = [&](const QString &platform, const QString &preset, int by) {
+        QVariantMap perPlatform = on.value(preset).toMap();
+        perPlatform.insert(platform, perPlatform.value(platform).toInt() + by);
+        on.insert(preset, perPlatform);
+    };
+    const QString root = m_store.snapshot().heroic.install.root;
+    for (const QString &platform : {kSteamPlatform, kProtonPlatform, kEpicPlatform, kLinuxPlatform}) {
+        const QList<const Game *> games = presetGamesOf(platform);
+        if (games.isEmpty() || (platform == kEpicPlatform && root.isEmpty()))
+            continue;
+        totals.insert(platform, int(games.size()));
+        for (const SteamPreset &p : m_steamSettings.presets)
+            add(platform, p.id, 0);
+        for (const Game *g : games) {
+            if (platform == kEpicPlatform) {
+                HeroicGameSettings settings;
+                if (!heroicSettingsWithPending(root, epicAppName(g->id), m_heroicPending.value(epicAppName(g->id)), settings))
+                    continue;
+                for (const SteamPreset &p : m_steamSettings.presets) {
+                    if (HeroicPresets::isOn(settings, p))
+                        add(platform, p.id, 1);
+                }
+                continue;
+            }
+            for (const SteamPreset &p : m_steamSettings.presets) {
+                if (LaunchOptions::isOn(g->launchOptions, p))
+                    add(platform, p.id, 1);
+            }
+        }
+    }
+    return {{QStringLiteral("totals"), totals}, {QStringLiteral("on"), on}};
+}
+
+QVariantList Library::presetGames(const QString &platform, const QString &id) const
 {
     const SteamPreset *preset = m_steamSettings.preset(id);
     if (!preset)
         return {};
-    QList<std::pair<QString, QString>> found;
-    for (const Game &g : m_games) {
-        if (g.platform == kSteamPlatform && LaunchOptions::isOn(g.launchOptions, *preset))
-            found.append({g.title, g.id});
+    const QString root = m_store.snapshot().heroic.install.root;
+    QList<std::tuple<QString, QString, bool>> found;
+    for (const Game *g : presetGamesOf(platform)) {
+        bool isOn = false;
+        if (platform == kEpicPlatform) {
+            HeroicGameSettings settings;
+            const QString appName = epicAppName(g->id);
+            if (root.isEmpty() || !heroicSettingsWithPending(root, appName, m_heroicPending.value(appName), settings))
+                continue;
+            isOn = HeroicPresets::isOn(settings, *preset);
+        } else {
+            isOn = LaunchOptions::isOn(g->launchOptions, *preset);
+        }
+        found.append({g->title, g->id, isOn});
     }
     std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) {
-        return QString::localeAwareCompare(a.first, b.first) < 0;
+        return QString::localeAwareCompare(std::get<0>(a), std::get<0>(b)) < 0;
     });
     QVariantList out;
-    for (const auto &[title, gameId] : found)
-        out.append(QVariantMap{{QStringLiteral("id"), gameId}, {QStringLiteral("title"), title}});
+    for (const auto &[title, gameId, isOn] : found) {
+        out.append(QVariantMap{{QStringLiteral("id"), gameId}, {QStringLiteral("title"), title},
+                               {QStringLiteral("on"), isOn}});
+    }
     return out;
 }
 
@@ -1604,42 +1699,78 @@ QString Library::removeSteamPreset(const QString &id)
     return {};
 }
 
-QString Library::setSteamPresetForAll(const QString &preset, bool on)
+QString Library::setPresetForAll(const QString &platform, const QString &preset, bool on)
 {
-    return setSteamPresetFor(preset, on, {});
+    return setPresetFor(platform, preset, on, {});
 }
 
-QString Library::setSteamPresetForGames(const QString &preset, const QStringList &ids, bool on)
+QString Library::setPresetForGames(const QString &platform, const QString &preset, const QStringList &ids, bool on)
 {
-    return ids.isEmpty() ? QString() : setSteamPresetFor(preset, on, ids);
+    return ids.isEmpty() ? QString() : setPresetFor(platform, preset, on, ids);
 }
 
-// `only` empty: every Steam game.
-QString Library::setSteamPresetFor(const QString &preset, bool on, const QStringList &only)
+// `only` empty: every game of the platform.
+QString Library::setPresetFor(const QString &platform, const QString &preset, bool on, const QStringList &only)
 {
     const SteamPreset *p = m_steamSettings.preset(preset);
     if (!p)
         return tr("There's no preset %1").arg(preset);
-    // Copied first: writing a game file changes m_games once the batch ends.
-    QList<std::pair<QString, QString>> changes;
-    for (const Game &g : std::as_const(m_games)) {
-        if (g.platform != kSteamPlatform || (!only.isEmpty() && !only.contains(g.id)))
-            continue;
-        const QString options = on ? LaunchOptions::turnOn(g.launchOptions, *p) : LaunchOptions::turnOff(g.launchOptions, *p);
-        if (options != g.launchOptions)
-            changes.append({g.id, options});
-    }
+    if (platform != kSteamPlatform && platform != kProtonPlatform && platform != kLinuxPlatform && platform != kEpicPlatform)
+        return tr("Presets don't apply to %1 games").arg(platform);
+
     QStringList errors;
-    m_store.beginBatch();
-    for (const auto &[id, options] : std::as_const(changes)) {
-        const QString error = m_store.setGameValues(id, {{QStringLiteral("launch_options"), options}});
-        if (!error.isEmpty())
-            errors.append(error);
+    int changed = 0;
+    if (platform == kEpicPlatform) {
+        const QString root = m_store.snapshot().heroic.install.root;
+        if (root.isEmpty())
+            return tr("Heroic isn't found");
+        // Copied first: queueing changes m_games' rows.
+        QList<std::pair<QString, HeroicGameEdits>> edits;
+        for (const Game *g : presetGamesOf(platform)) {
+            if (!only.isEmpty() && !only.contains(g->id))
+                continue;
+            const QString appName = epicAppName(g->id);
+            HeroicGameSettings before;
+            if (!heroicSettingsWithPending(root, appName, m_heroicPending.value(appName), before))
+                continue;
+            HeroicGameSettings after = before;
+            if (on)
+                HeroicPresets::turnOn(after, *p);
+            else
+                HeroicPresets::turnOff(after, *p);
+            const HeroicGameEdits diff = heroicEditsBetween(before, after);
+            if (!HeroicGameConfig::isEmpty(diff))
+                edits.append({appName, diff});
+        }
+        for (const auto &[appName, diff] : std::as_const(edits)) {
+            const QString error = queueHeroicEdits(appName, diff);
+            if (!error.isEmpty())
+                errors.append(error);
+        }
+        changed = int(edits.size());
+    } else {
+        // Copied first: writing a game file changes m_games once the batch ends.
+        QList<std::pair<QString, QString>> changes;
+        for (const Game *g : presetGamesOf(platform)) {
+            if (!only.isEmpty() && !only.contains(g->id))
+                continue;
+            const QString options = on ? LaunchOptions::turnOn(g->launchOptions, *p) : LaunchOptions::turnOff(g->launchOptions, *p);
+            if (options != g->launchOptions)
+                changes.append({g->id, options});
+        }
+        m_store.beginBatch();
+        for (const auto &[id, options] : std::as_const(changes)) {
+            const QString error = m_store.setGameValues(id, {{QStringLiteral("launch_options"), options}});
+            if (!error.isEmpty())
+                errors.append(error);
+        }
+        m_store.endBatch();
+        changed = int(changes.size());
     }
-    m_store.endBatch();
-    qCInfo(lcLibrary).noquote() << QStringLiteral("%1 %2 in %3 Steam game(s)")
+    qCInfo(lcLibrary).noquote() << QStringLiteral("%1 %2 in %3 %4 game(s)")
                                        .arg(on ? QStringLiteral("turned on") : QStringLiteral("turned off"), preset)
-                                       .arg(changes.size() - errors.size());
+                                       .arg(changed - errors.size())
+                                       .arg(platform);
     return errors.isEmpty() ? QString() : errors.first();
 }
 
@@ -8154,21 +8285,7 @@ QString Library::saveHeroicSettings(const QString &id, const QVariantMap &settin
     // What Properties showed includes what already waits for Heroic.
     HeroicGameConfig::apply(before, m_heroicPending.value(appName));
     const HeroicGameSettings after = heroicFromDraft(settings);
-
-    HeroicGameEdits edits;
-    if (after.launcherArgs.trimmed() != before.launcherArgs.trimmed())
-        edits.launcherArgs = after.launcherArgs.trimmed();
-    if (after.showMangohud != before.showMangohud)
-        edits.showMangohud = after.showMangohud;
-    if (after.useGameMode != before.useGameMode)
-        edits.useGameMode = after.useGameMode;
-    if (after.environment != before.environment)
-        edits.environment = after.environment;
-    if (after.wrappers != before.wrappers)
-        edits.wrappers = after.wrappers;
-    if (after.wine.bin != before.wine.bin && !after.wine.bin.isEmpty())
-        edits.wine = after.wine;
-    return queueHeroicEdits(appName, edits);
+    return queueHeroicEdits(appName, heroicEditsBetween(before, after));
 }
 
 QString Library::applyHeroicEdits(const QString &root, const QString &appName, const HeroicGameEdits &edits)

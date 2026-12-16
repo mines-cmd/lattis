@@ -83,6 +83,7 @@ ApplicationWindow {
         { key: "steam", name: qsTr("Steam"), icon: Icons.steam, enabled: true, page: steam },
         { key: "proton", name: qsTr("Proton"), icon: Icons.goblet, enabled: true, page: proton },
         { key: "heroic", name: qsTr("Heroic"), icon: Icons.heroic, enabled: true, page: heroic },
+        { key: "presets", name: qsTr("Launch presets"), icon: Icons.commandLine, enabled: true, page: presets },
         { key: "mod_managers", name: qsTr("Mod managers"), icon: Icons.puzzle, enabled: true,
           page: modManagers },
         { key: "platforms", name: qsTr("Platforms"), icon: Icons.computer, enabled: true,
@@ -822,6 +823,7 @@ ApplicationWindow {
                     Connections {
                         target: steam.item
                         function onMessage(text, link) { root.showMessage(text, link) }
+                        function onShowPresets() { root.showCategory("presets") }
                         function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
@@ -832,7 +834,7 @@ ApplicationWindow {
                     Connections {
                         target: proton.item
                         function onMessage(text, link) { root.showMessage(text, link) }
-                        function onShowSteamPresets() { root.showCategory("steam", "presets") }
+                        function onShowPresets() { root.showCategory("presets") }
                         function onFailed(title, error) { root.showFailure(title, error) }
                     }
                 }
@@ -842,6 +844,16 @@ ApplicationWindow {
                     source: "HeroicPage.qml"
                     Connections {
                         target: heroic.item
+                        function onMessage(text, link) { root.showMessage(text, link) }
+                        function onShowPresets() { root.showCategory("presets") }
+                    }
+                }
+
+                PageLoader {
+                    id: presets
+                    source: "LaunchPresetsPage.qml"
+                    Connections {
+                        target: presets.item
                         function onMessage(text, link) { root.showMessage(text, link) }
                     }
                 }
