@@ -167,9 +167,28 @@ SettingsPage {
             gamesOpen = false
         }
         const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
-        if (header !== undefined)
-            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(header.y,
-                                   root.flickable.contentHeight - root.flickable.height)))
+        if (header !== undefined) {
+            revealHeader = header
+            revealDone.restart()
+            Qt.callLater(scrollToReveal)
+        }
+    }
+
+    // The cards below (Problems arrives after the page opens) are not laid out yet, so the page keeps
+    // scrolling to the heading as it grows, for a moment.
+    property Item revealHeader: null
+    function scrollToReveal() {
+        if (revealHeader)
+            flickable.contentY = Math.max(0, Math.min(revealHeader.y, flickable.contentHeight - flickable.height))
+    }
+    Connections {
+        target: root.flickable
+        function onContentHeightChanged() { root.scrollToReveal() }
+    }
+    Timer {
+        id: revealDone
+        interval: 1500
+        onTriggered: root.revealHeader = null
     }
 
     property int pickedColor: -1
