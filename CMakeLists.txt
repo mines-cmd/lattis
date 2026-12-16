@@ -169,6 +169,7 @@ qt_add_qml_module(lattis
         qml/components/TailPath.qml
         qml/components/SettingsGroupHeading.qml
         qml/components/SettingsSectionHeader.qml
+        qml/components/SettingsStrip.qml
         qml/components/SettingsLabeledRow.qml
         qml/components/SettingsCheckMark.qml
         qml/components/SettingsDivider.qml

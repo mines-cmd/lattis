@@ -9,13 +9,18 @@ GridLayout {
     property string section
     property string key
     property var value
+    // Off, a cell is the swatch alone (its tooltip carries the code); the picker still shows it.
+    property bool showHex: true
+    property int maxColumns: Theme.colorPicker.paletteColumns
 
     readonly property int cellWidth: Math.floor((width - columnSpacing * (columns - 1)) / columns)
     // A field's narrowest that still shows a whole code, with room for the text cursor.
-    readonly property real narrowestCell: root.codeMetrics.codeWidth + 2 * Theme.layout.spacingSmall
-        + 2 * Math.max(Theme.controls.inputBorderWidth, Theme.controls.inputBorderFocusWidth) + 2
+    readonly property real narrowestCell: showHex
+        ? root.codeMetrics.codeWidth + 2 * Theme.layout.spacingSmall
+          + 2 * Math.max(Theme.controls.inputBorderWidth, Theme.controls.inputBorderFocusWidth) + 2
+        : Theme.colorPicker.swatchSize
 
-    columns: Math.max(1, Math.min(Theme.colorPicker.paletteColumns,
+    columns: Math.max(1, Math.min(root.maxColumns,
                                   Math.floor((width + columnSpacing) / (narrowestCell + columnSpacing))))
     columnSpacing: Theme.layout.spacingSmall
     rowSpacing: Theme.layout.spacingSmall
@@ -97,7 +102,8 @@ GridLayout {
 
                 ToolTip.visible: swatchMouse.containsMouse && !picker.visible && !menu.visible
                 ToolTip.delay: Theme.tooltip.delay
-                ToolTip.text: qsTr("Click to change or remove; right-click to move")
+                ToolTip.text: root.showHex ? qsTr("Click to change or remove; right-click to move")
+                                           : root.formatHex(entry.modelData)
 
                 ColorPickerPopup {
                     id: picker
@@ -119,6 +125,7 @@ GridLayout {
 
             SettingsTextField {
                 id: field
+                visible: root.showHex
                 Layout.fillWidth: true
                 leftPadding: Theme.layout.spacingSmall
                 rightPadding: Theme.layout.spacingSmall

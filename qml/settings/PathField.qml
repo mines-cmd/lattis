@@ -34,6 +34,9 @@ ColumnLayout {
     // A close button after the copy button; `removed()` is its click.
     property bool removable: false
     property string removeTip: qsTr("Remove")
+    // A folder button inside the box, after the copy button; `pickRequested()` is its click.
+    property bool pickable: false
+    property string pickTip: qsTr("Choose a folder")
     // The line before the copy button.
     property bool divider: true
     // The buttons at the right sit at `controls.skipped_opacity` until the pointer is over the box.
@@ -45,6 +48,7 @@ ColumnLayout {
     signal copied()
     signal committed(string path)
     signal removed()
+    signal pickRequested()
 
     property bool editing: false
     readonly property alias text: field.text
@@ -208,6 +212,29 @@ ColumnLayout {
             }
         }
         onClicked: root.removed()
+    }
+
+    component PickButton: AbstractButton {
+        id: pickButton
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        ToolTip.visible: hovered
+        ToolTip.delay: Theme.tooltip.delay
+        ToolTip.text: root.pickTip
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        background: null
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                path: Icons.folder
+                layered: true
+                size: Theme.controls.iconSize
+                color: pickButton.hovered ? Theme.controls.inputText : Theme.controls.descriptionColor
+
+                Behavior on color { enabled: Motion.fades; MotionColor {} }
+            }
+        }
+        onClicked: root.pickRequested()
     }
 
     // Assigned by name: unnamed children would go to the caller's actions.
@@ -383,6 +410,14 @@ ColumnLayout {
                         }
                         CopyButton {
                             visible: root.copyable
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: box.height
+                            opacity: box.toolsOpacity
+
+                            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                        }
+                        PickButton {
+                            visible: root.pickable
                             Layout.fillHeight: true
                             Layout.preferredWidth: box.height
                             opacity: box.toolsOpacity

@@ -7,6 +7,8 @@ RowLayout {
     property alias label: name.text
     property alias note: noteLabel.text
     property alias labelFormat: name.textFormat
+    // A muted line at the right, before the controls ("Updated 2 days ago").
+    property alias status: statusLabel.text
 
     Layout.fillWidth: true
     spacing: Theme.layout.spacing
@@ -26,5 +28,13 @@ RowLayout {
             Layout.fillWidth: true
             visible: text !== ""
         }
+    }
+    Label {
+        id: statusLabel
+        visible: text !== ""
+        Layout.alignment: Qt.AlignVCenter
+        horizontalAlignment: Text.AlignRight
+        color: Theme.controls.descriptionColor
+        font.pixelSize: Theme.controls.descriptionFontSize
     }
 }
