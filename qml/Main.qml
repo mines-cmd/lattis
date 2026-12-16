@@ -2008,6 +2008,7 @@ ApplicationWindow {
                 window.setOverviewOpen(false)
             }
             function onPlayRequested(id) { window.launch(Library.gameWithId(id)) }
+            function onPropertiesRequested(id) { window.editGame(id) }
             function onGameRequested(id) { window.closePageOnGame(id, () => window.setOverviewOpen(false)) }
             function onAttentionRequested(kind) {
                 switch (kind) {

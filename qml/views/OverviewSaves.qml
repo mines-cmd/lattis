@@ -23,13 +23,14 @@ OverviewCard {
     // The unfolded list's height once it has grown, which is what the page lays the other cards out by while
     // the card is still growing to it.
     readonly property real regionTarget: unfolded
-        ? Theme.controls.buttonHeight + Theme.settingsWindow.toolbarHeight + 1.5 * Theme.layout.spacing
-          + (listLoader.item?.listHeight ?? Math.min(Theme.overview.savesListHeight, keyCount * rowFull))
+        ? (listLoader.item?.implicitHeight
+           ?? Theme.controls.buttonHeight + Theme.settingsWindow.toolbarHeight + 3 * Theme.layout.spacing
+              + Math.min(Theme.overview.savesListHeight, keyCount * rowFull))
         : 0
     readonly property real rowFull: Math.max(Theme.overview.savesRowHeight, Theme.overview.savesIconSize + 2 * Theme.layout.spacing)
     property real regionHeight: regionTarget
     // Space a shown region takes beside its own height: the card's spacing and the region's top margin.
-    readonly property real regionGap: 2.5 * Theme.layout.spacing
+    readonly property real regionGap: 0.5 * Theme.layout.spacing
     // The height without the list, measured while nothing is growing: the layout's own height lags a change by
     // a frame, and the page deals the other cards by this one the moment the card folds or unfolds.
     property real foldedHeight: 0
@@ -37,7 +38,7 @@ OverviewCard {
 
     function remeasure() {
         if (!toggling.running)
-            foldedHeight = implicitHeight - (region.visible ? regionHeight + regionGap : 0)
+            foldedHeight = implicitHeight - (unfolded || regionHeight > 0 ? regionHeight + regionGap : 0)
     }
 
     property real grow: barsGrown ? 1 : 0
@@ -46,6 +47,7 @@ OverviewCard {
 
     signal undoOffered(string text, var link)
     signal failed(string title, string error)
+    signal propertiesRequested(string id)
     // The card folded or unfolded: the page deals the cards after it again.
     signal redealRequested()
     // The list has grown after an unfold, for the page to bring into view.
@@ -363,6 +365,7 @@ OverviewCard {
                 expectedKeys: root.keyCount
                 onUndoOffered: (text, link) => root.undoOffered(text, link)
                 onFailed: (title, error) => root.failed(title, error)
+                onPropertiesRequested: id => root.propertiesRequested(id)
                 onDeleteAllRequested: key => {
                     confirm.active = true
                     confirm.item.ask(key)
@@ -377,6 +380,7 @@ OverviewCard {
     ColumnLayout {
         visible: !root.empty && root.keyCount > 0
         Layout.fillWidth: true
+        Layout.topMargin: root.unfolded ? -2 * Theme.layout.spacing : 0
         Layout.leftMargin: -root.padding
         Layout.rightMargin: -root.padding
         Layout.bottomMargin: -root.padding

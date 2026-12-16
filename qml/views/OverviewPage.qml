@@ -454,6 +454,7 @@ FocusScope {
     signal allBySizeRequested()
     signal gameRequested(string id)
     signal playRequested(string id)
+    signal propertiesRequested(string id)
     signal statsRequested()
 
     function warmUp() {
@@ -1442,6 +1443,7 @@ FocusScope {
                             overview: root.overview
                             onUndoOffered: (text, link) => root.undoOffered(text, link)
                             onFailed: (title, error) => root.failed(title, error)
+                            onPropertiesRequested: id => root.propertiesRequested(id)
                             onRedealRequested: stacks.redeal("saves", !savesCard.unfolded)
                             onListShown: root.showSavesList()
                         }

@@ -115,9 +115,9 @@ Games by platform, Status and Release years.
 
 - `saves_tile_background`, `saves_tile_radius`: the three tiles (last backup, number of backups, space used).
 - `saves_icon_background`, `saves_icon`: the shield shown when nothing is backed up.
-- `saves_row_height`, `saves_icon_size`, `saves_inset`: a row of the unfolded list, its icon, and the indent of an open row's backups. `saves_scrollbar_gap`: the distance of that list's scroll bar from the card's edge.
+- `saves_row_height`, `saves_icon_size`, `saves_inset`: a row of the unfolded list, its icon, and how far an open row's backups are indented from the start of its title (0: in line with it). `saves_cursor_width`: the accent bar on the left of the row the keyboard is on. `saves_scrollbar_gap`: the distance of that list's scroll bar from the card's edge.
+- `saves_button_background`, `saves_button_hover_background`: behind the buttons over an open game's backups, and under the pointer.
 - `saves_list_height`: how tall the unfolded list grows before it scrolls.
-- `saves_bar_height`: the size bar in a row.
 - `saves_row_hover`: the tint under the game row the pointer or keyboard is on, and under an open one. A backup under an open row takes the Saves tab's tint instead (`game_editor.row_hover_strength` of the hover color).
 - `saves_action_opacity`: how faint a backup's ⋯ button is until it is hovered.
 - `saves_orphan_heading`: the "Not in your library" heading.

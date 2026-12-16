@@ -12,9 +12,13 @@ Rectangle {
     // The backup key the archives belong to: what GameSaves renames, removes and undoes by.
     property string gameId
     property bool cloudSync: false
-    // The date, the name (or "Automatic") and the size side by side on one line, as in the Library overview's list,
-    // instead of the name (or date) over its details.
+    // The Library overview's lines: the name (or date), its pills and the other one in a single row, flat, with Restore
+    // an outline that shows once the row is lit, instead of the name (or date) over its details.
     property bool columns: false
+    // Where the text starts and how far from the right edge the actions end; the overview lines the backups up with the
+    // game's title, while the row's fills run to the edge.
+    property real leftInset: Theme.gameEditor.cardPadding
+    property real rightInset: Theme.gameEditor.cardPadding
     // The actions dim until the row is hovered or has focus.
     property bool faintActions: false
     // A line over the first row too; the overview's box has its border there.
@@ -82,17 +86,6 @@ Rectangle {
         })
     }
 
-    TextMetrics {
-        id: dateWidest
-        font.pixelSize: Theme.gameEditor.hintFontSize
-        text: qsTr("00/00/0000, 00:00")
-    }
-    TextMetrics {
-        id: sizeWidest
-        font.pixelSize: Theme.gameEditor.hintFontSize
-        text: qsTr("000.0 MB")
-    }
-
     visible: backups.length > 0
     Layout.fillWidth: true
     Layout.preferredHeight: maxHeight > 0 ? Math.min(list.contentHeight, maxHeight) : list.contentHeight
@@ -148,6 +141,19 @@ Rectangle {
             // Below the last of a longer list the menu would cover what follows the card (the Save locations header).
             readonly property bool menuAbove: backupRow.index === root.shown.length - 1 && backupRow.index >= 2
 
+            function finishRename() {
+                if (!renaming)
+                    return
+                renaming = false
+                if (nameField.text.trim() !== modelData.name)
+                    root.rename(modelData.path, nameField.text)
+            }
+
+            function cancelRename() {
+                nameField.text = modelData.name
+                renaming = false
+            }
+
             HoverHandler { id: rowHover }
 
             Rectangle {
@@ -162,6 +168,13 @@ Rectangle {
                 bottomRightRadius: bottomLeftRadius
             }
             Rectangle {
+                visible: root.columns && backupRow.index === root.current
+                width: Theme.overview.savesCursorWidth
+                height: parent.height - 1
+                y: 1
+                color: Theme.palette.accent
+            }
+            Rectangle {
                 visible: backupRow.index > 0 || root.topDivider
                 width: parent.width
                 height: 1
@@ -172,8 +185,8 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Theme.gameEditor.cardPadding
-                anchors.rightMargin: Theme.gameEditor.cardPadding
+                anchors.leftMargin: root.leftInset
+                anchors.rightMargin: root.rightInset
                 spacing: Theme.layout.spacing
 
                 ColumnLayout {
@@ -213,19 +226,17 @@ Rectangle {
                         elide: Text.ElideRight
                     }
                 }
-                Label {
-                    visible: backupRow.idle && root.columns
-                    Layout.preferredWidth: dateWidest.width
-                    text: backupRow.modelData.when
-                    color: Theme.palette.text
-                    font.pixelSize: Theme.gameEditor.hintFontSize
-                    elide: Text.ElideRight
-                }
                 RowLayout {
                     visible: backupRow.idle && root.columns
                     Layout.fillWidth: true
                     spacing: Theme.layout.spacing
 
+                    PlainLabel {
+                        Layout.maximumWidth: backupRow.width / 2
+                        text: backupRow.named ? backupRow.modelData.name : backupRow.modelData.when
+                        color: Theme.palette.text
+                        elide: Text.ElideRight
+                    }
                     StatusPill {
                         visible: backupRow.index === 0
                         text: qsTr("Latest")
@@ -239,19 +250,20 @@ Rectangle {
                     }
                     PlainLabel {
                         Layout.fillWidth: true
-                        text: backupRow.named ? backupRow.modelData.name : qsTr("Automatic")
-                        color: backupRow.named ? Theme.palette.text : Theme.gameEditor.hintColor
+                        text: backupRow.named ? backupRow.modelData.when : qsTr("Automatic")
+                        color: Theme.gameEditor.hintColor
                         font.pixelSize: Theme.gameEditor.hintFontSize
                         elide: Text.ElideRight
                     }
                 }
                 Label {
                     visible: backupRow.idle && root.columns
-                    Layout.preferredWidth: sizeWidest.width
                     horizontalAlignment: Text.AlignRight
                     text: backupRow.modelData.size
                     color: Theme.gameEditor.hintColor
                     font.pixelSize: Theme.gameEditor.hintFontSize
+                    opacity: backupRow.actionsLit ? 1 : root.faintOpacity
+                    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                 }
                 SettingsTextField {
                     id: nameField
@@ -260,17 +272,27 @@ Rectangle {
                     placeholderText: qsTr("Name")
                     text: backupRow.modelData.name
                     onVisibleChanged: if (visible) forceActiveFocus()
-                    onAccepted: backupRow.renaming = false
+                    onAccepted: backupRow.finishRename()
                     Keys.onEscapePressed: event => {
-                        text = backupRow.modelData.name
-                        backupRow.renaming = false
+                        backupRow.cancelRename()
                         event.accepted = true
                     }
-                    onActiveFocusChanged: if (!activeFocus && backupRow.renaming) backupRow.renaming = false
-                    onEditingFinished: {
-                        if (text.trim() !== backupRow.modelData.name)
-                            root.rename(backupRow.modelData.path, text)
-                    }
+                    onActiveFocusChanged: if (!activeFocus && backupRow.renaming) backupRow.finishRename()
+                }
+                // No focus of their own, so pressing one leaves the field focused and its loss of focus doesn't save first.
+                SettingsButton {
+                    visible: backupRow.renaming
+                    text: qsTr("Cancel")
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: backupRow.cancelRename()
+                }
+                SettingsButton {
+                    visible: backupRow.renaming
+                    text: qsTr("Save")
+                    primary: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: backupRow.finishRename()
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -303,6 +325,7 @@ Rectangle {
 
                     SettingsButton {
                         id: restoreButton
+                        visible: !root.columns
                         text: qsTr("Restore")
                         enabled: !root.restoring
                         onClicked: backupRow.confirming = true
@@ -334,6 +357,14 @@ Rectangle {
                                 }
                             }
 
+                            // The overview's lines have no button of their own for it.
+                            SettingsMenuItem {
+                                want: root.columns
+                                text: qsTr("Restore…")
+                                enabled: !root.restoring
+                                onTriggered: backupRow.confirming = true
+                            }
+                            SettingsMenuSeparator { visible: root.columns }
                             SettingsMenuItem {
                                 text: qsTr("Rename…")
                                 keys: backupRow.named ? "" : qsTr("Names it, so it's kept")

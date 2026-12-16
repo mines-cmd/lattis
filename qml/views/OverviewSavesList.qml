@@ -24,12 +24,15 @@ ColumnLayout {
     readonly property real listHeight: loaded ? Math.min(Theme.overview.savesListHeight, list.contentHeight)
                                               : Math.min(Theme.overview.savesListHeight, expectedKeys * rowFull)
     readonly property bool focused: list.activeFocus
+    // What the content keeps clear of at the right: the bar floats over the row fills, which run to the card's edge.
+    readonly property real reserve: bar.shown ? bar.reserve + Theme.overview.savesScrollbarGap : 0
+    // Where a game's title starts: the backups under it start there too.
+    readonly property real textLeft: pad + Theme.overview.savesIconSize + Theme.layout.spacing * 1.5 + Theme.overview.savesInset
 
     readonly property var shownKeys: {
         const wanted = fold(query.trim())
         return wanted === "" ? allKeys : allKeys.filter(key => fold(key.title).includes(wanted))
     }
-    readonly property real largest: allKeys.reduce((most, key) => Math.max(most, key.bytes), 1)
     // Rows and the heading over the orphans, flat, for one ListView.
     readonly property var rows: {
         const out = []
@@ -47,6 +50,7 @@ ColumnLayout {
     signal undoOffered(string text, var link)
     signal failed(string title, string error)
     signal deleteAllRequested(var key)
+    signal propertiesRequested(string id)
 
     spacing: Theme.layout.spacing
 
@@ -239,15 +243,14 @@ ColumnLayout {
     ListView {
         id: list
         Layout.fillWidth: true
-        Layout.topMargin: -Theme.layout.spacing / 2
-        Layout.rightMargin: Theme.overview.savesScrollbarGap
+        Layout.topMargin: Theme.layout.spacing
         Layout.preferredHeight: root.listHeight
         clip: true
         model: root.rows
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         reuseItems: false
-        ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: true }
+        ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: true; rightPadding: Theme.overview.savesScrollbarGap }
 
         // A rebuilt model starts at the top; the rows the user was on stay in view.
         onModelChanged: {
@@ -291,7 +294,7 @@ ColumnLayout {
                 insetLoader.item?.archiveList.removeCurrent()
             }
 
-            width: ListView.view.width - (bar.shown ? bar.reserve : 0)
+            width: ListView.view.width
             height: heading ? headingRow.height : headerRow.height + body.height
 
             Behavior on progress { enabled: Motion.on; MotionNumber { speed: "normal" } }
@@ -300,7 +303,7 @@ ColumnLayout {
                 id: headingRow
                 visible: entry.heading
                 x: root.pad
-                width: parent.width - 2 * root.pad
+                width: parent.width - 2 * root.pad - root.reserve
                 height: implicitHeight + 2 * Theme.layout.spacing
                 spacing: Theme.layout.spacing
 
@@ -326,18 +329,33 @@ ColumnLayout {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: Theme.overview.savesRowHover
-                    opacity: entry.open && !entry.current ? 0.6 : rowHover.hovered && !entry.nothing || entry.current ? 1 : 0
-                    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                    color: Theme.settingsWindow.openRowHeaderBackground
+                    opacity: entry.progress
                 }
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: Theme.layout.hairlineWidth
+                    color: Theme.overview.savesRowHover
+                    opacity: rowHover.hovered && !entry.nothing || entry.current ? 1 : 0
+                    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                }
+                // The cursor is the hover fill a step stronger, and a bar on the edge.
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.overview.savesRowHover
+                    opacity: entry.current && root.archiveCursor < 0 ? 1 : 0
+                }
+                Rectangle {
                     visible: entry.current && root.archiveCursor < 0
-                    color: "transparent"
-                    border.color: Theme.palette.accent
-                    border.width: Theme.layout.hairlineWidth
-                    radius: Theme.overview.savesTileRadius
+                    width: Theme.overview.savesCursorWidth
+                    height: parent.height
+                    color: Theme.palette.accent
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: Theme.layout.hairlineWidth
+                    color: Theme.settingsWindow.rowDivider
+                    opacity: entry.progress
                 }
 
                 HoverHandler { id: rowHover; cursorShape: entry.nothing ? Qt.ArrowCursor : Qt.PointingHandCursor }
@@ -356,7 +374,7 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: root.pad
-                    anchors.rightMargin: root.pad
+                    anchors.rightMargin: root.pad + root.reserve
                     spacing: Theme.layout.spacing * 1.5
 
                     GameIcon {
@@ -387,7 +405,7 @@ ColumnLayout {
                                     return ""
                                 if (k.nothingFound)
                                     return qsTr("No save files found · checked %1").arg(k.checked)
-                                const parts = [qsTr("%n backup(s)", "", k.count), k.newest]
+                                const parts = [k.newest]
                                 if (k.kind === "emulator" && k.games > 0)
                                     parts.push(k.platform !== "" ? qsTr("saves of %n %1 game(s)", "", k.games).arg(k.platform)
                                                                  : qsTr("saves of %n game(s)", "", k.games))
@@ -397,34 +415,19 @@ ColumnLayout {
                             }
                         }
                     }
-                    ColumnLayout {
+                    OverviewQuiet {
                         visible: !entry.nothing
-                        Layout.preferredWidth: Theme.overview.savesIconSize * 4
-                        Layout.minimumWidth: Theme.overview.savesIconSize * 4
-                        Layout.maximumWidth: Theme.overview.savesIconSize * 4
-                        spacing: Theme.layout.spacingSmall
-
-                        PlainLabel {
-                            Layout.fillWidth: true
-                            text: entry.key.size ?? ""
-                            horizontalAlignment: Text.AlignRight
-                            color: Theme.palette.text
-                            font.pixelSize: Theme.font.smallSize
-                            font.weight: Theme.font.strongWeight
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Theme.overview.savesBarHeight
-                            radius: height / 2
-                            color: Theme.overview.barTrack
-
-                            Rectangle {
-                                width: Math.max(parent.height, parent.width * (entry.key.bytes ?? 0) / root.largest)
-                                height: parent.height
-                                radius: parent.radius
-                                color: Theme.overview.barFill
-                            }
-                        }
+                        Layout.preferredWidth: Theme.overview.savesIconSize * 2.5
+                        horizontalAlignment: Text.AlignRight
+                        text: qsTr("%n backup(s)", "", entry.key.count ?? 0)
+                    }
+                    PlainLabel {
+                        visible: !entry.nothing
+                        Layout.preferredWidth: Theme.overview.savesIconSize * 2
+                        text: entry.key.size ?? ""
+                        horizontalAlignment: Text.AlignRight
+                        color: Theme.palette.text
+                        font.pixelSize: Theme.font.smallSize
                     }
                     Item {
                         visible: !entry.nothing
@@ -446,9 +449,20 @@ ColumnLayout {
                 id: body
                 y: headerRow.height
                 width: parent.width
-                height: insetLoader.item ? entry.progress * (insetLoader.item.height + insetLoader.item.y + Theme.layout.spacing) : 0
+                height: insetLoader.item ? entry.progress * (insetLoader.item.height + Theme.layout.hairlineWidth) : 0
                 visible: height > 0
                 clip: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: Qt.darker(Theme.settingsWindow.openRowBackground, Theme.settingsWindow.openRowDarkness)
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: Theme.layout.hairlineWidth
+                    color: Theme.settingsWindow.rowDivider
+                }
 
                 Loader {
                     id: insetLoader
@@ -458,79 +472,98 @@ ColumnLayout {
                     opacity: entry.progress
                     transform: Translate { y: (entry.progress - 1) * Theme.layout.spacingSmall }
 
-                    // The Loader sizes its item to itself, so the box sits in an item that it can.
+                    // The Loader sizes its item to itself, so the lines sit in an item that it can.
                     sourceComponent: Item {
                         id: holder
                         property alias archiveList: backups
 
-                        height: inset.y + inset.height
+                        height: backups.height + actionLine.height + actionBar.height
 
+                        SavesBackupList {
+                            id: backups
+                            anchors.top: actionLine.bottom
+                            width: parent.width
+                            color: "transparent"
+                            border.width: 0
+                            radius: 0
+                            gameId: entry.key.gameId !== "" ? entry.key.gameId : entry.key.key
+                            backups: entry.key.backups
+                            columns: true
+                            topDivider: false
+                            faintActions: true
+                            faintOpacity: Theme.overview.savesActionOpacity
+                            leftInset: root.textLeft
+                            rightInset: root.pad + root.reserve
+                            limit: 3
+                            current: root.cursor === entry.index ? root.archiveCursor : -1
+                            cloudSync: false
+                            onUndoOffered: (text, link) => root.undoOffered(text, link)
+                            onFailed: (title, error) => root.failed(title, error)
+                        }
                         Rectangle {
-                            id: inset
-                            x: root.pad + Theme.overview.savesInset + Theme.layout.spacing * 1.5
-                            y: Theme.layout.hairlineWidth * 2
-                            width: holder.width - x - root.pad
-                            height: backups.height + footerRow.height + footerLine.height
-                            radius: Theme.controls.inputRadius
-                            color: Theme.gameEditor.background
-                            border.color: Theme.gameEditor.cardBorder
-                            border.width: Theme.gameEditor.cardBorderWidth
+                            id: actionLine
+                            anchors.top: actionBar.bottom
+                            width: parent.width
+                            height: Theme.layout.hairlineWidth
+                            color: Theme.settingsWindow.rowDivider
+                        }
+                        ColumnLayout {
+                            id: actionBar
+                            y: 0
+                            width: parent.width - root.reserve
+                            height: implicitHeight
+                            spacing: 0
 
-                            SavesBackupList {
-                                id: backups
-                                width: parent.width
-                                anchors.top: parent.top
-                                anchors.topMargin: 0
-                                color: "transparent"
-                                border.width: 0
-                                radius: 0
-                                gameId: entry.key.gameId !== "" ? entry.key.gameId : entry.key.key
-                                backups: entry.key.backups
-                                columns: true
-                                topDivider: false
-                                faintActions: true
-                                faintOpacity: Theme.overview.savesActionOpacity
-                                limit: 3
-                                current: root.cursor === entry.index ? root.archiveCursor : -1
-                                cloudSync: false
-                                onUndoOffered: (text, link) => root.undoOffered(text, link)
-                                onFailed: (title, error) => root.failed(title, error)
-                            }
-                            Rectangle {
-                                id: footerLine
-                                anchors.top: backups.bottom
-                                width: parent.width
-                                height: Theme.layout.hairlineWidth
-                                color: Theme.settingsWindow.rowDivider
-                            }
                             RowLayout {
-                                id: footerRow
-                                anchors.top: footerLine.bottom
-                                width: parent.width
-                                height: implicitHeight + Theme.layout.spacing
-                                spacing: Theme.layout.spacing
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.topMargin: Theme.layout.spacing
+                                Layout.bottomMargin: Theme.layout.spacing
+                                spacing: Theme.layout.spacing * 2
 
-                                OverviewQuiet {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: Theme.gameEditor.cardPadding
-                                    wrapMode: Text.WordWrap
-                                    text: entry.key.kind === "emulator" ? qsTr("Restore puts back the saves of all its games.")
-                                        : entry.key.kind === "stranger" ? qsTr("Restore works without the game: it uses the paths in the backup.")
-                                        : ""
-                                }
                                 SettingsButton {
                                     visible: entry.key.kind === "game" && entry.key.gameId !== ""
+                                    cornerRadius: Theme.controls.buttonHeight / 2
+                                    fillOverride: hovered ? Theme.overview.savesButtonHoverBackground : Theme.overview.savesButtonBackground
+                                    iconPath: Icons.save2Line
                                     text: GameSaves.working ? qsTr("Backing up") : qsTr("Back up now")
                                     enabled: !GameSaves.working
                                     onClicked: GameSaves.backUpNow(entry.key.gameId)
                                 }
                                 SettingsButton {
-                                    Layout.rightMargin: Theme.layout.spacing
-                                    danger: true
+                                    visible: entry.key.kind === "game" && entry.key.gameId !== ""
+                                    cornerRadius: Theme.controls.buttonHeight / 2
+                                    fillOverride: hovered ? Theme.overview.savesButtonHoverBackground : Theme.overview.savesButtonBackground
+                                    iconPath: Icons.gear
+                                    text: qsTr("Properties")
+                                    onClicked: root.propertiesRequested(entry.key.gameId)
+                                }
+                                SettingsButton {
+                                    cornerRadius: Theme.controls.buttonHeight / 2
+                                    fillOverride: hovered ? Theme.overview.savesButtonHoverBackground : Theme.overview.savesButtonBackground
+                                    iconPath: Icons.folderOpenLine
+                                    text: qsTr("Open folder")
+                                    onClicked: backups.showInFolder(entry.key.backups[0].path)
+                                }
+                                SettingsButton {
+                                    cornerRadius: Theme.controls.buttonHeight / 2
+                                    fillOverride: hovered ? Theme.overview.savesButtonHoverBackground : Theme.overview.savesButtonBackground
                                     iconPath: Icons.deleteBin6Line
                                     text: qsTr("Delete all")
+                                    textColor: Theme.menu.dangerText
                                     onClicked: root.deleteAllRequested(entry.key)
                                 }
+                            }
+                            OverviewQuiet {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: root.pad
+                                Layout.rightMargin: root.pad
+                                Layout.bottomMargin: Theme.layout.spacing
+                                visible: text !== ""
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: entry.key.kind === "emulator" ? qsTr("Restore puts back the saves of all its games.")
+                                    : entry.key.kind === "stranger" ? qsTr("Restore works without the game: it uses the paths in the backup.")
+                                    : ""
                             }
                         }
                     }
