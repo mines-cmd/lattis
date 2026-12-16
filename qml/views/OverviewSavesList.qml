@@ -486,9 +486,8 @@ ColumnLayout {
                                 radius: 0
                                 gameId: entry.key.gameId !== "" ? entry.key.gameId : entry.key.key
                                 backups: entry.key.backups
-                                iconActions: true
-                                restoreFirst: true
                                 columns: true
+                                topDivider: false
                                 faintActions: true
                                 faintOpacity: Theme.overview.savesActionOpacity
                                 limit: 3

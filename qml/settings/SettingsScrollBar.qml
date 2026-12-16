@@ -27,6 +27,8 @@ ScrollBar {
     policy: ScrollBar.AlwaysOn
     visible: size < 1
     onVisibleChanged: Qt.callLater(root.syncShown)
+    // A bar that is visible from the start (a view created with its rows already there) never changes `visible`, so `shown` would stay false.
+    Component.onCompleted: Qt.callLater(root.syncShown)
     padding: 0
     minimumSize: 0.05
     hoverEnabled: true

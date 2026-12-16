@@ -263,7 +263,6 @@ ColumnLayout {
             }
 
             SavesBackupList {
-                card: true
                 cornerRadius: root.changesPending ? 0 : Math.max(0, Theme.gameEditor.cardRadius - Theme.gameEditor.cardBorderWidth)
                 color: "transparent"
                 border.width: 0
