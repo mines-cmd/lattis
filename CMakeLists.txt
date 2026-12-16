@@ -452,6 +452,7 @@ qt_add_qml_module(lattis
         qml/settings/SettingsButton.qml
         qml/settings/SettingsPage.qml
         qml/settings/SettingsCard.qml
+        qml/settings/StatusPill.qml
         qml/settings/OpenRowCard.qml
         qml/settings/RowCard.qml
         qml/settings/SettingsNote.qml

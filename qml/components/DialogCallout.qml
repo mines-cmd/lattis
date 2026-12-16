@@ -12,6 +12,8 @@ Rectangle {
     // The first words, in bold; then the rest.
     property string lead
     property string text
+    // Items declared inside (a button) sit at the right of the text.
+    default property alias trailing: row.data
     // Hiding fades it out; it keeps what it said meanwhile.
     property bool shown: true
 

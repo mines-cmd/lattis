@@ -4,6 +4,14 @@ A mod manager (Mod Organizer 2, Vortex, Fluffy Mod Manager, a native tool) can b
 
 Lattis only points at a manager that is already on your disk. It doesn't download or install one. A manager's installer, such as Vortex's, that has to run in a game's prefix can be started with [Run a program in the prefix](windows-games.md#running-a-program-in-a-games-prefix).
 
+## The page
+
+Settings → **Mod managers** lists them. With none yet it says what a mod manager is here and shows the three steps (add it, link games, open it from the game); **Add mod manager** at the top is the way in.
+
+Each row has the manager's icon, its name, its version and a pill when something needs your eye: **Running**, **Waiting for Steam to close**, **Install umu-launcher**, **Not in Steam** (with **Locate**, which adds its shortcut back). Under the name: what runs it (Native, or "Proton · <build> · umu-launcher"), then the games it mods, the first two and "and 3 more" for the rest, a game that's gone marked "(missing)".
+
+The version and **Update 1.37.0** show for a manager that is an AppImage with a release source (see [Updates](#adding-a-manager)); **Update** on the row downloads it (not while the manager runs). **Open** is the row's button, **Force close** while it runs. Clicking anywhere else on the row opens **Edit**. The **⋯** menu has **Edit…**, **Check for updates**, **Skip this version** (or **Unskip this version**), **Show in folder** for a program on disk, and **Remove…**.
+
 ## Adding a manager
 
 Settings → **Mod managers**, then **+**. The dialog is four cards, **Program**, **Games it mods**, **Launch** and **Updates**:
@@ -24,7 +32,7 @@ Without umu-launcher, Steam runs it: the manager is added to Steam as a non-Stea
 
 Which one is used depends only on what is installed. Settings → Mod managers shows it, as "Proton · <build> · umu-launcher" or "Proton · <build> · Steam".
 
-**Shortcuts from before.** If managers already have shortcuts in Steam and umu-launcher is installed, Lattis asks whether to remove them, the next time you are on Settings → Mod managers. Removing needs Steam closed, and the prefixes are kept. **Keep it** (or **Keep them**) leaves the shortcuts as they are; **Remove from Steam** on that page asks again later.
+**Shortcuts from before.** If managers already have shortcuts in Steam and umu-launcher is installed, Lattis asks whether to remove them, the next time you are on Settings → Mod managers. Removing needs Steam closed, and the prefixes are kept. **Keep it** (or **Keep them**) leaves the shortcuts as they are; **Remove from Steam**, in a note above the list on that page, asks again later.
 
 **Don't remove a manager's shortcut by hand in Steam.** Steam deletes the shortcut's prefix with it, and with it everything the manager keeps there. Let Lattis remove it instead.
 
