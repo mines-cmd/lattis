@@ -531,6 +531,8 @@ public:
     void setUndoDir(const QString &dir);
     // Where the Epic edits waiting for Heroic to close are kept; read now and applied once Heroic is closed.
     void setHeroicPendingFile(const QString &path);
+    // Where the Epic games that already had their turn at the ticked presets are kept (see seeEpicGames()).
+    void setHeroicSeenFile(const QString &path);
     // For tests and screenshots: stands in for looking at the running processes.
     void setHeroicRunningCheck(std::function<bool()> check) { m_heroicRunning = std::move(check); }
     Q_INVOKABLE bool heroicRunning() const { return m_heroicRunning(); }
@@ -555,6 +557,8 @@ public:
     QString pendingEditsName(const Game &g) const;
     void applyHeroicPending();
     void saveHeroicPending() const;
+    // Turns on Epic's ticked presets in each installed Epic game Lattis sees for the first time.
+    void seeEpicGames();
     // An Epic game's Heroic settings for Properties; see docs/code/heroic.md.
     QVariantMap heroicSettingsFor(const QString &id) const;
     Q_INVOKABLE bool heroicPresetOn(const QVariantMap &settings, const QString &preset) const;
@@ -993,6 +997,8 @@ private:
     mutable QVariantMap m_heroic;
     QHash<QString, HeroicGameEdits> m_heroicPending; // by app name
     QString m_heroicPendingFile;
+    QString m_heroicSeenFile;
+    QSet<QString> m_heroicSeen; // app names
     QTimer m_heroicPendingTimer;
     std::function<bool()> m_heroicRunning = [] { return HeroicLocate::running(); };
     SteamDownloads m_downloads;

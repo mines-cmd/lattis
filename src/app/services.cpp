@@ -83,6 +83,8 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
         library.setHeroicRunningCheck([running = fake != "0"] { return running; });
     library.setHeroicPendingFile(AppPaths::stateDir() + QStringLiteral("/heroic-pending-")
                                  + AppPaths::dataDirKey(dataDir) + QStringLiteral(".json"));
+    library.setHeroicSeenFile(AppPaths::stateDir() + QStringLiteral("/heroic-seen-")
+                              + AppPaths::dataDirKey(dataDir) + QStringLiteral(".json"));
     library.setUndoDir(AppPaths::stateDir() + QStringLiteral("/undo"));
     // Before the view state: several saved platforms are only restored while the rail is hidden.
     library.setRailHidden(general.railHidden());

@@ -97,6 +97,10 @@ private slots:
     void aGameSaysWhoRunsIt();
     void anEpicGamesLaunchSettings();
     void editsWaitForHeroicToClose();
+    void epicGamesStartWithTheTickedPresets();
+    void gamesAlreadyInstalledAreRecordedUntouched();
+    void ownedGamesAndRemovedOnesGetNothing();
+    void firstSightWaitsWhileHeroicRuns();
     void failedHeroicWritesGoToProblems();
     void settingsShowWhatWasFound();
     void updateJobsSetTheGamesState();
@@ -872,6 +876,116 @@ void LibraryHeroicTest::editsWaitForHeroicToClose()
     QCOMPARE(entry.value(u"launcherArgs"_s).toString(), u"-windowed"_s);
     QVERIFY(library->gameForEditing(u"epic-a-short-hike"_s).value(u"pendingEdits"_s).toString().isEmpty());
     QVERIFY(!QFileInfo::exists(pendingFile));
+}
+
+namespace {
+QJsonObject heroicEntryOf(const QByteArray &file, const QString &app)
+{
+    return QJsonDocument::fromJson(file).object().value(app).toObject();
+}
+}
+
+void LibraryHeroicTest::epicGamesStartWithTheTickedPresets()
+{
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({u"HikeApp"_s}));
+    writeFile(heroicRoot() + u"/config.json"_s, R"({"defaultSettings": {}})");
+    auto library = openLibrary();
+    QCOMPARE(library->setHeroicValue(u"default_presets"_s, QStringList{u"mangohud"_s, u"gamemode"_s}), QString());
+    const QString seen = heroicRoot() + u"-seen.json"_s;
+    library->setHeroicSeenFile(seen);
+    rescan(*library);
+    // The one installed at upgrade is recorded, not touched.
+    QVERIFY(QFileInfo::exists(seen));
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"HikeApp"_s)));
+
+    writeInstalled(installedFile({u"HikeApp"_s, u"FezApp"_s}));
+    rescan(*library);
+    QJsonObject fez = heroicEntryOf(readFile(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)), u"FezApp"_s);
+    QVERIFY(fez.value(u"showMangohud"_s).toBool());
+    QVERIFY(fez.value(u"useGameMode"_s).toBool());
+
+    // The user turns one off; a later look leaves it off.
+    QVariantMap settings =
+        library->gameForEditing(u"epic-fez"_s).value(u"heroic"_s).toMap().value(u"settings"_s).toMap();
+    settings = library->setHeroicPreset(settings, u"mangohud"_s, false);
+    QVERIFY(library->saveHeroicSettings(u"epic-fez"_s, settings).isEmpty());
+    rescan(*library);
+    fez = heroicEntryOf(readFile(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)), u"FezApp"_s);
+    QVERIFY(!fez.value(u"showMangohud"_s).toBool());
+
+    // Not again after a restart, nor after leaving and coming back.
+    library = openLibrary();
+    library->setHeroicSeenFile(seen);
+    rescan(*library);
+    writeInstalled(installedFile({u"HikeApp"_s}));
+    rescan(*library);
+    writeInstalled(installedFile({u"HikeApp"_s, u"FezApp"_s}));
+    rescan(*library);
+    fez = heroicEntryOf(readFile(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)), u"FezApp"_s);
+    QVERIFY(!fez.value(u"showMangohud"_s).toBool());
+}
+
+void LibraryHeroicTest::gamesAlreadyInstalledAreRecordedUntouched()
+{
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({u"HikeApp"_s, u"FezApp"_s}));
+    writeFile(heroicRoot() + u"/config.json"_s, R"({"defaultSettings": {}})");
+    auto library = openLibrary();
+    QCOMPARE(library->setHeroicValue(u"default_presets"_s, QStringList{u"mangohud"_s}), QString());
+    library->setHeroicSeenFile(heroicRoot() + u"-seen.json"_s);
+    rescan(*library);
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"HikeApp"_s)));
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)));
+    const QJsonArray recorded =
+        QJsonDocument::fromJson(readFile(heroicRoot() + u"-seen.json"_s)).object().value(u"games"_s).toArray();
+    QCOMPARE(recorded.size(), 2);
+}
+
+void LibraryHeroicTest::ownedGamesAndRemovedOnesGetNothing()
+{
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({}));
+    writeFile(heroicRoot() + u"/config.json"_s, R"({"defaultSettings": {}})");
+    auto library = openLibrary();
+    QCOMPARE(library->setHeroicValue(u"default_presets"_s, QStringList{u"mangohud"_s}), QString());
+    library->setHeroicSeenFile(heroicRoot() + u"-seen.json"_s);
+    rescan(*library);
+    rescan(*library);
+    // Owned, not installed.
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)));
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"HikeApp"_s)));
+    // Only the install is a first sight.
+    writeInstalled(installedFile({u"HikeApp"_s}));
+    rescan(*library);
+    QVERIFY(heroicEntryOf(readFile(HeroicGameConfig::path(heroicRoot(), u"HikeApp"_s)), u"HikeApp"_s)
+                .value(u"showMangohud"_s).toBool());
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)));
+}
+
+void LibraryHeroicTest::firstSightWaitsWhileHeroicRuns()
+{
+    writeLibrary(libraryCache(kLibrary));
+    writeInstalled(installedFile({}));
+    writeFile(heroicRoot() + u"/config.json"_s, R"({"defaultSettings": {}})");
+    auto library = openLibrary();
+    bool running = true;
+    library->setHeroicRunningCheck([&running] { return running; });
+    QCOMPARE(library->setHeroicValue(u"default_presets"_s, QStringList{u"gamemode"_s}), QString());
+    const QString pendingFile = heroicRoot() + u"-pending.json"_s;
+    library->setHeroicPendingFile(pendingFile);
+    library->setHeroicSeenFile(heroicRoot() + u"-seen.json"_s);
+    rescan(*library);
+
+    writeInstalled(installedFile({u"FezApp"_s}));
+    rescan(*library);
+    QVERIFY(!QFileInfo::exists(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)));
+    QCOMPARE(library->gameWithId(u"epic-fez"_s).value(u"pendingEdits"_s).toString(), u"heroic"_s);
+
+    running = false;
+    library->setHeroicPendingFile(pendingFile);
+    QVERIFY(heroicEntryOf(readFile(HeroicGameConfig::path(heroicRoot(), u"FezApp"_s)), u"FezApp"_s)
+                .value(u"useGameMode"_s).toBool());
 }
 
 void LibraryHeroicTest::updateJobsSetTheGamesState()

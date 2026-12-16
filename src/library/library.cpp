@@ -413,6 +413,7 @@ Library::Library(const QString &dataDir, const QString &cacheDir, NewLibrary new
     });
     connect(&m_store, &LibraryStore::changed, this, &Library::reloadFromStore);
     connect(&m_store, &LibraryStore::changed, this, &Library::unsureRomsChanged);
+    connect(&m_store, &LibraryStore::scanningChanged, this, &Library::seeEpicGames);
     connect(&m_store, &LibraryStore::artShrunk, this, &Library::makeNextHeroCopy);
     // changed() comes while the store still counts as loading or scanning, which holds a shrink back.
     connect(&m_store, &LibraryStore::loadingChanged, this, &Library::makeNextHeroCopy);
@@ -8351,6 +8352,74 @@ void Library::setHeroicPendingFile(const QString &path)
     if (!m_heroicPending.isEmpty())
         applyHeroicPending();
     updateHeroicWaiting();
+}
+
+void Library::setHeroicSeenFile(const QString &path)
+{
+    m_heroicSeenFile = path;
+    m_heroicSeen.clear();
+    seeEpicGames();
+}
+
+// Once per game, ever: the record keeps a game after it leaves, so a reinstall isn't a first sight, and a file that
+// doesn't exist yet (the first run after this shipped) records the games already installed without touching them.
+void Library::seeEpicGames()
+{
+    const LibrarySnapshot &s = m_store.snapshot();
+    // The cache's list can miss games the scan hasn't found yet, and would hand them presets as new.
+    if (m_heroicSeenFile.isEmpty() || m_store.loading() || m_store.scanning() || m_store.readOnly()
+        || !s.heroic.install.found() || !s.heroic.unreadable.isEmpty())
+        return;
+    const bool firstRun = !QFileInfo::exists(m_heroicSeenFile);
+    if (firstRun) {
+        m_heroicSeen.clear();
+    } else if (m_heroicSeen.isEmpty()) {
+        QFile file(m_heroicSeenFile);
+        if (!file.open(QIODevice::ReadOnly))
+            return;
+        for (const QJsonValue &v : QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("games")).toArray())
+            m_heroicSeen.insert(v.toString());
+    }
+
+    QStringList fresh;
+    for (const HeroicEntry &entry : s.content.heroic) {
+        if (!entry.appName.isEmpty() && s.heroic.installed.contains(entry.id) && !m_heroicSeen.contains(entry.appName))
+            fresh.append(entry.appName);
+    }
+    if (fresh.isEmpty() && !firstRun)
+        return;
+
+    QList<const SteamPreset *> ticked;
+    for (const QString &id : std::as_const(m_heroicSettings.defaultPresets)) {
+        if (const SteamPreset *p = m_steamSettings.preset(id))
+            ticked.append(p);
+    }
+    const QString root = s.heroic.install.root;
+    QStringList handled;
+    for (const QString &appName : std::as_const(fresh)) {
+        if (!firstRun && !ticked.isEmpty()) {
+            HeroicGameSettings before;
+            if (!HeroicGameConfig::read(root, appName, before))
+                continue; // not handled: the next look tries again
+            HeroicGameConfig::apply(before, m_heroicPending.value(appName));
+            HeroicGameSettings after = before;
+            for (const SteamPreset *p : std::as_const(ticked))
+                HeroicPresets::turnOn(after, *p);
+            queueHeroicEdits(appName, heroicEditsBetween(before, after));
+        }
+        handled.append(appName);
+    }
+    for (const QString &appName : std::as_const(handled))
+        m_heroicSeen.insert(appName);
+
+    QJsonArray games;
+    for (const QString &appName : std::as_const(m_heroicSeen))
+        games.append(appName);
+    QDir().mkpath(QFileInfo(m_heroicSeenFile).absolutePath());
+    if (!Problems::saved(QStringLiteral("heroic"), m_heroicSeenFile,
+                         writeAtomically(m_heroicSeenFile, QJsonDocument(QJsonObject{{QStringLiteral("games"), games}}).toJson()))
+             .isEmpty())
+        qCWarning(lcLibrary).noquote() << "could not save" << m_heroicSeenFile;
 }
 
 void Library::saveHeroicPending() const
