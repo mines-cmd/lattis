@@ -374,6 +374,7 @@ Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it sta
 | `hover <text>` | Moves the pointer to the center of that item and leaves it there; with the button held by `press`, drags to it. |
 | `press <text>` | Moves there and presses the left button, which stays down: `wait`, `expect` and `shot` run while it is held. A second `press` fails. |
 | `release` | Lets the button go where the pointer last was; without a `press` it fails. |
+| `scroll-to <text>` | Scrolls the item's page (its nearest Flickable) so that item is in the middle, for a row below the window's edge: a click at its center would reach nothing there. |
 | `key <Name>` | Press and release of that `Qt::Key` (`Return`, `Escape`, `F10`…) to the window, with `Ctrl+`, `Shift+` and `Alt+` in front for a shortcut (`Shift+Down`, `Ctrl+A`). |
 | `type <text>` | A key press and release per character, as typing; goes to whatever has focus (the list starts a search). |
 | `expect <text>` / `expect-not <text>` | An item with exactly this text is / isn't visible. |

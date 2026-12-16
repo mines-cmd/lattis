@@ -12,6 +12,8 @@
 #include <QStyleHints>
 #include <QTextStream>
 
+#include <algorithm>
+
 Q_LOGGING_CATEGORY(lcUiTest, "lattis.uitest")
 
 namespace {
@@ -196,6 +198,23 @@ bool UiDriver::tryCommand(const Command &command)
             return false;
         drag(item, QPointF(offset[0].toDouble(), offset[1].toDouble()));
         qCInfo(lcUiTest).noquote() << "drag" << command.argument;
+        settle();
+        return true;
+    }
+    if (command.name == u"scroll-to") {
+        // The item's page is a Flickable: bring the item to its middle, as a wheel would, so a click can reach it.
+        QQuickItem *item = find(command.argument);
+        if (!item)
+            return false;
+        for (QQuickItem *at = item->parentItem(); at; at = at->parentItem()) {
+            if (!at->property("contentY").isValid() || !at->property("contentHeight").isValid())
+                continue;
+            const double inside = at->mapFromItem(item, QPointF(0, item->height() / 2)).y() + at->property("contentY").toDouble();
+            const double most = std::max(0.0, at->property("contentHeight").toDouble() - at->height());
+            at->setProperty("contentY", std::clamp(inside - at->height() / 2, 0.0, most));
+            break;
+        }
+        qCInfo(lcUiTest).noquote() << "scroll-to" << command.argument;
         settle();
         return true;
     }

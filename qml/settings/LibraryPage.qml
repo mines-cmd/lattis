@@ -17,8 +17,27 @@ SettingsPage {
     readonly property var tags: Library.tags.filter(t => matches(t.name))
     readonly property var hiddenGames: Library.hiddenGames.filter(g => matches(g.title, g.platformName))
     readonly property var removedGames: Library.removedGames.filter(g => matches(g.title, g.platformName))
+    readonly property var missingTags: Library.missingDefaultTags
     readonly property var libraryProblems: Problems.entries.filter(p => p.sources.includes("library")).map(p => p.message)
     readonly property var problems: libraryProblems.filter(p => matches(p))
+
+    // Which side of Hidden and removed games shows until one is picked: Removed only when nothing is hidden.
+    property string sidePicked: ""
+    property bool gamesOpen: false
+    readonly property int gamesLimit: 5
+    readonly property string side: {
+        const wanted = sidePicked !== "" ? sidePicked
+                     : Library.hiddenGames.length === 0 && Library.removedGames.length > 0 ? "removed" : "hidden"
+        if (searching && (wanted === "hidden" ? hiddenGames : removedGames).length === 0)
+            return wanted === "hidden" && removedGames.length > 0 ? "removed"
+                 : wanted === "removed" && hiddenGames.length > 0 ? "hidden" : wanted
+        return wanted
+    }
+    readonly property var sideGames: side === "hidden" ? hiddenGames : removedGames
+    readonly property var shownGames: gamesOpen ? sideGames : sideGames.slice(0, gamesLimit)
+    readonly property bool gamesShown: !searching || hiddenGames.length + removedGames.length > 0
+    readonly property bool tagsShown: !searching || tags.length > 0
+    readonly property bool colorsShown: matches(qsTr("Tag colors"), qsTr("Edit in Colors"), qsTr("Palette"))
 
     signal showColors(string section)
     signal suggestTagsFromIgdb()
@@ -109,6 +128,19 @@ SettingsPage {
     }
 
     function reveal(item) {
+        // For screenshots: search:<text> types into the page's search, newtag:<text> into the new tag's field,
+        // rename:<tag> starts renaming a tag.
+        if (item.startsWith("search:")) {
+            search.text = item.slice("search:".length)
+            return
+        }
+        if (item.startsWith("newtag:")) {
+            newTagField.text = item.slice("newtag:".length)
+            item = "tags"
+        } else if (item.startsWith("rename:")) {
+            renaming = item.slice("rename:".length)
+            item = "tags"
+        }
         if (item === "backup-library" || item === "backup-saves") {
             backUp(item.slice("backup-".length))
             item = "backup"
@@ -130,7 +162,11 @@ SettingsPage {
             moveDataBack(DataMove.screenshotMove().start ?? false)
             item = "data"
         }
-        const header = { data: dataHeader, tags: tagsHeader, hidden: hiddenHeader, removed: removedHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
+        if (item === "hidden" || item === "removed") {
+            sidePicked = item
+            gamesOpen = false
+        }
+        const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined)
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(header.y,
                                    root.flickable.contentHeight - root.flickable.height)))
@@ -265,7 +301,7 @@ SettingsPage {
     ]
 
     SettingsNote {
-        visible: root.searching && root.tags.length + root.hiddenGames.length + root.removedGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown
+        visible: root.searching && root.tags.length + root.hiddenGames.length + root.removedGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown && !root.gameSavesShown && !root.colorsShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
@@ -543,149 +579,176 @@ SettingsPage {
         }
     }
 
-    SettingsSectionHeader { id: hiddenHeader; visible: !root.searching || root.hiddenGames.length > 0; text: qsTr("Hidden games") }
-    SettingsNote {
-        visible: !root.searching && Library.hiddenGames.length === 0
-        Layout.fillWidth: true
-        text: qsTr("No hidden games. \"Hide game\" in a game's settings hides it.")
+    SettingsSectionHeader {
+        id: gamesHeader
+        visible: root.gamesShown
+        text: qsTr("Hidden and removed games")
     }
-    RowCard {
-        visible: root.hiddenGames.length > 0
+    SettingsCard {
+        visible: root.gamesShown
 
-        Repeater {
-            model: root.hiddenGames
-
-            ColumnLayout {
-                id: hiddenRow
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                spacing: 0
-
-                SettingsDivider { visible: hiddenRow.index > 0 && Theme.settingsWindow.rowDividers }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: Theme.settingsWindow.rowPadding
-                    spacing: Theme.layout.spacing
-
-                    PlainLabel {
-                        Layout.fillWidth: true
-                        text: hiddenRow.modelData.title
-                        color: Theme.controls.labelColor
-                        elide: Text.ElideRight
-                    }
-                    SettingsNote { text: hiddenRow.modelData.platformName }
-                    SettingsButton {
-                        text: qsTr("Unhide")
-                        onClicked: root.errorText = Library.unhideGame(hiddenRow.modelData.id)
-                    }
-                }
-            }
-        }
-    }
-
-    SettingsSectionHeader { id: removedHeader; visible: !root.searching || root.removedGames.length > 0; text: qsTr("Removed games") }
-    SettingsNote {
-        visible: !root.searching
-        Layout.fillWidth: true
-        Layout.bottomMargin: Theme.layout.spacing
-        text: Library.removedGames.length === 0
-              ? qsTr("No removed games. \"Remove from Lattis\" in a game's menu takes it out for good.")
-              : qsTr("Scans and syncs skip these. Put back lets the next scan or sync find one again.")
-    }
-    RowCard {
-        visible: root.removedGames.length > 0
-
-        Repeater {
-            model: root.removedGames
-
-            ColumnLayout {
-                id: removedRow
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                spacing: 0
-
-                SettingsDivider { visible: removedRow.index > 0 && Theme.settingsWindow.rowDividers }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.margins: Theme.settingsWindow.rowPadding
-                    spacing: Theme.layout.spacing
-
-                    PlainLabel {
-                        Layout.fillWidth: true
-                        text: removedRow.modelData.title
-                        color: Theme.controls.labelColor
-                        elide: removedRow.modelData.kind === "rom" ? Text.ElideMiddle : Text.ElideRight
-                    }
-                    SettingsNote { text: removedRow.modelData.platformName }
-                    SettingsButton {
-                        text: qsTr("Put back")
-                        onClicked: root.errorText = Library.restoreRemovedGame(removedRow.modelData.platform, removedRow.modelData.key)
-                    }
-                }
-            }
-        }
-    }
-
-    SettingsSectionHeader { id: tagsHeader; visible: !root.searching || root.tags.length > 0; text: qsTr("Tags") }
-
-    RowLayout {
-        visible: !root.searching
-        Layout.fillWidth: true
-        Layout.bottomMargin: Theme.layout.spacing
-        spacing: Theme.layout.spacing
-
-        Swatch {
-            id: newTagSwatch
-            colorIndex: root.newTagColor
-            tip: qsTr("The new tag's color")
-            onClicked: {
-                paletteMenu.tag = ""
-                paletteMenu.openFor(newTagSwatch, root.newTagColor)
-            }
-        }
-        SettingsTextField {
-            id: newTagField
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.controls.inputHeight
-            placeholderText: qsTr("New tag")
-            onAccepted: root.addTag()
+            spacing: Theme.layout.spacing
+
+            SegmentedToggle {
+                accessibleName: qsTr("Hidden or removed games")
+                choices: [{ id: "hidden", text: qsTr("Hidden %1").arg(root.hiddenGames.length) },
+                          { id: "removed", text: qsTr("Removed %1").arg(root.removedGames.length) }]
+                current: root.side
+                onPicked: id => {
+                    root.sidePicked = id
+                    root.gamesOpen = false
+                }
+            }
+            SettingsNote {
+                visible: root.side === "removed"
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                text: qsTr("Skipped by scans and syncs until you put them back.")
+            }
+            Item {
+                visible: root.side !== "removed"
+                Layout.fillWidth: true
+            }
         }
-        SettingsButton {
-            text: qsTr("Add tag")
-            iconPath: Icons.add
-            enabled: newTagField.text.trim() !== ""
-            onClicked: root.addTag()
+
+        SettingsNote {
+            visible: root.sideGames.length === 0
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing * 2
+            Layout.bottomMargin: Theme.layout.spacing
+            horizontalAlignment: Text.AlignHCenter
+            text: (root.side === "hidden" ? Library.hiddenGames : Library.removedGames).length > 0
+                  ? qsTr("None match the search.")
+                  : root.side === "hidden" ? qsTr("No hidden games. Hide one from its right-click menu.")
+                                           : qsTr("No removed games. \"Remove from Lattis\" in a game's menu takes it out for good.")
         }
-    }
-    Label {
-        // Tag names are case-sensitive: say so before making a near-twin.
-        readonly property string typed: newTagField.text.trim()
-        readonly property string twin: typed === "" || Library.tags.some(t => t.name === typed) ? ""
-            : Library.tags.find(t => t.name.toLowerCase() === typed.toLowerCase())?.name ?? ""
-        visible: !root.searching && twin !== ""
-        Layout.fillWidth: true
-        Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("There's already a tag called %1; tags are case-sensitive, so this adds another one.")
-                  .arg(twin)
-        color: Theme.controls.problemsText
-        font.pixelSize: Theme.controls.descriptionFontSize
-        wrapMode: Text.WordWrap
+
+        Repeater {
+            model: root.shownGames
+
+            ColumnLayout {
+                id: gameRow
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing
+
+                SettingsDivider {
+                    outset: true
+                    Layout.topMargin: Theme.layout.spacing
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.layout.spacing
+
+                    PlainLabel {
+                        Layout.fillWidth: true
+                        text: gameRow.modelData.title
+                        color: Theme.controls.labelColor
+                        font.pixelSize: Theme.controls.labelFontSize
+                        elide: gameRow.modelData.kind === "rom" ? Text.ElideMiddle : Text.ElideRight
+                    }
+                    SettingsNote { text: gameRow.modelData.platformName }
+                    SettingsButton {
+                        text: root.side === "hidden" ? qsTr("Unhide") : qsTr("Put back")
+                        tip: qsTr("The next scan or sync finds it again.")
+                        onClicked: root.errorText = root.side === "hidden"
+                            ? Library.unhideGame(gameRow.modelData.id)
+                            : Library.restoreRemovedGame(gameRow.modelData.platform, gameRow.modelData.key)
+                    }
+                }
+            }
+        }
+
+        FoldFooter {
+            visible: root.sideGames.length > root.gamesLimit
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing
+            Layout.leftMargin: -(Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding)
+            Layout.rightMargin: -(Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding)
+            Layout.bottomMargin: -(Theme.settingsWindow.cardPadding + Theme.settingsWindow.rowPadding)
+            cornerRadius: Theme.settingsWindow.cardRadius
+            open: root.gamesOpen
+            text: root.gamesOpen ? qsTr("Show fewer")
+                                 : qsTr("Show %1 more").arg(root.sideGames.length - root.gamesLimit)
+            onClicked: root.gamesOpen = !root.gamesOpen
+        }
     }
 
-    SettingsNote {
-        visible: !root.searching && Library.tags.length === 0
-        Layout.fillWidth: true
-        text: qsTr("No tags yet. Add one here, or to a game in its settings.")
-    }
-    RowCard {
-        visible: root.tags.length > 0
+    SettingsSectionHeader { id: tagsHeader; visible: root.tagsShown; text: qsTr("Tags") }
+    SettingsCard {
+        visible: root.tagsShown
 
+        RowLayout {
+            visible: !root.searching
+            Layout.fillWidth: true
+            spacing: Theme.layout.spacing
+
+            Swatch {
+                id: newTagSwatch
+                colorIndex: root.newTagColor
+                tip: qsTr("The new tag's color")
+                onClicked: {
+                    paletteMenu.tag = ""
+                    paletteMenu.openFor(newTagSwatch, root.newTagColor)
+                }
+            }
+            SettingsTextField {
+                id: newTagField
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.controls.inputHeight
+                placeholderText: qsTr("New tag")
+                onAccepted: root.addTag()
+            }
+            SettingsButton {
+                text: qsTr("Add tag")
+                iconPath: Icons.add
+                outlined: true
+                enabled: newTagField.text.trim() !== ""
+                onClicked: root.addTag()
+            }
+        }
+        Label {
+            // Tag names are case-sensitive: say so before making a near-twin.
+            readonly property string typed: newTagField.text.trim()
+            readonly property string twin: typed === "" || Library.tags.some(t => t.name === typed) ? ""
+                : Library.tags.find(t => t.name.toLowerCase() === typed.toLowerCase())?.name ?? ""
+            visible: !root.searching && twin !== ""
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing
+            text: qsTr("A tag called %1 exists. Tags are case-sensitive, so this adds another.").arg(twin)
+            color: Theme.controls.problemsText
+            font.pixelSize: Theme.controls.descriptionFontSize
+            wrapMode: Text.WordWrap
+        }
+
+        SettingsNote {
+            visible: !root.searching && Library.tags.length === 0
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing * 2
+            Layout.bottomMargin: Theme.layout.spacing
+            horizontalAlignment: Text.AlignHCenter
+            text: qsTr("No tags yet. Add one here, or to a game in its settings.")
+        }
+
+        SettingsDivider {
+            visible: !root.searching && root.tags.length > 0
+            outset: true
+            Layout.topMargin: Theme.layout.spacing
+        }
         GridLayout {
             id: tagGrid
+            // The counts share a width, so the buttons line up down the column.
+            TextMetrics {
+                id: countWidth
+                font.pixelSize: Theme.controls.descriptionFontSize
+                text: qsTr("%1 games").arg(999)
+            }
+            visible: root.tags.length > 0
             Layout.fillWidth: true
             flow: GridLayout.TopToBottom
             rows: Math.ceil(root.tags.length / 2)
@@ -699,6 +762,7 @@ SettingsPage {
                     id: tagRow
                     required property var modelData
                     required property int index
+                    readonly property bool renamingThis: root.renaming === modelData.name
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.alignment: Qt.AlignTop
@@ -711,6 +775,8 @@ SettingsPage {
                         Layout.margins: Theme.settingsWindow.rowPadding
                         spacing: Theme.layout.spacing
 
+                        HoverHandler { id: rowHover }
+
                         Swatch {
                             id: swatch
                             colorIndex: tagRow.modelData.color
@@ -722,15 +788,31 @@ SettingsPage {
                         }
 
                         PlainLabel {
-                            visible: root.renaming !== tagRow.modelData.name
-                            Layout.fillWidth: true
+                            visible: !tagRow.renamingThis
+                            Layout.fillWidth: tagRow.modelData.listed
+                            Layout.maximumWidth: tagRow.width / 2
                             text: tagRow.modelData.name
                             color: Theme.controls.labelColor
+                            font.pixelSize: Theme.controls.labelFontSize
                             elide: Text.ElideRight
+                        }
+                        StatusPill {
+                            visible: !tagRow.modelData.listed && !tagRow.renamingThis
+                            text: qsTr("Unlisted")
+                            tint: Theme.gameEditor.hintColor
+
+                            HoverHandler { id: pillHover }
+                            ToolTip.visible: pillHover.hovered
+                            ToolTip.delay: Theme.tooltip.delay
+                            ToolTip.text: qsTr("Not in tags.toml")
+                        }
+                        Item {
+                            visible: !tagRow.modelData.listed && !tagRow.renamingThis
+                            Layout.fillWidth: true
                         }
                         SettingsTextField {
                             id: nameField
-                            visible: root.renaming === tagRow.modelData.name
+                            visible: tagRow.renamingThis
                             Layout.fillWidth: true
                             onVisibleChanged: if (visible) {
                                 text = tagRow.modelData.name
@@ -742,28 +824,38 @@ SettingsPage {
                         }
 
                         SettingsNote {
-                            visible: !tagRow.modelData.listed
-                            text: qsTr("not in tags.toml")
-                        }
-                        SettingsNote {
+                            Layout.preferredWidth: countWidth.width
+                            horizontalAlignment: Text.AlignRight
                             text: tagRow.modelData.games === 1 ? qsTr("1 game")
                                                                : qsTr("%1 games").arg(tagRow.modelData.games)
                         }
-                        SettingsButton {
-                            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                            rightPadding: leftPadding
-                            iconPath: Icons.editLine
-                            tip: qsTr("Rename %1").arg(tagRow.modelData.name)
-                            onClicked: root.renaming = tagRow.modelData.name
-                        }
-                        SettingsButton {
-                            leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                            rightPadding: leftPadding
-                            iconPath: Icons.close
-                            tip: qsTr("Delete %1").arg(tagRow.modelData.name)
-                            onClicked: {
-                                deleteDialog.tag = tagRow.modelData
-                                deleteDialog.open()
+                        // Quiet until the row is under the pointer or a button has the keyboard.
+                        RowLayout {
+                            spacing: 0
+                            opacity: rowHover.hovered || editButton.activeFocus || deleteButton.activeFocus
+                                     || editButton.hovered || deleteButton.hovered ? 1 : Theme.controls.quietOpacity
+                            Behavior on opacity { enabled: Motion.fades; MotionNumber {} }
+
+                            SettingsButton {
+                                id: editButton
+                                flat: true
+                                leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
+                                rightPadding: leftPadding
+                                iconPath: Icons.editLine
+                                tip: qsTr("Rename %1").arg(tagRow.modelData.name)
+                                onClicked: root.renaming = tagRow.modelData.name
+                            }
+                            SettingsButton {
+                                id: deleteButton
+                                flat: true
+                                leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
+                                rightPadding: leftPadding
+                                iconPath: Icons.close
+                                tip: qsTr("Delete %1").arg(tagRow.modelData.name)
+                                onClicked: {
+                                    deleteDialog.tag = tagRow.modelData
+                                    deleteDialog.open()
+                                }
                             }
                         }
                     }
@@ -778,100 +870,104 @@ SettingsPage {
                 Layout.alignment: Qt.AlignTop
             }
         }
-    }
 
-    RowLayout {
-        visible: !root.searching
-        Layout.fillWidth: true
-        Layout.topMargin: Theme.layout.spacing
-        spacing: Theme.layout.spacing
-
-        SettingsNote {
+        SettingsDivider {
+            visible: !root.searching
+            outset: true
+            Layout.topMargin: Theme.layout.spacing
+        }
+        RowLayout {
+            visible: !root.searching
             Layout.fillWidth: true
-            text: Library.missingDefaultTags.length > 0
-                  ? qsTr("Not in your tags: %1.").arg(Library.missingDefaultTags.join(", "))
-                  : Metadata.hasIgdbKeys ? "" : qsTr("Add your IGDB keys in Settings → Metadata to suggest tags from IGDB.")
-        }
-        SettingsButton {
-            text: qsTr("Suggest tags from IGDB")
-            iconPath: Icons.search
-            enabled: Metadata.hasIgdbKeys
-            tip: qsTr("Look every game up on IGDB and review the tags that fit it before adding them")
-            onClicked: root.suggestTagsFromIgdb()
-        }
-        SettingsButton {
-            visible: Library.missingDefaultTags.length > 0
-            text: qsTr("Add default tags")
-            iconPath: Icons.add
-            tip: Library.missingDefaultTags.length === 1 ? qsTr("Adds 1 tag")
-                 : qsTr("Adds %1 tags").arg(Library.missingDefaultTags.length)
-            onClicked: root.errorText = Library.addDefaultTags()
-        }
-    }
-
-    RowCard {
-        visible: !root.searching
-        Layout.topMargin: Theme.layout.spacing * 2
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.margins: Theme.settingsWindow.rowPadding
+            Layout.topMargin: Theme.layout.spacing
             spacing: Theme.layout.spacing
 
-            RowLayout {
+            SettingsNote {
+                id: footNote
                 Layout.fillWidth: true
-                spacing: Theme.layout.spacing
+                visible: text !== ""
+                // With no tags every default is missing: the count would say nothing, the missing keys do.
+                readonly property bool noKeys: !Metadata.hasIgdbKeys && (Library.tags.length === 0 || root.missingTags.length === 0)
+                text: noKeys ? qsTr("Add your IGDB keys in Settings → Metadata to suggest tags.")
+                      : root.missingTags.length === 0 ? ""
+                      : root.missingTags.length === 1 ? qsTr("1 default tag isn't in your list")
+                      : qsTr("%1 default tags aren't in your list").arg(root.missingTags.length)
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Label {
-                        text: qsTr("Colors")
-                        color: Theme.controls.labelColor
-                        font.pixelSize: Theme.controls.labelFontSize
-                    }
-                    SettingsNote {
-                        Layout.fillWidth: true
-                        text: qsTr("Saved to your colors, %1, so each set of colors can have its own. A tag remembers its place in this list, so changing a color here recolors every tag that uses it. Click a color to change or remove it; right-click to move it.")
-                              .arg(Theme.activeFile("tags", "palette"))
-                    }
-                }
-                SettingsButton {
-                    visible: root.paletteCustomized
-                    leftPadding: (implicitHeight - Theme.controls.iconSize) / 2
-                    rightPadding: leftPadding
-                    iconPath: Icons.close
-                    tip: qsTr("Reset (remove from %1)").arg(Theme.activeFile("tags", "palette"))
-                    onClicked: {
-                        const token = Theme.nextResetToken()
-                        Theme.resetValue("tags", "palette")
-                        SettingUndo.offered(qsTr("%1 reset to default").arg(qsTr("Tag palette")), SettingUndo.resetLink(token))
-                    }
-                }
-                SettingsButton {
-                    text: qsTr("Edit in Colors")
-                    tip: qsTr("The Tags section of Colors: text, outline and the circle behind the ×. Sizes and corners are in Style.")
-                    onClicked: root.showColors("tags")
-                }
+                HoverHandler { id: footHover; enabled: !footNote.noKeys && root.missingTags.length > 0 }
+                ToolTip.visible: footHover.hovered && !footNote.noKeys && root.missingTags.length > 0
+                ToolTip.delay: Theme.tooltip.delay
+                ToolTip.text: root.missingTags.join(", ")
             }
-
-            ColorListEditor {
-                id: paletteEditor
+            Item {
+                visible: !footNote.visible
                 Layout.fillWidth: true
-                section: "tags"
-                key: "palette"
-                value: Theme.tags.palette
+            }
+            SettingsButton {
+                text: qsTr("Suggest from IGDB")
+                iconPath: Icons.search
+                outlined: true
+                enabled: Metadata.hasIgdbKeys
+                tip: qsTr("Look every game up on IGDB and review the tags that fit it before adding them")
+                onClicked: root.suggestTagsFromIgdb()
+            }
+            SettingsButton {
+                visible: root.missingTags.length > 0
+                text: qsTr("Add default tags")
+                iconPath: Icons.add
+                outlined: true
+                tip: root.missingTags.length === 1 ? qsTr("Adds 1 tag")
+                     : qsTr("Adds %1 tags").arg(root.missingTags.length)
+                onClicked: root.errorText = Library.addDefaultTags()
             }
         }
     }
 
-    SettingsSectionHeader { id: problemsHeader; visible: !root.searching || root.problems.length > 0; text: qsTr("Problems") }
-    SettingsNote {
-        visible: !root.searching && root.libraryProblems.length === 0
-        Layout.fillWidth: true
-        text: qsTr("Nothing wrong in the library's files.")
+    SettingsCard {
+        id: colorsCard
+        visible: root.colorsShown
+        Layout.topMargin: Theme.layout.spacing
+
+        SettingsLabeledRow {
+            label: qsTr("Tag colors")
+            note: qsTr("Each set of colors keeps its own. Changing one recolors the tags that use it.")
+
+            SettingsButton {
+                visible: root.paletteCustomized
+                flat: true
+                text: qsTr("Reset")
+                tip: qsTr("Remove the palette from %1").arg(Theme.activeFile("tags", "palette"))
+                onClicked: {
+                    const token = Theme.nextResetToken()
+                    Theme.resetValue("tags", "palette")
+                    SettingUndo.offered(qsTr("%1 reset to default").arg(qsTr("Tag palette")), SettingUndo.resetLink(token))
+                }
+            }
+            SettingsButton {
+                text: qsTr("Edit in Colors")
+                outlined: true
+                tip: qsTr("The Tags section of Colors, saved to %1: text, outline and the circle behind the ×. Sizes and corners are in Style.")
+                         .arg(Theme.activeFile("tags", "palette"))
+                onClicked: root.showColors("tags")
+            }
+        }
+        ColorListEditor {
+            id: paletteEditor
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing
+            section: "tags"
+            key: "palette"
+            value: Theme.tags.palette
+            showHex: false
+            maxColumns: 12
+        }
+        SettingsNote {
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.layout.spacing
+            text: qsTr("Click to edit, right-click to move.")
+        }
     }
+
+    SettingsSectionHeader { id: problemsHeader; visible: root.problems.length > 0; text: qsTr("Problems") }
     RowCard {
         visible: root.problems.length > 0
 

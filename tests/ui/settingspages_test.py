@@ -16,7 +16,7 @@ OPEN_NO_STEAM = OPEN.replace("expect Hades\n", "")
 LIBRARY = OPEN + "click-first Library\nwait 600\n"
 MARIO_KART = "switch-mario-kart-8-deluxe.toml"
 # The page is taller than the window: a search brings a tag's row, and its tooltip-only buttons, to the top.
-SEARCH_PARTY = "click Search tags, hidden games and problems\ntype Party\nwait 600\n"
+SEARCH_PARTY = "click Search tags, games and problems\ntype Party\nwait 600\n"
 
 
 def demo(dirs):
@@ -222,7 +222,7 @@ SCENARIOS = [
               (KEYBOARD + "expect Ctrl+Alt+F\nclick Reset to Ctrl+D\nwait 600\nexpect Ctrl+D\nexpect-not Ctrl+Alt+F\n",
                has("settings.toml", absent=("toggle_favorite",)))], demo),
     Scenario("Library: a new tag is added to tags.toml and offered in a game's Properties",
-             [(LIBRARY + "click New tag\ntype Speedrun\nclick Add tag\nwait 600\nexpect Speedrun\nexpect 0 games\n",
+             [(LIBRARY + "scroll-to New tag\nclick New tag\ntype Speedrun\nclick Add tag\nwait 600\nexpect Speedrun\nexpect 0 games\n",
                has("library/tags.toml", 'name = "Speedrun"')),
               (FIRST + "click Mario Kart 8 Deluxe\nkey Alt+Return\nexpect Properties\nclick Add tag\nwait 400\n"
                + "type Speed\nwait 300\nexpect Speedrun\n", None)], demo),
@@ -244,7 +244,7 @@ SCENARIOS = [
                both(has("library/tags.toml", 'name = "Party"'), has(f"library/games/{MARIO_KART}", '"Party"')))],
              demo),
     Scenario("Library: a hidden game is listed under Hidden games, and Unhide brings it back to the list",
-             [(LIBRARY + "click Search tags, hidden games and problems\ntype Kirby\nwait 600\n"
+             [(LIBRARY + "click Search tags, games and problems\ntype Kirby\nwait 600\n"
                + "expect Kirby and the Forgotten Land\nclick Unhide\nwait 600\nexpect Nothing matches \"Kirby\".\n"
                + CLOSE + "expect Kirby and the Forgotten Land\n",
                has("library/games/switch-kirby-and-the-forgotten-land.toml", absent=("hidden = true",))),

@@ -271,6 +271,8 @@ constexpr Setting kSettings[] = {
     color("controls", "label_color", "@text", "Setting name"),
     color("controls", "description_color", "@text_muted", "Setting description"),
     real("controls", "skipped_opacity", "0.55", 0, 1, "Opacity of a skipped update in the Updates dialog"),
+    real("controls", "quiet_opacity", "0.45", 0, 1,
+         "Opacity of a row's edit and delete buttons until the row is under the pointer or a button has focus"),
     integer("controls", "label_font_size", "@font.size", 6, 48, "Setting name size"),
     integer("controls", "description_font_size", "@font.small_size", 6, 48, "Setting description size"),
     integer("controls", "path_font_size", "@game_editor.path_font_size", 6, 48,
