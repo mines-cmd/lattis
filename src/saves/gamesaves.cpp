@@ -112,7 +112,8 @@ GameSaves::Loaded GameSaves::read(const SavesBackup::Input &input, std::shared_p
         backups.append(QVariantMap{{QStringLiteral("path"), archive},
                                    {QStringLiteral("when"), whenText(archive)},
                                    {QStringLiteral("name"), SavesBackup::backupName(archive)},
-                                   {QStringLiteral("size"), sizeText(QFileInfo(archive).size())}});
+                                   {QStringLiteral("size"), sizeText(QFileInfo(archive).size())},
+                                   {QStringLiteral("bytes"), QFileInfo(archive).size()}});
     }
     out.state = {
         {QStringLiteral("id"), id},

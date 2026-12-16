@@ -107,26 +107,22 @@ ColumnLayout {
     Layout.alignment: Qt.AlignTop
     spacing: Theme.gameEditor.cardSpacing
 
-    EditorCard {
-        title: qsTr("Saves")
-        visible: !page.editor.adding
+    SavesPanel {
+        id: savesPanel
+        visible: !page.editor.adding && page.editor.backupGame
+        game: page.editor.game
+        noSaves: noSavesSwitch.checked
+        ownFolders: page.editor.savePathsShown.length
+        changesPending: page.editor.dirtyTabs.some(d => d)
+        onFailed: (title, error) => page.editor.failed(title, error)
+        onUndoOffered: (text, link) => page.editor.undoOffered(text, link)
+        onChooseRequested: page.editor.chooseSavesGame()
+        onChooseFolderRequested: page.editor.folderPickerLoader.pickFor("saves")
+    }
 
-        SavesPanel {
-            id: savesPanel
-            visible: page.editor.backupGame
-            game: page.editor.game
-            noSaves: noSavesSwitch.checked
-            onFailed: (title, error) => page.editor.failed(title, error)
-            onUndoOffered: (text, link) => page.editor.undoOffered(text, link)
-            onChooseRequested: page.editor.chooseSavesGame()
-            onChooseFolderRequested: page.editor.folderPickerLoader.pickFor("saves")
-        }
-        Rectangle {
-            visible: page.editor.backupGame
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Theme.settingsWindow.rowDivider
-        }
+    EditorCard {
+        title: page.editor.backupGame ? "" : qsTr("Saves")
+        visible: !page.editor.adding
 
         EditorField {
             heading: page.editor.backupGame

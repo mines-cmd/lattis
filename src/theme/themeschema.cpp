@@ -1977,6 +1977,8 @@ constexpr Setting kSettings[] = {
     color("game_editor", "callout_warning_text", "#f0d58a", "That callout's text"),
     color("game_editor", "callout_safe_color", "@notice.tint", "A callout about what is safe or done: its icon, tint and border"),
     color("game_editor", "callout_safe_text", "#a9dcb2", "That callout's text"),
+    color("game_editor", "callout_note_color", "@game_editor.hint_color", "A callout that only informs (a one-line strip): its icon and tint; it has no outline"),
+    color("game_editor", "callout_note_text", "@game_editor.hint_color", "That callout's text"),
     color("game_editor", "callout_strong_color", "@game_editor.heading_color", "The first words of a callout, in bold"),
     real("game_editor", "callout_fill_opacity", "0.08", 0, 1, "How strongly a callout's color tints its background"),
     real("game_editor", "callout_border_opacity", "0.32", 0, 1, "How strong the color of a callout's outline is"),

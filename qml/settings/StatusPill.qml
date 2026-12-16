@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 
 // A short state beside a name: tinted fill, text in the tint.
 Rectangle {
@@ -8,16 +9,29 @@ Rectangle {
 
     property alias text: label.text
     property color tint: Theme.controls.ownTagText
+    // A small icon before the text.
+    property string iconPath: ""
 
-    implicitWidth: label.implicitWidth + 2 * Theme.layout.spacing
+    implicitWidth: content.implicitWidth + 2 * Theme.layout.spacing
     implicitHeight: label.implicitHeight + Theme.layout.spacingSmall
     radius: Theme.radius.pill
     color: Qt.alpha(tint, Theme.controls.ownTagOpacity)
 
-    Label {
-        id: label
+    RowLayout {
+        id: content
         anchors.centerIn: parent
-        color: root.tint
-        font.pixelSize: Theme.settingsWindow.markerFontSize
+        spacing: Theme.layout.spacingSmall
+
+        Icon {
+            visible: root.iconPath !== ""
+            path: root.iconPath
+            size: Theme.settingsWindow.markerFontSize
+            color: root.tint
+        }
+        Label {
+            id: label
+            color: root.tint
+            font.pixelSize: Theme.settingsWindow.markerFontSize
+        }
     }
 }

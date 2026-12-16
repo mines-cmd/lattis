@@ -502,6 +502,7 @@ void GameSavesTest::loadShowsTheSavesAndTheBackups()
     const QVariantMap first = state.value(QStringLiteral("backups")).toList().first().toMap();
     QCOMPARE(first.value(QStringLiteral("size")).toString(),
              QLocale().formattedDataSize(QFileInfo(newer).size(), 1, QLocale::DataSizeTraditionalFormat));
+    QCOMPARE(first.value(QStringLiteral("bytes")).toLongLong(), QFileInfo(newer).size());
     QVERIFY(first.value(QStringLiteral("when")).toString().contains(u','));
     QCOMPARE(state.value(QStringLiteral("folder")).toString(), m_folder + QStringLiteral("/linux-celeste"));
     QCOMPARE(state.value(QStringLiteral("keep")).toInt(), 3);

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
-    // "warning" (what stops something) or "safe" (what is kept safe or done).
+    // "warning" (what stops something), "safe" (what is kept safe or done) or "note" (only informs: no outline).
     property string kind: "warning"
     // The first words, in bold; then the rest.
     property string lead
@@ -23,7 +23,8 @@ Rectangle {
     Binding { target: root; property: "heldText"; value: root.text; when: root.shown }
 
     readonly property bool safe: kind === "safe"
-    readonly property color tint: safe ? Theme.gameEditor.calloutSafeColor : Theme.gameEditor.calloutWarningColor
+    readonly property bool note: kind === "note"
+    readonly property color tint: note ? Theme.gameEditor.calloutNoteColor : safe ? Theme.gameEditor.calloutSafeColor : Theme.gameEditor.calloutWarningColor
 
     // The text is drawn as styled text for its bold start, so what came from outside (a game's title) is escaped.
     function escaped(s) {
@@ -37,7 +38,7 @@ Rectangle {
     radius: Theme.gameEditor.calloutRadius
     color: Qt.alpha(tint, Theme.gameEditor.calloutFillOpacity)
     border.color: Qt.alpha(tint, Theme.gameEditor.calloutBorderOpacity)
-    border.width: Theme.layout.hairlineWidth
+    border.width: note ? 0 : Theme.layout.hairlineWidth
 
     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
@@ -52,7 +53,7 @@ Rectangle {
 
         Icon {
             Layout.alignment: Qt.AlignTop
-            path: root.safe ? Icons.shieldCheckLine : Icons.alertTriangleLine
+            path: root.note ? Icons.informationLine : root.safe ? Icons.shieldCheckLine : Icons.alertTriangleLine
             size: Theme.controls.iconSize
             color: root.tint
         }
@@ -60,7 +61,7 @@ Rectangle {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
-            color: root.safe ? Theme.gameEditor.calloutSafeText : Theme.gameEditor.calloutWarningText
+            color: root.note ? Theme.gameEditor.calloutNoteText : root.safe ? Theme.gameEditor.calloutSafeText : Theme.gameEditor.calloutWarningText
             text: (root.heldLead === "" ? "" : "<font color=\"" + Theme.gameEditor.calloutStrongColor + "\"><b>"
                    + root.escaped(root.heldLead) + "</b></font> ") + root.escaped(root.heldText)
         }

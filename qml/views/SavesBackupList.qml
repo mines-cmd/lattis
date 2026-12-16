@@ -22,6 +22,12 @@ Rectangle {
     // Restore first and plain with an icon, then the icon buttons, as in the Library overview's list; the game page
     // puts the filled Restore last.
     property bool restoreFirst: false
+    // As the Saves page's Backups card draws it: a Latest pill on the newest and a Kept one on a named backup,
+    // one ⋯ menu (Rename…, Show in folder, Delete) in place of the icon buttons, a line over every row, the
+    // row under the pointer tinted, and "Show N older backups" as one row instead of the count and button.
+    property bool card: false
+    // The card's corner radius, for the tint of the last row to follow it.
+    property real cornerRadius: 0
     // The newest this many archives; the rest wait behind "Show all". 0 shows every one.
     property int limit: 0
     // Where the list stops and scrolls; 0 lets it grow with its rows.
@@ -55,6 +61,12 @@ Rectangle {
     function removeCurrent() {
         if (current >= 0 && current < shown.length)
             remove(shown[current].path)
+    }
+
+    function showInFolder(archive) {
+        const error = GameRunner.openPath(archive.substring(0, archive.lastIndexOf("/")))
+        if (error !== "")
+            failed(qsTr("Couldn't open the folder"), error)
     }
 
     function remove(archive) {
@@ -111,7 +123,7 @@ Rectangle {
         footer: Item {
             width: ListView.view.width
             visible: root.older > 0
-            implicitHeight: visible ? olderRow.implicitHeight + 2 * Theme.gameEditor.rowSpacing : 0
+            implicitHeight: visible ? (root.card ? foldRow.implicitHeight : olderRow.implicitHeight) + 2 * Theme.gameEditor.rowSpacing : 0
             height: implicitHeight
 
             Rectangle {
@@ -119,8 +131,50 @@ Rectangle {
                 height: 1
                 color: Theme.settingsWindow.rowDivider
             }
+            Rectangle {
+                anchors.fill: parent
+                anchors.topMargin: 1
+                visible: root.card && (foldHover.hovered || foldKeys.activeFocus)
+                color: Theme.overview.savesRowHover
+                bottomLeftRadius: root.cornerRadius
+                bottomRightRadius: root.cornerRadius
+            }
+            HoverHandler {
+                id: foldHover
+                enabled: root.card
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                enabled: root.card
+                onTapped: root.showAll = true
+            }
+            FocusScope {
+                id: foldKeys
+                activeFocusOnTab: root.card
+                Keys.onReturnPressed: root.showAll = true
+                Keys.onSpacePressed: root.showAll = true
+            }
+            RowLayout {
+                id: foldRow
+                visible: root.card
+                anchors.centerIn: parent
+                spacing: Theme.layout.spacing
+
+                Icon {
+                    path: Icons.arrowDown
+                    size: Theme.controls.iconSize
+                    color: Theme.gameEditor.hintColor
+                }
+                Label {
+                    text: (qsTr("Show %n older backup(s)", "", root.older))
+                          + (root.olderBytes > 0 ? " · " + Library.sizeText(root.olderBytes) : "")
+                    color: Theme.gameEditor.hintColor
+                    font.pixelSize: Theme.gameEditor.hintFontSize
+                }
+            }
             RowLayout {
                 id: olderRow
+                visible: !root.card
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -160,18 +214,23 @@ Rectangle {
             property bool confirming: false
             readonly property bool named: modelData.name !== ""
             readonly property bool idle: !renaming && !confirming
+            property bool renameAfterMenu: false
             readonly property bool actionsLit: !root.faintActions || rowHover.hovered || backupRow.index === root.current
                 || restoreButton.activeFocus || renameButton.activeFocus || deleteButton.activeFocus
+                || moreButton.activeFocus || moreMenu.opened
+            readonly property bool lastRow: backupRow.index === root.shown.length - 1 && root.older === 0
 
             HoverHandler { id: rowHover }
 
             Rectangle {
                 anchors.fill: parent
-                visible: backupRow.index === root.current
+                visible: backupRow.index === root.current || (root.card && (rowHover.hovered || moreMenu.opened))
                 color: Theme.overview.savesRowHover
+                bottomLeftRadius: backupRow.lastRow ? root.cornerRadius : 0
+                bottomRightRadius: bottomLeftRadius
             }
             Rectangle {
-                visible: backupRow.index > 0
+                visible: backupRow.index > 0 || root.card
                 width: parent.width
                 height: 1
                 color: Theme.settingsWindow.rowDivider
@@ -200,8 +259,19 @@ Rectangle {
                             color: Theme.palette.text
                             elide: Text.ElideRight
                         }
+                        StatusPill {
+                            visible: root.card && backupRow.index === 0
+                            text: qsTr("Latest")
+                            tint: Theme.notice.tint
+                        }
+                        StatusPill {
+                            visible: root.card && backupRow.named
+                            iconPath: Icons.pinLine
+                            text: qsTr("Kept")
+                            tint: Theme.notice.warningTint
+                        }
                         Icon {
-                            visible: backupRow.named
+                            visible: backupRow.named && !root.card
                             path: Icons.save2Line
                             size: Theme.controls.iconSize
                             color: Theme.gameEditor.hintColor
@@ -309,11 +379,12 @@ Rectangle {
                     rows: 1
                     flow: GridLayout.TopToBottom
                     columnSpacing: Theme.layout.spacing
-                    opacity: backupRow.actionsLit ? 1 : root.faintOpacity
+                    opacity: backupRow.actionsLit || root.card ? 1 : root.faintOpacity
                     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
                     SettingsButton {
                         id: renameButton
+                        visible: !root.card
                         Layout.column: root.restoreFirst ? 1 : 0
                         iconPath: root.iconActions ? Icons.editLine : ""
                         text: root.iconActions ? "" : qsTr("Rename")
@@ -323,6 +394,7 @@ Rectangle {
                     }
                     SettingsButton {
                         id: deleteButton
+                        visible: !root.card
                         Layout.column: root.restoreFirst ? 2 : 1
                         iconPath: root.iconActions ? Icons.deleteBin6Line : ""
                         text: root.iconActions ? "" : qsTr("Delete")
@@ -338,6 +410,54 @@ Rectangle {
                         text: qsTr("Restore")
                         enabled: !root.restoring
                         onClicked: backupRow.confirming = true
+                    }
+                    ListButton {
+                        id: moreButton
+                        visible: root.card
+                        Layout.column: 3
+                        flat: true
+                        iconPath: Icons.more
+                        opacity: backupRow.actionsLit ? 1 : root.faintOpacity
+                        textColor: hovered || moreMenu.opened ? foreground : Theme.controls.descriptionColor
+                        tip: moreMenu.opened ? "" : qsTr("More")
+                        onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
+                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+
+                        SettingsMenu {
+                            id: moreMenu
+                            x: moreButton.width - width
+                            y: moreButton.height
+                            pops: true
+                            popDirection: "below"
+                            // The button toggles it; a press on it must not close and reopen it.
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                            // The name field takes focus when it shows; the menu would take it back as it closes.
+                            onClosed: {
+                                if (backupRow.renameAfterMenu) {
+                                    backupRow.renameAfterMenu = false
+                                    backupRow.renaming = true
+                                }
+                            }
+
+                            SettingsMenuItem {
+                                text: qsTr("Rename…")
+                                keys: backupRow.named ? "" : qsTr("Names it, so it's kept")
+                                onTriggered: backupRow.renameAfterMenu = true
+                            }
+                            SettingsMenuItem {
+                                text: qsTr("Show in folder")
+                                onTriggered: root.showInFolder(backupRow.modelData.path)
+                            }
+                            SettingsMenuSeparator {}
+                            SettingsMenuItem {
+                                danger: true
+                                text: qsTr("Delete")
+                                onTriggered: {
+                                    const archive = backupRow.modelData.path
+                                    Qt.callLater(() => root.remove(archive))
+                                }
+                            }
+                        }
                     }
                 }
                 SettingsButton {
