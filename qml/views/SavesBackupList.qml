@@ -219,6 +219,8 @@ Rectangle {
                 || restoreButton.activeFocus || renameButton.activeFocus || deleteButton.activeFocus
                 || moreButton.activeFocus || moreMenu.opened
             readonly property bool lastRow: backupRow.index === root.shown.length - 1 && root.older === 0
+            // Below the last of a longer list the menu would cover what follows the card (the Save locations header).
+            readonly property bool menuAbove: root.card && backupRow.index === root.shown.length - 1 && backupRow.index >= 2
 
             HoverHandler { id: rowHover }
 
@@ -426,9 +428,9 @@ Rectangle {
                         SettingsMenu {
                             id: moreMenu
                             x: moreButton.width - width
-                            y: moreButton.height
+                            y: backupRow.menuAbove ? -height : moreButton.height
                             pops: true
-                            popDirection: "below"
+                            popDirection: backupRow.menuAbove ? "above" : "below"
                             // The button toggles it; a press on it must not close and reopen it.
                             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                             // The name field takes focus when it shows; the menu would take it back as it closes.

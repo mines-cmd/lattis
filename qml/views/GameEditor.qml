@@ -1527,6 +1527,12 @@ Item {
                         target: root
                         function onTabChanged() { form.scrollRoom = false }
                     }
+                    // A page that was taller for a moment (a list still loading) must not leave the gap behind: the
+                    // narrow height is never less than the wide one, so if even that fits, the room can go without a loop.
+                    onImplicitHeightChanged: {
+                        if (scrollRoom && !scrollBar.visible && implicitHeight <= scroll.availableHeight)
+                            scrollRoom = false
+                    }
 
                     width: scroll.availableWidth - (scrollRoom || scrollBar.visible ? scrollBar.width + Theme.layout.spacing : 0)
                     spacing: Theme.gameEditor.cardSpacing
