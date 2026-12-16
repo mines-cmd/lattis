@@ -883,7 +883,7 @@ private:
         QString file;
         UpdateSource embedded;
     };
-    // Empty `file` unless the program runs directly and is an AppImage that is there.
+    // Empty `file` unless the program runs directly and is an AppImage or a .exe that is there. A .exe has no embedded source.
     ManagerAppImage managerAppImage(const QString &exe) const;
     // QML lists arrive as QVariantList; the file's list keys take a QStringList.
     static QVariant managerValue(const QString &key, const QVariant &value);

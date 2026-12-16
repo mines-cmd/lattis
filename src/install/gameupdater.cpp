@@ -79,7 +79,7 @@ void GameUpdater::checkWith(const InstallGameTarget &typed)
     const InstallJobs::Target target = targetOf(m_overrides.value(typed.id));
     m_jobs.start(target, Kind::Check);
     if (!QFileInfo(typed.file).isFile()) {
-        m_jobs.fail(key, tr("The AppImage file isn't there"));
+        m_jobs.fail(key, tr("The file isn't there"));
         return;
     }
     m_lookup.begin(target);
@@ -120,7 +120,7 @@ QString GameUpdater::blocker(const InstallGameTarget &game) const
 {
     const QFileInfo file(game.file);
     if (!file.isFile())
-        return tr("The AppImage file isn't there");
+        return tr("The file isn't there");
     if (!QFileInfo(file.absolutePath()).isWritable())
         return tr("%1 can't be written to").arg(QDir::toNativeSeparators(file.absolutePath()));
     QString applications;

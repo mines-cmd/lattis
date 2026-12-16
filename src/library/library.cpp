@@ -5815,11 +5815,13 @@ QVariantMap Library::appImageSource(const QString &exe) const
 
 Library::ManagerAppImage Library::managerAppImage(const QString &exe) const
 {
-    if (exe.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
-        return {};
     const QString file = Paths::expandHome(exe.trimmed(), QDir::homePath());
     const QFileInfo info(file);
-    if (!info.isFile() || linuxProgramKind(file) != LinuxProgramKind::AppImage)
+    if (!info.isFile())
+        return {};
+    if (file.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
+        return {file, {}};
+    if (linuxProgramKind(file) != LinuxProgramKind::AppImage)
         return {};
     const qint64 modified = info.lastModified().toMSecsSinceEpoch();
     EmbeddedSource &cached = m_embeddedSources[file];

@@ -393,7 +393,7 @@ SettingsPage {
                         visible: row.updateVersion !== "" && !row.running && !row.updating
                         primary: true
                         text: row.skipped ? qsTr("Update anyway") : qsTr("Update")
-                        tip: qsTr("Downloads the new AppImage over this one; the old file goes to the trash")
+                        tip: qsTr("Downloads the new file over this one; the old one goes to the trash")
                         onClicked: Installer.updateGame(row.updateKey)
                     }
                     SettingsButton {
