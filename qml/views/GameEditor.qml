@@ -246,9 +246,17 @@ Item {
         return path.startsWith("~/") ? homePath + path.slice(1) : path
     }
 
+    // Same folder however it was typed: no doubled or trailing slash, ~ or absolute.
+    function sameFolder(path) {
+        return homeAbsolute(path).replace(/\/+/g, "/").replace(/(.)\/$/, "$1")
+    }
+    function savedFolder(path) {
+        return homeTilde(sameFolder(path))
+    }
+
     function changeSavePath(from, to) {
-        const own = homeTilde(to)
-        newSavePaths = savePathsShown.includes(own) ? savePathsShown.filter(p => p !== from)
+        const own = savedFolder(to)
+        newSavePaths = savePathsShown.some(p => p !== from && sameFolder(p) === sameFolder(to)) ? savePathsShown.filter(p => p !== from)
                                                     : savePathsShown.map(p => p === from ? own : p)
     }
 
@@ -1876,8 +1884,8 @@ Item {
             if (folderPicker.target === "install") {
                 root.newInstallDir = path
             } else if (folderPicker.target === "saves") {
-                const own = root.homeTilde(path)
-                if (!root.savePathsShown.includes(own))
+                const own = root.savedFolder(path)
+                if (!root.savePathsShown.some(p => root.sameFolder(p) === root.sameFolder(path)))
                     root.newSavePaths = root.savePathsShown.concat([own])
             } else if (folderPicker.target === "media") {
                 if (!root.mediaFoldersShown.includes(path))

@@ -13,7 +13,10 @@ ColumnLayout {
     property bool loading: false
     // The found ones; the game's own are listed with them.
     readonly property var savePaths: (editor.saves.paths ?? []).filter(
-        p => !editor.savePathsShown.some(own => p === own || p.startsWith(own + "/")))
+        p => !editor.savePathsShown.some(own => {
+            const a = editor.sameFolder(p), b = editor.sameFolder(own)
+            return a === b || a.startsWith(b + "/")
+        }))
     readonly property bool epicFolder: editor.saves.match === "epic"
     readonly property bool emulated: (editor.saves.emulator ?? "") !== ""
     readonly property bool matchShown: ((editor.saves.matched ?? "") !== "" || epicFolder)

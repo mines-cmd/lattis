@@ -318,6 +318,10 @@ void SavesFinderTest::ownPathsStandAloneAndAddToAMatch()
     // An own path inside a found folder isn't taken twice.
     own.savePaths = {"~/.local/share/Celeste/Saves/0.celeste"};
     QCOMPARE(find(matcher, {own}, m_env).paths, QStringList{m_env.xdgData + "/Celeste/Saves"});
+
+    // Nor is one written with a trailing or doubled slash.
+    own.savePaths = {"~/.local/share/Celeste/Saves", "~/.local/share/Celeste/Saves/", "~/.local//share/Celeste/Saves"};
+    QCOMPARE(find(matcher, {own}, m_env).paths, QStringList{m_env.xdgData + "/Celeste/Saves"});
 }
 
 void SavesFinderTest::aFlatpakGameLooksInItsSandboxAndTheHome()

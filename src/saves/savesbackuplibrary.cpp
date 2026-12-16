@@ -169,8 +169,8 @@ std::optional<Input> inputFor(const Library &library, const QString &gameId, con
         const auto exists = [](const QString &path) { return QFileInfo(path).exists() || QFileInfo(path).isSymLink(); };
         const GameFile gameFile = snapshot.content.games.value(gameId);
         for (const QString &path : gameFile.savePaths) {
-            const QString resolved = resolveRomFolder(path, dataDir, input.env.home);
-            if (inHome(resolved) && exists(resolved))
+            const QString resolved = QDir::cleanPath(resolveRomFolder(path, dataDir, input.env.home));
+            if (inHome(resolved) && exists(resolved) && !input.emulatorPaths.contains(resolved))
                 input.emulatorPaths.append(resolved);
         }
         input.ownSaves = !input.emulatorPaths.isEmpty();
