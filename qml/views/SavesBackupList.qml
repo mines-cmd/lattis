@@ -413,14 +413,15 @@ Rectangle {
                         enabled: !root.restoring
                         onClicked: backupRow.confirming = true
                     }
-                    ListButton {
+                    SettingsButton {
                         id: moreButton
                         visible: root.card
                         Layout.column: 3
-                        flat: true
+                        implicitHeight: Theme.controls.buttonHeight
+                        leftPadding: Theme.layout.spacing
+                        rightPadding: Theme.layout.spacing
                         iconPath: Icons.more
                         opacity: backupRow.actionsLit ? 1 : root.faintOpacity
-                        textColor: hovered || moreMenu.opened ? foreground : Theme.controls.descriptionColor
                         tip: moreMenu.opened ? "" : qsTr("More")
                         onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }

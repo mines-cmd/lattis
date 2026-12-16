@@ -187,11 +187,12 @@ ColumnLayout {
                     enabled: root.paths.length > 0 && !GameSaves.working
                     onClicked: GameSaves.backUpNow(root.game.id)
                 }
-                ListButton {
+                SettingsButton {
                     id: moreButton
-                    flat: true
+                    implicitHeight: Theme.controls.buttonHeight
+                    leftPadding: Theme.layout.spacing
+                    rightPadding: Theme.layout.spacing
                     iconPath: Icons.more
-                    textColor: hovered || moreMenu.opened ? foreground : Theme.controls.descriptionColor
                     tip: moreMenu.opened ? "" : qsTr("More")
                     onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
 
