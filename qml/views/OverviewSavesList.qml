@@ -247,10 +247,26 @@ ColumnLayout {
         Layout.preferredHeight: root.listHeight
         clip: true
         model: root.rows
+        // The Flickable passes the wheel on once it hits an end; the WheelHandler below scrolls instead and keeps it.
+        interactive: false
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         reuseItems: false
         ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: true; rightPadding: Theme.overview.savesScrollbarGap }
+
+        // At the end of the list the wheel would otherwise reach the page behind it.
+        MouseArea {
+            parent: list
+            anchors.fill: parent
+            z: 1
+            enabled: list.contentHeight > list.height
+            acceptedButtons: Qt.NoButton
+            onWheel: wheel => {
+                const dy = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : wheel.angleDelta.y / 2
+                list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY - dy))
+                wheel.accepted = true
+            }
+        }
 
         // A rebuilt model starts at the top; the rows the user was on stay in view.
         onModelChanged: {
@@ -364,6 +380,7 @@ ColumnLayout {
                     onTapped: {
                         root.cursor = entry.index
                         root.archiveCursor = -1
+                        list.forceActiveFocus()
                         root.toggle(entry.key.key)
                     }
                 }

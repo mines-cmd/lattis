@@ -33,9 +33,12 @@ Rectangle {
     property real faintOpacity: Theme.controls.skippedOpacity
     readonly property bool restoring: Backups.importing
     property bool showAll: false
-    readonly property var shown: limit > 0 && !showAll ? backups.slice(0, limit) : backups
+    // The latest, then the named ones, then the rest; each group newest first.
+    readonly property var ordered: backups.length < 2 ? backups : [backups[0],
+        ...backups.slice(1).filter(b => b.name !== ""), ...backups.slice(1).filter(b => b.name === "")]
+    readonly property var shown: limit > 0 && !showAll ? ordered.slice(0, limit) : ordered
     readonly property int older: backups.length - shown.length
-    readonly property real olderBytes: backups.slice(shown.length).reduce((sum, b) => sum + (b.bytes ?? 0), 0)
+    readonly property real olderBytes: ordered.slice(shown.length).reduce((sum, b) => sum + (b.bytes ?? 0), 0)
     // The line the keys are on (-1: none), drawn like a hovered one.
     property int current: -1
     readonly property int count: shown.length
@@ -103,8 +106,23 @@ Rectangle {
         clip: true
         model: root.shown
         boundsBehavior: Flickable.StopAtBounds
-        interactive: root.maxHeight > 0 && contentHeight > height
+        // The Flickable passes the wheel on once it hits an end; the WheelHandler below scrolls instead and keeps it.
+        interactive: false
         ScrollBar.vertical: SettingsScrollBar { id: bar }
+
+        // At the end of the list the wheel would otherwise reach the page behind it.
+        MouseArea {
+            parent: list
+            anchors.fill: parent
+            z: 1
+            enabled: list.contentHeight > list.height
+            acceptedButtons: Qt.NoButton
+            onWheel: wheel => {
+                const dy = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : wheel.angleDelta.y / 2
+                list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY - dy))
+                wheel.accepted = true
+            }
+        }
 
         footer: Item {
             width: ListView.view.width
@@ -116,7 +134,7 @@ Rectangle {
                 id: fold
                 anchors.fill: parent
                 cornerRadius: root.cornerRadius
-                text: qsTr("Show %n older backup(s)", "", root.older)
+                text: qsTr("Show %n more backup(s)", "", root.older)
                       + (root.olderBytes > 0 ? " · " + Library.sizeText(root.olderBytes) : "")
                 onClicked: root.showAll = true
             }
