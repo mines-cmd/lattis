@@ -28,6 +28,9 @@ QImage loadIcon(const QString &path);
 // Whether the entry starts `program`: a path, a bare command, or a Flatpak app id.
 bool launches(const Entry &entry, const QString &program);
 
+// Whether any .desktop entry in `appDirs` (the system's and the user's when empty) launches `program`.
+bool hasDesktop(const QString &program, const QStringList &appDirs = {});
+
 // The icon of the .desktop entry that launches `program`, looked up in `appDirs` (applications folders)
 // and `iconDirs` (icon theme roots); the system's and the user's when empty.
 QImage fromDesktop(const QString &program, const QStringList &appDirs = {}, const QStringList &iconDirs = {});

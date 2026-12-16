@@ -877,6 +877,7 @@ private:
     QString launchTip(const Game &game) const;
     QVariantList buildEmulatorList() const;
     QVariantList buildModManagers() const;
+    void ensureManagerMenuEntry(const QString &id, const ModManager &manager);
     struct ManagerAppImage
     {
         QString file;

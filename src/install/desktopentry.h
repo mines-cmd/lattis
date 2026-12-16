@@ -23,6 +23,9 @@ QByteArray withIcon(const QByteArray &source, const QString &icon);
 
 void remove(const Made &made);
 
+// What `make` wrote for `id` (its menu entry and icon), found by name; nothing happens when there is none.
+void removeById(const QString &id, const QString &dataDir);
+
 // The running Lattis AppImage's own menu entry (`lattis-lattis.desktop`). Written when missing, when its Exec no
 // longer runs `appImage` or when its Icon isn't `icon`; nothing happens when it is already right. `made.desktop`
 // is empty when nothing was written.

@@ -372,4 +372,14 @@ void remove(const Made &made)
     if (!made.icon.isEmpty())
         QFile::remove(made.icon);
 }
+
+void removeById(const QString &id, const QString &dataDir)
+{
+    if (dataDir.isEmpty() || id.isEmpty())
+        return;
+    QFile::remove(QDir(dataDir).filePath(QStringLiteral("applications/lattis-%1.desktop").arg(id)));
+    const QDir icons(QDir(dataDir).filePath(QStringLiteral("icons/lattis")));
+    for (const QString &name : icons.entryList({id + QStringLiteral(".*")}, QDir::Files))
+        QFile::remove(icons.filePath(name));
+}
 }

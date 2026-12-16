@@ -19,6 +19,7 @@
 #include "installerfind.h"
 #include "wininstaller.h"
 #include "libraryoverview.h"
+#include "desktopentry.h"
 #include "managericon.h"
 #include "mediafavorites.h"
 #include "mediafolders.h"
@@ -5902,7 +5903,42 @@ QVariantMap Library::addModManager(const QVariantMap &values)
     const LibraryStore::AddedModManager added = m_store.addModManager(manager);
     if (!added.error.isEmpty())
         return {{QStringLiteral("error"), added.error}};
+    ensureManagerMenuEntry(added.id, manager);
     return {{QStringLiteral("id"), added.id}};
+}
+
+namespace {
+QString managerMenuId(const QString &id)
+{
+    return QStringLiteral("mod-manager-") + id;
+}
+}
+
+// Extracting the AppImage runs it, so this stays off the UI thread.
+void Library::ensureManagerMenuEntry(const QString &id, const ModManager &manager)
+{
+    const QString program = Paths::expandHome(manager.exe, QDir::homePath());
+    if (manager.isProton() || !program.endsWith(QLatin1String(".appimage"), Qt::CaseInsensitive)
+        || !QFileInfo(program).isFile() || ManagerIcon::hasDesktop(program))
+        return;
+    const QString dataDir = m_store.installLocations().xdgDirs.value(QStringLiteral("data"));
+    QtConcurrent::run([id = managerMenuId(id), program, dataDir] {
+        QString error;
+        const DesktopEntry::Made made = DesktopEntry::make(id, program, dataDir, &error);
+        if (!error.isEmpty())
+            qCWarning(lcLibrary).noquote() << QStringLiteral("no menu entry for %1: %2").arg(program, error);
+        return !made.desktop.isEmpty();
+    }).then(this, [this, id](bool made) {
+        // The row was built before the entry existed and cached "no icon".
+        if (!made)
+            return;
+        ManagerIcon::forget(m_cacheDir, id);
+        QVariantList managers = buildModManagers();
+        if (managers != m_modManagers) {
+            m_modManagers = std::move(managers);
+            emit modManagersChanged();
+        }
+    });
 }
 
 QVariantList Library::buildEmulatorList() const
@@ -8696,6 +8732,7 @@ QVariantMap Library::uninstallModManager(const QString &id, bool files, bool pre
     }
     // Its folder goes with the program; the shortcut would have nothing to run.
     ManagerIcon::forget(m_cacheDir, id);
+    DesktopEntry::removeById(managerMenuId(id), m_store.installLocations().xdgDirs.value(QStringLiteral("data")));
     return withError(m_store.removeModManager(id, manager.isProton() && (shortcut || files)));
 }
 

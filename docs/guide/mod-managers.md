@@ -54,6 +54,8 @@ A game in a Steam library elsewhere, on another drive say, is under `Z:` followe
 
 On Settings → Mod managers each row shows the manager's own icon. A Windows manager's comes from its `.exe`; a native one's from the `.desktop` entry that launches it (an installed app, a Flatpak, or an AppImage you've integrated into your menu). Without one, the row keeps the puzzle-piece icon. Lattis looks again when the program changes, and once an hour for one it couldn't find.
 
+Adding an AppImage manager that no menu entry launches yet makes one for it in your applications menu (`lattis-mod-manager-<id>.desktop`, with the AppImage's own icon), so it shows up in your launcher and gets its icon here. An entry that already exists is left alone; removing the manager removes only the entry Lattis made. An AppImage without a `.desktop` file inside gets none.
+
 ## Opening a manager
 
 - The game's page can show a **mod manager button** (icon only; add it under Settings → Game page). It shows only when the game has a linked manager. With one, a click opens it; with several, a menu of them. A dot shows while one runs.
@@ -99,6 +101,8 @@ Without umu-launcher, if you delete a Windows manager's shortcut in Steam, its r
 - **The Steam shortcut** (on by default).
 - **Its own prefix** (off; never offered for a game's prefix).
 - **Its folder** (off; to the trash, and refused for folders like your home).
+
+Ticking the folder or the prefix shows a green note: what is deleted goes to the trash, so you can restore it. A manager that is running can't be removed: a note at the top says to close it first.
 
 Removing a manager never touches a game's prefix. Uninstalling the game is different: while a manager uses the prefix folder you chose for the game, Lattis [won't delete that folder](windows-games.md#deleting-a-folder-you-chose). A prefix in Steam's folder can be deleted with the game's Uninstall as usual, along with anything the manager keeps in it.
 

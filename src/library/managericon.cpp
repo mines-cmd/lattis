@@ -353,6 +353,21 @@ bool launches(const Entry &entry, const QString &program)
     return false;
 }
 
+bool hasDesktop(const QString &program, const QStringList &appDirs)
+{
+    if (program.isEmpty())
+        return false;
+    for (const QString &dir : appDirs.isEmpty() ? defaultAppDirs() : appDirs) {
+        QDirIterator it(dir, {QStringLiteral("*.desktop")}, QDir::Files);
+        while (it.hasNext()) {
+            QFile file(it.next());
+            if (file.open(QIODevice::ReadOnly) && launches(parseDesktop(file.read(1 << 16)), program))
+                return true;
+        }
+    }
+    return false;
+}
+
 QImage fromDesktop(const QString &program, const QStringList &appDirs, const QStringList &iconDirs)
 {
     if (program.isEmpty())

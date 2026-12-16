@@ -95,6 +95,7 @@ set(LIBRARY_SOURCES
     ../src/metadata/namematch.h ../src/metadata/namematch.cpp
     ../src/core/uninstall.h ../src/core/uninstall.cpp
     ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp
+    ../src/install/desktopentry.h ../src/install/desktopentry.cpp
     ../src/launch/umu.h ../src/launch/umu.cpp
     ../src/launch/prefixrun.h ../src/launch/prefixrun.cpp
     ../src/launch/wininstaller.h ../src/launch/wininstaller.cpp
