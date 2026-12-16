@@ -134,8 +134,9 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 anchors.topMargin: 1
-                visible: root.card && (foldHover.hovered || foldKeys.activeFocus)
-                color: Theme.overview.savesRowHover
+                readonly property color tint: Theme.controls.hover
+                color: root.card && (foldHover.hovered || foldKeys.activeFocus) ? tint : Qt.alpha(tint, 0)
+                Behavior on color { enabled: root.card && Motion.fades; MotionColor {} }
                 bottomLeftRadius: root.cornerRadius
                 bottomRightRadius: root.cornerRadius
             }
@@ -225,9 +226,11 @@ Rectangle {
             HoverHandler { id: rowHover }
 
             Rectangle {
+                readonly property color tint: root.card ? Theme.controls.hover : Theme.overview.savesRowHover
                 anchors.fill: parent
-                visible: backupRow.index === root.current || (root.card && (rowHover.hovered || moreMenu.opened))
-                color: Theme.overview.savesRowHover
+                anchors.topMargin: root.card ? 1 : 0
+                color: backupRow.index === root.current || (root.card && (rowHover.hovered || moreMenu.opened)) ? tint : Qt.alpha(tint, 0)
+                Behavior on color { enabled: root.card && Motion.fades; MotionColor {} }
                 bottomLeftRadius: backupRow.lastRow ? root.cornerRadius : 0
                 bottomRightRadius: bottomLeftRadius
             }
