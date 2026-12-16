@@ -21,7 +21,7 @@ SettingsPage {
     signal message(string text)
     signal failed(string title, string error)
 
-    // The screenshot hook's `mod_managers/add` or `mod_managers/edit` (the first mod manager).
+    // The screenshot hook's `mod_managers/add`, `mod_managers/edit` (the first mod manager) or `mod_managers/remove`<n> (the n-th, from 0).
     function reveal(item) {
         if (item === "add")
             dialog.openFor(null, [])
