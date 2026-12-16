@@ -15,11 +15,14 @@ ColumnLayout {
     readonly property var savePaths: (editor.saves.paths ?? []).filter(
         p => !editor.savePathsShown.some(own => p === own || p.startsWith(own + "/")))
     readonly property bool epicFolder: editor.saves.match === "epic"
+    readonly property bool emulated: (editor.saves.emulator ?? "") !== ""
     readonly property bool matchShown: ((editor.saves.matched ?? "") !== "" || epicFolder)
-                                       && !(editor.saves.fallback ?? false)
-    // Epic's own folder is used instead of the manifest, so choosing a manifest game would change nothing.
-    readonly property bool canChangeMatch: (editor.saves.hasManifest ?? false) && !epicFolder
+                                       && !(editor.saves.fallback ?? false) && !emulated
+    // Epic's own folder and an emulator's folders are used instead of the manifest, so choosing a manifest game would change nothing.
+    readonly property bool canChangeMatch: (editor.saves.hasManifest ?? false) && !epicFolder && !emulated
+    // The emulator's folders are listed only until one is added: the saved state still holds them while the new one waits for Save.
     readonly property bool foundShown: editor.backupGame && !savesPanel.empty
+                                       && !(emulated && editor.savePathsShown.length > 0)
     // Rows past this many (the game's own count too) fold; the game's own never do.
     readonly property int foundOpen: Math.max(0, 3 - editor.savePathsShown.length)
     readonly property bool locationsShown: !editor.adding && (!editor.backupGame || !savesPanel.empty
