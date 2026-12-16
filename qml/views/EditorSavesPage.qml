@@ -10,6 +10,7 @@ ColumnLayout {
     required property var editor
     property alias autoBackupBox: autoBackupBox
     property alias noSavesSwitch: noSavesSwitch
+    property bool loading: false
     // The found ones; the game's own are listed above them.
     readonly property var savePaths: (editor.saves.paths ?? []).filter(
         p => !editor.savePathsShown.some(own => p === own || p.startsWith(own + "/")))
@@ -263,13 +264,14 @@ ColumnLayout {
             id: autoSlot
 
             readonly property bool skipped: noSavesSwitch.checked
-            property real slotHeight: skipped ? skipNote.implicitHeight : autoRow.implicitHeight
-            Behavior on slotHeight { enabled: Motion.on; MotionNumber { speed: "normal" } }
+            property real swap: skipped ? 1 : 0
+            Behavior on swap { enabled: Motion.on && !page.loading; MotionNumber { speed: "normal" } }
+            readonly property real slotHeight: autoRow.implicitHeight + (skipNote.implicitHeight - autoRow.implicitHeight) * swap
 
             Layout.fillWidth: true
             implicitHeight: slotHeight
             // Only while it changes height: at rest, the rows' hover highlight reaches past it.
-            clip: slotHeight !== (skipped ? skipNote.implicitHeight : autoRow.implicitHeight)
+            clip: swap !== (skipped ? 1 : 0)
 
             OptionRow {
                 id: autoRow

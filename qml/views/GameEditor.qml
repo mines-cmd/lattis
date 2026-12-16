@@ -607,7 +607,9 @@ Item {
         tagsEditor.reset(g.tags)
         emulatorBox.currentIndex = Math.max(0, emulators.choices.findIndex(c => c.id === g.emulator) + 1)
         autoBackupBox.currentIndex = g.autoBackup === 1 ? 1 : g.autoBackup === 0 ? 2 : 0
+        savesPage.loading = true
         noSavesSwitch.checked = g.noSaves ?? false
+        savesPage.loading = false
         if (backupGame)
             GameSaves.open(g.id)
         argsField.text = Args.join(g.args)

@@ -39,9 +39,9 @@ ColumnLayout {
 
         // The buttons fade rather than leave, and the text slides to the middle of the room they
         // keep: the card mustn't change height while the no-saves switch under it is clicked.
-        readonly property bool buttonsHidden: root.noSaves && emptyButtons.visible
+        readonly property bool buttonsHidden: root.noSaves && root.emulator === ""
         property real textShift: buttonsHidden ? (emptyButtons.implicitHeight + spacing) / 2 : 0
-        Behavior on textShift { enabled: Motion.on; MotionNumber { speed: "normal" } }
+        Behavior on textShift { enabled: Motion.on && emptyState.visible; MotionNumber { speed: "normal" } }
 
         visible: root.empty
         Layout.fillWidth: true
