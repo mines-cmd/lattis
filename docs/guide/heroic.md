@@ -10,7 +10,7 @@ Changed a folder or a text setting by mistake? Click **Undo** on the message at 
 
 Lattis looks for Heroic in `~/.config/heroic` (a native install or AppImage), then in the Flatpak's folder. Settings → Heroic shows what was found, with **Change** to pick another folder (the one with `store_cache` in it; or click the folder's path and type or paste one, then press Enter or click elsewhere; Esc takes it back) and **Find automatically** to go back.
 
-To turn Heroic off in Lattis, switch off **Import Epic games** on Settings → Heroic. Epic games then show as not installed.
+To turn Heroic off in Lattis, switch off **Import installed games** on Settings → Heroic. Epic games then show as not installed.
 
 ## In the setup guide
 
@@ -33,7 +33,7 @@ When you run the guide again, the step counts what's already in your library and
 
 ## Your Epic games
 
-- **Your whole library is listed,** from what Heroic last read from your account, so you don't sign in to anything in Lattis. Games that aren't installed are dimmed, with **Install** in place of Launch. The **Installed only** filter, on at first, keeps them out of the list until you turn it off (see [Finding games](finding-games.md)). Switch off **Import the whole library** on Settings → Heroic to leave them out for good; the message that appears has an **Undo**.
+- **Your whole library is listed,** from what Heroic last read from your account, so you don't sign in to anything in Lattis. Games that aren't installed are dimmed, with **Install** in place of Launch. The **Installed only** filter, on at first, keeps them out of the list until you turn it off (see [Finding games](finding-games.md)). Switch off **Show games that aren't installed** on Settings → Heroic to leave them out for good; the message that appears has an **Undo**.
 - **Games Heroic installs or uninstalls** change in Lattis without a restart.
 - **A game that leaves your Epic library** drops out of the list, unless it's installed. If it comes back, so do its play time, tags and art.
 - **DLC isn't listed.**

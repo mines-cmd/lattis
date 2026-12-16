@@ -9,12 +9,13 @@ RowLayout {
     id: row
 
     required property var entry
-    // The [steam] setting this row edits: "default_presets" (Steam), "default_proton_presets" or
-    // "default_linux_presets".
+    // The setting this row edits: [steam] "default_presets" (Steam), "default_proton_presets" or
+    // "default_linux_presets", or "heroic_default_presets" for [heroic] default_presets.
     property string key: "default_presets"
 
     readonly property var ticked: key === "default_proton_presets" ? Library.steam.defaultProtonPresets
         : key === "default_linux_presets" ? Library.steam.defaultLinuxPresets
+        : key === "heroic_default_presets" ? Library.heroic.defaultPresets
         : Library.steam.defaultPresets
 
     signal failed(string error)
@@ -29,8 +30,10 @@ RowLayout {
             if (checked)
                 ids.push(row.entry.id)
             // In the presets' order, so the file doesn't depend on the clicks'.
-            const error = Library.setSteamValue(row.key,
-                Library.steam.presets.map(p => p.id).filter(p => ids.includes(p)))
+            const ordered = Library.steam.presets.map(p => p.id).filter(p => ids.includes(p))
+            const error = row.key === "heroic_default_presets"
+                ? Library.setHeroicValue("default_presets", ordered)
+                : Library.setSteamValue(row.key, ordered)
             if (error !== "")
                 row.failed(error)
         }
