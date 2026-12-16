@@ -140,6 +140,7 @@ ColumnLayout {
             Icon {
                 anchors.centerIn: parent
                 path: Icons.copy
+                layered: true
                 size: Theme.controls.iconSize
                 color: copyButton.hovered ? Theme.controls.inputText
                                           : Theme.controls.descriptionColor
@@ -199,6 +200,7 @@ ColumnLayout {
             Icon {
                 anchors.centerIn: parent
                 path: Icons.close
+                layered: true
                 size: Theme.controls.iconSize
                 color: removeButton.hovered ? Theme.controls.inputText : Theme.controls.descriptionColor
 
