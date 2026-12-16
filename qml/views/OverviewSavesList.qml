@@ -582,9 +582,7 @@ ColumnLayout {
                                 visible: text !== ""
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WordWrap
-                                text: entry.key.kind === "emulator" ? qsTr("Restore puts back the saves of all its games.")
-                                    : entry.key.kind === "stranger" ? qsTr("Restore works without the game: it uses the paths in the backup.")
-                                    : ""
+                                text: entry.key.kind === "stranger" ? qsTr("Restore works without the game: it uses the paths in the backup.") : ""
                             }
                         }
                     }
