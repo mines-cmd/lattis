@@ -160,7 +160,7 @@ UpdateRowsDialog {
             implicitHeight: implicitWidth
             radius: width / 2
             color: Qt.alpha(Theme.toast.successIcon, 0.12)
-            border.width: 1
+            border.width: Theme.layout.borderWidth
             border.color: Qt.alpha(Theme.toast.successIcon, 0.35)
 
             Icon {

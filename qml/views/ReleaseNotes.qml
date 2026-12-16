@@ -250,7 +250,7 @@ Item {
                         Rectangle {
                             anchors.fill: grid
                             color: "transparent"
-                            border.width: 1
+                            border.width: Theme.layout.borderWidth
                             border.color: Theme.gameEditor.updateNotesBorder
                         }
                     }

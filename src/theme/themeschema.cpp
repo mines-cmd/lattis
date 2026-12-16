@@ -1770,7 +1770,6 @@ constexpr Setting kSettings[] = {
     integer("game_editor", "label_spacing", "6", 0, 50, "Space between a field's name and the field under it"),
     color("game_editor", "label_color", "@text_muted", "Field names"),
     color("game_editor", "hint_color", "@text_muted", "Notes under a field"),
-    color("game_editor", "danger_color", "@menu.danger_text", "Mark beside what an uninstall deletes for good"),
     color("game_editor", "divider", "@settings_window.row_divider", "Line above a dialog's closing note"),
     real("game_editor", "placeholder_icon_opacity", "0.5", 0, 1, "Opacity of the icon in an art thumbnail that is loading or failed"),
     integer("game_editor", "hint_font_size", "@font.small_size", 6, 48,
