@@ -83,35 +83,50 @@ ColumnLayout {
                 // The buttons fade rather than leave, and the text slides to the middle of the room they
                 // keep: the card mustn't change height while the no-saves switch under it is clicked.
                 readonly property bool buttonsHidden: root.noSaves && root.emulator === ""
-                property real textShift: buttonsHidden ? (emptyButtons.implicitHeight + spacing) / 2 : 0
+                property real textShift: buttonsHidden ? (emptyButtons.implicitHeight + 2 * spacing) / 2 : 0
                 Behavior on textShift { enabled: Motion.on && emptyState.visible; MotionNumber { speed: "normal" } }
 
                 visible: root.empty
                 Layout.fillWidth: true
-                Layout.margins: Theme.gameEditor.cardPadding
-                spacing: Theme.gameEditor.rowSpacing
+                Layout.topMargin: 4 * Theme.layout.spacing
+                Layout.bottomMargin: 4 * Theme.layout.spacing
+                Layout.leftMargin: 3 * Theme.layout.spacing
+                Layout.rightMargin: 3 * Theme.layout.spacing
+                spacing: Theme.layout.spacing
 
-                Icon {
+                Rectangle {
                     transform: Translate { y: emptyState.textShift }
                     Layout.alignment: Qt.AlignHCenter
-                    path: root.noSaves ? Icons.check : Icons.save2Line
-                    size: Theme.controls.iconSize
-                    color: Theme.gameEditor.hintColor
+                    Layout.bottomMargin: Theme.layout.spacingSmall
+                    implicitWidth: Theme.gameEditor.emptyTileSize
+                    implicitHeight: Theme.gameEditor.emptyTileSize
+                    radius: Theme.gameEditor.emptyTileRadius
+                    color: Theme.gameEditor.artPreviewBackground
+
+                    Icon {
+                        anchors.centerIn: parent
+                        path: root.noSaves ? Icons.check : Icons.archiveLine
+                        size: Theme.gameEditor.emptyIconSize
+                        color: Theme.gameEditor.hintColor
+                    }
                 }
                 Label {
                     transform: Translate { y: emptyState.textShift }
                     Layout.alignment: Qt.AlignHCenter
                     text: root.noSaves ? qsTr("No saves to back up") : qsTr("No saves found")
-                    color: Theme.gameEditor.labelColor
+                    color: Theme.palette.text
+                    font.pixelSize: Theme.gameEditor.cardTitleFontSize
+                    font.weight: Theme.font.strongWeight
                 }
                 Label {
                     transform: Translate { y: emptyState.textShift }
                     Layout.fillWidth: true
+                    Layout.maximumWidth: Theme.gameEditor.emptyTextWidth
+                    Layout.alignment: Qt.AlignHCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     color: Theme.gameEditor.hintColor
-                    font.pixelSize: Theme.gameEditor.hintFontSize
-                    text: root.noSaves ? qsTr("Marked as having none, in Backup options below.")
+                    text: root.noSaves ? qsTr("Marked as having none, in Options below.")
                         : root.emulator !== "" ? qsTr("%1 hasn't made any saves on this computer yet.").arg(root.emulator)
                         : (root.saves.notCovered ?? "") !== "" ? qsTr("%1 Add a save location to back one up.").arg(root.saves.notCovered)
                         : root.saves.match === "epic" ? qsTr("Epic's save folder for this game doesn't exist on this computer yet. Add a save location to back up another one.")
@@ -125,6 +140,7 @@ ColumnLayout {
                     opacity: root.noSaves ? 0 : 1
                     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                     Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Theme.layout.spacing
                     spacing: Theme.layout.spacing
 
                     SettingsButton {

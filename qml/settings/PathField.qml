@@ -26,12 +26,25 @@ ColumnLayout {
     // At the left inside the box (an Icons path), and a muted note at the right (a size).
     property string iconPath
     property string trailingText
+    // A pill at the right inside the box saying where the path came from.
+    property string badge
+    property color badgeTint: Theme.controls.descriptionColor
+    // The folders before the last two are drawn in the muted color (needs `keepTail`).
+    property bool dimLead: false
+    // A close button after the copy button; `removed()` is its click.
+    property bool removable: false
+    property string removeTip: qsTr("Remove")
+    // The line before the copy button.
+    property bool divider: true
+    // The buttons at the right sit at `controls.skipped_opacity` until the pointer is over the box.
+    property bool faintTools: false
     default property alias actions: row.data
 
     spacing: Theme.layout.spacingSmall
 
     signal copied()
     signal committed(string path)
+    signal removed()
 
     property bool editing: false
     readonly property alias text: field.text
@@ -173,6 +186,28 @@ ColumnLayout {
         }
     }
 
+    component RemoveButton: AbstractButton {
+        id: removeButton
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        ToolTip.visible: hovered
+        ToolTip.delay: Theme.tooltip.delay
+        ToolTip.text: root.removeTip
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        background: null
+        contentItem: Item {
+            Icon {
+                anchors.centerIn: parent
+                path: Icons.close
+                size: Theme.controls.iconSize
+                color: removeButton.hovered ? Theme.controls.inputText : Theme.controls.descriptionColor
+
+                Behavior on color { enabled: Motion.fades; MotionColor {} }
+            }
+        }
+        onClicked: root.removed()
+    }
+
     // Assigned by name: unnamed children would go to the caller's actions.
     children: [
         RowLayout {
@@ -254,11 +289,13 @@ ColumnLayout {
                     border.color: activeFocus ? Theme.controls.inputBorderFocus : Theme.controls.inputBorder
                     border.width: activeFocus ? Theme.controls.inputBorderFocusWidth : Theme.controls.inputBorderWidth
                     activeFocusOnTab: root.editable
+                    readonly property real toolsOpacity: root.faintTools && !boxHover.hovered ? Theme.controls.skippedOpacity : 1
                     onActiveFocusChanged: if (activeFocus && !root.holding) root.edit()
                     Keys.onReturnPressed: root.edit()
                     Keys.onEnterPressed: root.edit()
                     Keys.onSpacePressed: root.edit()
 
+                    HoverHandler { id: boxHover }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.layout.spacing
@@ -280,6 +317,7 @@ ColumnLayout {
                             Layout.rightMargin: Theme.layout.spacing
                             text: root.shownPath
                             pixelSize: root.fontSize
+                            headColor: root.dimLead ? Theme.controls.descriptionColor : color
 
                             HoverHandler { id: keptHover }
                             ToolTip.visible: keptHover.hovered && keptPath.truncated
@@ -329,8 +367,14 @@ ColumnLayout {
                             color: Theme.controls.descriptionColor
                             font.pixelSize: Theme.controls.descriptionFontSize
                         }
+                        StatusPill {
+                            visible: root.badge !== ""
+                            Layout.rightMargin: Theme.layout.spacing
+                            text: root.badge
+                            tint: root.badgeTint
+                        }
                         Rectangle {
-                            visible: root.copyable
+                            visible: root.copyable && root.divider
                             Layout.preferredWidth: Math.max(1, Theme.controls.inputBorderWidth)
                             Layout.preferredHeight: box.height / 2
                             color: Theme.controls.inputBorder
@@ -339,6 +383,17 @@ ColumnLayout {
                             visible: root.copyable
                             Layout.fillHeight: true
                             Layout.preferredWidth: box.height
+                            opacity: box.toolsOpacity
+
+                            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                        }
+                        RemoveButton {
+                            visible: root.removable
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: box.height
+                            opacity: box.toolsOpacity
+
+                            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                         }
                     }
                 }

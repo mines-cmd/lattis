@@ -11,7 +11,7 @@ ColumnLayout {
     property alias autoBackupBox: autoBackupBox
     property alias noSavesSwitch: noSavesSwitch
     property bool loading: false
-    // The found ones; the game's own are listed above them.
+    // The found ones; the game's own are listed with them.
     readonly property var savePaths: (editor.saves.paths ?? []).filter(
         p => !editor.savePathsShown.some(own => p === own || p.startsWith(own + "/")))
     readonly property bool epicFolder: editor.saves.match === "epic"
@@ -20,72 +20,71 @@ ColumnLayout {
     // Epic's own folder is used instead of the manifest, so choosing a manifest game would change nothing.
     readonly property bool canChangeMatch: (editor.saves.hasManifest ?? false) && !epicFolder
     readonly property bool foundShown: editor.backupGame && !savesPanel.empty
+    // Rows past this many (the game's own count too) fold; the game's own never do.
+    readonly property int foundOpen: Math.max(0, 3 - editor.savePathsShown.length)
+    readonly property bool locationsShown: !editor.adding && (!editor.backupGame || !savesPanel.empty
+                                                              || (savesPanel.emulator !== "" && !noSavesSwitch.checked))
+    readonly property bool rowsShown: editor.savePathsShown.length > 0 || (foundShown && savePaths.length > 0)
+                                      || !editor.backupGame
+    readonly property real backupBytes: savesPanel.backups.reduce((sum, b) => sum + (b.bytes ?? 0), 0)
+    readonly property string summary: !editor.backupGame ? ""
+        : noSavesSwitch.checked ? qsTr("Skipped by backups")
+        : savesPanel.backups.length > 0
+            ? qsTr("%n backup(s), %1 in all", "", savesPanel.backups.length).arg(Library.sizeText(backupBytes))
+        : savesPanel.empty ? qsTr("Nothing to back up yet")
+        : qsTr("No backups yet")
 
     function matchText() {
         switch (editor.saves.match) {
-        case "steam": return qsTr("Found by its Steam ID")
-        case "title": return qsTr("Found by its title")
-        case "chosen": return qsTr("The game you chose")
+        case "steam": return qsTr("found by its Steam ID")
+        case "title": return qsTr("found by its title")
+        case "chosen": return qsTr("the game you chose")
         case "epic": return qsTr("Epic's save folder")
         }
         return ""
     }
 
-    // A setting with its control at the right edge, as in the Settings window, so the controls of
-    // a card line up whatever their labels' length.
-    component OptionRow: Item {
+    // A setting: its name over what it does, the control at the right edge.
+    component OptionRow: RowLayout {
         id: optionRow
 
         property alias text: optionLabel.text
-        property string tip: ""
+        property alias note: optionNote.text
         property bool clickable: false
         default property alias control: controlSlot.data
         signal labelClicked()
 
         Layout.fillWidth: true
-        implicitHeight: Math.max(Theme.controls.inputHeight, controlSlot.implicitHeight)
+        spacing: 2 * Theme.layout.spacing
 
-        HoverHandler { id: rowHover }
-        // Past the row, into the card's padding, so the label keeps the card's left edge.
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -Theme.gameEditor.optionRowBleed
-            radius: Theme.settingsWindow.rowRadius
-            color: rowHover.hovered ? Theme.controls.hover : Qt.alpha(Theme.controls.hover, 0)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
 
-            Behavior on color { enabled: Motion.fades; MotionColor {} }
-        }
-        RowLayout {
-            anchors.fill: parent
-            spacing: Theme.settingsWindow.rowLabelSpacing
-
-            Item {
+            Label {
+                id: optionLabel
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                color: Theme.palette.text
+                elide: Text.ElideRight
 
-                Label {
-                    id: optionLabel
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, parent.width)
-                    color: Theme.gameEditor.labelColor
-                    elide: Text.ElideRight
-
-                    HoverHandler { id: labelHover }
-                    ToolTip.visible: optionRow.tip !== "" && labelHover.hovered
-                    ToolTip.delay: Theme.tooltip.delay
-                    ToolTip.text: optionRow.tip
-                }
                 HoverHandler { cursorShape: optionRow.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 TapHandler {
                     enabled: optionRow.clickable
                     onTapped: optionRow.labelClicked()
                 }
             }
-            Item {
-                id: controlSlot
-                implicitWidth: childrenRect.width
-                implicitHeight: childrenRect.height
+            Label {
+                id: optionNote
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Theme.gameEditor.hintColor
+                font.pixelSize: Theme.gameEditor.hintFontSize
             }
+        }
+        Item {
+            id: controlSlot
+            implicitWidth: childrenRect.width
+            implicitHeight: childrenRect.height
         }
     }
 
@@ -107,6 +106,25 @@ ColumnLayout {
     Layout.alignment: Qt.AlignTop
     spacing: Theme.gameEditor.cardSpacing
 
+    ColumnLayout {
+        visible: !page.editor.adding
+        Layout.fillWidth: true
+        spacing: 2
+
+        Label {
+            text: qsTr("Saves")
+            color: Theme.gameEditor.headingColor
+            font.pixelSize: Theme.gameEditor.pageHeadingFontSize
+            font.weight: Theme.font.strongWeight
+        }
+        PlainLabel {
+            visible: text !== ""
+            text: page.summary
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.gameEditor.hintFontSize
+        }
+    }
+
     SavesPanel {
         id: savesPanel
         visible: !page.editor.adding && page.editor.backupGame
@@ -121,104 +139,87 @@ ColumnLayout {
     }
 
     EditorCard {
-        title: page.editor.backupGame ? "" : qsTr("Saves")
-        visible: !page.editor.adding
+        visible: page.locationsShown
+        cardSpacing: Theme.layout.spacing
 
-        EditorField {
-            heading: page.editor.backupGame
-            label: qsTr("Save locations")
-            help: qsTr("Where the game's saves are: backups take every one, and Open save folder opens "
-                       + "the first. They're found from the Ludusavi manifest, Epic, or the emulator; add "
-                       + "a folder they miss.")
-            actions: EditorTextAction {
-                text: qsTr("Add")
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: Theme.layout.spacingSmall
+            spacing: Theme.layout.spacing
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+
+                Label {
+                    text: qsTr("Save locations")
+                    color: Theme.gameEditor.cardTitleColor
+                    font.pixelSize: Theme.gameEditor.cardTitleFontSize
+                    font.weight: Theme.font.strongWeight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.editor.backupGame ? qsTr("Backups take every one. Open save folder opens the first.")
+                                                 : qsTr("Open save folder opens the first.")
+                    color: Theme.gameEditor.hintColor
+                    font.pixelSize: Theme.gameEditor.hintFontSize
+                    elide: Text.ElideRight
+                }
+            }
+            SettingsButton {
+                text: qsTr("Change match")
+                flat: true
+                visible: page.foundShown && page.canChangeMatch && !page.matchShown
+                textColor: hovered ? foreground : Theme.controls.descriptionColor
+                tip: qsTr("Choose which game in the Ludusavi list this one's saves are taken from")
+                onClicked: page.editor.chooseSavesGame()
+            }
+            SettingsButton {
+                text: qsTr("Add folder")
+                outlined: true
                 iconPath: Icons.add
                 tip: qsTr("Add a folder the game saves in")
                 onClicked: page.editor.folderPickerLoader.pickFor("saves")
             }
         }
-        Repeater {
-            id: ownPaths
-            model: page.editor.savePathsShown
-
-            PathField {
-                id: ownPath
-                required property string modelData
-                Layout.fillWidth: true
-                Layout.minimumHeight: Theme.controls.inputHeight
-                path: page.editor.homeAbsolute(modelData)
-                fontSize: Theme.gameEditor.pathFontSize
-                onCopied: page.editor.message(qsTr("Copied"))
-                editable: true
-                kind: "any"
-                onCommitted: path => page.editor.changeSavePath(modelData, path)
-
-                SettingsButton {
-                    iconPath: Icons.close
-                    tip: qsTr("Remove this location")
-                    onClicked: page.editor.newSavePaths = page.editor.savePathsShown.filter(p => p !== ownPath.modelData)
-                }
-            }
-        }
-        EditorHint {
-            open: !page.editor.backupGame && page.editor.savePathsShown.length === 0
-            text: qsTr("None yet. Open save folder opens the emulator's or the Proton prefix's folder.")
-        }
 
         RowLayout {
             id: matchRow
-            visible: page.foundShown && (page.matchShown || page.canChangeMatch)
+            visible: page.foundShown && page.matchShown
             Layout.fillWidth: true
-            spacing: Theme.layout.spacing
+            spacing: Theme.layout.spacingSmall
 
-            Label {
-                visible: page.matchShown && !page.epicFolder
+            PlainLabel {
+                visible: !page.epicFolder
                 Layout.maximumWidth: matchRow.width / 2
                 text: page.editor.saves.matched ?? ""
                 color: Theme.palette.text
-                font.pixelSize: Theme.gameEditor.hintFontSize
                 elide: Text.ElideRight
             }
             Label {
-                visible: page.matchShown
                 Layout.fillWidth: true
-                text: page.matchText()
+                text: (page.epicFolder ? "" : "· ") + page.matchText()
                 color: Theme.gameEditor.hintColor
                 font.pixelSize: Theme.gameEditor.hintFontSize
                 elide: Text.ElideRight
-            }
-            Item {
-                visible: !page.matchShown
-                Layout.fillWidth: true
             }
             SettingsButton {
                 text: qsTr("Change match")
                 flat: true
                 visible: page.canChangeMatch
+                textColor: hovered ? foreground : Theme.controls.descriptionColor
                 tip: qsTr("Choose which game in the Ludusavi list this one's saves are taken from")
                 onClicked: page.editor.chooseSavesGame()
             }
         }
-        Repeater {
-            model: page.savePaths.slice(0, 3)
 
-            PathField {
-                required property string modelData
-                visible: page.foundShown
-                Layout.fillWidth: true
-                Layout.minimumHeight: Theme.controls.inputHeight
-                path: page.editor.homeAbsolute(modelData)
-                fontSize: Theme.gameEditor.pathFontSize
-                onCopied: page.editor.message(qsTr("Copied"))
-            }
-        }
-        Unfold {
-            id: moreFold
-            visible: page.foundShown && (open || progress > 0)
+        ColumnLayout {
+            visible: page.rowsShown
             Layout.fillWidth: true
+            spacing: Theme.layout.spacing
 
             Repeater {
-                model: page.savePaths.slice(3)
+                model: page.foundShown ? page.savePaths.slice(0, page.foundOpen) : []
 
                 PathField {
                     required property string modelData
@@ -226,84 +227,118 @@ ColumnLayout {
                     Layout.minimumHeight: Theme.controls.inputHeight
                     path: page.editor.homeAbsolute(modelData)
                     fontSize: Theme.gameEditor.pathFontSize
+                    iconPath: Icons.folder
+                    keepTail: true
+                    dimLead: true
+                    badge: qsTr("Found")
+                    divider: false
+                    faintTools: true
                     onCopied: page.editor.message(qsTr("Copied"))
                 }
             }
-        }
-        SettingsButton {
-            visible: page.foundShown && page.savePaths.length > 3
-            Layout.alignment: Qt.AlignLeft
-            flat: true
-            text: moreFold.open ? qsTr("Show fewer")
-                : page.savePaths.length === 4 ? qsTr("1 more") : qsTr("%1 more").arg(page.savePaths.length - 3)
-            iconPath: moreFold.open ? Icons.arrowUp : Icons.arrowDown
-            onClicked: moreFold.open = !moreFold.open
+            Repeater {
+                id: ownPaths
+                model: page.editor.savePathsShown
+
+                PathField {
+                    id: ownPath
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: Theme.controls.inputHeight
+                    path: page.editor.homeAbsolute(modelData)
+                    fontSize: Theme.gameEditor.pathFontSize
+                    iconPath: Icons.folder
+                    keepTail: true
+                    dimLead: true
+                    badge: qsTr("Added")
+                    divider: false
+                    faintTools: true
+                    onCopied: page.editor.message(qsTr("Copied"))
+                    editable: true
+                    kind: "any"
+                    onCommitted: path => page.editor.changeSavePath(modelData, path)
+                    removable: true
+                    removeTip: qsTr("Remove this location")
+                    onRemoved: page.editor.newSavePaths = page.editor.savePathsShown.filter(p => p !== ownPath.modelData)
+                }
+            }
+            EditorHint {
+                open: !page.editor.backupGame && page.editor.savePathsShown.length === 0
+                text: qsTr("None yet. Open save folder opens the emulator's or the Proton prefix's folder.")
+            }
+            Unfold {
+                id: moreFold
+                visible: page.foundShown && (open || progress > 0)
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing
+
+                Repeater {
+                    model: page.foundShown ? page.savePaths.slice(page.foundOpen) : []
+
+                    PathField {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: Theme.controls.inputHeight
+                        path: page.editor.homeAbsolute(modelData)
+                        fontSize: Theme.gameEditor.pathFontSize
+                        iconPath: Icons.folder
+                        keepTail: true
+                        dimLead: true
+                        badge: qsTr("Found")
+                        divider: false
+                        faintTools: true
+                        onCopied: page.editor.message(qsTr("Copied"))
+                    }
+                }
+            }
+            SettingsButton {
+                visible: page.foundShown && page.savePaths.length > page.foundOpen
+                Layout.alignment: Qt.AlignLeft
+                flat: true
+                textColor: hovered ? foreground : Theme.controls.descriptionColor
+                text: moreFold.open ? qsTr("Show fewer")
+                    : qsTr("%n more", "", page.savePaths.length - page.foundOpen)
+                iconPath: moreFold.open ? Icons.arrowUp : Icons.arrowDown
+                onClicked: moreFold.open = !moreFold.open
+            }
         }
     }
 
     EditorCard {
-        title: qsTr("Backup options")
         visible: !page.editor.adding && page.editor.backupGame
 
-        // First, since it decides whether the menu below applies: what replaces the menu changes
-        // under it rather than moving the switch out from under the pointer.
+        // First, since it decides whether the row below applies.
         OptionRow {
             text: qsTr("This game has no saves")
+            note: qsTr("Backups skip it, and the Library overview doesn't count it as never backed up.")
             clickable: true
             onLabelClicked: noSavesSwitch.toggle()
 
             SettingsSwitch { id: noSavesSwitch }
         }
-        // The menu and the note crossfade in one place and only the card's bottom edge moves;
-        // folding one while unfolding the other drew both half-clipped over each other.
-        Item {
-            id: autoSlot
+        SettingsDivider {
+            Layout.leftMargin: -Theme.gameEditor.cardPadding
+            Layout.rightMargin: -Theme.gameEditor.cardPadding
+        }
+        // Dimmed, not swapped for a note, so the card keeps its height.
+        OptionRow {
+            id: autoRow
+            enabled: !noSavesSwitch.checked
+            opacity: noSavesSwitch.checked ? Theme.controls.skippedOpacity : 1
+            Behavior on opacity { enabled: Motion.fades && !page.loading; MotionNumber { fade: true } }
+            text: qsTr("Backup when the game closes")
+            note: qsTr("To the folder in Settings, Library, Game saves.")
 
-            readonly property bool skipped: noSavesSwitch.checked
-            property real swap: skipped ? 1 : 0
-            Behavior on swap { enabled: Motion.on && !page.loading; MotionNumber { speed: "normal" } }
-            readonly property real slotHeight: autoRow.implicitHeight + (skipNote.implicitHeight - autoRow.implicitHeight) * swap
-
-            Layout.fillWidth: true
-            implicitHeight: slotHeight
-            // Only while it changes height: at rest, the rows' hover highlight reaches past it.
-            clip: swap !== (skipped ? 1 : 0)
-
-            OptionRow {
-                id: autoRow
-                width: parent.width
-                enabled: !autoSlot.skipped
-                opacity: autoSlot.skipped ? 0 : 1
-                visible: opacity > 0
-                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                text: qsTr("Backup when the game closes")
-                tip: page.editor.romGame
-                    ? qsTr("The emulator's save folders are backed up to the folder in Settings, Library, Game saves.")
-                    : qsTr("Saves are found from the Ludusavi manifest, or from the save locations you add in Saves, and "
-                           + "backed up to the folder in Settings, Library, Game saves.")
-
-                Label {
-                    id: widest
-                    visible: false
-                    text: qsTr("Platform default (%1)").arg(qsTr("off"))
-                }
-                SettingsComboBox {
-                    id: autoBackupBox
-                    width: autoBackupBox.leftPadding + autoBackupBox.rightPadding + Math.ceil(widest.implicitWidth)
-                    model: [qsTr("Platform default (%1)").arg(page.editor.game.platformAutoBackup ? qsTr("on") : qsTr("off")),
-                            qsTr("On"), qsTr("Off")]
-                }
-            }
             Label {
-                id: skipNote
-                width: parent.width
-                opacity: autoSlot.skipped ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-                wrapMode: Text.WordWrap
-                color: Theme.gameEditor.hintColor
-                font.pixelSize: Theme.gameEditor.hintFontSize
-                text: qsTr("Backups skip it, and the Library overview doesn't count it as never backed up.")
+                id: widest
+                visible: false
+                text: qsTr("Platform default (%1)").arg(qsTr("off"))
+            }
+            SettingsComboBox {
+                id: autoBackupBox
+                width: autoBackupBox.leftPadding + autoBackupBox.rightPadding + Math.ceil(widest.implicitWidth)
+                model: [qsTr("Platform default (%1)").arg(page.editor.game.platformAutoBackup ? qsTr("on") : qsTr("off")),
+                        qsTr("On"), qsTr("Off")]
             }
         }
     }
@@ -387,6 +422,13 @@ ColumnLayout {
                     onClicked: page.editor.setManagerLinked(managerRow.modelData.id, false)
                 }
             }
+        }
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("Linking or unlinking a mod manager waits for Save.")
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.gameEditor.hintFontSize
+            wrapMode: Text.WordWrap
         }
     }
 }

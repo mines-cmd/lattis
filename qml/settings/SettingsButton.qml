@@ -12,6 +12,10 @@ AbstractButton {
     property int iconSpacing: Theme.controls.controlSpacing
     property bool flat: false
     property bool bordered: false
+    // The quiet twin of a button that has a fill: transparent with the outline, filling under the pointer. A style with no
+    // input border has no outline to draw, so it keeps the fill.
+    property bool outlined: false
+    readonly property bool ring: outlined && borderWidth > 0
     property bool primary: false
     property bool danger: false
     // The icon after the text, for a chevron.
@@ -96,13 +100,13 @@ AbstractButton {
     background: Surface {
         scale: root.dip
         radius: root.cornerRadius
-        fill: root.flat || root.ghost ? "transparent"
+        fill: root.flat || root.ghost || root.ring ? "transparent"
             : root.fillOverride.a > 0 ? root.fillOverride
             : root.primary ? Theme.controls.buttonPrimaryBackground
             : root.danger ? Theme.controls.buttonDangerBackground
             : root.lit ? Theme.controls.buttonHoverBackground
             : Theme.controls.buttonBackground
-        fillEnd: root.flat || root.ghost ? "transparent"
+        fillEnd: root.flat || root.ghost || root.ring ? "transparent"
                : root.fillOverride.a > 0 ? root.fillOverride
                : root.primary ? Theme.controls.buttonPrimaryBackgroundEnd
                : root.danger ? Theme.controls.buttonDangerBackground
@@ -110,13 +114,13 @@ AbstractButton {
                : Theme.controls.buttonBackgroundEnd
         direction: Theme.controls.gradientDirection
         border.color: root.borderColor
-        border.width: root.filled || root.flat || root.ghost || !root.bordered ? 0 : root.borderWidth
+        border.width: root.filled || root.flat || root.ghost || !(root.bordered || root.ring) ? 0 : root.borderWidth
 
         Behavior on fill { enabled: Motion.fades; MotionColor {} }
         Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }
 
         Rectangle {
-            visible: root.filled || root.flat || root.fillOverride.a > 0
+            visible: root.filled || root.flat || root.ring || root.fillOverride.a > 0
             opacity: root.lit ? 1 : 0
             anchors.fill: parent
             radius: parent.radius

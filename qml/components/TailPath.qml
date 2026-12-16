@@ -8,6 +8,8 @@ Item {
 
     property string text
     property color color: Theme.controls.inputText
+    // The part before the last `tailSegments`, where it should read as less important.
+    property color headColor: color
     property int pixelSize: Theme.controls.pathFontSize
     // How many of the last segments are never cut: what names the folder.
     property int tailSegments: 2
@@ -26,7 +28,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, Math.max(0, root.width - tail.width))
         text: root.headText
-        color: root.color
+        color: root.headColor
         font.family: Theme.font.monoFamily
         font.pixelSize: root.pixelSize
         elide: Text.ElideRight

@@ -131,6 +131,8 @@ The tab list on the left. Follows the Settings sidebar until set.
 
 - `card_background`, `card_background_end`, `gradient_direction`, `card_border`, `card_border_width`, `card_radius`, `card_padding`: the cards grouping related fields. Follow the Settings cards.
 - `card_spacing`: the space between a card and the next card's title.
+- `page_heading_font_size`: the size of a tab's heading above its cards (Saves).
+- `empty_tile_size`, `empty_icon_size`, `empty_tile_radius`, `empty_text_width`: the rounded square behind the icon of a card's empty state, its icon and corners, and how wide its sentence gets before it wraps (Saves).
 - `card_title_color`, `card_title_font_size`, `card_title_spacing`: the title above each card ("Images").
 - `card_action_color`, `card_action_hover_color`, `card_action_font_size`: clickable text beside a title (Look up, New tag, Browse SteamGridDB).
 
@@ -140,7 +142,6 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `hint_color`, `hint_font_size`: notes under a field.
 - `divider`: the line above a dialog's closing note.
 - `row_spacing`: the space between fields.
-- `option_row_bleed`: how far the highlight of a row with its control at the right reaches past it.
 - `description_height`: the description box.
 - `media_popup_width`: the list of media folders that opens under its Edit button.
 - `path_font_size`: the ROM path.
