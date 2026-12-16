@@ -37,7 +37,8 @@ The category list on the left. Follows the rail until set. The Properties dialog
 - `subsection_color`, `subsection_font_size`, `subsection_spacing`: the group headings within a category ("Sidebar").
 - `row_padding`, `row_radius`, `row_label_spacing`: each setting row's inner space, roundness and the gap between its text and its control.
 - `row_dividers`, `row_divider`: the lines between settings.
-- `option_background`: the fill of each of those ways, and `option_recommended`, `option_benefit`: the way a setting recommends over another (Steam's Sign in): its "Recommended" tag, and the check mark before what it gives you.
+- `option_background`: the fill of each of those ways.
+- `option_recommended`, `option_benefit`: the way a setting recommends over another (Steam's Sign in): its "Recommended" tag, and the check mark before what it gives you.
 - `editor_width`: the width of the controls column on the right.
 - `label_min_width`: the narrowest the names get before the controls shrink.
 - `open_row_header_background`, `open_row_background`, `open_row_darkness`, `open_row_border`, `open_row_border_width`: an expanded emulator or platform row: its header, the darker card below it, and the outline.
@@ -176,6 +177,7 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `art_preview_background`: behind a preview, and where there's no art.
 - `art_hover_overlay`, `art_hover_icon`: the darkening and folder icon on a preview under the mouse.
 - `art_remove_hover_background`, `art_remove_icon`: the button that removes a kind of art.
+- `art_program_hover_background`: behind the button that picks the program's icon, fading in under the mouse.
 - `checker_light`, `checker_dark`, `checker_size`: the checkerboard behind logos and icons.
 - `selected_color`, `selected_width`: the outline of the picked image.
 
@@ -196,13 +198,20 @@ Add a game's list of installed Flatpaks and AppImages.
 - `sign_in_width`, `qr_size`, `qr_quiet_modules`, `qr_dark`, `qr_light`, `qr_radius`: the Steam sign-in window and its QR code. Keep dark on light for phones to read it.
 - `uninstall_width`, `backup_width`: dialogs that show folder paths.
 - `update_width`: the dialogs that update Lattis, emulators and games.
-- `whats_new_width`, `whats_new_height_percent` (90 by default): the What's new window and the update dialogs, which grow with their notes up to that height.
+- `install_target_popup_width`: the list of games an installer can run into (Already in the library?).
+- `whats_new_width`, `whats_new_height_percent`: the What's new window's width, and how tall it and the update dialogs grow with their notes, as a percentage of the app window (90 by default).
 - `update_notes_background`, `update_notes_text`, `update_notes_padding`, `update_notes_radius`: the release notes box.
 - `update_notes_font_size`, `update_notes_line_height`: the release notes' text size and line spacing (percent).
 - `update_notes_border`, `update_notes_table_stripe`, `update_notes_table_padding`: the notes' tables (borders, every other row, space in the cells).
 - `update_notes_code_background`, `update_notes_chip_radius`, `update_notes_code_radius`, `update_notes_code_padding`, `update_notes_rule`, `update_notes_quote_text`: code (the chip in a line, its corner radius, and the block), the line under large headings, quoted text. The color defaults are translucent white, made for dark themes.
 - `progress_height`, `progress_radius`, `progress_track`, `progress_fill`: progress bars (a backup being made).
 - `preset_spacing`: the gap between a Steam game's preset check boxes.
+
+### Exporting save backups
+
+The dialog the Save backups card's **Export all backups…** button opens.
+
+- `export_option_height`: the height of each of its two choices (every backup, the newest of each game).
 
 ### Moving prefixes
 
@@ -388,9 +397,3 @@ The calendar that opens from a date field (Add session). Follows the popovers un
 - `divider`: the lines above the credits and above the footer.
 - `footer_spacing`, `footer_padding`, `footer_font_size`, `footer_color`: the footer under the credits, with the version at the left and the note about covers at the right.
 - `version_color`, `version_hover_color`: "Version 0.1" in the footer. Clicking it opens that version's release page.
-
-### Exporting save backups
-
-The dialog the Save backups card's **Export all backups…** button opens.
-
-- `export_option_height`: the height of each of its two choices (every backup, the newest of each game).

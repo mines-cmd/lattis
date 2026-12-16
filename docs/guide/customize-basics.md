@@ -91,6 +91,8 @@ Buttons, fields, switches, sliders, check boxes and scroll bars everywhere: Sett
 - `button_primary_background`, `button_primary_background_end`, `button_primary_text`: the main button of a dialog (Create, Save): accent colored by default.
 - `button_danger_background`, `button_danger_text`: buttons that remove something (Remove), red by default.
 - `quiet_opacity`: how faint a row's edit and delete buttons are until the row is under the mouse or one of them has keyboard focus (the tag list in Settings → Library).
+- `skipped_opacity`: how faint an update you chose to skip is in the Updates dialog.
+- `own_tag_background`, `own_tag_opacity`, `own_tag_text`: the pill that marks a launch preset you made yourself ("yours"): its color, how strongly that color fills the pill (the text stays solid), and its text.
 
 ### Text fields
 
@@ -163,6 +165,7 @@ Panels that open from a button: the filter panel, Collections, the stats period 
 - `radius`: its corner roundness.
 - `border`, `border_width`: its outline.
 - `shadow_color`, `shadow_size`: the shadow around it; 0 size = none.
+- `list_width`, `list_height`: a popover that lists things, such as the games a launch preset is on in: its width, and how tall its list grows before it scrolls.
 
 ## Color picker (`[color_picker]`)
 

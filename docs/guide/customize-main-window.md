@@ -374,7 +374,7 @@ The play time, last played and other facts.
 
 ## Banners right of the toolbar (`[notice]`)
 
-Lasting notices beside the toolbar: a read-only library, Steam changes waiting, what an Import moved aside. Green ones tell you something happened; yellow ones mean something is blocked until you act.
+Lasting notices beside the toolbar: a read-only library, Steam changes waiting, what an Import moved aside. Green ones tell you something happened; yellow ones mean something is blocked until you act; gray ones show a state you chose.
 
 ### Look
 
@@ -382,7 +382,8 @@ Lasting notices beside the toolbar: a read-only library, Steam changes waiting, 
 - `tint_opacity`: how strongly the tint colors that background.
 - `tint`, `border`, `text`, `icon`, `action_text`: a green (information) notice: its tint, outline, message, icon and text buttons (Show).
 - `warning_tint`, `warning_border`, `warning_text`, `warning_icon`, `warning_action_text`: the same for a yellow (warning) notice (Show, Close Steam, Close Heroic).
-- `danger_text`: a button that removes something (Delete), in either kind.
+- `neutral_tint`, `neutral_border`, `neutral_text`, `neutral_icon`, `neutral_action_text`, `neutral_chip`: the same for a gray (neutral) notice, which shows a state you chose, like a skipped update (Unskip). Its border, icon and chip follow the tint.
+- `danger_text`: a button that removes something (Delete), in any kind.
 - `border_width`, `radius`, `padding`: the outline's thickness, roundness and inner space.
 - `icon_size`, `close_icon_size`: the notice's icon, and the × that hides it.
 - `button_height`: the height of its buttons.
