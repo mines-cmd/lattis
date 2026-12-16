@@ -114,7 +114,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
         const auto update = jobs.updates.constFind(key);
         const bool hasUpdate = update != jobs.updates.cend();
         const bool upToDate = !hasUpdate && jobs.upToDate.contains(key);
-        if (!hasUpdate && !upToDate && job.state == State::Idle)
+        if (!hasUpdate && !upToDate && job.state == State::Idle && !(recorded && !record.tag.isEmpty()))
             continue;
         QString updateVersion;
         if (hasUpdate)
