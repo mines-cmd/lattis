@@ -155,6 +155,7 @@ qt_add_qml_module(lattis
         qml/components/DialogCard.qml
         qml/components/DialogAlsoRemove.qml
         qml/components/DialogColumnCard.qml
+        qml/components/FoldFooter.qml
         qml/components/DialogFieldLabel.qml
         qml/components/DialogHeading.qml
         qml/components/DialogHint.qml

@@ -123,55 +123,23 @@ Rectangle {
         footer: Item {
             width: ListView.view.width
             visible: root.older > 0
-            implicitHeight: visible ? (root.card ? foldRow.implicitHeight : olderRow.implicitHeight) + 2 * Theme.gameEditor.rowSpacing : 0
+            implicitHeight: visible ? (root.card ? fold.implicitHeight : olderRow.implicitHeight + 2 * Theme.gameEditor.rowSpacing) : 0
             height: implicitHeight
 
+            FoldFooter {
+                id: fold
+                visible: root.card
+                anchors.fill: parent
+                cornerRadius: root.cornerRadius
+                text: qsTr("Show %n older backup(s)", "", root.older)
+                      + (root.olderBytes > 0 ? " · " + Library.sizeText(root.olderBytes) : "")
+                onClicked: root.showAll = true
+            }
             Rectangle {
+                visible: !root.card
                 width: parent.width
                 height: 1
                 color: Theme.settingsWindow.rowDivider
-            }
-            Rectangle {
-                anchors.fill: parent
-                anchors.topMargin: 1
-                readonly property color tint: Theme.controls.hover
-                color: root.card && (foldHover.hovered || foldKeys.activeFocus) ? tint : Qt.alpha(tint, 0)
-                Behavior on color { enabled: root.card && Motion.fades; MotionColor {} }
-                bottomLeftRadius: root.cornerRadius
-                bottomRightRadius: root.cornerRadius
-            }
-            HoverHandler {
-                id: foldHover
-                enabled: root.card
-                cursorShape: Qt.PointingHandCursor
-            }
-            TapHandler {
-                enabled: root.card
-                onTapped: root.showAll = true
-            }
-            FocusScope {
-                id: foldKeys
-                activeFocusOnTab: root.card
-                Keys.onReturnPressed: root.showAll = true
-                Keys.onSpacePressed: root.showAll = true
-            }
-            RowLayout {
-                id: foldRow
-                visible: root.card
-                anchors.centerIn: parent
-                spacing: Theme.layout.spacing
-
-                Icon {
-                    path: Icons.arrowDown
-                    size: Theme.controls.iconSize
-                    color: Theme.gameEditor.hintColor
-                }
-                Label {
-                    text: (qsTr("Show %n older backup(s)", "", root.older))
-                          + (root.olderBytes > 0 ? " · " + Library.sizeText(root.olderBytes) : "")
-                    color: Theme.gameEditor.hintColor
-                    font.pixelSize: Theme.gameEditor.hintFontSize
-                }
             }
             RowLayout {
                 id: olderRow
@@ -229,7 +197,9 @@ Rectangle {
                 readonly property color tint: root.card ? Theme.controls.hover : Theme.overview.savesRowHover
                 anchors.fill: parent
                 anchors.topMargin: root.card ? 1 : 0
-                color: backupRow.index === root.current || (root.card && (rowHover.hovered || moreMenu.opened)) ? tint : Qt.alpha(tint, 0)
+                color: backupRow.index === root.current ? tint
+                     : root.card && (rowHover.hovered || moreMenu.opened) ? Qt.alpha(tint, tint.a * Theme.gameEditor.rowHoverStrength)
+                     : Qt.alpha(tint, 0)
                 Behavior on color { enabled: root.card && Motion.fades; MotionColor {} }
                 bottomLeftRadius: backupRow.lastRow ? root.cornerRadius : 0
                 bottomRightRadius: bottomLeftRadius

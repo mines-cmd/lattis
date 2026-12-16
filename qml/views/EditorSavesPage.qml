@@ -297,14 +297,16 @@ ColumnLayout {
                     }
                 }
             }
-            SettingsButton {
+            FoldFooter {
                 visible: page.foundShown && page.savePaths.length > page.foundOpen
-                Layout.alignment: Qt.AlignLeft
-                flat: true
-                textColor: hovered ? foreground : Theme.controls.descriptionColor
-                text: moreFold.open ? qsTr("Show fewer")
-                    : qsTr("%n more", "", page.savePaths.length - page.foundOpen)
-                iconPath: moreFold.open ? Icons.arrowUp : Icons.arrowDown
+                Layout.fillWidth: true
+                // Out to the card's edges and its bottom, where the divider and the wash run full width.
+                Layout.leftMargin: -Theme.gameEditor.cardPadding
+                Layout.rightMargin: -Theme.gameEditor.cardPadding
+                Layout.bottomMargin: -Theme.gameEditor.cardPadding
+                cornerRadius: Math.max(0, Theme.gameEditor.cardRadius - Theme.gameEditor.cardBorderWidth)
+                open: moreFold.open
+                text: moreFold.open ? qsTr("Show fewer") : qsTr("%n more", "", page.savePaths.length - page.foundOpen)
                 onClicked: moreFold.open = !moreFold.open
             }
         }

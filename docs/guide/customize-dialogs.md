@@ -152,6 +152,7 @@ The tab list on the left. Follows the Settings sidebar until set.
 - `help_color`, `help_hover_color`, `help_width`: the info icon beside a field's name and its explanation.
 - `link_color`: links in dialogs, those in release notes included.
 - `read_only_opacity`: fields shown but not editable.
+- `row_hover_strength`: how much of the row hover color shows under a backup row on the Saves tab and under a card's Show more line (1 = all of it).
 - `pending_color`: the line under a Steam game's Launch card while changes wait for Steam to close.
 - `placeholder_icon_opacity`: the icon in an art thumbnail that's loading or failed.
 - `check_on`: the ring and dot of the selected radio button in Look up missing info. The check boxes there and in the Uninstall dialogs look like those in Settings, set by `checkbox_*` in `[controls]` (see [Switches and check boxes](customize-basics.md#switches-and-check-boxes)).

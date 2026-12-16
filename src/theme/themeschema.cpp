@@ -1768,6 +1768,8 @@ constexpr Setting kSettings[] = {
     color("game_editor", "card_action_hover_color", "@text", "That text when hovered or focused"),
     integer("game_editor", "card_action_font_size", "@font.size", 6, 48, "That text's size"),
     integer("game_editor", "card_title_spacing","@layout.spacing", 0, 100, "Space between a card's title and the card"),
+    real("game_editor", "row_hover_strength", "0.4", 0, 1,
+         "How much of the row hover color shows under a backup row or a card's Show more line; 1 = all of it"),
     integer("game_editor", "card_padding", "14", 0, 100, "Space between a card's edge and its fields"),
     integer("game_editor", "card_radius", "@settings_window.card_radius", 0, 100, "Corner radius of the cards"),
     color("game_editor", "card_background", "@settings_window.card_background", "Background of the cards holding related fields"),
