@@ -108,6 +108,7 @@ GridLayout {
                 ColorPickerPopup {
                     id: picker
                     removable: true
+                    showCode: !root.showHex
                     onColorPicked: c => root.replaceAt(entry.index, c)
                     onReferencePicked: (reference, c) => root.replaceAt(entry.index, c)
                     onRemoveRequested: root.removeAt(entry.index)

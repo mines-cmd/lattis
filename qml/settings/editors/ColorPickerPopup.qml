@@ -11,6 +11,8 @@ MotionPopup {
     signal removeRequested()
 
     property bool removable: false
+    // A field to type the code in, for lists whose swatches don't carry one.
+    property bool showCode: false
 
     property real hue: 0
     property real sat: 1
@@ -42,18 +44,36 @@ MotionPopup {
         themeColors = Theme.paletteColors().filter(t => t.name !== excludedName).slice(0, Theme.colorPicker.themeColumns
                                                      * Theme.colorPicker.themeRows)
         parent = anchorItem
+        placing = true
+        place()
+        open()
+    }
+
+    // The height is only final once the layout has caught up with what openFor() just changed
+    // (the theme colors, the code field), so the placement is redone until the popup has opened.
+    property bool placing: false
+    onImplicitHeightChanged: if (placing) place()
+    onOpened: placing = false
+    onClosed: placing = false
+
+    function place() {
         // Line up with the swatch's right edge (editors sit on the right), and open above it
         // when there's no room below. `margins` then keeps it inside the window regardless.
         // Whole pixels, or the outline blurs unevenly.
-        x = Math.round(anchorItem.width - width)
-        const below = anchorItem.mapToItem(null, 0, anchorItem.height).y + 4
-        const fitsBelow = below + implicitHeight + margins <= anchorItem.Window.height
-        y = Math.round(fitsBelow ? anchorItem.height + 4 : -implicitHeight - 4)
-        open()
+        x = Math.round(parent.width - width)
+        const below = parent.mapToItem(null, 0, parent.height).y + 4
+        const fitsBelow = below + implicitHeight + margins <= parent.Window.height
+        y = Math.round(fitsBelow ? parent.height + 4 : -implicitHeight - 4)
     }
 
     function currentColor() {
         return Qt.hsva(hue, sat, val, alpha)
+    }
+
+    readonly property string code: {
+        const c = Qt.hsva(hue, sat, val, alpha)
+        const toHex = n => Math.round(n * 255).toString(16).padStart(2, "0")
+        return "#" + toHex(c.r) + toHex(c.g) + toHex(c.b) + (c.a < 1 ? toHex(c.a) : "")
     }
 
     function pickFromStrips() {
@@ -220,6 +240,36 @@ MotionPopup {
                 }
                 StripArea { onPicked: position => root.alpha = 1 - position }
                 StripMarker { strip: alphaStrip; position: 1 - root.alpha }
+            }
+        }
+
+        SettingsTextField {
+            id: codeField
+            visible: root.showCode
+            Layout.fillWidth: true
+            horizontalAlignment: TextInput.AlignHCenter
+            font.family: Theme.font.monoFamily
+            // The field may hold the focus without being typed in, so only a typed-in text stops
+            // it following the strips; and a field nobody typed in never applies its text.
+            property bool typed: false
+            Binding on text { when: !codeField.typed; value: root.code }
+
+            onTextEdited: typed = true
+            onEditingFinished: {
+                if (!typed)
+                    return
+                typed = false
+                const t = text.trim().toLowerCase()
+                if (t === root.code)
+                    return
+                if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(t)) {
+                    const c = Qt.color(t)
+                    root.setFromColor(c)
+                    root.reference = ""
+                    root.colorPicked(c)
+                } else {
+                    text = root.code
+                }
             }
         }
 
