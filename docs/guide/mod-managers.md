@@ -94,7 +94,7 @@ Without umu-launcher, if you delete a Windows manager's shortcut in Steam, its r
 
 ## Removing a manager
 
-**Remove** asks what to delete, showing each option only while the thing exists:
+**Remove** takes the manager out of Lattis; the games it mods keep their files and prefixes. When there is something more to delete, an **Also** card lists it, one row each (with its size, and its path under it), showing each option only while the thing exists:
 
 - **The Steam shortcut** (on by default).
 - **Its own prefix** (off; never offered for a game's prefix).

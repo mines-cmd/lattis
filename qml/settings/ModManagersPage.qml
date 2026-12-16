@@ -27,6 +27,8 @@ SettingsPage {
             dialog.openFor(null, [])
         else if (item === "edit" && managers.length > 0)
             dialog.openFor(managers[0])
+        else if (item.startsWith("remove") && managers.length > 0)
+            removeDialog.ask(managers[Math.min(Number(item.substring(6) || 0), managers.length - 1)])
     }
 
     // Once per visit: dismissed without an answer, it asks again the next time the page is shown.
