@@ -30,6 +30,8 @@ ColumnLayout {
     property bool withSelectAll: false
     // The thin scroll bar, for a list in a popup or a card.
     property bool thinBar: false
+    // The caller shows `countText` itself (in a card's heading), so the list keeps no row for it.
+    property bool countOutside: false
     property string emptyText
     property int maxListHeight: Theme.collections.importListHeight
     // Lets a taller parent squeeze the list below maxListHeight (it never grows past its rows).
@@ -59,7 +61,18 @@ ColumnLayout {
     // Select all counts for itself until a search or Selected leaves rows out of its count.
     readonly property bool countShown: noun !== "" && (!withSelectAll || query !== "" || onlySelected)
     // With no label to hold it, the count's row stays under a search field, or typing would move the field.
-    readonly property bool countRoom: noun !== "" && label === "" && searchShown
+    readonly property bool countRoom: noun !== "" && label === "" && searchShown && !countOutside
+    // With customSearch the model already is the search's results, so only Selected narrows it.
+    readonly property string countText: {
+        if (!countShown)
+            return ""
+        const results = customSearch && query !== "" && !onlySelected
+        const narrowed = onlySelected || (query !== "" && !customSearch)
+        return (results ? qsTr("%1 shown").arg(shown.length)
+                : narrowed ? qsTr("%1 of %2 shown").arg(shown.length).arg(model.length)
+                : noun.replace("%n", model.length))
+               + " · " + qsTr("%1 selected").arg(ticked.length)
+    }
     // A lookup instead of `ticked.includes()` per row: libraries have a thousand games.
     readonly property var tickedSet: {
         const set = {}
@@ -158,7 +171,7 @@ ColumnLayout {
     }
 
     RowLayout {
-        visible: root.label !== "" || root.countShown || root.countRoom
+        visible: root.label !== "" || (root.countShown && !root.countOutside) || root.countRoom
         Layout.fillWidth: true
         spacing: Theme.controls.controlSpacing
 
@@ -171,15 +184,8 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Label {
-            visible: root.countShown || root.countRoom
-            // With customSearch the model already is the search's results, so only Selected narrows it.
-            readonly property bool results: root.customSearch && root.query !== "" && !root.onlySelected
-            readonly property bool narrowed: root.onlySelected || (root.query !== "" && !root.customSearch)
-            text: !root.countShown ? ""
-                  : (results ? qsTr("%1 shown").arg(root.shown.length)
-                     : narrowed ? qsTr("%1 of %2 shown").arg(root.shown.length).arg(root.model.length)
-                     : root.noun.replace("%n", root.model.length))
-                    + " · " + qsTr("%1 selected").arg(root.ticked.length)
+            visible: (root.countShown && !root.countOutside) || root.countRoom
+            text: root.countOutside ? "" : root.countText
             color: Theme.collections.checklistCountColor
             font.pixelSize: Theme.controls.descriptionFontSize
         }
