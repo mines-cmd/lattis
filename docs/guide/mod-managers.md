@@ -10,7 +10,7 @@ Settings → **Mod managers** lists them. With none yet it says what a mod manag
 
 Each row has the manager's icon, its name, its version and a pill when something needs your eye: **Running**, **Waiting for Steam to close**, **Install umu-launcher**, **Not in Steam** (with **Locate**, which adds its shortcut back). Under the name: what runs it (Native, or "Proton · <build> · umu-launcher"), then the games it mods, the first two and "and 3 more" for the rest, a game that's gone marked "(missing)".
 
-The version and **Update 1.37.0** show for a manager that is an AppImage with a release source (see [Updates](#adding-a-manager)); **Update** on the row downloads it (not while the manager runs). **Open** is the row's button, **Force close** while it runs. Clicking anywhere else on the row opens **Edit**. The **⋯** menu has **Edit…**, **Check for updates**, **Skip this version** (or **Unskip this version**), **Show in folder** for a program on disk, and **Remove…**.
+The version and **Update 1.37.0** show for a manager that is an AppImage with a release source (see [Updates](#adding-a-manager)); **Update** on the row downloads it (not while the manager runs). **Open** is the row's button, **Force close** while it runs. The **⋯** menu has **Edit…**, **Check for updates**, **Skip this version** (or **Unskip this version**), **Show in folder** for a program on disk, and **Remove…**.
 
 ## Adding a manager
 

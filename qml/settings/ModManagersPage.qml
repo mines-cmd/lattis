@@ -8,7 +8,8 @@ import QtQuick.Window
 SettingsPage {
     id: root
 
-    readonly property string description: qsTr("Open them from the games they mod. They never count as games.")
+    readonly property string description: qsTr("Add the programs you mod games with and link the games they mod. "
+                                               + "A Windows one runs through Proton, with umu-launcher or else as a Steam shortcut.")
 
     readonly property var managers: Library.modManagers
     // Managers still in Steam though umu-launcher runs them now.
@@ -82,20 +83,43 @@ SettingsPage {
         id: removeDialog
     }
 
+    // Asked of the button's list: its own `visible` is false whenever this row's is.
+    toolbarShown: problemsButton.problems.length > 0
     toolbar: [
         Item { Layout.fillWidth: true },
-        SettingsButton {
-            implicitHeight: Theme.settingsWindow.toolbarHeight
-            primary: true
-            text: qsTr("Add mod manager")
-            iconPath: Icons.add
-            onClicked: dialog.openFor(null, [])
-        },
         ProblemsButton {
+            id: problemsButton
             sources: ["library"]
             about: "mod-managers"
         }
     ]
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: Theme.settingsWindow.sectionSpacing / 2
+        Layout.bottomMargin: Theme.layout.spacing
+        spacing: Theme.layout.spacing
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.layout.spacing
+
+            SettingsGroupHeading {
+                Layout.fillWidth: true
+                text: qsTr("Mod managers")
+            }
+            SettingsNote {
+                Layout.fillWidth: true
+                text: qsTr("Open them from the games they mod. They never count as games.")
+            }
+        }
+        SettingsButton {
+            Layout.alignment: Qt.AlignVCenter
+            text: qsTr("Add mod manager")
+            iconPath: Icons.add
+            onClicked: dialog.openFor(null, [])
+        }
+    }
 
     DialogCallout {
         shown: root.leftovers.length > 0
@@ -227,17 +251,6 @@ SettingsPage {
 
                 Layout.fillWidth: true
                 implicitHeight: Math.max(Theme.controls.inputHeight, lines.implicitHeight + 2 * Theme.layout.spacing)
-
-                MouseArea {
-                    id: hit
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: dialog.openFor(row.modelData)
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    color: hit.containsMouse ? Theme.controls.hover : "transparent"
-                }
 
                 ListRow {
                     anchors.fill: parent
@@ -394,8 +407,11 @@ SettingsPage {
                         text: qsTr("Open")
                         onClicked: root.open(row.modelData)
                     }
-                    ListButton {
+                    SettingsButton {
                         id: moreButton
+                        implicitHeight: Theme.controls.buttonHeight
+                        leftPadding: Theme.layout.spacing
+                        rightPadding: Theme.layout.spacing
                         iconPath: Icons.more
                         tip: qsTr("More")
                         onClicked: {
