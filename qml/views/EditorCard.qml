@@ -6,6 +6,7 @@ import QtQuick.Layouts
 ColumnLayout {
     property alias title: heading.text
     property alias actions: actionsSlot.data
+    readonly property real cardTop: card.y
     default property alias fields: card.fields
 
     Layout.fillWidth: true

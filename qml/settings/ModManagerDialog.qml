@@ -232,18 +232,23 @@ AppDialog {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredHeight: form.implicitHeight
+        // The bar sits in the dialog's side padding, centered between the cards and the dialog's edge.
+        readonly property real gap: Theme.gameEditor.padding + 2 * Theme.layout.spacing
+        readonly property real barSpace: (gap + bar.thickness) / 2
+        Layout.rightMargin: gap - Theme.gameEditor.padding - barSpace
         clip: true
         contentHeight: form.implicitHeight
         implicitHeight: form.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: SettingsScrollBar { id: bar }
+        ScrollBar.vertical: SettingsScrollBar { id: bar; topPadding: programCard.cardTop }
 
         ColumnLayout {
             id: form
-            width: flick.width - (bar.shown ? bar.reserve : 0)
+            width: flick.width - flick.barSpace
             spacing: Theme.gameEditor.cardSpacing
 
             EditorCard {
+                id: programCard
                 title: qsTr("Program")
 
                 EditorField {
