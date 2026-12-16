@@ -88,6 +88,7 @@ ColumnLayout {
 
                 visible: root.empty
                 Layout.fillWidth: true
+                Layout.maximumWidth: Number.POSITIVE_INFINITY
                 Layout.topMargin: 4 * Theme.layout.spacing
                 Layout.bottomMargin: 4 * Theme.layout.spacing
                 Layout.leftMargin: 3 * Theme.layout.spacing
