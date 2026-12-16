@@ -93,6 +93,6 @@ The review sidebar shows how far the lookup has got, and **Show** narrows the li
 
 With **Suggest tags** on (beside Look up N), each match also shows your tags that fit the game, as checked chips. Uncheck the ones you don't want. Tags are only ever added, never removed.
 
-**Suggest tags from IGDB**, on Settings → Library, opens this window with every game listed and checked, to tag your whole library in one go.
+**Suggest from IGDB**, in the Tags card on Settings → Library, opens this window with every game listed and checked, to tag your whole library in one go.
 
 Each default tag knows which IGDB genres, themes and keywords it stands for. Tags you create yourself don't, so they're only suggested if they share a default tag's name.

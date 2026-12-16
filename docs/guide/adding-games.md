@@ -89,18 +89,18 @@ Tags are your own labels, each with a color, for grouping games any way you like
 - To tag many games at once, select them in the list and use the Tags submenu of the right-click menu (see [Finding games](finding-games.md#selecting-several-games)).
 - Click a tag's color to change it for every game.
 - Click a tag under a game's description to filter the list by it, as the filter panel does; click it again to stop.
-- **Settings → Library** lists every tag with how many games have it: add, recolor, rename (every game is updated) or delete.
-- **A new library starts with 24 tags**, each narrow enough to be worth filtering by: Metroidvania, Roguelike, Soulslike, Deckbuilder, Shoot 'em up, JRPG, Immersive sim, Platformer, Fighting, Racing, Sports, Puzzle, Beat 'em up, RTS, Turn-based strategy, Tactics, Visual novel, Point-and-click, Horror, Stealth, Survival, Open world, Co-op and Split screen. They're ordinary tags: rename or delete any of them. **Add default tags** on Settings → Library brings back the ones you don't have.
-- **Suggest tags from IGDB**, on Settings → Library, finds the tags that fit each of your games. You review them before anything is added. See [Game info and art](game-info.md#tags-from-igdb).
+- **Settings → Library** lists every tag with how many games have it, in one Tags card. Type a name and press **Add tag** (the swatch beside it picks the new tag's color), or recolor a tag with its swatch. The rename and delete buttons are faint until the pointer is over the row (renaming updates every game). A tag a game has but your list doesn't shows a small **Unlisted** label.
+- **A new library starts with 24 tags**, each narrow enough to be worth filtering by: Metroidvania, Roguelike, Soulslike, Deckbuilder, Shoot 'em up, JRPG, Immersive sim, Platformer, Fighting, Racing, Sports, Puzzle, Beat 'em up, RTS, Turn-based strategy, Tactics, Visual novel, Point-and-click, Horror, Stealth, Survival, Open world, Co-op and Split screen. They're ordinary tags: rename or delete any of them. **Add default tags**, at the foot of the Tags card on Settings → Library, brings back the ones you don't have (the text beside it says how many are missing).
+- **Suggest from IGDB**, at the foot of the same card, finds the tags that fit each of your games. You review them before anything is added. See [Game info and art](game-info.md#tags-from-igdb).
 - Tag names are case-sensitive: `RPG` and `rpg` are two tags.
 
-Tag colors come from the theme's tag palette, which you can edit on Settings → Library. Each theme keeps its own.
+Tag colors come from the theme's tag palette, in the **Tag colors** card on Settings → Library: click a swatch to edit it, right-click to move it. Each theme keeps its own.
 
 ## Hiding games
 
 **Hide** (in a game's right-click menu or its Properties) takes a game out of the list. Its play time, tags and art are kept, and a scan or Steam won't bring it back. Hiding from the right-click menu happens at once, with Undo in the message that follows. The same goes for saving a game's Properties, deleting a game, deleting a tag on Settings → Library and moving a platform: the message offers **Undo** for 15 seconds (or press Ctrl+Z while it shows, and again for the change before). If a newer change touched the same game, undo that one first. A deleted game's art and play history are kept until the Undo runs out. A Save that picks a new ROM or program can't be undone, and says so.
 
-- Hidden games are listed on Settings → Library, with **Unhide**.
+- Hidden games are listed on Settings → Library, in the **Hidden and removed games** card (the **Hidden** side), with **Unhide**.
 - The filter panel's **Hidden games** button shows them in the list too, dimmed with an eye icon. They launch like any other game.
 
 Every game can also be **removed** from Lattis for good, and most can be **uninstalled**. See [Hiding, removing and uninstalling games](removing-games.md).

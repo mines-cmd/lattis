@@ -167,7 +167,7 @@ The square buttons in the Launch row: Favorite, Open folder, Properties, the ⋯
 
 The colored labels on a game's page, in the game editor and in filter chips.
 
-- `palette`: the colors offered when you create a tag, in order. Also editable on Settings → Library.
+- `palette`: the colors offered when you create a tag, in order. Also editable in the Tag colors card on Settings → Library.
 - `height`, `padding`, `radius`, `spacing`: each tag's height, side padding, roundness and the gap between them.
 - `border`, `border_width`: their outline (none by default).
 - `text_style`: the text on a filled tag: `light` or `dark` (a light or dark version of the tag's own color, the same lightness for every tag) or `custom` (the `text` color).

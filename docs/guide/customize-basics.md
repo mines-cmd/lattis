@@ -166,7 +166,7 @@ Panels that open from a button: the filter panel, Collections, the stats period 
 
 ## Color picker (`[color_picker]`)
 
-The picker that opens from a color swatch in Customize, on the tag palette and on Settings → Library.
+The picker that opens from a color swatch in Customize and from the tag palette in the Tag colors card on Settings → Library.
 
 - `background`, `border`, `border_width`, `padding`: the picker's panel. Follows `[popover]`.
 - `size`: the shade square's size.

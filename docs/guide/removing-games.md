@@ -6,7 +6,7 @@ Three things take a game out of your way, and each goes a different distance. **
 
 **Hide** takes a game out of the list and keeps everything: its play time, tags, art and the game itself. A scan or a Steam sync doesn't bring it back. Use it for a game you may want again, or one you only want out of sight.
 
-In the right-click menu it happens at once, and the message that follows has **Undo**. In Properties it asks first ("It leaves your list. Unhide it in Settings → Library."). To get a game back, use **Unhide** (the same menu item, on a hidden game), or find it under **Hidden games** on Settings → Library and press **Unhide** there. The filter panel's **Hidden games** button shows hidden games in the list too, dimmed with an eye icon; they launch like any other game.
+In the right-click menu it happens at once, and the message that follows has **Undo**. In Properties it asks first ("It leaves your list. Unhide it in Settings → Library."). To get a game back, use **Unhide** (the same menu item, on a hidden game), or find it on the **Hidden** side of the Hidden and removed games card on Settings → Library and press **Unhide** there. The filter panel's **Hidden games** button shows hidden games in the list too, dimmed with an eye icon; they launch like any other game.
 
 ## Remove
 
@@ -21,7 +21,7 @@ What keeps a removed game from coming back depends on where it came from. A scan
 
 ### Undoing a removal
 
-The message after a removal has **Undo** for 15 seconds, or press Ctrl+Z while it shows. After that, the game is on **Removed games** in Settings → Library, which lists every ROM and store game you removed, by its title. **Put back** takes it off the list. A ROM is found again by the next scan, and a Steam or Epic game by the next sync. It returns as a new game, without its old play time, tags or art, so put it back soon after a mistake and use Undo for the rest.
+The message after a removal has **Undo** for 15 seconds, or press Ctrl+Z while it shows. After that, the game is on the **Removed** side of the Hidden and removed games card in Settings → Library (the toggle at the top switches between the two, each with its count), which lists every ROM and store game you removed, by its title. After five rows, **Show N more** unfolds the rest. **Put back** takes a game off the list. A ROM is found again by the next scan, and a Steam or Epic game by the next sync. It returns as a new game, without its old play time, tags or art, so put it back soon after a mistake and use Undo for the rest.
 
 The list has no row for a game you added by hand; those can't be put back, but adding the same file again works.
 
