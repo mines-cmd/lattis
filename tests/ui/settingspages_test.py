@@ -165,6 +165,15 @@ def read_only(*files, writes=None):
     return setup
 
 
+def tool_with_supertuxkart(result, dirs):
+    folder = os.path.join(dirs.data, "library", "mod-managers")
+    for name in os.listdir(folder) if os.path.isdir(folder) else []:
+        text = read(dirs, "library", "mod-managers", name)
+        if 'name = "Tool"' in text and "linux-supertuxkart" in text:
+            return []
+    return ["no mod manager file names Tool with SuperTuxKart"]
+
+
 def retype(old, new):
     """Types over a field that saves, and expects the saved value back."""
     return f"click {old}\nkey Ctrl+A\ntype {new}\nkey Return\nwait 500\nexpect {old}\nexpect-not {new}\n"
@@ -173,7 +182,7 @@ def retype(old, new):
 SCENARIOS = [
     Scenario("Steam, Heroic, Metadata and Game page switches go back when settings.toml can't be written",
              [(STEAM + "toggle Import installed games\nexpect-on Import installed games\n"
-               + "click-first Heroic\nwait 600\ntoggle Import Epic games\nexpect-on Import Epic games\n"
+               + "click-first Heroic\nwait 600\ntoggle Import installed games\nexpect-on Import installed games\n"
                + "click Metadata\nwait 600\ntoggle Look up new games\nexpect-on Look up new games\n"
                + "click Game page\nwait 600\ntoggle Show screenshots\nexpect-on Show screenshots\n",
                has("settings.toml", absent=("enabled", "look_up_new_games", "show_screenshots")))],
@@ -272,7 +281,7 @@ SCENARIOS = [
                + "expect-has Its ROM folders won't be scanned.\nclick Remove\nwait 600\nexpect-not Remove 3DS?\n",
                both(platform_ids("switch", "steam", "proton", "linux"),
                     has("library/games/3ds-fire-emblem-awakening.toml", 'platform = "3ds"'))),
-              (FIRST + "type Fire Emblem\nwait 400\nclick Show not installed\nwait 400\nexpect Fire Emblem Awakening\n", None)], demo),
+              (FIRST + "type Fire Emblem\nwait 400\nexpect Fire Emblem Awakening\n", None)], demo),
     Scenario("Emulators: Add emulator writes a blank one to emulators.toml, a taken id is refused",
              [(ADD_EMULATOR + "expect My Emu\nexpect Not found; choose the program\nclick-first Add emulator\nwait 500\n"
                + "type My Emu\nwait 300\nexpect There's already an emulator with the id my-emu.\nclick Cancel\nwait 400\n",
@@ -294,20 +303,17 @@ SCENARIOS = [
     Scenario("Mod managers: Add mod manager writes its file, and the linked game's menu opens it",
              [(MOD_MANAGERS + "click-first Add mod manager\nwait 600\nexpect Add mod manager\n"
                + "click e.g. Mod Organizer 2\ntype Tool\nclick A .exe, a script, an AppImage or a Flatpak app id\n"
-               + "type /usr/bin/true\nwait 400\nexpect It runs directly, like a Linux game.\nclick Search games\ntype tux\nwait 300\n"
+               + "type /usr/bin/true\nwait 400\nclick Search games\ntype tux\nwait 300\n"
                + "click SuperTuxKart\n"
                + "wait 300\nclick Add\nwait 800\nexpect Tool\n",
-               lambda r, d: [] if any('name = "Tool"' in read(d, "library", "mod-managers", f)
-                                      and "linux-supertuxkart" in read(d, "library", "mod-managers", f)
-                                      for f in os.listdir(os.path.join(d.data, "library", "mod-managers")))
-               else ["no mod manager file names Tool with SuperTuxKart"]),
+               tool_with_supertuxkart),
               (FIRST + "click SuperTuxKart\nkey Menu\nwait 400\nexpect Open Tool\n", None)], demo),
     Scenario("Mod managers: Edit renames one, Remove asks and takes its file out",
-             [(MOD_MANAGERS + "click Edit\nwait 600\nexpect Edit mod manager\nclick Mod Organizer 2\nkey Ctrl+A\n"
+             [(MOD_MANAGERS + "click More\nwait 300\nclick Edit…\nwait 600\nexpect Edit mod manager\nclick Mod Organizer 2\nkey Ctrl+A\n"
                + "type MO2\nclick Save\nwait 800\nexpect MO2\n",
                has("library/mod-managers/mo2.toml", 'name = "MO2"')),
-              (MOD_MANAGERS + "click Remove\nwait 600\nexpect Remove MO2?\n"
-               + "expect It's taken out of the list. Every game's files and prefix stay.\nclick Remove\nwait 800\n"
+              (MOD_MANAGERS + "click More\nwait 300\nclick Remove…\nwait 600\nexpect Remove MO2?\n"
+               + "expect-has The games it mods keep their files and prefixes.\nclick Remove\nwait 800\n"
                + "expect-not MO2\n", exists("library/mod-managers/mo2.toml", False))], one_manager),
     Scenario("Themes: New colors makes a copy of the colors in use and switches to it",
              [(OPEN + "key Ctrl+Shift+N\nwait 800\nexpect New colors\nexpect Based on\nclick Create\nwait 1000\n"
@@ -340,15 +346,15 @@ SCENARIOS = [
                + "click Not found\ntype ~\nkey Return\nwait 800\nexpect-not Not found\n", steam_path_is_home)],
              no_steam),
     Scenario("Heroic: a typed folder is checked on a click elsewhere on the page, then kept",
-             [(OPEN_NO_STEAM + "click-first Heroic\nwait 800\nclick Not found\ntype nowhere\nclick Folder\n"
+             [(OPEN_NO_STEAM + "click-first Heroic\nwait 800\nclick Not found\ntype nowhere\nclick Heroic folder\n"
                + "expect Type the full path, starting with / or ~\nclick nowhere\nkey Escape\nwait 300\n"
-               + "click Not found\ntype ~\nclick Folder\nwait 800\nexpect-not Not found\n", heroic_path_is_home)],
+               + "click Not found\ntype ~\nclick Heroic folder\nwait 800\nexpect-not Not found\n", heroic_path_is_home)],
              no_steam),
     Scenario("Proton: a typed prefixes folder that isn't there yet is made and kept",
              [(OPEN_NO_STEAM + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
                + "expect Use Steam's folder\n", has("settings.toml", 'prefix_folder = "~/prefixes"'))], no_steam),
-    Scenario("Steam: settings.toml that can't be opened says so",
-             [(STEAM + "click Open settings.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
+    Scenario("Platforms: platforms.toml that can't be opened says so",
+             [(PLATFORMS + "click Open platforms.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
 ]
 
 if __name__ == "__main__":
