@@ -252,6 +252,8 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         reuseItems: false
+        // Every row exists, so contentHeight is measured: an estimate from the rows made so far shifts when a row opens.
+        cacheBuffer: 1000000
         ScrollBar.vertical: SettingsScrollBar { id: bar; trackless: true; thin: true; rightPadding: Theme.overview.savesScrollbarGap }
 
         // At the end of the list the wheel would otherwise reach the page behind it.
@@ -538,13 +540,15 @@ ColumnLayout {
                                 spacing: Theme.layout.spacing * 2
 
                                 SettingsButton {
-                                    visible: entry.key.kind === "game" && entry.key.gameId !== ""
+                                    readonly property string target: entry.key.kind === "game" ? entry.key.gameId ?? ""
+                                                                    : entry.key.kind === "emulator" ? entry.key.backUpVia ?? "" : ""
+                                    visible: target !== ""
                                     cornerRadius: Theme.controls.buttonHeight / 2
                                     fillOverride: hovered ? Theme.overview.savesButtonHoverBackground : Theme.overview.savesButtonBackground
                                     iconPath: Icons.save2Line
                                     text: GameSaves.working ? qsTr("Backing up") : qsTr("Back up now")
                                     enabled: !GameSaves.working
-                                    onClicked: GameSaves.backUpNow(entry.key.gameId)
+                                    onClicked: GameSaves.backUpNow(target)
                                 }
                                 SettingsButton {
                                     visible: entry.key.kind === "game" && entry.key.gameId !== ""

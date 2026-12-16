@@ -27,6 +27,7 @@ struct Owner
     QString gameId; // a game's library id
     int games = 0; // an emulator's games in the library
     QString platform; // the platform name of those games, when they share one
+    QString backUpVia; // an emulator's game whose backup covers the emulator's own saves
 };
 
 struct Key
@@ -39,6 +40,7 @@ struct Key
     QString gameId;
     int games = 0;
     QString platform;
+    QString backUpVia;
     QList<Archive> archives; // newest first
     qint64 bytes = 0;
     int named = 0;

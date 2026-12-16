@@ -347,6 +347,7 @@ void GameSaves::publishAll()
                                                                                         : QStringLiteral("game")},
             {QStringLiteral("gameId"), key.gameId},
             {QStringLiteral("games"), key.games},
+            {QStringLiteral("backUpVia"), key.backUpVia},
             {QStringLiteral("platform"), key.platform},
             {QStringLiteral("count"), int(key.archives.size())},
             {QStringLiteral("named"), key.named},

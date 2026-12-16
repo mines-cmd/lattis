@@ -105,6 +105,7 @@ Listing read(const QString &folder, const QHash<QString, Owner> &owners,
             key.gameId = owner->gameId;
             key.games = owner->games;
             key.platform = owner->platform;
+            key.backUpVia = owner->backUpVia;
         } else {
             key.title = !key.nothingFound && titleOf ? titleOf(key.archives.first().path) : QString();
             if (key.title.isEmpty()) {

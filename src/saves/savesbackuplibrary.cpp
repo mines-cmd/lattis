@@ -224,6 +224,7 @@ QHash<QString, SavesBackupIndex::Owner> owners(const Library &library)
 {
     QHash<QString, SavesBackupIndex::Owner> out;
     QHash<QString, QSet<QString>> platforms; // per emulator key
+    const LibrarySnapshot &snapshot = library.store().snapshot();
     for (const Game &game : library.allGames()) {
         const Platform *platform = library.platform(game.platform);
         if (game.rom) {
@@ -239,6 +240,8 @@ QHash<QString, SavesBackupIndex::Owner> owners(const Library &library)
             owner.emulator = true;
             owner.title = def->name.isEmpty() ? def->id : def->name;
             ++owner.games;
+            if (owner.backUpVia.isEmpty() && snapshot.content.games.value(game.id).savePaths.isEmpty())
+                owner.backUpVia = game.id;
             platforms[key].insert(platform ? platform->name : game.platform);
         } else {
             const QString main = game.groupId.isEmpty() ? game.id : game.groupId;
