@@ -26,6 +26,7 @@ AbstractButton {
     property bool busy: false
     property color fillOverride: "transparent"
     property string tip
+    property bool tipSuppressed: false
     // Looks disabled and doesn't press, but still shows its tip; the caller ignores the click.
     property bool unavailable: false
     property int cornerRadius: Theme.controls.inputRadius
@@ -44,7 +45,7 @@ AbstractButton {
     leftPadding: ghost ? 0 : 2 * Theme.layout.spacing
     rightPadding: 2 * Theme.layout.spacing
 
-    ToolTip.visible: tip !== "" && hovered
+    ToolTip.visible: tip !== "" && hovered && !tipSuppressed && !down
     ToolTip.delay: Theme.tooltip.delay
     ToolTip.text: tip
     opacity: enabled && !unavailable ? 1 : 0.45

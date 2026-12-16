@@ -355,7 +355,8 @@ Rectangle {
                         rightPadding: Theme.layout.spacing
                         iconPath: Icons.more
                         opacity: backupRow.actionsLit ? 1 : root.faintOpacity
-                        tip: moreMenu.opened ? "" : qsTr("More")
+                        tip: qsTr("More")
+                        tipSuppressed: moreMenu.visible
                         onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 

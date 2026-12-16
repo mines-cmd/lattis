@@ -193,7 +193,8 @@ ColumnLayout {
                     leftPadding: Theme.layout.spacing
                     rightPadding: Theme.layout.spacing
                     iconPath: Icons.more
-                    tip: moreMenu.opened ? "" : qsTr("More")
+                    tip: qsTr("More")
+                    tipSuppressed: moreMenu.visible
                     onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.open()
 
                     SettingsMenu {
