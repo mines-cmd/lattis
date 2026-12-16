@@ -75,9 +75,11 @@ public:
     // forgetGameSource() (the editor closing). checkGameWith() also checks it; setGameSource() only sets it, so
     // updateGame() can follow a Save.
     Q_INVOKABLE void setGameSource(const QString &gameId, const QString &file, const QString &title,
-                                   const QString &source, const QString &asset, bool prereleases);
+                                   const QString &source, const QString &asset, bool prereleases,
+                                   bool manager = false);
     Q_INVOKABLE void checkGameWith(const QString &gameId, const QString &file, const QString &title,
-                                   const QString &source, const QString &asset, bool prereleases);
+                                   const QString &source, const QString &asset, bool prereleases,
+                                   bool manager = false);
     Q_INVOKABLE void forgetGameSource(const QString &gameId);
     // "github:owner/repo" or "gitlab:host/group/project" for a pasted repository URL, else empty.
     Q_INVOKABLE static QString sourceFromText(const QString &text);

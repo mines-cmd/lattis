@@ -30,6 +30,11 @@ struct ModManager
     quint32 shortcut = 0;
     // False once the shortcut was deleted in Steam; the sync stops adding it back.
     bool inSteam = true;
+    // Where an AppImage's releases are ("github:owner/repo"), the file name to take from one, and whether
+    // pre-releases count; as a Linux game's update_* keys. With no source, the AppImage's own is used.
+    QString updateSource;
+    QString updateAsset;
+    bool updatePrereleases = false;
 
     // A Windows program runs through Proton as a Steam shortcut; anything else is run directly.
     bool isProton() const { return exe.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive); }

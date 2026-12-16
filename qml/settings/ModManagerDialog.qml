@@ -34,6 +34,51 @@ AppDialog {
                                               && linked.some(g => g.platform === "epic" && epicInfo[g.id]?.flatpak === true)
     readonly property bool canSave: nameField.text.trim() !== "" && exe !== ""
 
+    // The Updates card (EditorUpdatesCard, shared with Properties) reads these. A manager not saved yet is "new".
+    readonly property bool dialogOpened: opened
+    readonly property var manager: editing ? Library.modManagers.find(m => m.id === editId) : undefined
+    readonly property var updEmbedded: exe === "" ? ({}) : Library.appImageSource(exe)
+    readonly property bool appImage: updEmbedded.appImage === true
+    readonly property string updId: "mod-manager:" + (editing ? editId : "new")
+    readonly property string updTitle: nameField.text.trim() !== "" ? nameField.text.trim() : exe
+    readonly property bool updManager: true
+    readonly property bool updCanInstall: editing
+    readonly property string exeShown: PathInput.check(exe, "file", true).path ?? exe
+    readonly property bool updOwn: (manager?.updateSource ?? "") !== ""
+    readonly property var updBase: updOwn ? { source: manager.updateSource, asset: manager.updateAsset ?? "",
+                                              pre: manager.updatePrereleases ?? false }
+        : { source: updEmbedded.source ?? "", asset: updEmbedded.asset ?? "", pre: updEmbedded.prereleases ?? false }
+    property string updSource: ""
+    property string updAsset: ""
+    property bool updPre: false
+    // "Use the AppImage's" was clicked while the manager has its own keys: Save removes them.
+    property bool updReset: false
+    // What Check now was last asked with, so an answer isn't shown for fields edited since.
+    property string updCheckedWith: ""
+    readonly property string updKey: updSource.trim() + "|" + updAsset.trim() + "|" + updPre
+    readonly property bool updDirty: updSource.trim() !== updBase.source || updAsset.trim() !== updBase.asset
+                                     || updPre !== updBase.pre
+    readonly property bool updFromAppImage: appImage && !updDirty && !updOwn && updBase.source !== ""
+                                            || appImage && updReset
+    readonly property bool updCanUseEmbedded: appImage && (updEmbedded.source ?? "") !== ""
+                                              && (updOwn || updDirty) && !updReset
+    onUpdBaseChanged: loadUpdateFields()
+
+    function loadUpdateFields() {
+        updSource = updBase.source
+        updAsset = updBase.asset
+        updPre = updBase.pre
+        updReset = false
+        updCheckedWith = ""
+    }
+
+    function useEmbeddedSource() {
+        updSource = updEmbedded.source
+        updAsset = updEmbedded.asset
+        updPre = updEmbedded.prereleases
+        updReset = updOwn
+    }
+
     // `gameId`: the first game it is linked to; empty with none.
     signal saved(string name, string gameId)
 
@@ -95,6 +140,7 @@ AppDialog {
         prefixChoice.currentIndex = manager && manager.prefix === "own" ? 1 : 0
         protonChoice.currentIndex = Math.max(0, tools.findIndex(t => t.name === (manager?.protonTool ?? "")))
         shortcut = null
+        loadUpdateFields()
         gameList.clearSearch()
         error.text = ""
         open()
@@ -122,11 +168,20 @@ AppDialog {
             prefix: canChoosePrefix ? (prefixChoice.currentIndex === 0 ? "game" : "own") : "",
             proton: proton && !sharesPrefix ? tools[protonChoice.currentIndex]?.name ?? "" : ""
         }
+        if (appImage && updReset) {
+            values.update_source = null
+            values.update_asset = null
+            values.update_prereleases = null
+        } else if (appImage && updDirty) {
+            values.update_source = updSource.trim()
+            values.update_asset = updAsset.trim()
+            values.update_prereleases = updPre ? true : null
+        }
         if (editing) {
             error.text = Library.setModManagerValues(editId, values)
         } else {
             for (const key of Object.keys(values)) {
-                if (values[key] === "")
+                if (values[key] === "" || values[key] === null)
                     delete values[key]
             }
             error.text = Library.addModManager(values).error ?? ""
@@ -136,6 +191,9 @@ AppDialog {
             saved(values.name, (values.games ?? [])[0] ?? "")
         }
     }
+
+    // The typed source stands in for the saved one only while the dialog is open.
+    onClosed: if (updatesCard.item) Installer.forgetGameSource(updId)
 
     width: Math.min(Theme.settingsWindow.pickerWidth, parent.width - 2 * Theme.gameEditor.padding)
     height: Math.min(implicitHeight, parent.height - 2 * Theme.gameEditor.padding)
@@ -295,6 +353,13 @@ AppDialog {
                 Layout.fillWidth: true
                 implicitHeight: Theme.controls.inputHeight
                 placeholderText: qsTr("The program's folder")
+            }
+
+            Loader {
+                id: updatesCard
+                Layout.fillWidth: true
+                active: root.appImage && !root.adopting
+                sourceComponent: EditorUpdatesCard { editor: root }
             }
 
             Label {

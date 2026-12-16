@@ -3,6 +3,7 @@
 #include "atomicwrite.h"
 #include "romdbfetch.h"
 #include "apppaths.h"
+#include "appimageupdateinfo.h"
 #include "dateformat.h"
 #include "emulatorscreenshots.h"
 #include "flatpakid.h"
@@ -5694,6 +5695,9 @@ QVariantList Library::buildModManagers() const
         const QString icon = ManagerIcon::cached(m_cacheDir, m.id, Paths::expandHome(m.exe, QDir::homePath()),
                                               m.isProton());
         out.append(QVariantMap{
+            {QStringLiteral("updateSource"), m.updateSource},
+            {QStringLiteral("updateAsset"), m.updateAsset},
+            {QStringLiteral("updatePrereleases"), m.updatePrereleases},
             {QStringLiteral("id"), m.id},
             {QStringLiteral("name"), m.name},
             {QStringLiteral("icon"), icon.isEmpty() ? QString() : QUrl::fromLocalFile(icon).toString()},
@@ -5793,7 +5797,53 @@ QVariant Library::managerValue(const QString &key, const QVariant &value)
 {
     if (key == QLatin1String("games") && value.typeId() == QMetaType::QVariantList)
         return value.toStringList();
+    // A JS null clears the key.
+    if (value.typeId() == QMetaType::Nullptr)
+        return {};
     return value;
+}
+
+QVariantMap Library::appImageSource(const QString &exe) const
+{
+    const ManagerAppImage appImage = managerAppImage(exe);
+    return {{QStringLiteral("appImage"), !appImage.file.isEmpty()},
+            {QStringLiteral("source"), appImage.embedded.source},
+            {QStringLiteral("asset"), appImage.embedded.asset},
+            {QStringLiteral("prereleases"), appImage.embedded.prereleases}};
+}
+
+Library::ManagerAppImage Library::managerAppImage(const QString &exe) const
+{
+    if (exe.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
+        return {};
+    const QString file = Paths::expandHome(exe.trimmed(), QDir::homePath());
+    const QFileInfo info(file);
+    if (!info.isFile() || linuxProgramKind(file) != LinuxProgramKind::AppImage)
+        return {};
+    const qint64 modified = info.lastModified().toMSecsSinceEpoch();
+    EmbeddedSource &cached = m_embeddedSources[file];
+    if (cached.size != info.size() || cached.modified != modified) {
+        cached = {info.size(), modified, {}};
+        if (const auto read = AppImageUpdateInfo::read(file))
+            cached.source = {read->source, read->asset, read->prereleases, true};
+    }
+    return {file, cached.source};
+}
+
+QList<Library::ModManagerUpdate> Library::modManagerUpdates() const
+{
+    QList<ModManagerUpdate> out;
+    const auto &managers = m_store.snapshot().content.modManagers;
+    for (const ModManager &m : managers) {
+        const ManagerAppImage appImage = managerAppImage(m.exe);
+        if (appImage.file.isEmpty())
+            continue;
+        const UpdateSource source = m.updateSource.isEmpty()
+            ? appImage.embedded : UpdateSource{m.updateSource, m.updateAsset, m.updatePrereleases, false};
+        if (source.isSet() && !source.asset.isEmpty())
+            out.append({m.id, m.name, appImage.file, source.source, source.asset, source.prereleases});
+    }
+    return out;
 }
 
 QString Library::setModManagerValues(const QString &id, const QVariantMap &values)

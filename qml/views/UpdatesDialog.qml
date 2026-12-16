@@ -25,6 +25,7 @@ UpdateRowsDialog {
          : single ? qsTr("Update %1 to %2").arg(rows[0].name).arg(rows[0].version)
          : rows.every(r => r.kind === "game") ? qsTr("Update %1 games").arg(rows.length)
          : rows.every(r => r.kind === "emulator") ? qsTr("Update %1 emulators").arg(rows.length)
+         : rows.every(r => r.kind === "manager") ? qsTr("Update %1 mod managers").arg(rows.length)
          : qsTr("Updates")
     rowIcon: row => Icons.gamepadLine
     canSkip: true
@@ -36,14 +37,22 @@ UpdateRowsDialog {
     readonly property bool singleSkipped: single && statusOf(rows[0].id) === "skipped"
 
     function infoOf(row) {
-        return row.kind === "game" ? Installer.games[row.gameId] : Installer.emulators[row.id]
+        return row.kind === "emulator" ? Installer.emulators[row.id] : Installer.games[row.gameId]
+    }
+
+    function iconOf(u) {
+        if (u.kind === "emulator")
+            return Library.emulatorIcon(u.id)
+        if (u.kind === "manager")
+            return Library.modManagers.find(m => "mod-manager:" + m.id === u.gameId)?.icon ?? ""
+        return Library.gameWithId(u.gameId).iconUrl ?? ""
     }
 
     // Opening while updates are still running keeps the rows and the queue as they are.
     function rowOf(u) {
         return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
                  size: u.size, notes: u.notes, url: u.url,
-                 icon: u.kind === "game" ? (Library.gameWithId(u.gameId).iconUrl ?? "") : Library.emulatorIcon(u.id) }
+                 icon: iconOf(u) }
     }
 
     function show(gameId) {

@@ -30,6 +30,8 @@ struct InstallGameTarget
     // The release file name pattern, as an emulator's `release_asset`.
     QString asset;
     bool prereleases = false;
+    // A mod manager, which the lists name as one; its id is its game id.
+    bool manager = false;
 };
 
 // What the Installer is given at startup.

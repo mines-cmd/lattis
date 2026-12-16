@@ -358,6 +358,19 @@ public:
     Q_INVOKABLE QVariantMap gameWithId(const QString &id) const;
 
     QVariantList modManagers() const { return m_modManagers; }
+    // A mod manager that is an AppImage and has a release source (its own, or the AppImage's).
+    struct ModManagerUpdate
+    {
+        QString id;
+        QString name;
+        QString file;
+        QString source;
+        QString asset;
+        bool prereleases = false;
+    };
+    QList<ModManagerUpdate> modManagerUpdates() const;
+    // {appImage, source, asset, prereleases}: whether a typed program is an AppImage, and the update information in it.
+    Q_INVOKABLE QVariantMap appImageSource(const QString &exe) const;
     Q_INVOKABLE QVariantList modManagersFor(const QString &gameId) const;
     // `values` has the file's keys; the result has the new `id`, or an `error`.
     Q_INVOKABLE QVariantMap addModManager(const QVariantMap &values);
@@ -864,6 +877,13 @@ private:
     QString launchTip(const Game &game) const;
     QVariantList buildEmulatorList() const;
     QVariantList buildModManagers() const;
+    struct ManagerAppImage
+    {
+        QString file;
+        UpdateSource embedded;
+    };
+    // Empty `file` unless the program runs directly and is an AppImage that is there.
+    ManagerAppImage managerAppImage(const QString &exe) const;
     // QML lists arrive as QVariantList; the file's list keys take a QStringList.
     static QVariant managerValue(const QString &key, const QVariant &value);
     QVariantList buildPlatformSettings() const;
@@ -922,6 +942,14 @@ private:
     QList<EmulatorDef> m_emulators;
     QVariantList m_emulatorList;
     QVariantList m_modManagers;
+    // The update information read from an AppImage, kept while its size and time are the same.
+    struct EmbeddedSource
+    {
+        qint64 size = 0;
+        qint64 modified = 0;
+        UpdateSource source;
+    };
+    mutable QHash<QString, EmbeddedSource> m_embeddedSources;
     QVariantList m_platformSettings;
     QVariantList m_tags;
     QStringList m_missingDefaultTags;

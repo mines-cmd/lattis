@@ -83,7 +83,39 @@ def emulator_updates(*ids):
     return setup
 
 
+def manager_update(dirs):
+    """The demo plus an AppImage mod manager with its own release source and a newer release waiting."""
+    dirs.use_demo()
+    program = os.path.join(dirs.home, "Applications", "Grimoire.AppImage")
+    os.makedirs(os.path.dirname(program))
+    with open(program, "wb") as f:
+        f.write(b"\x7fELF" + bytes(4) + b"AI\x02" + bytes(60))
+    os.chmod(program, 0o755)
+    dirs.write("library/mod-managers/grimoire.toml",
+               f'name = "Grimoire"\nexe = "{program}"\ngames = []\nupdate_source = "github:ayozetr/grimoire"\n'
+               'update_asset = "Grimoire-*.AppImage"\n')
+    fixtures = os.path.join(dirs.root, "fixtures")
+    os.makedirs(fixtures)
+    with open(os.path.join(fixtures, "github-ayozetr-grimoire.json"), "w") as f:
+        json.dump({"tag_name": "2.0", "body": "## Grimoire\n- a change in 2.0",
+                   "assets": [{"id": 2, "name": "Grimoire-2.0.AppImage", "size": 9,
+                               "updated_at": "2026-11-01T10:00:00Z", "digest": "sha256:" + "ab" * 32,
+                               "browser_download_url": "https://example.invalid/Grimoire-2.0.AppImage"}]}, f)
+    dirs.env["LATTIS_INSTALL_FIXTURES"] = fixtures
+
+
+EDIT_MANAGER = ("key Ctrl+Comma\nwait 800\nexpect General\nclick Mod managers\nwait 500\n"
+                "click-first Edit\nwait 600\nexpect Edit mod manager\n")
+
 SCENARIOS = [
+    Scenario("an AppImage mod manager with a newer release is offered as an update",
+             [(CHECKED + "key F10\nwait 500\nclick Update Grimoire to 2.0\nwait 800\nexpect-has Update Grimoire to 2.0\n"
+               + "expect-has a change in 2.0\n", None)],
+             manager_update),
+    Scenario("the mod manager dialog has an Updates card that checks with the typed source",
+             [("wait 600\n" + EDIT_MANAGER + "expect Updates\nexpect Source\nexpect Release file name\n"
+               + "click Check now\nwait 4000\nexpect-has Update available: 2.0\n", None)],
+             manager_update),
     Scenario("several emulator updates open one dialog with the notes and update one after another",
              [(CHECKED + "key F10\nwait 500\nclick Update 2 emulators\nwait 800\nexpect-has Update 2 emulators\n"
                + "expect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"

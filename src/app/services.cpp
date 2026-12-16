@@ -302,6 +302,9 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                               targets.append({it.key(), game->title, it->exe, it->updateSource.source,
                                               it->updateSource.asset, it->updateSource.prereleases});
                           }
+                          for (const Library::ModManagerUpdate &m : library.modManagerUpdates())
+                              targets.append({ModManagers::kKeyPrefix + m.id, m.name, m.file, m.source, m.asset,
+                                              m.prereleases, true});
                           return targets;
                       },
                       [&runner](const QString &gameId) {

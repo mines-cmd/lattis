@@ -14,6 +14,7 @@ Settings → **Mod managers**, then **+**. The dialog asks for:
 - **Prefix** (a Windows manager linked to exactly one Steam, Epic or Windows game): **The game's prefix** or **Its own prefix**. Mod Organizer 2 and Vortex need the game's registry, `Documents/My Games` and `AppData`, so the game's prefix is the default. A manager linked to several games or none has its own. An Epic game lends the prefix Heroic made for it (see [Epic games](#epic-games)). Its own prefix is the one Steam made for it if there is one, else a folder named after it in your [default prefix folder](windows-games.md#prefix-folder) (or `~/Games/umu`) with umu-launcher, or Steam's folder without it.
 - **Proton version** (own prefix only; the list is umu-launcher's when it is installed, Steam's otherwise). With the game's prefix, the manager uses the game's version and the field is hidden: another version would upgrade or downgrade the game's prefix.
 - **Launch options** and **Start in** (the program's folder unless you change it).
+- **Updates** (only when the program is an AppImage). The same card as an [AppImage game's](linux-games.md#updates): **Source**, **Release file name**, **Allow pre-releases** and **Check now**, and the update information inside the AppImage is used until you type your own. When you add a manager, **Check now** shows whether a release matches; **Update** appears once the manager is saved. A manager with an update joins the games' and emulators' in the daily check, the app menu and the **Updates** window ("Update 2 mod managers"). It can't be updated while it runs, and the old AppImage goes to the trash.
 
 ## Windows managers
 
@@ -101,4 +102,4 @@ The library [backup](backups.md) includes your managers. Programs and prefixes a
 
 ## Editing by hand
 
-Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `prefix_dir` (its own prefix folder with umu-launcher), `proton` and `shortcut` (a manager sharing an Epic game's prefix has no `shortcut`).
+Each manager is a file in `library/mod-managers/` in your [data folder](data-folder.md), with the keys `name`, `exe`, `start_dir`, `launch_options`, `games`, `prefix`, `prefix_dir` (its own prefix folder with umu-launcher), `proton` and `shortcut` (a manager sharing an Epic game's prefix has no `shortcut`). An AppImage manager can also have `update_source`, `update_asset` and `update_prereleases`, as in an [AppImage game's file](linux-games.md#updates).

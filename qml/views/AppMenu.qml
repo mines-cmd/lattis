@@ -69,6 +69,7 @@ SettingsMenu {
             : waiting.length === 1 ? qsTr("Update %1 to %2").arg(waiting[0].name).arg(waiting[0].version)
             : waiting.every(u => u.kind === "game") ? qsTr("Update %1 games").arg(waiting.length)
             : waiting.every(u => u.kind === "emulator") ? qsTr("Update %1 emulators").arg(waiting.length)
+            : waiting.every(u => u.kind === "manager") ? qsTr("Update %1 mod managers").arg(waiting.length)
             : qsTr("Update %1 items").arg(waiting.length)
         onTriggered: Qt.callLater(() => root.chosen("update_emulators"))
     }

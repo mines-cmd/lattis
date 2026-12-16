@@ -12,7 +12,7 @@
 // these fail until `everyFieldRoundTrips` sets the new field and the stream carries it (S7.11).
 static_assert(sizeof(GameFile) == 896, "GameFile changed: stream the new field and set it in fullGame()");
 static_assert(sizeof(Collection) == 568, "Collection changed: stream the new field and set it in the test");
-static_assert(sizeof(ModManager) == 224, "ModManager changed: stream the new field and set it in the test");
+static_assert(sizeof(ModManager) == 280, "ModManager changed: stream the new field and set it in the test");
 static_assert(sizeof(RomEntry) == 128, "RomEntry changed: stream the new field and set it in the test");
 static_assert(sizeof(RomFile) == 32, "RomFile changed: stream the new field and set it in the test");
 static_assert(sizeof(EmulatorEntry) == 56, "EmulatorEntry changed: stream the new field and set it in the test");
@@ -366,6 +366,9 @@ void LibraryCacheTest::everyFieldRoundTrips()
     m.proton = QStringLiteral("p");
     m.shortcut = 99;
     m.inSteam = false;
+    m.updateSource = QStringLiteral("github:o/r");
+    m.updateAsset = QStringLiteral("M-*.AppImage");
+    m.updatePrereleases = true;
     s.content.modManagers.insert(m.id, m);
     s.managerUmu = ManagerUmu::Found;
 

@@ -9,6 +9,7 @@ class LibraryModManagersTest : public LibraryTestBase
 private slots:
     void parsing();
     void parseProblems();
+    void updateKeys();
     void linkedGamesAreMarkedMissing();
     void loadsFromFiles();
     void badFilesAreProblems();
@@ -112,6 +113,33 @@ void LibraryModManagersTest::parsing()
     ModManager native;
     native.exe = QStringLiteral("/opt/tool/tool.AppImage");
     QVERIFY(!native.isProton());
+}
+
+void LibraryModManagersTest::updateKeys()
+{
+    const auto r = ModManagers::parse("name = \"G\"\nexe = \"/m/g.AppImage\"\nupdate_source = \"github:a/b\"\n"
+                                      "update_asset = \"G-*.AppImage\"\nupdate_prereleases = true\n",
+                                      "g.toml");
+    QVERIFY2(r.warnings.isEmpty(), qPrintable(r.warnings.join(u'\n')));
+    QCOMPARE(r.value.updateSource, QStringLiteral("github:a/b"));
+    QCOMPARE(r.value.updateAsset, QStringLiteral("G-*.AppImage"));
+    QVERIFY(r.value.updatePrereleases);
+
+    const auto again = ModManagers::parse(ModManagers::formatNew(r.value).toUtf8(), "g.toml");
+    QCOMPARE(again.value, r.value);
+
+    const auto bad = ModManagers::parse("name = \"G\"\nexe = \"/m/g\"\nupdate_source = \"nowhere\"\n"
+                                        "update_prereleases = \"yes\"\n",
+                                        "bad.toml");
+    const QString all = bad.warnings.join(u'\n');
+    QVERIFY2(all.contains("update_source"), qPrintable(all));
+    QVERIFY2(all.contains("update_prereleases must be true or false"), qPrintable(all));
+
+    const auto gitlab = ModManagers::parse("name = \"G\"\nexe = \"/m/g\"\nupdate_source = \"gitlab:gitlab.com/a/b\"\n"
+                                           "update_prereleases = true\n",
+                                           "gl.toml");
+    QVERIFY(gitlab.warnings.join(u'\n').contains("github: releases only"));
+    QVERIFY(!gitlab.value.updatePrereleases);
 }
 
 void LibraryModManagersTest::parseProblems()

@@ -49,13 +49,13 @@ static QDataStream &operator>>(QDataStream &s, GameFile &g)
 static QDataStream &operator<<(QDataStream &s, const ModManager &m)
 {
     return s << m.id << m.name << m.exe << m.startDir << m.launchOptions << m.games << m.prefix << m.prefixDir
-             << m.proton << m.shortcut << m.inSteam;
+             << m.proton << m.shortcut << m.inSteam << m.updateSource << m.updateAsset << m.updatePrereleases;
 }
 
 static QDataStream &operator>>(QDataStream &s, ModManager &m)
 {
     return s >> m.id >> m.name >> m.exe >> m.startDir >> m.launchOptions >> m.games >> m.prefix >> m.prefixDir
-        >> m.proton >> m.shortcut >> m.inSteam;
+        >> m.proton >> m.shortcut >> m.inSteam >> m.updateSource >> m.updateAsset >> m.updatePrereleases;
 }
 
 static QDataStream &operator<<(QDataStream &s, const Platform &p)

@@ -86,6 +86,11 @@ Item {
                                               pre: game.updatePrereleases ?? false }
         : { source: game.embeddedSource?.source ?? "", asset: game.embeddedSource?.asset ?? "",
             pre: game.embeddedSource?.prereleases ?? false }
+    readonly property string updId: game.id ?? ""
+    readonly property string updTitle: game.title ?? ""
+    readonly property bool updManager: false
+    readonly property var updEmbedded: game.embeddedSource
+    readonly property bool updCanInstall: true
     property string updSource: ""
     property string updAsset: ""
     property bool updPre: false
@@ -98,7 +103,7 @@ Item {
                                      || updPre !== updBase.pre
     readonly property bool updFromAppImage: appImageGame && !updDirty && !updOwn && updBase.source !== ""
                                             || appImageGame && updReset
-    readonly property bool updCanUseEmbedded: appImageGame && (game.embeddedSource?.source ?? "") !== ""
+    readonly property bool updCanUseEmbedded: appImageGame && (updEmbedded?.source ?? "") !== ""
         && (updOwn || updDirty) && !updReset
     function loadUpdateFields() {
         updSource = updBase.source
@@ -108,7 +113,7 @@ Item {
         updCheckedWith = ""
     }
     function useEmbeddedSource() {
-        const e = game.embeddedSource
+        const e = updEmbedded
         updSource = e.source
         updAsset = e.asset
         updPre = e.prereleases

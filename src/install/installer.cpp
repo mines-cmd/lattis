@@ -258,15 +258,15 @@ int Installer::checkUpdatesAsked()
 }
 
 void Installer::setGameSource(const QString &gameId, const QString &file, const QString &title, const QString &source,
-                              const QString &asset, bool prereleases)
+                              const QString &asset, bool prereleases, bool manager)
 {
-    m_gameUpdater.setSource({gameId, title, file, source, asset, prereleases});
+    m_gameUpdater.setSource({gameId, title, file, source, asset, prereleases, manager});
 }
 
 void Installer::checkGameWith(const QString &gameId, const QString &file, const QString &title, const QString &source,
-                              const QString &asset, bool prereleases)
+                              const QString &asset, bool prereleases, bool manager)
 {
-    m_gameUpdater.checkWith({gameId, title, file, source, asset, prereleases});
+    m_gameUpdater.checkWith({gameId, title, file, source, asset, prereleases, manager});
 }
 
 void Installer::forgetGameSource(const QString &gameId)

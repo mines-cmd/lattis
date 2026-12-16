@@ -123,7 +123,8 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
         const QString version = recorded ? record.tag : QString();
         if (hasUpdate)
             (skipped ? skippedList : updateList).append(QVariantMap{{QStringLiteral("id"), key},
-                                          {QStringLiteral("kind"), QStringLiteral("game")},
+                                          {QStringLiteral("kind"), game.manager ? QStringLiteral("manager")
+                                                                                : QStringLiteral("game")},
                                           {QStringLiteral("gameId"), game.id},
                                           {QStringLiteral("name"), game.title},
                                           {QStringLiteral("version"), updateVersion},

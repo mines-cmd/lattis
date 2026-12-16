@@ -2,6 +2,7 @@
 #include "tomlstring.h"
 #include "gamefile.h"
 #include "libraryfiles.h"
+#include "releasesource.h"
 #include "suggestion.h"
 #include "tomlsection.h"
 
@@ -18,8 +19,14 @@ struct Key
 constexpr Key kKeys[] = {
     {"name", false}, {"exe", false},    {"start_dir", false}, {"launch_options", false},
     {"games", true}, {"prefix", false}, {"proton", false},    {"shortcut", false},
-    {"in_steam", false}, {"prefix_dir", false},
+    {"in_steam", false}, {"prefix_dir", false}, {"update_source", false},
+    {"update_asset", false}, {"update_prereleases", false},
 };
+
+bool isBool(const QString &key)
+{
+    return key == QLatin1String("in_steam") || key == QLatin1String("update_prereleases");
+}
 
 const Key *find(const QString &key)
 {
@@ -47,9 +54,9 @@ QVariant validate(const QString &key, const QVariant &value, QString *error)
         *error = QStringLiteral("unknown key %1%2").arg(key, suggestion(key, keys()));
         return {};
     }
-    if (key == QLatin1String("in_steam")) {
+    if (isBool(key)) {
         if (value.typeId() != QMetaType::Bool) {
-            *error = QStringLiteral("in_steam must be true or false");
+            *error = QStringLiteral("%1 must be true or false").arg(key);
             return {};
         }
         return value.toBool();
@@ -79,6 +86,13 @@ QVariant validate(const QString &key, const QVariant &value, QString *error)
         *error = QStringLiteral("prefix must be one of \"game\", \"own\"");
         return {};
     }
+    if (key == QLatin1String("update_source") && !text.isEmpty()) {
+        QString problem;
+        if (!ReleaseSources::parse(text, &problem)) {
+            *error = QStringLiteral("update_source") + problem.mid(QStringLiteral("release").size());
+            return {};
+        }
+    }
     if (key == QLatin1String("prefix_dir") && !text.isEmpty()) {
         if (text != u'~' && !text.startsWith(u'/') && !text.startsWith(QLatin1String("~/"))) {
             *error = QStringLiteral("prefix_dir must be a full path, or start with ~/");
@@ -96,7 +110,7 @@ QString format(const QString &key, const QVariant &value)
 {
     if (key == QLatin1String("shortcut"))
         return QString::number(value.toLongLong());
-    if (key == QLatin1String("in_steam"))
+    if (isBool(key))
         return value.toBool() ? QStringLiteral("true") : QStringLiteral("false");
     if (find(key)->list) {
         QStringList items;
@@ -129,6 +143,12 @@ void apply(ModManager &m, const QString &key, const QVariant &value)
         m.shortcut = quint32(value.toLongLong());
     else if (key == QLatin1String("in_steam"))
         m.inSteam = value.toBool();
+    else if (key == QLatin1String("update_source"))
+        m.updateSource = value.toString();
+    else if (key == QLatin1String("update_asset"))
+        m.updateAsset = value.toString();
+    else if (key == QLatin1String("update_prereleases"))
+        m.updatePrereleases = value.toBool();
 }
 
 Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath)
@@ -164,7 +184,7 @@ Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath)
         } else if (key == QLatin1String("shortcut")) {
             if (const auto *i = node.as_integer())
                 value = qlonglong(i->get());
-        } else if (key == QLatin1String("in_steam")) {
+        } else if (isBool(key)) {
             if (const auto *b = node.as_boolean())
                 value = b->get();
         } else if (const auto *s = node.as_string()) {
@@ -176,7 +196,7 @@ Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath)
         else
             error = key == QLatin1String("shortcut")
                 ? QStringLiteral("shortcut must be a whole number from 1 to 4294967295")
-            : key == QLatin1String("in_steam") ? QStringLiteral("in_steam must be true or false")
+            : isBool(key) ? QStringLiteral("%1 must be true or false").arg(key)
                 : known->list ? QStringLiteral("%1 must be a list of names in quotes, like [\"steam-489830\"]").arg(key)
                               : QStringLiteral("%1 must be text in quotes").arg(key);
         if (!value.isValid()) {
@@ -184,6 +204,10 @@ Parsed<ModManager> parse(const QByteArray &bytes, const QString &displayPath)
             continue;
         }
         apply(out.value, key, value);
+    }
+    if (out.value.updatePrereleases && out.value.updateSource.startsWith(QLatin1String("gitlab:"))) {
+        out.warnings.append(QStringLiteral("%1: update_prereleases works for github: releases only; ignored").arg(displayPath));
+        out.value.updatePrereleases = false;
     }
     if (out.value.name.isEmpty())
         out.warnings.append(QStringLiteral("%1: name is missing; using the file name").arg(displayPath));
@@ -204,6 +228,12 @@ QString formatNew(const ModManager &m)
     if (!m.launchOptions.isEmpty())
         add("launch_options", m.launchOptions);
     add("games", m.games);
+    if (!m.updateSource.isEmpty())
+        add("update_source", m.updateSource);
+    if (!m.updateAsset.isEmpty())
+        add("update_asset", m.updateAsset);
+    if (m.updatePrereleases)
+        add("update_prereleases", true);
     if (m.isProton()) {
         if (!m.prefix.isEmpty())
             add("prefix", m.prefix);
