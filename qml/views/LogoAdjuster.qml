@@ -71,8 +71,9 @@ Item {
         const t = hero.target
         const cx = t.x + t.width / 2
         const cy = t.y + t.height / 2
-        const h = cx < hero.width / 3 ? "left" : cx > hero.width * 2 / 3 ? "right" : "center"
-        const v = cy < hero.height / 3 ? "top" : cy > hero.height * 2 / 3 ? "bottom" : "center"
+        // A resize keeps the anchor: the grown logo's middle may be in another third.
+        const h = withScale ? hero.hAlign : cx < hero.width / 3 ? "left" : cx > hero.width * 2 / 3 ? "right" : "center"
+        const v = withScale ? hero.vAlign : cy < hero.height / 3 ? "top" : cy > hero.height * 2 / 3 ? "bottom" : "center"
         const name = anchorName(h, v)
         const s = spot(h, v, t.width, t.height)
         const ox = round4((t.x - s.x) / hero.height)
@@ -223,6 +224,8 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
         hoverEnabled: true
+        // The page's Flickable would otherwise take over a vertical drag.
+        preventStealing: true
         cursorShape: (pressed ? mode : hover) === "none" ? Qt.ArrowCursor
             : pressed && mode === "move" ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
