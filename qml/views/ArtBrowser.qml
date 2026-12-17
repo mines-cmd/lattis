@@ -443,14 +443,14 @@ Item {
         }
         Label {
             anchors.left: slotName.right
-            anchors.leftMargin: geo.gap
+            anchors.leftMargin: slot.geo.gap
             anchors.baseline: slotName.baseline
             text: slot.sizeText
             color: Theme.gameEditor.hintColor
             font.pixelSize: Theme.gameEditor.hintFontSize
         }
         SteamImage {
-            y: geo.header
+            y: slot.geo.header
             width: slot.previewWidth
             height: slot.previewHeight
             image: slot.image
@@ -458,7 +458,7 @@ Item {
         Label {
             visible: !slot.image
             x: (slot.width - width) / 2
-            y: geo.header + (slot.previewHeight - height) / 2
+            y: slot.geo.header + (slot.previewHeight - height) / 2
             text: qsTr("None")
             color: Theme.gameEditor.hintColor
         }

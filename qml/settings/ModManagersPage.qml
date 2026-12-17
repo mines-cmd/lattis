@@ -324,11 +324,11 @@ SettingsPage {
                                 tint: Theme.settingsWindow.installFound
                             }
                             StatusPill {
-                                readonly property string state: row.starting ? qsTr("Downloading Proton…")
+                                readonly property string problem: row.starting ? qsTr("Downloading Proton…")
                                     : row.modelData.runner === "none" ? qsTr("Install umu-launcher")
                                     : row.missingFromSteam ? qsTr("Not in Steam") : ""
                                 visible: text !== ""
-                                text: state
+                                text: problem
                                 tint: Theme.settingsWindow.installMissing
                             }
                             StatusPill {

@@ -28,7 +28,7 @@ AppDialog {
     property string folder
     property var result: ({})
     property string error
-    readonly property var blocked: (GameRunner.running, DataMove.busy())
+    readonly property var blocked: { void GameRunner.running; return DataMove.busy() }
     readonly property bool isBlocked: blocked.lead !== undefined
     readonly property bool choosing: back || folder !== ""
     readonly property bool checking: back ? result.ok === undefined : folder !== "" && result.folder !== folder

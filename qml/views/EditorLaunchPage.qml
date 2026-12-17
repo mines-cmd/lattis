@@ -188,10 +188,10 @@ ColumnLayout {
                         id: verifyButton
                         // The game's job, read again whenever Legendary's jobs change.
                         readonly property var job: { void GameRunner.legendary.jobs; return GameRunner.epicJob(root.editor.game.id ?? "") }
-                        readonly property bool busy: (job.kind ?? "") !== "" && job.state !== "failed"
+                        readonly property bool working: (job.kind ?? "") !== "" && job.state !== "failed"
                         visible: root.editor.heroicGame && (root.editor.game.installed ?? false) && GameRunner.legendaryFound()
-                        text: busy ? (job.kind === "repair" ? qsTr("Verifying") : qsTr("Updating")) : qsTr("Verify files")
-                        enabled: !busy
+                        text: working ? (job.kind === "repair" ? qsTr("Verifying") : qsTr("Updating")) : qsTr("Verify files")
+                        enabled: !working
                         tip: qsTr("Check every file against Epic's and download the ones that are broken or missing")
                         onClicked: root.editor.errorLabel.text = GameRunner.verifyEpic(root.editor.game.id)
                     }

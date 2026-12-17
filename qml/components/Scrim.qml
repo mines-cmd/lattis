@@ -15,8 +15,15 @@ Rectangle {
     Rectangle {
         visible: root.target !== null
         // Not reactive on its own: the target's place is read again whenever it or the overlay changes size.
-        readonly property point origin: root.target
-            ? (root.target.x, root.target.y, root.width, root.height, root.target.mapToItem(root, 0, 0)) : Qt.point(0, 0)
+        readonly property point origin: {
+            if (!root.target)
+                return Qt.point(0, 0)
+            void root.target.x
+            void root.target.y
+            void root.width
+            void root.height
+            return root.target.mapToItem(root, 0, 0)
+        }
         x: origin.x
         y: origin.y
         width: root.target?.width ?? 0
