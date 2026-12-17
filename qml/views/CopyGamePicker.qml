@@ -15,6 +15,10 @@ AppDialog {
     // Ids of the games already in the group or waiting to join it.
     property var taken: []
     property var chosen: []
+    // Given the first chosen id, the id of the copy that is Main after linking.
+    property var mainFor
+    property bool hasMain: false
+    readonly property var main: chosen.length > 0 && mainFor ? Library.copyRow(mainFor(chosen[0])) : ({})
     signal picked(var ids)
 
     function toggle(id, on) {
@@ -51,6 +55,27 @@ AppDialog {
             .map(g => ({ id: g.id, title: g.title, info: g.platformName }))
         onToggled: id => root.toggle(id, !root.chosen.includes(id))
         onToggledMany: (ids, on) => ids.forEach(id => root.toggle(id, on))
+    }
+
+    DialogColumnCard {
+        visible: root.chosen.length > 0
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.layout.spacingSmall
+
+            Label {
+                text: root.hasMain ? qsTr("Main stays") : qsTr("Main will be")
+                color: Theme.controls.inputText
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("%1 (%2)").arg(root.main.title ?? "").arg(root.main.platformName ?? "")
+                color: Theme.gameEditor.copyMainTag
+                font.weight: Theme.font.strongWeight
+                elide: Text.ElideRight
+            }
+        }
     }
 
     footer: [

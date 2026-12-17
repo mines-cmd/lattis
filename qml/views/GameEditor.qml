@@ -292,6 +292,8 @@ Item {
         const picker = copyPicker.item
         picker.gameId = game.id
         picker.taken = copyRowList.map(c => c.id)
+        picker.mainFor = copyMainFor
+        picker.hasMain = copyMainShown !== ""
         picker.open()
     }
 
@@ -347,9 +349,15 @@ Item {
             return copyMainOriginal
         if (copyAdded.length === 0)
             return ""
-        // The first link makes the pair: the Steam copy stays main, else the other game.
-        const other = copyAdded[0]
+        return pairMain(copyAdded[0])
+    }
+    // The first link makes the pair: the Steam copy stays main, else the other game.
+    function pairMain(other) {
         return copySelf.platform === "steam" && other.platform !== "steam" ? copySelf.id : other.id
+    }
+    // The main copy once `id` has joined.
+    function copyMainFor(id) {
+        return copyMainShown !== "" ? copyMainShown : pairMain(Library.copyRow(id))
     }
     // The main copy waiting to be unlinked breaks up the whole group.
     readonly property bool copyBreakAll: copyMainShown !== "" && copyUnlinked[copyMainShown] === true

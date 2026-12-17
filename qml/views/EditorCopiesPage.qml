@@ -39,6 +39,8 @@ ColumnLayout {
         property url coverUrl
         property string title
         property string meta
+        // What linking would do to Main, said before it happens.
+        property string outcome
         property bool main: false
         property bool current: false
         property real contentOpacity: 1
@@ -118,12 +120,24 @@ ColumnLayout {
                     }
                     Item { Layout.fillWidth: true }
                 }
-                Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: row.meta
-                    color: Theme.controls.descriptionColor
-                    font.pixelSize: Theme.controls.descriptionFontSize
-                    elide: Text.ElideRight
+                    spacing: 0
+
+                    Label {
+                        Layout.minimumWidth: 0
+                        text: row.outcome !== "" ? row.meta + " · " : row.meta
+                        color: Theme.controls.descriptionColor
+                        font.pixelSize: Theme.controls.descriptionFontSize
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        visible: row.outcome !== ""
+                        text: row.outcome
+                        color: Theme.gameEditor.copyMainTag
+                        font.pixelSize: Theme.controls.descriptionFontSize
+                    }
+                    Item { Layout.fillWidth: true }
                 }
             }
 
@@ -153,7 +167,9 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Linked copies")
-        subtitle: page.linked ? "" : qsTr("Copies of one game from different sources count as one: play time, history and media together.")
+        subtitle: page.linked
+                  ? qsTr("The Main copy is the one statistics count the game under, and the others borrow its art.")
+                  : qsTr("Copies of one game from different sources count as one: play time, history and media together.")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -269,7 +285,10 @@ ColumnLayout {
                 CopyRow {
                     id: candidate
                     required property var modelData
+                    readonly property string mainAfter: modelData.linkedTo === "" ? page.editor.copyMainFor(modelData.id) : ""
 
+                    outcome: mainAfter === modelData.id ? qsTr("will be Main")
+                           : mainAfter === page.editor.game.id ? qsTr("this copy stays Main") : ""
                     coverUrl: modelData.coverUrl
                     title: modelData.title
                     meta: modelData.linkedTo !== ""
