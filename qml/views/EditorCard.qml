@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 ColumnLayout {
     property alias title: heading.text
+    property alias subtitle: note.text
     property alias actions: actionsSlot.data
     // Space between the card's children, where a page lays out a header and rows of its own.
     property alias cardSpacing: card.spacing
@@ -15,22 +16,35 @@ ColumnLayout {
     Layout.fillHeight: false
     spacing: Theme.gameEditor.cardTitleSpacing
 
-    RowLayout {
+    ColumnLayout {
         visible: heading.text !== ""
         Layout.fillWidth: true
-        spacing: Theme.layout.spacing
+        spacing: 0
 
-        Label {
-            id: heading
+        RowLayout {
             Layout.fillWidth: true
-            color: Theme.gameEditor.cardTitleColor
-            font.pixelSize: Theme.gameEditor.cardTitleFontSize
-            font.weight: Theme.font.strongWeight
+            spacing: Theme.layout.spacing
+
+            Label {
+                id: heading
+                Layout.fillWidth: true
+                color: Theme.gameEditor.cardTitleColor
+                font.pixelSize: Theme.gameEditor.cardTitleFontSize
+                font.weight: Theme.font.strongWeight
+            }
+            Item {
+                id: actionsSlot
+                implicitWidth: childrenRect.width
+                implicitHeight: childrenRect.height
+            }
         }
-        Item {
-            id: actionsSlot
-            implicitWidth: childrenRect.width
-            implicitHeight: childrenRect.height
+        Label {
+            id: note
+            visible: text !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.gameEditor.hintColor
+            font.pixelSize: Theme.gameEditor.hintFontSize
         }
     }
     DialogColumnCard {

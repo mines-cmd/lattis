@@ -153,14 +153,7 @@ ColumnLayout {
 
     EditorCard {
         title: qsTr("Linked copies")
-
-        Label {
-            visible: !page.linked
-            Layout.fillWidth: true
-            text: qsTr("Copies of one game from different sources count as one: play time, history and media together.")
-            color: Theme.gameEditor.hintColor
-            wrapMode: Text.WordWrap
-        }
+        subtitle: page.linked ? "" : qsTr("Copies of one game from different sources count as one: play time, history and media together.")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -295,7 +288,8 @@ ColumnLayout {
 
             ListAction {
                 Layout.leftMargin: 2 * Theme.layout.spacing
-                Layout.topMargin: Theme.layout.spacing
+                // Sets it apart from the rows; alone in the card, the padding is enough.
+                Layout.topMargin: page.rows.length + page.candidates.length > 0 ? Theme.layout.spacing : 0
                 text: qsTr("Link another copy…")
                 tip: qsTr("Link a copy that has a different title")
                 onClicked: page.editor.chooseCopy()
