@@ -6,6 +6,7 @@ Quick.layout-positioning qml/settings/PlatformsPage.qml 1
 Quick.layout-positioning qml/settings/ThemePickColumn.qml 2
 Quick.layout-positioning qml/views/EditorImagesPage.qml 1
 Quick.layout-positioning qml/views/GameDetails.qml 2
+Quick.layout-positioning qml/views/InstallGameDialog.qml 1
 Quick.layout-positioning qml/views/MediaRow.qml 2
 Quick.layout-positioning qml/views/SetupGuide.qml 1
 assignment-in-condition qml/views/GalleryPage.qml 4
@@ -27,10 +28,11 @@ missing-property qml/settings/EditDescriptionDialog.qml 2
 missing-property qml/settings/GamePage.qml 1
 missing-property qml/settings/GeneralPage.qml 2
 missing-property qml/settings/KeyboardPage.qml 5
-missing-property qml/settings/LibraryPage.qml 10
+missing-property qml/settings/LibraryPage.qml 13
 missing-property qml/settings/ListRow.qml 1
 missing-property qml/settings/MetadataPage.qml 1
 missing-property qml/settings/ModManagerDialog.qml 1
+missing-property qml/settings/ModManagersPage.qml 1
 missing-property qml/settings/NewThemeDialog.qml 4
 missing-property qml/settings/PlatformsPage.qml 2
 missing-property qml/settings/RenameThemeDialog.qml 6
@@ -38,7 +40,7 @@ missing-property qml/settings/ResetThemeDialog.qml 2
 missing-property qml/settings/SectionJump.qml 1
 missing-property qml/settings/SessionChangesPopup.qml 2
 missing-property qml/settings/SettingRow.qml 9
-missing-property qml/settings/SettingRowMenu.qml 6
+missing-property qml/settings/SettingRowMenu.qml 7
 missing-property qml/settings/SettingsMenu.qml 6
 missing-property qml/settings/SettingsMenuItem.qml 10
 missing-property qml/settings/SettingsMenuSlider.qml 4
@@ -46,7 +48,7 @@ missing-property qml/settings/SettingsWindow.qml 9
 missing-property qml/settings/SteamPage.qml 2
 missing-property qml/settings/TextContextMenu.qml 15
 missing-property qml/settings/ThemePickColumn.qml 11
-missing-property qml/settings/ThemeSettingsList.qml 3
+missing-property qml/settings/ThemeSettingsList.qml 2
 missing-property qml/settings/editors/BoolEditor.qml 1
 missing-property qml/settings/editors/ColorEditor.qml 4
 missing-property qml/settings/editors/ColorListEditor.qml 3
@@ -62,8 +64,8 @@ missing-property qml/views/AchievementsPanel.qml 3
 missing-property qml/views/AppMenu.qml 2
 missing-property qml/views/Backdrop.qml 5
 missing-property qml/views/GalleryPage.qml 4
-missing-property qml/views/GameDetails.qml 35
-missing-property qml/views/GameEditor.qml 12
+missing-property qml/views/GameDetails.qml 36
+missing-property qml/views/GameEditor.qml 14
 missing-property qml/views/GameGrid.qml 17
 missing-property qml/views/GameLaunchButton.qml 4
 missing-property qml/views/GameList.qml 17
@@ -74,9 +76,8 @@ missing-property qml/views/Hero.qml 14
 missing-property qml/views/LibrarySearchRow.qml 15
 missing-property qml/views/MediaViewer.qml 3
 missing-property qml/views/OverviewCompatibility.qml 2
-missing-property qml/views/OverviewPage.qml 11
-missing-property qml/views/OverviewSaves.qml 2
+missing-property qml/views/OverviewSavesList.qml 9
 missing-property qml/views/RailButton.qml 1
+missing-property qml/views/ReleaseNotes.qml 6
 missing-property qml/views/SetupGuide.qml 5
 missing-property qml/views/StatsPage.qml 2
-missing-property qml/views/TopNotices.qml 2
