@@ -1767,8 +1767,10 @@ QString LibraryStore::applySteamQueue()
             else
                 steam.compatTools.insert(e.appId, e.value);
             if (shortcut) {
-                if (!removed.contains(quint32(e.appId)))
-                    m_steamRecord->shortcuts[e.appId].proton = e.value;
+                // Not created here: a shortcut just removed has no record, and one made now would later read as
+                // a shortcut deleted in Steam.
+                if (const auto record = m_steamRecord->shortcuts.find(e.appId); record != m_steamRecord->shortcuts.end())
+                    record->proton = e.value;
             } else
                 m_steamRecord->proton.insert(e.appId, e.value);
         } else {
