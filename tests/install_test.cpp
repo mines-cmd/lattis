@@ -3134,6 +3134,9 @@ void InstallTest::appUpdateNotesLinksTakeTheLinkColor()
             if (format.isAnchor()) {
                 links.insert(format.anchorHref());
                 QCOMPARE(format.foreground().color().rgba(), color.rgba());
+            } else if (it.fragment().text().trimmed().isEmpty()) {
+                // A chip's padding is a no-break space that keeps the link's color but isn't underlined or clickable.
+                QVERIFY(!format.fontUnderline());
             } else {
                 QVERIFY(!format.hasProperty(QTextFormat::ForegroundBrush));
             }

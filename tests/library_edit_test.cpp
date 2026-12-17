@@ -694,16 +694,17 @@ void LibraryEditTest::removeAndUnhideFromQml()
     QVERIFY(library->rowOfGame(QStringLiteral("switch-metroid-dread")) >= 0);
     QCOMPARE(hiddenTitles(), QStringList{QStringLiteral("Counter-Strike 2")});
 
-    // Wiping hides it and forgets the rest: its keys but hidden and rom, and its art.
+    // Wiping a Steam game takes it off the library for good: its file and its art go, and no sync brings it back.
     const QString hades = QStringLiteral("steam-1145360");
     const QString icon = m_dir->filePath(QStringLiteral("icon.png"));
     QVERIFY(QImage(4, 4, QImage::Format_RGB32).save(icon));
     QCOMPARE(library->setArt(hades, QStringLiteral("icon"), icon), QString());
     QVERIFY(readFile(gamePath(hades)).contains("favorite"));
     QCOMPARE(library->removeGame(hades, true), QString());
-    QCOMPARE(readFile(gamePath(hades)).trimmed(), QByteArray("hidden = true"));
+    QVERIFY(!QFile::exists(gamePath(hades)));
     QVERIFY(!QDir(m_data + QStringLiteral("/art/") + hades).exists());
-    QVERIFY(hiddenTitles().contains(QStringLiteral("Hades")));
+    QCOMPARE(library->rowOfGame(hades), -1);
+    QVERIFY(!hiddenTitles().contains(QStringLiteral("Hades")));
 
     // A game only its file makes is hidden like any other, and wiping it deletes the file.
     const QString rom = m_installs.home + QStringLiteral("/Celeste.nsp");
@@ -714,12 +715,12 @@ void LibraryEditTest::removeAndUnhideFromQml()
     QCOMPARE(library->removeGame(celeste), QString());
     QVERIFY(readFile(gamePath(celeste)).contains("hidden = true"));
     QCOMPARE(library->rowOfGame(celeste), -1);
-    QCOMPARE(hiddenTitles().size(), 3);
+    QCOMPARE(hiddenTitles().size(), 2);
     QCOMPARE(library->unhideGame(celeste), QString());
     QVERIFY(library->rowOfGame(celeste) >= 0);
     QCOMPARE(library->removeGame(celeste, true), QString());
     QVERIFY(!QFile::exists(gamePath(celeste)));
-    QCOMPARE(hiddenTitles().size(), 2); // Counter-Strike 2 and Hades
+    QCOMPARE(hiddenTitles().size(), 1); // Counter-Strike 2
 
     // A Proton game is removed like any other: its game file goes, its own files are never touched.
     const QString ffxiv = QStringLiteral("proton-final-fantasy-xiv-online");

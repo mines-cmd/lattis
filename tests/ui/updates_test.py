@@ -105,7 +105,7 @@ def manager_update(dirs):
 
 
 EDIT_MANAGER = ("key Ctrl+Comma\nwait 800\nexpect General\nclick Mod managers\nwait 500\n"
-                "click-first Edit\nwait 600\nexpect Edit mod manager\n")
+                "click-first More\nwait 300\nclick Edit…\nwait 600\nexpect Edit mod manager\n")
 
 SCENARIOS = [
     Scenario("an AppImage mod manager with a newer release is offered as an update",

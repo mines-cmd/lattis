@@ -65,7 +65,7 @@ SCENARIOS = [
                "wait 600\nexpect-not Properties\n", typed_program)], saves_without_backups),
     Scenario("the backups folder button says why it can't open a folder that isn't there yet",
              [("type Tux Saver\nwait 400\nclick Tux Saver\nwait 300\nkey Alt+Return\nexpect Properties\nclick Saves & mods\n"
-               "wait 600\nexpect Backups\nexpect-not-has doesn't exist yet\nclick Open the backups folder\nwait 300\n"
+               "wait 600\nexpect Backups\nexpect-not-has doesn't exist yet\nclick More\nwait 300\nclick Open backups folder\nwait 300\n"
                "expect Couldn't open the folder\nclick Show\nwait 500\nexpect-has tux-saver doesn't exist yet\n", None)], saves_without_backups),
     Scenario("adding a game opens its editor with nothing in the log",
              [("wait 3500\nexpect Add a game\nexpect Switch\nexpect Add\nwait 500\nquit\n", None)], adding),

@@ -15,7 +15,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DEMO = os.path.join(ROOT, "tools", "demo-data")
 
 # Lines that match WARNING_PATTERN but are not bugs. Add the exact text with the reason.
-KNOWN_WARNINGS = []
+KNOWN_WARNINGS = [
+    # The demo's achievements name icons that Steam's hosts don't have, so a machine with a network gets a 404 for each.
+    "QML FadeImage: Error transferring https://shared.fastly.steamstatic.com/",
+    "QML FadeImage: Error transferring https://cdn.fastly.steamstatic.com/",
+    # The installer scenarios' game program is two bytes of "MZ", so it has no icon to read.
+    "QML FadeImage: Failed to get image from provider: image://exeicon/",
+]
 
 WARNING_PATTERN = re.compile(
     r"TypeError|ReferenceError|Unable to assign|Binding loop|is not a type|Cannot (read|assign|anchor)"
@@ -55,8 +61,10 @@ class Dirs:
         with open(path, mode) as f:
             f.write(content)
 
-    def use_demo(self):
+    def use_demo(self, achievements=True):
         shutil.copytree(DEMO, self.data, dirs_exist_ok=True)
+        if not achievements:
+            shutil.rmtree(os.path.join(self.data, "steam", "appcache", "stats"), ignore_errors=True)
 
 
 class Scenario:

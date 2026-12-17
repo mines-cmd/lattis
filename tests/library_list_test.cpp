@@ -445,9 +445,12 @@ void LibraryListTest::installedOnlyFilter()
     QCOMPARE(library->notInstalledHidden(), 0);
     library->setPlatformFilter({});
     library->setSearch(QStringLiteral("tennis"));
-    QCOMPARE(library->rowCount(), 0);
-    QCOMPARE(library->notInstalledHidden(), 1);
+    // A search lists what Installed only leaves out after the rest, under a header of its own, and doesn't count it.
+    QCOMPARE(library->rowCount(), 2);
+    QCOMPARE(library->gameIdAt(1), QStringLiteral("switch-mario-tennis-aces"));
+    QCOMPARE(library->notInstalledHidden(), 0);
     library->setPlatformFilter({QStringLiteral("steam")});
+    QCOMPARE(library->rowCount(), 0);
     QCOMPARE(library->notInstalledHidden(), 0);
     library->setPlatformFilter({});
     library->setSearch(QStringLiteral("kart"));

@@ -78,7 +78,9 @@ void LibraryUninstallTest::uninstallKeptThenRemoved()
     QVERIFY(readFile(gamePath(game)).contains("installed = false\n"));
     QVERIFY(!readFile(gamePath(game)).contains("hidden"));
     QTRY_COMPARE_WITH_TIMEOUT(shortcutIn(vdf, appId).appId, 0u, 5000);
-    QVERIFY(readFile(config).contains("\"" + id.toUtf8() + "\""));
+    // The shortcut takes its compatibility tool setting out of Steam's config with it; the game file keeps the version.
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(config).contains("\"" + id.toUtf8() + "\""), 5000);
+    QVERIFY(readFile(gamePath(game)).contains("proton"));
     QVERIFY(QFileInfo::exists(m_data + QStringLiteral("/art/") + game));
     QTRY_VERIFY_WITH_TIMEOUT(library->game(game) && library->game(game)->uninstalled, 5000);
 

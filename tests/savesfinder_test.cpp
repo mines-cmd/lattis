@@ -352,7 +352,7 @@ void SavesFinderTest::aFlatpakGameLooksInItsSandboxAndTheHome()
 
     q.flatpak.clear();
     QCOMPARE(find(matcher, {q}, m_env).paths,
-             (QStringList{m_env.home + "/.etr", m_env.xdgConfig + "/etr", m_env.xdgData + "/etr"}));
+             (QStringList{m_env.xdgConfig + "/etr", m_env.home + "/.etr", m_env.xdgData + "/etr"}));
 }
 
 void SavesFinderTest::copiesAreOneGame()

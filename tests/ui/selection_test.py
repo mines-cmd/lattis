@@ -96,8 +96,8 @@ def scenarios():
                        + "expect-not-has selected\nkey Ctrl+D\nwait 600\n",
                        favorites(METROID, unmarked=(KIRBY, MARIO_KART)))], view.setup),
             Scenario(f"{v}: Ctrl+A selects what the search lists, and only that is changed",
-                     [(START + "type mario\nwait 400\nkey Escape\nkey Ctrl+A\nexpect 2 selected\nkey Ctrl+D\n"
-                       + "expect 2 games added to favorites\nwait 600\n",
+                     [(START + "type mario\nwait 400\nkey Escape\nkey Ctrl+A\nexpect 3 selected\nkey Ctrl+D\n"
+                       + "expect 3 games added to favorites\nwait 600\n",
                        favorites(MARIO_KART, WONDER, unmarked=(KIRBY, METROID, PIKMIN)))], view.setup),
             Scenario(f"{v}: Shift+{view.next} and Shift+{view.prev} grow and shrink the selection",
                      [(START + f"click {KIRBY}\nkey Shift+{view.next}\nexpect 2 selected\nkey Shift+{view.next}\n"

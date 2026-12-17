@@ -12,6 +12,10 @@ def demo(dirs):
     dirs.use_demo()
 
 
+def without_achievements(dirs):
+    dirs.use_demo(achievements=False)
+
+
 def with_managers(dirs):
     dirs.use_demo()
     dirs.write("library/mod-managers/mo2.toml",
@@ -92,7 +96,7 @@ SCENARIOS = [
     Scenario("Ctrl+A selects every listed game and Escape clears it",
              [(FIRST + "key Ctrl+A\nexpect-has selected\nkey Escape\nexpect-not-has selected\n", None)], demo),
     Scenario("Ctrl+A selects only what the search lists",
-             [(FIRST + search("mario") + "key Escape\nkey Ctrl+A\nexpect 2 selected\n", None)], demo),
+             [(FIRST + search("mario") + "key Escape\nkey Ctrl+A\nexpect 3 selected\n", None)], demo),
     Scenario("Home and End jump to the first and last game, a click selects one",
              [(FIRST + "key Ctrl+A\nkey Home\nexpect-not-has selected\nkey End\nclick Pikmin 4\n"
                + "expect-not-has selected\nexpect Pikmin 4\n", None)], demo),
@@ -103,7 +107,7 @@ SCENARIOS = [
              [(FIRST + "click Hades\nwait 400\nrightclick PLAY TIME\nwait 400\nexpect Times played\n"
                + "expect-not Achievements\nkey Escape\nwait 400\nrightclick Release date\nwait 400\n"
                + "expect Achievements\nkey Escape\nwait 400\nkey Ctrl+G\nwait 1500\nrightclick Play time\n"
-               + "wait 400\nexpect Times played\n", None)], demo),
+               + "wait 400\nexpect Times played\n", None)], without_achievements),
     Scenario("Ctrl+D favorites a game, Ctrl+Shift+D shows only favorites",
              [(FIRST + "click Mario Kart 8 Deluxe\nkey Ctrl+D\nkey Ctrl+Shift+D\nwait 400\n"
                + "expect Mario Kart 8 Deluxe\nexpect-not Pikmin 4\nkey Ctrl+Shift+D\nwait 400\n" + FIRST, None)],
@@ -126,7 +130,7 @@ SCENARIOS = [
                + "sections. Up to four players on one screen.\nkey Ctrl+A\ntype Only turtle shells\n"
                + "click Save\nexpect-not Properties\nexpect-has Only turtle shells\n", None)], demo),
     Scenario("Properties tabs show one job each, and Save persists edits made on two of them",
-             [(FIRST + search("Diablo") + "click Show not installed\nwait 400\nclick Diablo IV\nkey Alt+Return\nexpect Properties\n"
+             [(FIRST + search("Diablo") + "click Diablo IV\nkey Alt+Return\nexpect Properties\n"
                + "expect General\nexpect Images\nexpect Launch\nexpect Look up in IGDB\nexpect-not Proton version\n"
                + "click Images\nexpect Browse SteamGridDB\nexpect Media folders\nexpect-not Look up in IGDB\n"
                + "click Launch\nexpect Proton version\nexpect-not Media folders\nexpect-not Look up in IGDB\n"
@@ -137,7 +141,7 @@ SCENARIOS = [
               (search("Diablo") + "expect Diablo IV Remastered\nclick Diablo IV Remastered\nkey Alt+Return\n"
                + "expect Properties\nclick Launch\nexpect mangohud %command% --fullscreen\n", None)], demo),
     Scenario("a tab with unsaved changes shows a dot, and Cancel (after the question) clears it",
-             [(FIRST + search("Diablo") + "click Show not installed\nwait 400\nclick Diablo IV\nkey Alt+Return\nexpect Properties\n"
+             [(FIRST + search("Diablo") + "click Diablo IV\nkey Alt+Return\nexpect Properties\n"
                + "expect-not Unsaved changes in General\nexpect-not Unsaved changes in Launch\n"
                + "click Diablo IV\ntype X\nexpect Unsaved changes in General\nexpect-not Unsaved changes in Launch\n"
                + "click Launch\nclick mangohud %command%\nkey Ctrl+A\ntype mangohud\n"
@@ -147,7 +151,7 @@ SCENARIOS = [
                + "key Alt+Return\nexpect Properties\nexpect-not Unsaved changes in General\n"
                + "expect-not Unsaved changes in Launch\n", None)], demo),
     Scenario("Save clears the dots, and Ctrl+Tab and Ctrl+Shift+Tab go through the tabs",
-             [(FIRST + search("Diablo") + "click Show not installed\nwait 400\nclick Diablo IV\nkey Alt+Return\nexpect Properties\n"
+             [(FIRST + search("Diablo") + "click Diablo IV\nkey Alt+Return\nexpect Properties\n"
                + "expect Look up in IGDB\nkey Ctrl+Tab\nexpect Browse SteamGridDB\nexpect-not Look up in IGDB\n"
                + "key Ctrl+Tab\nexpect Proton version\nkey Ctrl+Tab\nexpect Mod managers\n"
                + "key Ctrl+Tab\nexpect-has Link another copy\nexpect-not Mod managers\n"
@@ -158,7 +162,7 @@ SCENARIOS = [
                + "expect Unsaved changes in General\nclick Save\nexpect-not Properties\nkey Alt+Return\n"
                + "expect Properties\nexpect-not Unsaved changes in General\n", None)], demo),
     Scenario("Properties opens on General each time, and Save jumps to the tab of a field in error",
-             [(FIRST + search("Diablo") + "click Show not installed\nwait 400\nclick Diablo IV\nkey Alt+Return\nexpect Properties\nclick Launch\n"
+             [(FIRST + search("Diablo") + "click Diablo IV\nkey Alt+Return\nexpect Properties\nclick Launch\n"
                + "expect Proton version\nclick General\nclick Diablo IV\nkey Ctrl+A\nkey Delete\nclick Launch\n"
                + "expect Proton version\nclick Save\nexpect A game needs a title\nexpect Look up in IGDB\nexpect-not Proton version\n"
                + "key Escape\nwait 300\nexpect Discard your changes?\nclick Discard and close\nwait 400\nexpect-not Properties\n"

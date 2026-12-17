@@ -10,7 +10,7 @@ from harness import Scenario, run_scenarios
 # depend on the time of day; only the future refusal uses today.
 
 HISTORY = os.path.join("library", "history", "switch-mario-tennis-aces.toml")
-OPEN = "type Mario Tennis Aces\nwait 400\nclick Show not installed\nwait 400\nclick Mario Tennis Aces\nwait 300\nkey Ctrl+Alt+4\nwait 500\nexpect Total\n"
+OPEN = "type Mario Tennis Aces\nwait 400\nclick Mario Tennis Aces\nwait 300\nkey Ctrl+Alt+4\nwait 500\nexpect Total\n"
 # The dialog opens with the start date focused. Tab goes date, time, Today, Yesterday, hours, minutes, end date, end time.
 NEW = "click Add session\nwait 500\n"
 

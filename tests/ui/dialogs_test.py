@@ -10,7 +10,7 @@ import steamfake
 
 FIRST = "expect Mario Kart 8 Deluxe\nexpect Pikmin 4\nexpect Hades\n"
 OPEN_COLL = "key Ctrl+Shift+C\nwait 600\nexpect COLLECTIONS\n"
-HISTORY = "type Mario Tennis Aces\nwait 400\nclick Show not installed\nwait 400\nclick Mario Tennis Aces\nwait 300\nkey Ctrl+Alt+4\nwait 500\n"
+HISTORY = "type Mario Tennis Aces\nwait 400\nclick Mario Tennis Aces\nwait 300\nkey Ctrl+Alt+4\nwait 500\n"
 
 
 def setup(dirs):

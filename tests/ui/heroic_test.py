@@ -84,7 +84,7 @@ def select(title):
 
 
 def select_hidden(title):
-    return f"type {title}\nwait 400\nclick Show not installed\nwait 400\nclick {title}\nwait 300\n"
+    return f"type {title}\nwait 400\nclick {title}\nwait 300\n"
 
 
 def called_with(*expected):
@@ -163,11 +163,11 @@ SCENARIOS = [
                lambda r, d: None if "play_minutes = 545" in game_file(d, "epic-a-short-hike")
                else ["the edit wasn't saved: " + game_file(d, "epic-a-short-hike")])], demo_with_heroic),
     Scenario("Settings → Heroic shows what it found, and the whole library can be turned off and back",
-             [(OPEN_SETTINGS + "expect-has 3 Epic game\nexpect-on Import Epic games\nexpect-on Import the whole library\n"
-               "toggle Import the whole library\nwait 1000\nexpect-has 1 Epic game\nexpect-off Import the whole library\n"
-               "wait 600\n", settings_has("whole_library = false")),
-              (OPEN_SETTINGS + "expect-off Import the whole library\ntoggle Import the whole library\nwait 1000\n"
-               "expect-has 3 Epic game\nwait 600\n", None)], demo_with_heroic),
+             [(OPEN_SETTINGS + "expect-has 1 found\nexpect-on Import installed games\n"
+               "expect-on Show games that aren't installed\ntoggle Show games that aren't installed\nwait 1000\n"
+               "expect-off Show games that aren't installed\nwait 600\n", settings_has("whole_library = false")),
+              (OPEN_SETTINGS + "expect-off Show games that aren't installed\ntoggle Show games that aren't installed\n"
+               "wait 1000\nexpect-on Show games that aren't installed\nwait 600\n", None)], demo_with_heroic),
     Scenario("a toast counts the new games while they're looked up, and goes when it's done",
              [("expect-has Looking up new games\nwait 4000\nexpect-not-has Looking up new games\n", None)],
              heroic_with_lookup),

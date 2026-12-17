@@ -63,7 +63,7 @@ SCENARIOS = [
                + "expect-not-has added to favorites\nexpect-has selected\n" + FAVORITES
                + "expect-not Mario Kart 8 Deluxe\nexpect Hades\n", None)], demo),
     Scenario("a selection made inside a search only touches what the search lists",
-             [(FIRST + "type mario\nwait 400\nkey Escape\nkey Ctrl+A\nkey Ctrl+D\nexpect 2 games added to favorites\n"
+             [(FIRST + "type mario\nwait 400\nkey Escape\nkey Ctrl+A\nkey Ctrl+D\nexpect 3 games added to favorites\n"
                + "key Escape\nkey Escape\nwait 400\n" + FAVORITES
                + favorites_of("Mario Kart 8 Deluxe", "Super Mario Bros. Wonder"), None)], demo),
     Scenario("hiding a selection from the game menu removes it from the list, undo brings it back in place",

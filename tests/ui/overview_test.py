@@ -18,6 +18,10 @@ def demo(dirs):
     dirs.use_demo()
 
 
+def without_achievements(dirs):
+    dirs.use_demo(achievements=False)
+
+
 def empty_library(dirs):
     dirs.write("library/library.toml", "version = 1\n")
 
@@ -154,16 +158,16 @@ SCENARIOS = [
              with_achievements),
     Scenario("without achievements the tile says so and Nearly done is left out",
              [(OPEN + "expect Achievements\nexpect No achievements in Steam games\n" + DOWN
-               + "expect-not Nearly done\n", None)], demo),
+               + "expect-not Nearly done\n", None)], without_achievements),
     Scenario("the Achievements tile opens the Steam games",
              [(OPEN + "click Achievements\nwait 500\nexpect-not Library overview\nexpect Hades\n"
                + "expect-not Metroid Dread\n", None)], with_achievements),
     Scenario("Compatibility says what it covers, counts native and Proton games and asks ProtonDB for the rest",
              [(OPEN + DOWN + "expect Compatibility\nexpect ProtonDB tiers of your installed Windows games\n"
                + "expect Native games\nexpect Proton games\n", None)], demo),
-    Scenario("Save backups offers Back up now, which backs up the played games, stays on the overview and leaves the card out when none have saves",
+    Scenario("Save backups offers Back up now, which backs up the played games, and stays on the overview with the card still there",
              [(OPEN + DOWN + "expect Save backups\nexpect-not Not protected\nclick Back up now\nwait 1500\n"
-               + "expect Library overview\nexpect-not Save backups\nexpect-not Backups kept per game\n", None)], demo),
+               + "expect Library overview\nexpect Save backups\nexpect-not Backups kept per game\n", None)], demo),
     Scenario("Fun facts name the game waiting longest",
              [(OPEN + DOWN + "expect Fun facts\nexpect Waiting longest\n"
                + "expect-not Open the Gallery\n", None)], demo),

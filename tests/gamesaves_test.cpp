@@ -56,7 +56,8 @@ class GameSavesTest : public LibraryTestBase
         m_trashWorks = true;
         m_chooseError.clear();
         SavesIndex index;
-        for (const QString &name : {QStringLiteral("Celeste"), QStringLiteral("Celeste Classic"), QStringLiteral("Hades")}) {
+        for (const QString &name : {QStringLiteral("Celeste"), QStringLiteral("Celeste Classic"), QStringLiteral("Hades"),
+                                  QStringLiteral("Gone Game")}) {
             SavesGame game;
             game.name = name;
             game.paths.append(SavesPath{QStringLiteral("<xdgData>/") + name + QStringLiteral("/Saves"), {}});

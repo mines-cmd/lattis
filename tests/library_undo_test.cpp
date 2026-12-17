@@ -289,6 +289,7 @@ void LibraryUndoTest::deleteIndexedGame()
 void LibraryUndoTest::deleteIndexedGameWithoutItsFile()
 {
     auto library = openLibrary();
+    library->setInstalledOnly(false); // the game whose file is gone is listed as not installed
     const QString folder = m_data + QStringLiteral("/roms/switch/");
     const QString id = QStringLiteral("switch-pikmin-4");
     const QString oldName = QStringLiteral("Pikmin 4 [0100B7C00933A000][v0].nsp");

@@ -70,7 +70,7 @@ def select(title):
 
 
 def select_hidden(title):
-    return f"type {title}\nwait 400\nclick Show not installed\nwait 400\nclick {title}\nwait 300\n"
+    return f"type {title}\nwait 400\nclick {title}\nwait 300\n"
 
 
 def launch_and_close(title):
@@ -145,7 +145,7 @@ SCENARIOS = [
              [(select("Instant Game") + "click Launch\nwait 1500\nexpect Launch\nexpect-not Close\n"
                "expect-not-has closed right away\n", None)], games),
     Scenario("a program that fails at once says it closed right away and is launchable again",
-             [(select("Failing Game") + "click Launch\nexpect Couldn't launch Failing Game\nclick Show\nwait 500\nexpect-has closed right away\nkey Escape\nwait 800\nexpect Launch\n"
+             [(select("Failing Game") + "click Launch\nexpect Failing Game closed right away\nexpect Open log\nwait 800\nexpect Launch\n"
                "expect-not Close\n", None)], games),
     Scenario("a launcher script that exits while its game runs keeps the button on Close",
              [(select("Launcher Game") + "click Launch\nwait 2500\nexpect Close\nclick Close\n"

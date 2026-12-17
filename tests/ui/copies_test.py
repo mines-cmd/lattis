@@ -18,7 +18,8 @@ def game_file(dirs, name):
 
 
 def select(title):
-    return f"type {title}\nwait 400\nclick {title}\nwait 300\n"
+    # The search also lists the linked copy that isn't installed, after the main one.
+    return f"type {title}\nwait 400\nclick-first {title}\nwait 300\n"
 
 
 COPIES = "key Alt+Return\nexpect Properties\nclick Copies\nwait 300\nexpect Linked copies\n"

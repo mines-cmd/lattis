@@ -231,8 +231,8 @@ shortcut = 3212209690
     // A wrong value is reported and dropped; the state is one word.
     const ParsedGameFile bad = parseGameFile("installer = \"setup.exe\"\ninstall_state = \"done\"\n", kFile);
     QCOMPARE(bad.warnings,
-             (QStringList{QStringLiteral("library/games/hades.toml:1: installer must be a full path, or start with ~/"),
-                          QStringLiteral("library/games/hades.toml:2: install_state must be one of \"installing\"")}));
+             (QStringList{QStringLiteral("library/games/hades.toml:2: install_state must be one of \"installing\", \"reinstalling\""),
+                          QStringLiteral("library/games/hades.toml:1: installer must be a full path, or start with ~/")})); // keys in name order
     QVERIFY(bad.game.installer.isEmpty());
     QVERIFY(bad.game.installState.isEmpty());
     const ParsedGameFile wrongType = parseGameFile("installer = 3\n", kFile);
