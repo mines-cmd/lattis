@@ -48,7 +48,12 @@ Rectangle {
                   Theme.tags.textStyle === "light" ? Theme.tags.lightTextLightness : Theme.tags.darkTextLightness, 1)
 
     // With the ×, the right padding shrinks so the × sits about as far from the edge as from the top.
-    implicitWidth: content.implicitWidth + Theme.tags.padding
+    // Spread, the name's width follows the chip's, so the Row's implicit width can't feed the chip's: that
+    // loops the Row's polish, and Qt then drops the window's pending layouts.
+    readonly property real contentWidth: !spread ? content.implicitWidth
+        : nameLabel.implicitWidth + (detailLabel.visible ? detailLabel.implicitWidth + content.spacing : 0)
+          + (markSlot.visible ? markSlot.width + content.spacing : 0)
+    implicitWidth: contentWidth + Theme.tags.padding
                    + (removable ? (Theme.tags.height - remove.width) / 2 : Theme.tags.padding)
     implicitHeight: Theme.tags.height
     radius: Theme.tags.radius
