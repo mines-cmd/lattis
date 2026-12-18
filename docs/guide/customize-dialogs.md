@@ -98,6 +98,7 @@ Things on individual Settings pages.
 - `install_found`, `install_missing`, `install_not_found`, `install_offer`: the tags on the Emulators page and in the setup guide (Flatpak, Not found, Install).
 - `install_tile_radius`, `install_tile_padding`, `install_tile_button_background`: the boxes at the top of an emulator's card.
 - `install_error`, `install_error_fill_opacity`: why an emulator couldn't be installed, and the tint behind it.
+- `install_channel_disabled_opacity`: how faint the Include nightly builds switch is in an emulator's Release channel block while Include pre-releases is off.
 - `install_mini_progress_width`, `install_progress_height`, `install_progress_radius`, `install_progress_track`, `install_progress_fill`, `install_progress_slide_duration`: the progress bars while an emulator installs.
 - `missing_description`, `missing_year`, `missing_rating`, `missing_art`: the colored tags on Metadata → Missing info.
 - `picker_width`, `picker_art_size`: list dialogs like Steam's Add existing shortcuts, and the art beside each entry.
