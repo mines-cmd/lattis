@@ -15,6 +15,7 @@ Surface {
     property bool busy: false
     property bool plain: false
     property color hoverTint: "transparent"
+    property real hoverInset: 0
 
     readonly property bool hovered: mouse.containsMouse
 
@@ -41,7 +42,8 @@ Surface {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.radius
+        anchors.margins: root.hoverInset
+        radius: Math.max(0, root.radius - root.hoverInset)
         color: root.hoverTint
         opacity: mouse.containsMouse ? 1 : 0
         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }

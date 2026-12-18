@@ -260,6 +260,7 @@ ColumnLayout {
                 fill: root.joined ? "transparent" : Theme.filterButton.background
                 fillEnd: root.joined ? "transparent" : Theme.filterButton.backgroundEnd
                 hoverTint: Theme.filterButton.hoverTint
+                hoverInset: root.joined ? Theme.layout.spacingSmall : 0
                 direction: Theme.filterButton.gradientDirection
                 border.color: Theme.filterButton.border
                 border.width: root.joined ? 0 : Theme.filterButton.borderWidth
@@ -315,6 +316,7 @@ ColumnLayout {
                 fill: root.joined ? "transparent" : Theme.filterButton.background
                 fillEnd: root.joined ? "transparent" : Theme.filterButton.backgroundEnd
                 hoverTint: Theme.filterButton.hoverTint
+                hoverInset: root.joined ? Theme.layout.spacingSmall : 0
                 direction: Theme.filterButton.gradientDirection
                 border.color: Theme.filterButton.border
                 border.width: root.joined ? 0 : Theme.filterButton.borderWidth
