@@ -62,11 +62,15 @@ ColumnLayout {
             return installInfo?.unchecked ? qsTr("No checksum") : qsTr("Install failed")
         if (hasUpdate && !updateSkipped)
             return qsTr("Update %1").arg(installInfo.updateVersion)
+        if (updateSkipped)
+            return qsTr("Update skipped")
         return kindLabel
     }
     readonly property color badgeColor: {
         if (installFailed)
             return Theme.settingsWindow.installError
+        if (updateSkipped)
+            return Theme.settingsWindow.installNotFound
         return emulator.found ? Theme.settingsWindow.installFound : Theme.settingsWindow.installNotFound
     }
 
@@ -206,6 +210,11 @@ ColumnLayout {
 
                 EmulatorInstallTop {
                     visible: !root.own && (root.installing || root.installFailed || root.canInstall || root.byApp)
+                    Layout.fillWidth: true
+                    row: root
+                }
+
+                ReleaseChannel {
                     Layout.fillWidth: true
                     row: root
                 }

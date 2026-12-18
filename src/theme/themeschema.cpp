@@ -2449,6 +2449,8 @@ constexpr Setting kSettings[] = {
     color("settings_window", "install_tile_button_background", "@controls.button_hover_background",
           "Fill of the secondary install button inside those boxes, so it stands out from the box"),
     real("settings_window", "install_error_fill_opacity", "0.1", 0, 1, "Opacity of the error color behind a failed install's message"),
+    real("settings_window", "install_channel_disabled_opacity", "@filters.disabled_opacity", 0, 1,
+         "How faint the Include nightly builds switch is while Include pre-releases is off"),
     integer("settings_window", "install_mini_progress_width", "72", 20, 300,
             "Width of the small progress bar that replaces an emulator's tag while it installs"),
     integer("settings_window", "install_progress_height", "@download_bar.track_height", 1, 40,

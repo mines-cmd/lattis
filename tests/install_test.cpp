@@ -2204,10 +2204,13 @@ void InstallTest::installerChannelRechecks()
     QVERIFY(!stored().nightlies);
     QVERIFY(installer.updates().isEmpty());
     QCOMPARE(row().value("state").toString(), QStringLiteral("checking"));
+    QVERIFY(row().value("prereleases").toBool());
+    QVERIFY(!row().value("nightlies").toBool());
     QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
 
     installer.setChannel("mgba", true, true);
     QVERIFY(stored().nightlies);
+    QVERIFY(row().value("nightlies").toBool());
     QVERIFY(installer.updates().isEmpty());
     QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
 }

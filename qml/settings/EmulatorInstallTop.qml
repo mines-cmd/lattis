@@ -288,7 +288,7 @@ ColumnLayout {
                     text: head.sourceTitle
                     color: Theme.controls.labelColor
                     font.weight: Theme.font.fieldTitleWeight
-                    elide: Text.ElideRight
+                    wrapMode: Text.WordWrap
                 }
                 Label {
                     Layout.fillWidth: true
@@ -313,7 +313,7 @@ ColumnLayout {
             SettingsButton {
                 visible: head.row.hasUpdate
                 primary: true
-                text: head.row.updateSkipped ? qsTr("Update to %1 anyway").arg(head.info?.updateVersion ?? "")
+                text: head.row.updateSkipped ? qsTr("Update anyway")
                                              : qsTr("Update to %1").arg(head.info?.updateVersion ?? "")
                 tip: qsTr("Download it and move the current AppImage to the trash")
                 onClicked: Installer.update(head.row.emulator.id)

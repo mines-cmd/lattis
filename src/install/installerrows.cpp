@@ -61,6 +61,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
             source = parsed->label();
             project = parsed->project;
         }
+        const InstallRecords::Channel channel = InstallRecords::channelOf(&record, def.releasePrereleases);
         QString updateVersion;
         if (byApp && record.route == QLatin1String("appimage")) {
             if (const auto update = jobs.updates.constFind(def.id); update != jobs.updates.cend())
@@ -94,6 +95,9 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                {QStringLiteral("installed"), byApp ? record.installed : QString()},
                                {QStringLiteral("version"), byApp ? versionText(record.tag, record.prerelease, record.assetDate) : QString()},
                                {QStringLiteral("updateVersion"), updateVersion},
+                               {QStringLiteral("prereleases"), channel.prereleases},
+                               {QStringLiteral("nightlies"), channel.nightlies},
+                               {QStringLiteral("installedPrerelease"), byApp && record.prerelease},
                                {QStringLiteral("skipped"), skipped},
                                {QStringLiteral("upToDate"), byApp && record.route == QLatin1String("appimage")
                                                                 && updateVersion.isEmpty() && jobs.upToDate.contains(def.id)},

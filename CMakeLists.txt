@@ -429,6 +429,7 @@ qt_add_qml_module(lattis
         qml/settings/DataMoveDialog.qml
         qml/settings/InstallButton.qml
         qml/settings/EmulatorInstallTop.qml
+        qml/settings/ReleaseChannel.qml
         qml/settings/KeyRow.qml
         qml/settings/ConnectionRow.qml
         qml/settings/HelpSectionHeader.qml
