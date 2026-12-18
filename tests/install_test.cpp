@@ -1778,7 +1778,7 @@ void InstallTest::installerChecksByFileForARollingTag()
     const auto row = [&] { return installer.emulators().value("duckstation").toMap(); };
     installer.install("duckstation");
     QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool(), 10000);
-    QCOMPARE(row().value("version").toString(), QStringLiteral("latest"));
+    QCOMPARE(row().value("version").toString(), QStringLiteral("latest 2026-10-01"));
 
     installer.checkUpdates();
     QTRY_COMPARE_WITH_TIMEOUT(row().value("state").toString(), QStringLiteral("idle"), 5000);
@@ -1787,7 +1787,7 @@ void InstallTest::installerChecksByFileForARollingTag()
     // The tag is the same; the file isn't.
     h.duckRelease("build two", 2);
     installer.checkUpdates();
-    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("latest"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("updateVersion").toString().startsWith(QLatin1String("latest ")), 5000);
 
     // With no checksum, the asset's id and date decide (mGBA's release lists none).
     InstallerHome g;
@@ -1890,7 +1890,7 @@ void InstallTest::installerUpdatesInPlace()
     // The new file has the old one's name.
     h.duckRelease("build two", 2);
     installer.checkUpdates("duckstation");
-    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("latest"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("updateVersion").toString().startsWith(QLatin1String("latest ")), 5000);
     installer.update("duckstation");
     QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QString(), 10000);
     QCOMPARE(row().value("state").toString(), QStringLiteral("idle"));
