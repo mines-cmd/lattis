@@ -26,7 +26,9 @@ QString stateName(State state)
 
 QString versionOf(const InstallJobs::Update &update)
 {
-    return update.release.tag.isEmpty() ? update.asset.date : versionText(update.release.tag, update.release.prerelease);
+    return update.release.tag.isEmpty()
+               ? update.asset.date
+               : versionText(update.release.tag, update.release.prerelease, update.asset.date);
 }
 
 Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool flatpakAvailable)
@@ -55,7 +57,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
         }
         QString source;
         QString project;
-        if (const auto parsed = ReleaseLookup::sourceOf(def.release, def.releasePrereleases)) {
+        if (const auto parsed = ReleaseLookup::sourceOf(def.release, def.releasePrereleases, false)) {
             source = parsed->label();
             project = parsed->project;
         }
@@ -71,7 +73,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                           {QStringLiteral("gameId"), QString()},
                                           {QStringLiteral("name"), def.name},
                                           {QStringLiteral("version"), updateVersion},
-                                          {QStringLiteral("from"), versionText(record.tag, record.prerelease)},
+                                          {QStringLiteral("from"), versionText(record.tag, record.prerelease, record.assetDate)},
                                           {QStringLiteral("notes"), jobs.updates.value(def.id).release.notes},
                                           {QStringLiteral("url"), jobs.updates.value(def.id).release.url},
                                           {QStringLiteral("size"), double(jobs.updates.value(def.id).asset.size)},
@@ -90,7 +92,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                {QStringLiteral("route"), byApp ? record.route : QString()},
                                {QStringLiteral("file"), byApp ? record.file : QString()},
                                {QStringLiteral("installed"), byApp ? record.installed : QString()},
-                               {QStringLiteral("version"), byApp ? versionText(record.tag, record.prerelease) : QString()},
+                               {QStringLiteral("version"), byApp ? versionText(record.tag, record.prerelease, record.assetDate) : QString()},
                                {QStringLiteral("updateVersion"), updateVersion},
                                {QStringLiteral("skipped"), skipped},
                                {QStringLiteral("upToDate"), byApp && record.route == QLatin1String("appimage")
@@ -131,7 +133,7 @@ Rows build(const InstallJobs &jobs, const QList<InstallGameTarget> &games, bool 
                                           {QStringLiteral("size"), double(update->asset.size)},
                                           {QStringLiteral("state"), stateName(job.state)}});
         QString project;
-        if (const auto parsed = ReleaseLookup::sourceOf(game.source, game.prereleases))
+        if (const auto parsed = ReleaseLookup::sourceOf(game.source, game.prereleases, true))
             project = parsed->label();
         gameRows.insert(game.id, QVariantMap{
                                      {QStringLiteral("state"), stateName(job.state)},

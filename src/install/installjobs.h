@@ -72,6 +72,8 @@ public:
         QString release;
         QString assets;
         bool prereleases = false;
+        // Rolling releases ("nightly") may be the answer too.
+        bool nightlies = false;
         QString inside;
         bool game = false;
         QString gameId;

@@ -11,6 +11,7 @@
 #include <QList>
 #include <QMap>
 
+#include <optional>
 #include <sstream>
 #include <variant>
 
@@ -25,8 +26,9 @@ struct TomlRecords
     struct Field
     {
         const char *key;
-        // A bool is "true" or left out; a number is left out at 0 or less.
-        std::variant<QString T::*, bool T::*, qint64 T::*> member;
+        // A bool is "true" or left out; a number is left out at 0 or less; an optional bool is "true", "false" or
+        // left out (unset).
+        std::variant<QString T::*, bool T::*, qint64 T::*, std::optional<bool> T::*> member;
     };
 
     QString fileName; // names the file in parse()'s warnings
@@ -53,6 +55,10 @@ struct TomlRecords
                     record.*(*member) = text;
                 else if (const auto *flag = std::get_if<bool T::*>(&field.member))
                     record.*(*flag) = text == QLatin1String("true");
+                else if (const auto *tri = std::get_if<std::optional<bool> T::*>(&field.member))
+                    record.*(*tri) = text == QLatin1String("true")    ? std::optional<bool>(true)
+                                     : text == QLatin1String("false") ? std::optional<bool>(false)
+                                                                      : std::nullopt;
                 else
                     record.*std::get<qint64 T::*>(field.member) = text.toLongLong();
             }
@@ -89,7 +95,10 @@ struct TomlRecords
                     text = record.*(*member);
                 else if (const auto *flag = std::get_if<bool T::*>(&field.member))
                     text = record.*(*flag) ? QStringLiteral("true") : QString();
-                else if (const qint64 number = record.*std::get<qint64 T::*>(field.member); number > 0)
+                else if (const auto *tri = std::get_if<std::optional<bool> T::*>(&field.member)) {
+                    if (const auto value = record.*(*tri))
+                        text = *value ? QStringLiteral("true") : QStringLiteral("false");
+                } else if (const qint64 number = record.*std::get<qint64 T::*>(field.member); number > 0)
                     text = QString::number(number);
                 if (!text.isEmpty())
                     values.insert(field.key, text.toStdString());

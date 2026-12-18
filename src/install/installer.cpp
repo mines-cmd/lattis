@@ -240,6 +240,11 @@ void Installer::setSkipped(const QString &id, const QString &version)
     rebuild();
 }
 
+void Installer::setChannel(const QString &id, bool prereleases, bool nightlies)
+{
+    m_emulatorInstaller.setChannel(id, prereleases, nightlies);
+}
+
 void Installer::checkUpdates(const QString &id)
 {
     if (id.isEmpty() || id.startsWith(gameKey({}))) {

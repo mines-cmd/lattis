@@ -40,6 +40,7 @@ InstallJobs::Target GameUpdater::targetOf(const InstallGameTarget &game)
     target.release = game.source;
     target.assets = ReleaseSources::withoutZsync(game.asset);
     target.prereleases = game.prereleases;
+    target.nightlies = true;
     target.game = true;
     target.gameId = game.id;
     target.file = game.file;

@@ -16,14 +16,18 @@ std::optional<InstallRecord> EmulatorInstaller::installedByApp(const QString &id
     return *it;
 }
 
-InstallJobs::Target EmulatorInstaller::targetOf(const EmulatorDef &emulator)
+InstallJobs::Target EmulatorInstaller::targetOf(const EmulatorDef &emulator) const
 {
     InstallJobs::Target target;
     target.id = emulator.id;
     target.name = emulator.name;
     target.release = emulator.release;
     target.assets = emulator.releaseAsset;
-    target.prereleases = emulator.releasePrereleases;
+    const auto record = m_jobs.records.constFind(emulator.id);
+    const InstallRecords::Channel channel = InstallRecords::channelOf(
+        record == m_jobs.records.cend() ? nullptr : &*record, emulator.releasePrereleases);
+    target.prereleases = channel.prereleases;
+    target.nightlies = channel.nightlies;
     target.inside = emulator.releaseInside;
     return target;
 }
@@ -111,6 +115,30 @@ void EmulatorInstaller::check(const QString &id)
     }
 }
 
+void EmulatorInstaller::setChannel(const QString &id, bool prereleases, bool nightlies)
+{
+    const QList<EmulatorDef> defs = definitions();
+    const EmulatorDef *def = Emulators::find(defs, id);
+    const auto record = installedByApp(id);
+    if (!def || !record || record->route != QLatin1String("appimage"))
+        return;
+    InstallRecord changed = *record;
+    changed.prereleases = prereleases;
+    changed.nightlies = nightlies;
+    if (changed == *record)
+        return;
+    m_jobs.saveRecord(id, &changed);
+    // The answer cached for this source is the other channel's.
+    m_lookup.forgetCached(def->release);
+    if (const auto job = m_jobs.jobs.constFind(id); job != m_jobs.jobs.cend() && job->kind == Kind::Check)
+        m_jobs.cancel(id);
+    m_jobs.updates.remove(id);
+    m_jobs.upToDate.remove(id);
+    m_jobs.saveUpdates();
+    m_jobs.events.rebuild();
+    check(id);
+}
+
 void EmulatorInstaller::checked(const InstallJobs::Target &target)
 {
     const QString id = target.id;
@@ -128,6 +156,10 @@ void EmulatorInstaller::installed(const QString &id, const InstallJobs::Job &job
 {
     const bool updated = job.kind == Kind::Update;
     InstallRecord record;
+    if (const auto previous = m_jobs.records.constFind(id); previous != m_jobs.records.cend()) {
+        record.prereleases = previous->prereleases;
+        record.nightlies = previous->nightlies;
+    }
     record.route = QStringLiteral("appimage");
     record.file = result.path;
     record.tag = job.release.tag;

@@ -17,8 +17,8 @@ struct ReleaseSource
     QString server;
     QString project;
     bool prereleases = false;
-    // A pre-release list passes over the release with this version text (ReleaseSources::versionText).
-    QString skipVersion;
+    // A pre-release list passes over rolling releases (ReleaseSources::isRolling) unless this is set.
+    bool nightlies = false;
 
     QUrl apiUrl() const;
     QString label() const;
@@ -51,7 +51,10 @@ struct Release
 };
 
 namespace ReleaseSources {
-QString versionText(const QString &tag, bool prerelease);
+// True for a tag that names no build or version (no digit): "nightly", "latest", "continuous", "canary".
+bool isRolling(const QString &tag);
+// What the UI shows for a release: the tag, a rolling one followed by the asset's date, then "(pre-release)".
+QString versionText(const QString &tag, bool prerelease, const QString &assetDate = QString());
 std::optional<ReleaseSource> parse(const QString &text, QString *error = nullptr);
 std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArray &json, QString *error,
                                     const QString &assetPatterns = QString());

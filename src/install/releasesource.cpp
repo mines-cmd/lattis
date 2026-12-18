@@ -149,9 +149,19 @@ std::optional<ReleaseSource> parse(const QString &text, QString *error)
     return fail(QStringLiteral("release starts with github:, gitlab: or forgejo:, like \"github:owner/repo\""));
 }
 
-QString versionText(const QString &tag, bool prerelease)
+bool isRolling(const QString &tag)
 {
-    return prerelease ? tag + QStringLiteral(" (pre-release)") : tag;
+    if (tag.isEmpty())
+        return false;
+    return std::none_of(tag.cbegin(), tag.cend(), [](QChar c) { return c.isDigit(); });
+}
+
+QString versionText(const QString &tag, bool prerelease, const QString &assetDate)
+{
+    QString text = tag;
+    if (isRolling(tag) && assetDate.size() >= 10)
+        text += u' ' + assetDate.left(10);
+    return prerelease ? text + QStringLiteral(" (pre-release)") : text;
 }
 
 std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArray &json, QString *error,
@@ -165,9 +175,6 @@ std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArra
             *error = QStringLiteral("There is no release yet");
             return std::nullopt;
         }
-        // A skipped rolling pre-release (a "nightly" tag) always heads the list; passing it keeps the numbered
-        // builds behind it visible. It is the answer only when nothing else fits.
-        std::optional<Release> skipped;
         for (const QJsonValue &item : doc.array()) {
             const QJsonObject candidate = item.toObject();
             if (candidate.value(QLatin1String("draft")).toBool())
@@ -176,14 +183,11 @@ std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArra
             const auto release = fromGitHub(candidate, &ignored, source.label());
             if (!release || !(assetPatterns.isEmpty() || pickAsset(*release, assetPatterns)))
                 continue;
-            if (release->tag.isEmpty() || source.skipVersion.isEmpty()
-                || versionText(release->tag, release->prerelease) != source.skipVersion)
-                return release;
-            if (!skipped)
-                skipped = release;
+            // A rolling release heads the list forever; only the nightlies switch lets it be the answer.
+            if (!source.nightlies && isRolling(release->tag))
+                continue;
+            return release;
         }
-        if (skipped)
-            return skipped;
         *error = assetPatterns.isEmpty() ? QStringLiteral("There is no release yet")
                                          : QStringLiteral("None of the latest releases has a download named %1")
                                                .arg(assetPatterns);

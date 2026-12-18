@@ -63,6 +63,9 @@ public:
     // release comes or it is installed; unskipUpdate() takes it back.
     Q_INVOKABLE void skipUpdate(const QString &id);
     Q_INVOKABLE void unskipUpdate(const QString &id);
+    // An emulator Lattis installed as an AppImage: whether its update check takes pre-releases, and rolling ("nightly")
+    // ones too. A change drops the found update and checks again at once.
+    Q_INVOKABLE void setChannel(const QString &id, bool prereleases, bool nightlies);
     // One emulator's (or a game's, by its job key), or (no id) every AppImage Lattis installed and every game with a
     // release source, quietly.
     Q_INVOKABLE void checkUpdates(const QString &id = {});

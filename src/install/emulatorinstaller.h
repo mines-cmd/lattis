@@ -21,13 +21,15 @@ public:
     void uninstall(const QString &id);
     // One emulator's update, or (no id) that of every AppImage Lattis installed, quietly.
     void check(const QString &id);
+    // Sets an installed emulator's channel; a change drops the found update and checks again.
+    void setChannel(const QString &id, bool prereleases, bool nightlies);
     // A check job has its release.
     void checked(const InstallJobs::Target &target);
     // An install's or update's AppImage is in place.
     void installed(const QString &id, const InstallJobs::Job &job, const AppImageDownload::Result &result);
 
 private:
-    static InstallJobs::Target targetOf(const EmulatorDef &emulator);
+    InstallJobs::Target targetOf(const EmulatorDef &emulator) const;
     QList<EmulatorDef> definitions() const;
     std::optional<InstallRecord> installedByApp(const QString &id) const;
     QString gameRunning(const EmulatorDef &emulator) const;

@@ -22,7 +22,8 @@ public:
 
     explicit ReleaseLookup(InstallJobs &jobs) : m_jobs(jobs) {}
 
-    static std::optional<ReleaseSource> sourceOf(const QString &release, bool prereleases, QString *problem = nullptr);
+    static std::optional<ReleaseSource> sourceOf(const QString &release, bool prereleases, bool nightlies,
+                                                   QString *problem = nullptr);
 
     // Starts the lookup of the target's job.
     void begin(const InstallJobs::Target &target);
@@ -35,6 +36,9 @@ public:
     void ended(const QString &id, bool failed);
 
     Events events;
+
+    // Drops the answer kept for this source, which a changed channel makes the wrong one.
+    void forgetCached(const QString &release) const;
 
 private:
     void gotRelease(const InstallJobs::Target &target, quint64 serial, const ReleaseFetcher::Request &request,

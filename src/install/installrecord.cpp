@@ -20,7 +20,9 @@ const TomlRecords<InstallRecord> &file()
          {"installed", &InstallRecord::installed},
          {"desktop", &InstallRecord::desktop},
          {"icon", &InstallRecord::icon},
-         {"skipped", &InstallRecord::skipped}},
+         {"skipped", &InstallRecord::skipped},
+         {"prereleases", &InstallRecord::prereleases},
+         {"nightlies", &InstallRecord::nightlies}},
         [](const InstallRecord &r) { return !r.route.isEmpty() && !r.file.isEmpty(); }};
     return file;
 }
@@ -44,6 +46,14 @@ Parsed<Records> read(const QString &path)
 bool write(const QString &path, const Records &records, QString *error)
 {
     return file().write(path, records, error);
+}
+
+Channel channelOf(const InstallRecord *record, bool definitionPrereleases)
+{
+    Channel channel;
+    channel.prereleases = record && record->prereleases ? *record->prereleases : definitionPrereleases;
+    channel.nightlies = channel.prereleases && record && record->nightlies;
+    return channel;
 }
 
 bool stillThere(const InstallRecord &record, const QSet<QString> &userFlatpaks)

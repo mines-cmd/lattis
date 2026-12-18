@@ -1,6 +1,7 @@
 #include "releaselookup.h"
 
 #include <QDir>
+#include <QFile>
 #include <QNetworkReply>
 
 using State = InstallJobs::State;
@@ -15,11 +16,13 @@ QString releaseFileName(const QString &release)
 }
 }
 
-std::optional<ReleaseSource> ReleaseLookup::sourceOf(const QString &release, bool prereleases, QString *problem)
+std::optional<ReleaseSource> ReleaseLookup::sourceOf(const QString &release, bool prereleases, bool nightlies, QString *problem)
 {
     auto source = ReleaseSources::parse(release, problem);
-    if (source && source->host == ReleaseSource::Host::GitHub)
+    if (source && source->host == ReleaseSource::Host::GitHub) {
         source->prereleases = prereleases;
+        source->nightlies = nightlies;
+    }
     return source;
 }
 
@@ -54,12 +57,17 @@ QString ReleaseLookup::cachedReleasePath(const QString &release) const
     return QDir(m_jobs.setup.cacheDir).filePath(QStringLiteral("releases/") + releaseFileName(release));
 }
 
+void ReleaseLookup::forgetCached(const QString &release) const
+{
+    QFile::remove(cachedReleasePath(release));
+}
+
 void ReleaseLookup::begin(const InstallJobs::Target &target)
 {
     const QString id = target.id;
     InstallJobs::Job &job = m_jobs.jobs[id];
     QString problem;
-    auto source = sourceOf(target.release, target.prereleases, &problem);
+    const auto source = sourceOf(target.release, target.prereleases, target.nightlies, &problem);
     if (target.release.isEmpty() || target.assets.isEmpty()) {
         m_jobs.fail(id, tr("%1 has no AppImage to download").arg(target.name));
         return;
@@ -67,11 +75,6 @@ void ReleaseLookup::begin(const InstallJobs::Target &target)
     if (!source) {
         m_jobs.fail(id, problem);
         return;
-    }
-    if (job.kind == Kind::Check) {
-        // A skipped update must not hide the releases behind it; updating anyway still fetches it.
-        source->skipVersion = target.game ? m_jobs.gameRecords.value(target.gameId).skipped
-                                          : m_jobs.records.value(id).skipped;
     }
     job.state = State::Checking;
     job.progress = -1;

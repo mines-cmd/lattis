@@ -179,6 +179,12 @@ private slots:
     void installerRefusesGameUpdates();
     void installerSkipsAGameUpdate();
     void installerSkipsAnEmulatorUpdate();
+    void rollingTags();
+    void rollingReleasesPassedOver();
+    void channelResolution();
+    void channelRecordRoundTrip();
+    void installerChannelRechecks();
+    void installerNightlyAfterSkipped();
     void gameUpdateRecords();
     void installerUninstalls();
     void installerRefusesWhileRunning();
@@ -400,16 +406,6 @@ void InstallTest::prereleaseList()
     QCOMPARE(release->tag, QStringLiteral("b1"));
     QVERIFY(!release->prerelease);
 
-    // A skipped release is passed over for the next one, and still answers when it is the only one.
-    github.skipVersion = QStringLiteral("b2 (pre-release)");
-    release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x-pgo.AppImage;x.AppImage"));
-    QVERIFY(release.has_value());
-    QCOMPARE(release->tag, QStringLiteral("b1"));
-    release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x.AppImage"));
-    QVERIFY(release.has_value());
-    QCOMPARE(release->tag, QStringLiteral("b2"));
-    github.skipVersion.clear();
-
     error.clear();
     QVERIFY(!ReleaseSources::parseRelease(github, list, &error, QStringLiteral("*.zip")));
     QVERIFY2(error.contains(QStringLiteral("None of the latest releases has a download named *.zip")), qPrintable(error));
@@ -418,6 +414,109 @@ void InstallTest::prereleaseList()
     release = ReleaseSources::parseRelease(github, kGitHub, &error, QStringLiteral("*.appimage"));
     QVERIFY(release.has_value());
     QCOMPARE(release->tag, QStringLiteral("0.10.5"));
+}
+
+void InstallTest::rollingTags()
+{
+    for (const char *tag : {"nightly", "latest", "continuous", "canary", "Nightly", "rolling"})
+        QVERIFY2(ReleaseSources::isRolling(QString::fromLatin1(tag)), tag);
+    // The tags of the emulators we ship, and a few other shapes of a version or a build.
+    for (const char *tag : {"0.10.5", "v1.1.0", "2.6", "mainline-0-1234", "r1234", "build-5", "2026-12-17", "dolphin-2512", ""})
+        QVERIFY2(!ReleaseSources::isRolling(QString::fromLatin1(tag)), tag);
+
+    QCOMPARE(ReleaseSources::versionText("0.10.5", false, "2026-09-01T10:02:00Z"), QStringLiteral("0.10.5"));
+    QCOMPARE(ReleaseSources::versionText("b2", true, "2026-09-01T10:02:00Z"), QStringLiteral("b2 (pre-release)"));
+    QCOMPARE(ReleaseSources::versionText("nightly", true, "2026-12-17T03:10:00Z"),
+             QStringLiteral("nightly 2026-12-17 (pre-release)"));
+    QCOMPARE(ReleaseSources::versionText("latest", false, "2026-12-17T03:10:00Z"), QStringLiteral("latest 2026-12-17"));
+    QCOMPARE(ReleaseSources::versionText("nightly", true), QStringLiteral("nightly (pre-release)"));
+}
+
+void InstallTest::rollingReleasesPassedOver()
+{
+    auto github = *ReleaseSources::parse("github:o/r");
+    github.prereleases = true;
+    const QByteArray list = json("[\n"
+        "  {'tag_name': 'nightly', 'prerelease': true, 'assets': [{'id': 1, 'name': 'x.AppImage', 'browser_download_url': 'https://github.com/o/r/d/1'}]},\n"
+        "  {'tag_name': 'v2.0-rc1', 'prerelease': true, 'assets': [{'id': 2, 'name': 'x.AppImage', 'browser_download_url': 'https://github.com/o/r/d/2'}]},\n"
+        "  {'tag_name': 'v1.9', 'assets': [{'id': 3, 'name': 'x.AppImage', 'browser_download_url': 'https://github.com/o/r/d/3'}]}\n"
+        "]");
+    QString error;
+    auto release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x.AppImage"));
+    QVERIFY2(release.has_value(), qPrintable(error));
+    QCOMPARE(release->tag, QStringLiteral("v2.0-rc1"));
+
+    github.nightlies = true;
+    release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x.AppImage"));
+    QVERIFY(release.has_value());
+    QCOMPARE(release->tag, QStringLiteral("nightly"));
+
+    // Nothing but rolling releases, passed over: no answer rather than the nightly.
+    github.nightlies = false;
+    const QByteArray only = json("[{'tag_name': 'nightly', 'prerelease': true, 'assets': [{'id': 1, 'name': 'x.AppImage', 'browser_download_url': 'https://github.com/o/r/d/1'}]}]");
+    QVERIFY(!ReleaseSources::parseRelease(github, only, &error, QStringLiteral("x.AppImage")));
+    QVERIFY(!error.isEmpty());
+}
+
+void InstallTest::channelResolution()
+{
+    using InstallRecords::channelOf;
+    InstallRecord record;
+    record.route = "appimage";
+    record.file = "/x";
+
+    // No record, or a record that says nothing: the definition's default, nightlies off.
+    QVERIFY(!channelOf(nullptr, false).prereleases);
+    QVERIFY(channelOf(nullptr, true).prereleases);
+    QVERIFY(!channelOf(nullptr, true).nightlies);
+    QVERIFY(!channelOf(&record, false).prereleases);
+    QVERIFY(channelOf(&record, true).prereleases);
+    QVERIFY(!channelOf(&record, true).nightlies);
+
+    // The record wins over the definition, both ways.
+    record.prereleases = false;
+    QVERIFY(!channelOf(&record, true).prereleases);
+    record.prereleases = true;
+    QVERIFY(channelOf(&record, false).prereleases);
+
+    // Nightlies count only with pre-releases on.
+    record.nightlies = true;
+    QVERIFY(channelOf(&record, false).nightlies);
+    record.prereleases = false;
+    QVERIFY(!channelOf(&record, true).nightlies);
+    record.prereleases.reset();
+    QVERIFY(channelOf(&record, true).nightlies);
+    QVERIFY(!channelOf(&record, false).nightlies);
+}
+
+void InstallTest::channelRecordRoundTrip()
+{
+    QTemporaryDir state;
+    const QString path = InstallRecords::path(state.path());
+    InstallRecords::Records records;
+    for (const char *id : {"unset", "off", "on", "nightly"}) {
+        InstallRecord r;
+        r.route = "appimage";
+        r.file = QString("/home/x/%1.AppImage").arg(id);
+        records.insert(id, r);
+    }
+    records["off"].prereleases = false;
+    records["on"].prereleases = true;
+    records["nightly"].prereleases = true;
+    records["nightly"].nightlies = true;
+    QString error;
+    QVERIFY2(InstallRecords::write(path, records, &error), qPrintable(error));
+    const auto back = InstallRecords::read(path);
+    QVERIFY(back.warnings.isEmpty());
+    QCOMPARE(back.value, records);
+    QVERIFY(!back.value.value("unset").prereleases.has_value());
+    QCOMPARE(back.value.value("off").prereleases, std::optional<bool>(false));
+    QVERIFY(back.value.value("nightly").nightlies);
+
+    // A record written before the channel existed has neither key.
+    const auto old = InstallRecords::parse("[mgba]\nroute = \"appimage\"\nfile = \"/x\"\n");
+    QVERIFY(!old.value.value("mgba").prereleases.has_value());
+    QVERIFY(!old.value.value("mgba").nightlies);
 }
 
 void InstallTest::assetPatterns_data()
@@ -2070,6 +2169,97 @@ void InstallTest::installerSkipsAGameUpdate()
     QVERIFY(!row().value("skipped").toBool());
     QVERIFY(stored().skipped.isEmpty());
     QCOMPARE(stored().tag, QStringLiteral("2.1"));
+}
+
+void InstallTest::installerChannelRechecks()
+{
+    InstallerHome h;
+    h.release("the first build");
+    Installer installer(h.setup());
+    installer.setFixturesDir(h.fixtures);
+    installer.setFixtureDelay(0);
+    installer.setFixtureTick(0);
+    const auto row = [&] { return installer.emulators().value("mgba").toMap(); };
+    const auto stored = [&] { return InstallRecords::read(InstallRecords::path(h.state)).value.value("mgba"); };
+
+    // Nothing installed yet: nothing to change.
+    installer.setChannel("mgba", true, false);
+    QVERIFY(InstallRecords::read(InstallRecords::path(h.state)).value.isEmpty());
+    installer.install("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool(), 10000);
+    QVERIFY(!stored().prereleases.has_value());
+
+    h.release("the second build", true, "0.10.6", "mGBA-0.10.6-appimage-x64.appimage", 13, "2026-10-01T10:00:00Z");
+    installer.checkUpdates();
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
+
+    // The same choice again changes nothing.
+    installer.setChannel("mgba", false, false);
+    QCOMPARE(stored().prereleases, std::optional<bool>(false));
+    installer.setChannel("mgba", false, false);
+
+    // A new one drops the found update and asks again at once.
+    installer.setChannel("mgba", true, false);
+    QCOMPARE(stored().prereleases, std::optional<bool>(true));
+    QVERIFY(!stored().nightlies);
+    QVERIFY(installer.updates().isEmpty());
+    QCOMPARE(row().value("state").toString(), QStringLiteral("checking"));
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
+
+    installer.setChannel("mgba", true, true);
+    QVERIFY(stored().nightlies);
+    QVERIFY(installer.updates().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.6"), 5000);
+}
+
+void InstallTest::installerNightlyAfterSkipped()
+{
+    InstallerHome h;
+    h.release("the first build");
+    Installer installer(h.setup());
+    installer.setFixturesDir(h.fixtures);
+    installer.setFixtureDelay(0);
+    installer.setFixtureTick(0);
+    const auto row = [&] { return installer.emulators().value("mgba").toMap(); };
+    installer.install("mgba");
+    QTRY_VERIFY_WITH_TIMEOUT(row().value("installedByApp").toBool(), 10000);
+
+    const auto list = [&](const QString &date, int id) {
+        const auto asset = [&](int assetId, const QString &name, const QString &when) {
+            return QJsonObject{{"id", assetId},
+                               {"name", name},
+                               {"browser_download_url", "https://github.com/mgba-emu/mgba/releases/download/x/" + name},
+                               {"size", 10},
+                               {"digest", "sha256:" + sha(QByteArray::number(assetId))},
+                               {"updated_at", when}};
+        };
+        const QJsonArray releases{
+            QJsonObject{{"tag_name", "nightly"}, {"prerelease", true},
+                        {"assets", QJsonArray{asset(id, "mGBA-nightly-appimage-x64.appimage", date)}}},
+            QJsonObject{{"tag_name", "0.10.7"},
+                        {"assets", QJsonArray{asset(30, "mGBA-0.10.7-appimage-x64.appimage", "2026-10-01T10:00:00Z")}}}};
+        QVERIFY(write(h.fixtures + "/github-mgba-emu-mgba.json", QJsonDocument(releases).toJson()));
+    };
+
+    // Nightlies off: the numbered build behind the nightly is the update.
+    list("2026-12-17T03:00:00Z", 20);
+    installer.setChannel("mgba", true, false);
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), QStringLiteral("0.10.7"), 5000);
+
+    // Nightlies on: the dated nightly. Skipped, it hides nothing; the next nightly is a new update.
+    installer.setChannel("mgba", true, true);
+    const QString first = QStringLiteral("nightly 2026-12-17 (pre-release)");
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(), first, 5000);
+    installer.skipUpdate("mgba");
+    QVERIFY(row().value("skipped").toBool());
+    QVERIFY(installer.updates().isEmpty());
+
+    list("2026-12-18T03:00:00Z", 21);
+    installer.checkUpdates();
+    QTRY_COMPARE_WITH_TIMEOUT(row().value("updateVersion").toString(),
+                              QStringLiteral("nightly 2026-12-18 (pre-release)"), 5000);
+    QVERIFY(!row().value("skipped").toBool());
+    QCOMPARE(installer.updates().size(), 1);
 }
 
 void InstallTest::installerSkipsAnEmulatorUpdate()
