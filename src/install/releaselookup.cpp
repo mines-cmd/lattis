@@ -59,7 +59,7 @@ void ReleaseLookup::begin(const InstallJobs::Target &target)
     const QString id = target.id;
     InstallJobs::Job &job = m_jobs.jobs[id];
     QString problem;
-    const auto source = sourceOf(target.release, target.prereleases, &problem);
+    auto source = sourceOf(target.release, target.prereleases, &problem);
     if (target.release.isEmpty() || target.assets.isEmpty()) {
         m_jobs.fail(id, tr("%1 has no AppImage to download").arg(target.name));
         return;
@@ -67,6 +67,11 @@ void ReleaseLookup::begin(const InstallJobs::Target &target)
     if (!source) {
         m_jobs.fail(id, problem);
         return;
+    }
+    if (job.kind == Kind::Check) {
+        // A skipped update must not hide the releases behind it; updating anyway still fetches it.
+        source->skipVersion = target.game ? m_jobs.gameRecords.value(target.gameId).skipped
+                                          : m_jobs.records.value(id).skipped;
     }
     job.state = State::Checking;
     job.progress = -1;

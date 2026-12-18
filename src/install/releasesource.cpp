@@ -149,6 +149,11 @@ std::optional<ReleaseSource> parse(const QString &text, QString *error)
     return fail(QStringLiteral("release starts with github:, gitlab: or forgejo:, like \"github:owner/repo\""));
 }
 
+QString versionText(const QString &tag, bool prerelease)
+{
+    return prerelease ? tag + QStringLiteral(" (pre-release)") : tag;
+}
+
 std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArray &json, QString *error,
                                     const QString &assetPatterns)
 {
@@ -160,15 +165,25 @@ std::optional<Release> parseRelease(const ReleaseSource &source, const QByteArra
             *error = QStringLiteral("There is no release yet");
             return std::nullopt;
         }
+        // A skipped rolling pre-release (a "nightly" tag) always heads the list; passing it keeps the numbered
+        // builds behind it visible. It is the answer only when nothing else fits.
+        std::optional<Release> skipped;
         for (const QJsonValue &item : doc.array()) {
             const QJsonObject candidate = item.toObject();
             if (candidate.value(QLatin1String("draft")).toBool())
                 continue;
             QString ignored;
             const auto release = fromGitHub(candidate, &ignored, source.label());
-            if (release && (assetPatterns.isEmpty() || pickAsset(*release, assetPatterns)))
+            if (!release || !(assetPatterns.isEmpty() || pickAsset(*release, assetPatterns)))
+                continue;
+            if (release->tag.isEmpty() || source.skipVersion.isEmpty()
+                || versionText(release->tag, release->prerelease) != source.skipVersion)
                 return release;
+            if (!skipped)
+                skipped = release;
         }
+        if (skipped)
+            return skipped;
         *error = assetPatterns.isEmpty() ? QStringLiteral("There is no release yet")
                                          : QStringLiteral("None of the latest releases has a download named %1")
                                                .arg(assetPatterns);

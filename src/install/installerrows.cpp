@@ -7,10 +7,7 @@ namespace InstallerRows {
 namespace {
 using State = InstallJobs::State;
 
-QString versionText(const QString &tag, bool prerelease)
-{
-    return prerelease ? tag + QStringLiteral(" (pre-release)") : tag;
-}
+using ReleaseSources::versionText;
 
 QString stateName(State state)
 {

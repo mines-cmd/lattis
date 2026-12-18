@@ -400,6 +400,16 @@ void InstallTest::prereleaseList()
     QCOMPARE(release->tag, QStringLiteral("b1"));
     QVERIFY(!release->prerelease);
 
+    // A skipped release is passed over for the next one, and still answers when it is the only one.
+    github.skipVersion = QStringLiteral("b2 (pre-release)");
+    release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x-pgo.AppImage;x.AppImage"));
+    QVERIFY(release.has_value());
+    QCOMPARE(release->tag, QStringLiteral("b1"));
+    release = ReleaseSources::parseRelease(github, list, &error, QStringLiteral("x.AppImage"));
+    QVERIFY(release.has_value());
+    QCOMPARE(release->tag, QStringLiteral("b2"));
+    github.skipVersion.clear();
+
     error.clear();
     QVERIFY(!ReleaseSources::parseRelease(github, list, &error, QStringLiteral("*.zip")));
     QVERIFY2(error.contains(QStringLiteral("None of the latest releases has a download named *.zip")), qPrintable(error));
