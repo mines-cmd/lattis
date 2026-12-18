@@ -48,6 +48,7 @@ MotionPopup {
         { id: "year", name: qsTr("Year") },
         { id: "rating", name: qsTr("Rating") },
         { id: "last_played", name: qsTr("Last played") },
+        { id: "installed", name: qsTr("Installed") },
         { id: "collection", name: qsTr("Collection") },
         { id: "none", name: qsTr("None") },
     ]

@@ -62,8 +62,8 @@ const QStringList &listGroupings()
 {
     static const QStringList groupings = {QStringLiteral("platform"), QStringLiteral("status"),
                                           QStringLiteral("year"),     QStringLiteral("rating"),
-                                          QStringLiteral("last_played"), QStringLiteral("collection"),
-                                          QStringLiteral("none")};
+                                          QStringLiteral("last_played"), QStringLiteral("installed"),
+                                          QStringLiteral("collection"), QStringLiteral("none")};
     return groupings;
 }
 

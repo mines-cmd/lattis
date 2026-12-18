@@ -277,6 +277,8 @@ const QString kNotInstalledGroup = QStringLiteral("\x1f" "not_installed");
 
 QString groupHeaderName(const QString &grouping, const QString &group)
 {
+    if (grouping == QLatin1String("installed"))
+        return group == QLatin1String("installed") ? Library::tr("Installed") : Library::tr("Not installed");
     if (grouping == QLatin1String("year"))
         return group == QLatin1String("none") ? Library::tr("No year") : group;
     if (grouping == QLatin1String("rating")) {
@@ -6554,6 +6556,8 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
             return ratingGroup(g.rating);
         if (activeGroupBy() == QLatin1String("last_played"))
             return lastPlayedGroup(g.groupLastPlayed, now);
+        if (activeGroupBy() == QLatin1String("installed"))
+            return g.installed ? QStringLiteral("installed") : QStringLiteral("not_installed");
         return g.platform;
     };
 
@@ -6617,6 +6621,8 @@ QList<Library::Row> Library::computeRows(bool *showingGroups, int *notInstalled,
         for (int year : years)
             groups.append(QString::number(year));
         groups.append(QStringLiteral("none"));
+    } else if (activeGroupBy() == QLatin1String("installed")) {
+        groups = {QStringLiteral("installed"), QStringLiteral("not_installed")};
     } else if (!byPlatform && !byCollection) {
         QStringList order = activeGroupBy() == QLatin1String("rating")
             ? QStringList{QStringLiteral("5"), QStringLiteral("4"), QStringLiteral("3"), QStringLiteral("under_3")}
