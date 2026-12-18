@@ -3162,15 +3162,18 @@ void InstallTest::appUpdateDailyCheck()
     QTRY_VERIFY_WITH_TIMEOUT(update.hasUpdate(), 10000);
     QCOMPARE(h.server.requestsTo("/release").size(), 1);
 
-    // The last check is recent, so the next start doesn't ask again.
-    update.startDailyCheck(10);
-    QTest::qWait(200);
-    QCOMPARE(h.server.requestsTo("/release").size(), 1);
+    // The last check is recent, so the next start doesn't wait a day, but still learns what it found: a new
+    // start has no result in memory (the fixture has no release cache, so this one asks).
+    AppUpdate restarted(h.setup());
+    h.use(restarted);
+    QVERIFY(!restarted.hasUpdate());
+    restarted.startDailyCheck(10);
+    QTRY_VERIFY_WITH_TIMEOUT(restarted.hasUpdate(), 10000);
 
     // A day later it does.
     QVERIFY(write(h.state + "/app-update.toml", "last_check = \"2020-01-01T00:00:00Z\"\n"));
     update.startDailyCheck(10);
-    QTRY_VERIFY_WITH_TIMEOUT(h.server.requestsTo("/release").size() == 2, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(h.server.requestsTo("/release").size() == 3, 10000);
 }
 
 namespace {
@@ -3624,13 +3627,14 @@ void InstallTest::appUpdateUsesTheCachedAnswer()
     AppUpdate update(h.setup());
     update.setCurrentVersion("1.1.1");
 
-    // Less than an hour old: used without asking.
-    update.check();
+    // A quiet check less than an hour after the last answer uses it without asking.
+    update.check(true);
     QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
     QVERIFY2(update.error().isEmpty(), qPrintable(update.error()));
     QCOMPARE(update.latestVersion(), QStringLiteral("1.2.0"));
     QVERIFY(github.requests.isEmpty());
-    QVERIFY(QFileInfo::exists(h.state + "/app-update.toml"));
+    // Nothing was asked, so the time of the last check stays where it was.
+    QVERIFY(!QFileInfo::exists(h.state + "/app-update.toml"));
 
     // Older: asked again, and the answer replaces it.
     QFile file(cached);
@@ -3639,21 +3643,30 @@ void InstallTest::appUpdateUsesTheCachedAnswer()
     file.close();
     h.release("newer image", "v1.3.0");
     github.on(kLattisApi, {200, h.releaseJson});
-    update.check();
+    update.check(true);
     QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
     QVERIFY2(update.error().isEmpty(), qPrintable(update.error()));
     QCOMPARE(update.latestVersion(), QStringLiteral("1.3.0"));
     QCOMPARE(github.requestsTo(kLattisApi).size(), 1);
     QCOMPARE(fileText(cached), h.releaseJson);
 
+    // A manual check asks even with an answer a second old.
+    h.release("newest image", "v1.4.0");
+    github.clear(kLattisApi);
+    github.on(kLattisApi, {200, h.releaseJson});
+    update.check();
+    QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
+    QCOMPARE(update.latestVersion(), QStringLiteral("1.4.0"));
+    QCOMPARE(github.requestsTo(kLattisApi).size(), 2);
+
     // One that doesn't read as a release is deleted, and the check says so.
     QVERIFY(write(cached, "<html>"));
-    update.check();
+    update.check(false, 3600);
     QTRY_VERIFY_WITH_TIMEOUT(!busy(update), 10000);
     QCOMPARE(update.state(), QStringLiteral("failed"));
     QVERIFY2(update.error().startsWith(QStringLiteral("Couldn't check for a newer Lattis: ")), qPrintable(update.error()));
     QVERIFY(!QFileInfo::exists(cached));
-    QCOMPARE(github.requestsTo(kLattisApi).size(), 1);
+    QCOMPARE(github.requestsTo(kLattisApi).size(), 2);
 }
 
 void InstallTest::appUpdateRefusesOversizedAnswers()

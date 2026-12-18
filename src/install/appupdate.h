@@ -110,8 +110,9 @@ public:
     QString whatsNewVersion() const { return m_whatsNewVersion; }
     QString whatsNewNotes() const { return m_whatsNewNotes; }
 
-    // quiet: a failure is only logged (the daily check). A fresh answer from the last hour is reused.
-    Q_INVOKABLE void check(bool quiet = false);
+    // quiet: a failure is only logged (the daily check). A quiet check reuses an answer from the last hour (a manual one always asks), or from the last
+    // cacheMaxAgeSeconds when that is given.
+    Q_INVOKABLE void check(bool quiet = false, qint64 cacheMaxAgeSeconds = -1);
     Q_INVOKABLE void update();
     // Stops a download and deletes what it wrote; also clears a failure.
     Q_INVOKABLE void cancel();

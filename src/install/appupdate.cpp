@@ -28,8 +28,6 @@ AppUpdate::Setup AppUpdate::s_setup;
 
 namespace {
 constexpr qint64 DaySeconds = 24 * 3600;
-// A manual check asks again, but not more than once a minute.
-constexpr qint64 ManualCacheSeconds = 60;
 const QString ReleaseProject = QStringLiteral("github:mines-cmd/lattis");
 const QString AssetPattern = QStringLiteral("Lattis-*-x86_64.AppImage");
 
@@ -222,7 +220,7 @@ void AppUpdate::fail(const QString &error, bool quiet)
     setState(State::Failed);
 }
 
-void AppUpdate::check(bool quiet)
+void AppUpdate::check(bool quiet, qint64 cacheMaxAgeSeconds)
 {
     if (!m_available || m_state == State::Checking || m_state == State::Downloading || m_state == State::Ready)
         return;
@@ -235,7 +233,7 @@ void AppUpdate::check(bool quiet)
                                           .url = m_releaseUrl,
                                           .cacheFile = m_releaseUrl.isEmpty() ? cachedReleasePath() : QString(),
                                           .useCache = true,
-                                          .cacheMaxAgeSeconds = quiet ? 3600 : ManualCacheSeconds,
+                                          .cacheMaxAgeSeconds = cacheMaxAgeSeconds >= 0 ? cacheMaxAgeSeconds : quiet ? 3600 : 0,
                                           .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
     m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial, quiet](const ReleaseFetcher::Answer &answer) {
@@ -254,7 +252,8 @@ void AppUpdate::gotRelease(quint64 serial, const ReleaseFetcher::Request &reques
         fail(tr("Couldn't check for a newer Lattis: %1").arg(reason), quiet);
         return;
     }
-    saveLastCheck();
+    if (!answer.fromCache)
+        saveLastCheck();
 
     m_release = *release;
     m_version = plainVersion(release->tag);
@@ -713,10 +712,13 @@ void AppUpdate::dailyCheck()
             }
         }
         const qint64 age = last.isValid() ? last.secsTo(QDateTime::currentDateTimeUtc()) : DaySeconds;
-        if (age >= DaySeconds)
+        // Only the time of the last check is kept, so a start inside the day still has to learn what that check found.
+        if (age >= DaySeconds) {
             check(true);
-        else
+        } else {
+            check(true, DaySeconds);
             wait = DaySeconds - age;
+        }
     }
     m_daily.start(int(qMin<qint64>(wait, DaySeconds) * 1000));
 }
