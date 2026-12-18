@@ -176,26 +176,29 @@ ColumnLayout {
             color: Theme.search.text
             selectionColor: Theme.palette.accent
             selectedTextColor: Theme.palette.onAccent
-            background: Surface {
-                // Joined: reaches under the buttons, which sit after the field and draw on top.
-                width: root.joined ? search.width + filterHost.width + collectionsHost.width : search.width
-                height: search.height
-                radius: Theme.search.radius
-                fill: Theme.search.background
-                fillEnd: Theme.search.backgroundEnd
-                direction: Theme.search.gradientDirection
-                border.color: search.activeFocus ? Theme.search.borderFocus : Theme.search.border
-                border.width: search.activeFocus ? Theme.search.borderWidthFocus : Theme.search.borderWidth
+            // The field sizes its background to itself, so the wider joined bar is a child of it.
+            background: Item {
+                Surface {
+                    // Joined: reaches under the buttons, which sit after the field and draw on top.
+                    width: root.joined ? search.width + filterHost.width + collectionsHost.width : search.width
+                    height: search.height
+                    radius: Theme.search.radius
+                    fill: Theme.search.background
+                    fillEnd: Theme.search.backgroundEnd
+                    direction: Theme.search.gradientDirection
+                    border.color: search.activeFocus ? Theme.search.borderFocus : Theme.search.border
+                    border.width: search.activeFocus ? Theme.search.borderWidthFocus : Theme.search.borderWidth
 
-                Behavior on border.color { enabled: Motion.fades; MotionColor {} }
+                    Behavior on border.color { enabled: Motion.fades; MotionColor {} }
 
-                Rectangle {
-                    width: root.joined ? parent.width : search.width
-                    height: parent.height
-                    radius: parent.radius
-                    color: Theme.search.hoverTint
-                    opacity: search.hovered || (root.joined && (filterButton.hovered || collectionsButton.hovered)) ? 1 : 0
-                    Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                    Rectangle {
+                        width: parent.width
+                        height: parent.height
+                        radius: parent.radius
+                        color: Theme.search.hoverTint
+                        opacity: search.hovered ? 1 : 0
+                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                    }
                 }
             }
 
@@ -256,7 +259,7 @@ ColumnLayout {
                 radius: Theme.filterButton.radius
                 fill: root.joined ? "transparent" : Theme.filterButton.background
                 fillEnd: root.joined ? "transparent" : Theme.filterButton.backgroundEnd
-                hoverTint: root.joined ? "transparent" : Theme.filterButton.hoverTint
+                hoverTint: Theme.filterButton.hoverTint
                 direction: Theme.filterButton.gradientDirection
                 border.color: Theme.filterButton.border
                 border.width: root.joined ? 0 : Theme.filterButton.borderWidth
@@ -311,7 +314,7 @@ ColumnLayout {
                 radius: Theme.filterButton.radius
                 fill: root.joined ? "transparent" : Theme.filterButton.background
                 fillEnd: root.joined ? "transparent" : Theme.filterButton.backgroundEnd
-                hoverTint: root.joined ? "transparent" : Theme.filterButton.hoverTint
+                hoverTint: Theme.filterButton.hoverTint
                 direction: Theme.filterButton.gradientDirection
                 border.color: Theme.filterButton.border
                 border.width: root.joined ? 0 : Theme.filterButton.borderWidth
