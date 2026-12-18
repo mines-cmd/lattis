@@ -1176,7 +1176,7 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
         g.logoScrimStrength = f.logoScrimStrength;
         g.playMinutes = f.playMinutes;
         g.lastPlayed = f.lastPlayed;
-        g.added = f.added;
+        g.added = f.added.isValid() ? f.added : f.fileDate;
         g.emulator = f.emulator;
         if (!g.emulator.isEmpty() && !Emulators::find(out.emulators, g.emulator)) {
             warnings->append(QStringLiteral("%1: unknown emulator \"%2\"%3")

@@ -343,10 +343,28 @@ bool parseInto(LibrarySnapshot &s, const QString &path, const QByteArray &bytes,
 }
 
 // A file's new contents into the snapshot, `entry` being its own.
-void parseEntry(LibrarySnapshot &s, const QString &path, const QByteArray &bytes, CachedFile &entry)
+void parseEntry(LibrarySnapshot &s, const QString &dataDir, const QString &path, const QByteArray &bytes,
+                CachedFile &entry)
 {
+    const bool game = path.startsWith(kGamesPrefix);
+    const QString id = game ? gameIdOf(path) : QString();
+    // Saving a file replaces it, which resets its birth time: the date it had before stays.
+    const QDate before = game ? s.content.games.value(id).fileDate : QDate();
     entry.ok = parseInto(s, path, bytes, &entry.warnings);
     entry.unreadable = !entry.ok;
+    if (!game || !entry.ok)
+        return;
+    GameFile &file = s.content.games[id];
+    if (file.added.isValid()) {
+        file.fileDate = QDate();
+        return;
+    }
+    file.fileDate = before;
+    if (!before.isValid()) {
+        const QDateTime born = QFileInfo(dataDir + u'/' + path).birthTime();
+        if (born.isValid())
+            file.fileDate = born.toLocalTime().date();
+    }
 }
 
 void forget(LibrarySnapshot &s, const QString &path)
@@ -900,7 +918,7 @@ ScanResult scanLibrary(const QString &dataDir, const LibrarySnapshot &previous, 
                 entry.unreadable = true;
                 continue;
             }
-            parseEntry(s, path, file.readAll(), entry);
+            parseEntry(s, dataDir, path, file.readAll(), entry);
             ++out.parsed;
         }
     }
@@ -1290,15 +1308,26 @@ void LibraryStore::onScanFinished()
             emit changed();
         }
         QStringList added = std::exchange(m_protonAdded, {});
+        QStringList toStamp = added;
         if (result.changed) {
             added += result.romAdded;
-            added += result.steamWebAdded;
-            added += result.heroicAdded;
+            toStamp += result.romAdded;
+            QStringList steamAdded = result.steamWebAdded;
             for (const IndexEntry &e : result.steamWrites)
-                added.append(GameId::forSteamApp(e.appId));
+                steamAdded.append(GameId::forSteamApp(e.appId));
+            // A first import stamps nothing: it would write a file per game at once, and the files the
+            // games get that day date them through their birth time anyway.
+            if (steamAdded.size() < m_snapshot.content.steam.size())
+                toStamp += steamAdded;
+            if (result.heroicAdded.size() < m_snapshot.content.heroic.size())
+                toStamp += result.heroicAdded;
+            added += steamAdded;
+            added += result.heroicAdded;
         }
-        if (!added.isEmpty() && !m_versionStatus.readOnly)
+        if (!added.isEmpty() && !m_versionStatus.readOnly) {
+            stampAdded(toStamp);
             emit gamesAdded(added);
+        }
         applySteamSync(result);
         applySteamHistory(result);
         if (!m_snapshot.steamQueued.isEmpty())
@@ -2512,6 +2541,17 @@ QString LibraryStore::fileToOpen(const QString &relative, const QString &header)
     return path;
 }
 
+void LibraryStore::stampAdded(const QStringList &ids)
+{
+    const QDate today = QDate::currentDate();
+    for (const QString &id : ids) {
+        if (m_snapshot.content.games.value(id).added.isValid())
+            continue;
+        if (const QString problem = setGameValues(id, {{QStringLiteral("added"), today}}); !problem.isEmpty())
+            qCWarning(lcLibrary).noquote() << problem;
+    }
+}
+
 QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QString, QVariant>> &values)
 {
     if (m_versionStatus.readOnly)
@@ -2632,7 +2672,7 @@ QString LibraryStore::setGameValues(const QString &id, const QList<std::pair<QSt
         // Record the new stamp, so the watcher's scan sees the file as already up to date.
         CachedFile &entry = m_snapshot.files[relative];
         entry.stamp = stampOf(QFileInfo(path));
-        parseEntry(m_snapshot, relative, text.toUtf8(), entry);
+        parseEntry(m_snapshot, m_dataDir, relative, text.toUtf8(), entry);
     }
     made.clear();
     if (std::any_of(checked.cbegin(), checked.cend(), [](const auto &pair) { return pair.first == QLatin1String("rom"); }))
@@ -3347,7 +3387,7 @@ QString LibraryStore::writeNewGameFile(const QString &id, const QList<std::pair<
     noted(filePath, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(filePath));
-    parseEntry(m_snapshot, relative, text.toUtf8(), entry);
+    parseEntry(m_snapshot, m_dataDir, relative, text.toUtf8(), entry);
     return {};
 }
 
@@ -4008,7 +4048,7 @@ LibraryStore::AddedModManager LibraryStore::addModManager(const ModManager &mana
     noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
-    parseEntry(m_snapshot, relative, text.toUtf8(), entry);
+    parseEntry(m_snapshot, m_dataDir, relative, text.toUtf8(), entry);
     out.id = id;
     changedHere();
     assignManagerShortcuts();
@@ -4114,7 +4154,7 @@ void LibraryStore::reloadFiles(const QStringList &relatives)
         const QByteArray bytes = file.readAll();
         CachedFile &entry = m_snapshot.files[relative];
         entry.stamp = stampOf(QFileInfo(path));
-        parseEntry(m_snapshot, relative, bytes, entry);
+        parseEntry(m_snapshot, m_dataDir, relative, bytes, entry);
     }
     m_snapshot.romGameFiles = findRomGameFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home);
     m_snapshot.programFiles = findProgramFiles(m_snapshot.content.games, m_dataDir, m_installLocations.home,
@@ -4446,7 +4486,7 @@ QString LibraryStore::patchAndLoad(const QString &relative, const QString &heade
     noted(path, {});
     CachedFile &entry = m_snapshot.files[relative];
     entry.stamp = stampOf(QFileInfo(path));
-    parseEntry(m_snapshot, relative, r.text.toUtf8(), entry);
+    parseEntry(m_snapshot, m_dataDir, relative, r.text.toUtf8(), entry);
     return {};
 }
 

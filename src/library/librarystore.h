@@ -366,6 +366,7 @@ private:
     // No changedHere().
     QSet<QString> takenIdsForNewGame() const;
     QString writeNewGameFile(const QString &id, const QList<std::pair<QString, QVariant>> &values);
+    void stampAdded(const QStringList &ids);
     // Checks a folder about to be a game's prefix_dir and makes it when it isn't there. `value` gets what
     // the file keeps, `made` the folders created.
     QString takePrefixFolder(const QString &written, QString *value, QStringList *made) const;

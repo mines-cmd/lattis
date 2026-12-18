@@ -57,6 +57,7 @@ struct GameFile
     int playMinutes = 0;
     QDateTime lastPlayed;
     QDate added;
+    QDate fileDate; // the file's birth time, used while `added` is missing; never written
     bool hidden = false;
     QString emulator;
     QStringList args;
