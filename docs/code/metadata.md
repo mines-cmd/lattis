@@ -146,7 +146,7 @@ The file is created with a mode of 0600, and an existing one is set to 0600 befo
 | `credentials.*` | `credentials.toml`: parsing and writing API keys |
 | `metadatasettings.*` | `[metadata]` in `settings.toml` |
 | `idlistmodel.*` | `IdListModel`: a list model that signals only changed rows |
-| `thumbnailcache.h` | `ThumbnailCache`: disk cache for QML network images (pick lists, art browser) |
+| `thumbnailcache.h` | `ThumbnailCache`: disk cache for QML network images (pick lists, art browser, achievement icons). Images of installed games go to `<cache>/thumbnails-installed` (300 MB), the rest to `<cache>/thumbnails` (200 MB), so browsing can't evict them; lookups check both. `ThumbnailKeep` holds what counts as installed: `Library` sets it on each rebuild to the games' http art URLs and Steam app ids (matched by `/apps/<id>/` on steamstatic hosts) |
 
 ## QML reference
 

@@ -1,4 +1,5 @@
 #include "library.h"
+#include "thumbnailcache.h"
 #include "problems.h"
 #include "atomicwrite.h"
 #include "romdbfetch.h"
@@ -1882,6 +1883,19 @@ void Library::reloadFromBuilt(BuiltLibrary built)
     m_foldedTitles.reserve(m_games.size());
     for (const Game &g : std::as_const(m_games))
         m_foldedTitles.append(SearchText::fold(g.title));
+    QSet<QString> keptUrls;
+    QSet<qint64> keptSteamApps;
+    for (const Game &g : std::as_const(m_games)) {
+        if (!g.installed)
+            continue;
+        for (const QUrl &url : {g.coverUrl, g.heroUrl, g.logoUrl, g.iconUrl}) {
+            if (url.scheme().startsWith(QLatin1String("http")))
+                keptUrls.insert(url.toString());
+        }
+        if (g.platform == kSteamPlatform)
+            keptSteamApps.insert(GameId::steamAppId(g.id));
+    }
+    ThumbnailKeep::set(std::move(keptUrls), std::move(keptSteamApps));
     updateAchievementStates();
     updateOrder();
     if (achievementsWanted())
