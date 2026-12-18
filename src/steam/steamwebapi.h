@@ -50,6 +50,7 @@ struct SharedApp
     int appType = 1;
     int playMinutes = 0;
     qint64 lastPlayed = 0;
+    qint64 acquired = 0;
 
     bool operator==(const SharedApp &) const = default;
 };

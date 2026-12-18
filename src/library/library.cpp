@@ -2384,7 +2384,9 @@ void Library::updateOrder()
         } else if (m_sort == QLatin1String("year")) {
             value[i] = g.year > 0 ? g.year : -1;
         } else if (m_sort == QLatin1String("added")) {
-            value[i] = g.added.isValid() ? g.added.toJulianDay() : -1;
+            value[i] = !g.added.isValid() ? -1
+                     : g.addedTime > 0 ? g.added.toJulianDay() * 86400 + QDateTime::fromSecsSinceEpoch(g.addedTime).time().msecsSinceStartOfDay() / 1000
+                                       : g.added.toJulianDay() * 86400;
         } else if (m_sort == QLatin1String("size")) {
             value[i] = g.sizeBytes > 0 ? g.sizeBytes : -1;
         } else if (m_sort == QLatin1String("achievements")) {

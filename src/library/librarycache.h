@@ -63,7 +63,7 @@ struct LibrarySnapshot
 
 namespace LibraryCache {
 // Bump whenever what's stored (or how) changes.
-constexpr quint32 kFormatVersion = 65;
+constexpr quint32 kFormatVersion = 66;
 
 QString pathFor(const QString &cacheDir, const QString &dataDir);
 

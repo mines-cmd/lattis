@@ -1248,6 +1248,10 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
                     g.steamLastPlayed = QDateTime::fromSecsSinceEpoch(web->lastPlayed);
                 if (!app.installed && web->sizeBytes > 0)
                     g.sizeBytes = web->sizeBytes;
+                if (web->acquired > 0) {
+                    g.added = QDateTime::fromSecsSinceEpoch(web->acquired).date();
+                    g.addedTime = web->acquired;
+                }
             }
             if (const auto entry = steamEntries.constFind(g.id); entry != steamEntries.cend()) {
                 if ((*entry)->owned) {

@@ -331,13 +331,13 @@ static QDataStream &operator>>(QDataStream &s, SteamUser &u)
 
 static QDataStream &operator<<(QDataStream &s, const SteamWebApp &a)
 {
-    return s << a.sizeBytes << qint32(a.playMinutes) << a.lastPlayed;
+    return s << a.sizeBytes << qint32(a.playMinutes) << a.lastPlayed << a.acquired;
 }
 
 static QDataStream &operator>>(QDataStream &s, SteamWebApp &a)
 {
     qint32 minutes = -1;
-    s >> a.sizeBytes >> minutes >> a.lastPlayed;
+    s >> a.sizeBytes >> minutes >> a.lastPlayed >> a.acquired;
     a.playMinutes = minutes;
     return s;
 }

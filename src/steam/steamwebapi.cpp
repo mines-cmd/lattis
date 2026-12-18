@@ -231,6 +231,7 @@ Parsed<SharedApp> parseSharedApps(const QJsonDocument &json)
         a.appType = app.value(QLatin1String("app_type")).toInt(1);
         a.playMinutes = int(app.value(QLatin1String("rt_playtime")).toInt());
         a.lastPlayed = asInteger(app.value(QLatin1String("rt_last_played")));
+        a.acquired = asInteger(app.value(QLatin1String("rt_time_acquired")));
         out.items.append(a);
     }
     return out;
@@ -310,7 +311,8 @@ QByteArray formatCache(const Cache &cache)
                                   {"o", QJsonArray::fromStringList(a.owners)},
                                   {"t", a.appType},
                                   {"p", a.playMinutes},
-                                  {"l", a.lastPlayed}});
+                                  {"l", a.lastPlayed},
+                                  {"q", a.acquired}});
     }
     QJsonObject names;
     for (auto it = cache.names.cbegin(); it != cache.names.cend(); ++it)
@@ -349,7 +351,7 @@ bool parseCache(const QByteArray &bytes, Cache *out)
     for (const QJsonValue &v : root.value(QLatin1String("shared")).toArray()) {
         const QJsonObject o = v.toObject();
         SharedApp a{o.value("a").toInteger(), o.value("n").toString(), {}, o.value("t").toInt(1),
-                    o.value("p").toInt(), o.value("l").toInteger()};
+                    o.value("p").toInt(), o.value("l").toInteger(), o.value("q").toInteger()};
         for (const QJsonValue &owner : o.value("o").toArray())
             a.owners.append(owner.toString());
         cache.shared.append(a);

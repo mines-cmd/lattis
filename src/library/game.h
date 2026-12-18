@@ -44,6 +44,8 @@ struct Game
     int playMinutes = 0;
     QDateTime lastPlayed;
     QDate added;
+    // Steam's acquired time, which orders games added the same day as Steam does; 0 for the others.
+    qint64 addedTime = 0;
     double rating = -1; // 0-5, -1 = unknown
     bool ratingFromIgdb = false;
     qint64 steamAppId = 0; // steam_app: the Steam app id a lookup found for a game not from Steam; 0 = none

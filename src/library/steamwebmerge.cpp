@@ -17,6 +17,7 @@ struct Wanted
     bool shared = false;
     int playMinutes = -1;
     qint64 lastPlayed = 0;
+    qint64 acquired = 0;
 };
 
 bool involved(const IndexEntry &e)
@@ -86,6 +87,7 @@ Result merge(const Input &in)
         if (!w.owned)
             w.sharedBy = others;
         w.shared = true;
+        w.acquired = a.acquired;
         if (w.playMinutes < 0 || (!w.owned && a.playMinutes > 0)) {
             w.playMinutes = a.playMinutes;
             w.lastPlayed = a.lastPlayed;
@@ -159,6 +161,7 @@ Result merge(const Input &in)
         app.sizeBytes = cache.sizes.value(it.key(), 0);
         app.playMinutes = it->playMinutes;
         app.lastPlayed = it->lastPlayed;
+        app.acquired = it->acquired;
         out.web.insert(it.key(), app);
     }
     return out;

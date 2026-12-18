@@ -56,6 +56,7 @@ struct SteamWebApp
     qint64 sizeBytes = 0;
     int playMinutes = -1;
     qint64 lastPlayed = 0;
+    qint64 acquired = 0;
 
     bool operator==(const SteamWebApp &) const = default;
 };
