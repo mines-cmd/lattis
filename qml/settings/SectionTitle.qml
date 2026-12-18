@@ -4,5 +4,5 @@ import QtQuick.Controls.Basic
 
 Label {
     color: Theme.controls.labelColor
-    font.weight: Theme.font.strongWeight
+    font.weight: Theme.font.fieldTitleWeight
 }

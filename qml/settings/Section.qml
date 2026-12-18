@@ -27,6 +27,14 @@ ColumnLayout {
             implicitHeight: childrenRect.height
         }
     }
+    Label {
+        id: sectionNote
+        visible: text !== ""
+        Layout.fillWidth: true
+        color: Theme.controls.descriptionColor
+        font.pixelSize: Theme.controls.descriptionFontSize
+        wrapMode: Text.WordWrap
+    }
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: sectionRows.implicitHeight
@@ -41,13 +49,5 @@ ColumnLayout {
             anchors.right: parent.right
             spacing: 0
         }
-    }
-    Label {
-        id: sectionNote
-        visible: text !== ""
-        Layout.fillWidth: true
-        color: Theme.controls.descriptionColor
-        font.pixelSize: Theme.controls.descriptionFontSize
-        wrapMode: Text.WordWrap
     }
 }

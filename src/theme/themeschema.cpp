@@ -194,6 +194,8 @@ constexpr Setting kSettings[] = {
 
     integer("font", "label_weight", "@font.emphasis_weight", 100, 900,
             "Weight of the small headings above groups of controls (Show, Colors, section names in the bulk lookup, the stats cards)"),
+    integer("font", "field_title_weight", "400", 100, 900,
+            "Weight of the titles over the fields in an expanded emulator or platform row (Program, Arguments, Screenshot folders) and of the installed-by tile's title"),
     real("font", "label_letter_spacing", "0.8", 0, 5, "Space between the letters of those headings, in pixels"),
     boolean("font", "label_uppercase", "true", "Write those headings in capitals"),
 

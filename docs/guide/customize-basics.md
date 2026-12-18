@@ -64,6 +64,7 @@ Settings → General → Reduce motion overrides the growing, sliding and bounci
 - `emphasis_weight`: semibold text: headings in dialogs, selected items, names in lists (400 normal, 600 semibold, 700 bold).
 - `strong_weight`: the boldest text: page and dialog titles, the game's title.
 - `on_accent_weight`: text drawn on the accent: the selected sort order, the selected Settings category, a dialog's main button, the current setup step.
+- `field_title_weight`: the titles over the fields in an expanded emulator or platform row (Program, Arguments, Screenshot folders), regular by default.
 - `label_weight`, `label_letter_spacing`, `label_uppercase`: the small headings above groups of controls (SHOW, COLORS, the stats card headings): their weight, letter spacing, and whether they're in capitals.
 
 ## Spacing and outlines (`[layout]`)

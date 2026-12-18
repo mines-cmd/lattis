@@ -287,7 +287,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: head.sourceTitle
                     color: Theme.controls.labelColor
-                    font.weight: Theme.font.strongWeight
+                    font.weight: Theme.font.fieldTitleWeight
                     elide: Text.ElideRight
                 }
                 Label {

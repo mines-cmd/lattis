@@ -328,6 +328,13 @@ ColumnLayout {
                         spacing: Theme.layout.spacingSmall
 
                         SectionTitle { text: qsTr("ROM extensions") }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("The files in ROM folders that are its games, separated by spaces.")
+                            color: Theme.controls.descriptionColor
+                            font.pixelSize: Theme.controls.descriptionFontSize
+                            wrapMode: Text.WordWrap
+                        }
                         SettingsTextField {
                             id: extensionsField
                             Layout.fillWidth: true
@@ -346,13 +353,6 @@ ColumnLayout {
                                     if (!extensionsField.activeFocus) extensionsField.text = root.emulator.extensions.join(" ")
                                 }
                             }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("The files in ROM folders that are its games, separated by spaces.")
-                            color: Theme.controls.descriptionColor
-                            font.pixelSize: Theme.controls.descriptionFontSize
-                            wrapMode: Text.WordWrap
                         }
                     }
                 }
@@ -400,6 +400,13 @@ ColumnLayout {
                         spacing: Theme.layout.spacingSmall
 
                         SectionTitle { text: qsTr("Command") }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("{exe} is the program, {args} the arguments, {rom} the game, {romdir} its folder.")
+                            color: Theme.controls.descriptionColor
+                            font.pixelSize: Theme.controls.descriptionFontSize
+                            wrapMode: Text.WordWrap
+                        }
                         SettingsTextField {
                             id: commandField
                             Layout.fillWidth: true
@@ -421,13 +428,6 @@ ColumnLayout {
                                     if (!commandField.activeFocus) commandField.text = Args.join(root.emulator.commandArgs)
                                 }
                             }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("{exe} is the program, {args} the arguments, {rom} the game, {romdir} its folder.")
-                            color: Theme.controls.descriptionColor
-                            font.pixelSize: Theme.controls.descriptionFontSize
-                            wrapMode: Text.WordWrap
                         }
                     }
 
@@ -453,6 +453,13 @@ ColumnLayout {
                                 onClicked: root.save("args", undefined)
                             }
                         }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Added for every game, like --fullscreen.")
+                            color: Theme.controls.descriptionColor
+                            font.pixelSize: Theme.controls.descriptionFontSize
+                            wrapMode: Text.WordWrap
+                        }
                         SettingsTextField {
                             id: argsField
                             Layout.fillWidth: true
@@ -470,13 +477,6 @@ ColumnLayout {
                                 function onEmulatorChanged() { if (!argsField.activeFocus) argsField.text = Args.join(root.emulator.args) }
                             }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Added for every game, like --fullscreen.")
-                            color: Theme.controls.descriptionColor
-                            font.pixelSize: Theme.controls.descriptionFontSize
-                            wrapMode: Text.WordWrap
-                        }
                     }
 
                     ColumnLayout {
@@ -487,6 +487,13 @@ ColumnLayout {
                         spacing: Theme.layout.spacingSmall
 
                         SectionTitle { text: qsTr("Runs") }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("The command a game is started with.")
+                            color: Theme.controls.descriptionColor
+                            font.pixelSize: Theme.controls.descriptionFontSize
+                            wrapMode: Text.WordWrap
+                        }
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: Math.max(Theme.controls.inputHeight, runsText.implicitHeight + 12)
