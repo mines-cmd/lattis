@@ -434,11 +434,30 @@ MotionPopup {
                                 color: Theme.achievements.viewerIconPlaceholder
                                 failedIcon: Icons.medal
                                 iconWhenEmpty: !row.summary
-                                property bool useFallback: false
-                                source: row.summary ? "" : (useFallback ? row.modelData.iconFallback : row.modelData.icon) ?? ""
+                                // Steam's CDN answers 503 to a burst of requests, so a failed icon is tried again a
+                                // little later, alternating between the two hosts.
+                                property int tries: 0
+                                property bool retrying: false
+                                source: row.summary || retrying ? "" : ((tries % 2 ? row.modelData.iconFallback : row.modelData.icon) ?? "")
+                                readonly property string iconKey: row.modelData?.icon ?? ""
+                                onIconKeyChanged: {
+                                    retryTimer.stop()
+                                    retrying = false
+                                    tries = 0
+                                }
                                 onStatusChanged: {
-                                    if (status === Image.Error && !useFallback)
-                                        useFallback = true
+                                    if (status === Image.Error && tries < 5 && !retrying) {
+                                        retrying = true
+                                        retryTimer.interval = 400 * (tries + 1) + Math.random() * 400
+                                        retryTimer.restart()
+                                    }
+                                }
+                                Timer {
+                                    id: retryTimer
+                                    onTriggered: {
+                                        icon.tries++
+                                        icon.retrying = false
+                                    }
                                 }
                                 opacity: row.modelData.unlocked ? 1 : Theme.achievements.viewerLockedOpacity
 

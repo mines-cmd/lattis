@@ -202,6 +202,12 @@ Surface {
                         if (counted)
                             root.settledCount--
                     }
+                    // Another game's icon starts over: the tries a previous game used up say nothing about it.
+                    readonly property string iconKey: modelData?.icon ?? ""
+                    onIconKeyChanged: {
+                        retry.stop()
+                        tries = 0
+                    }
                     onStatusChanged: {
                         if (status === Image.Error && tries < 5)
                             retry.start()
