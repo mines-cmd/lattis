@@ -648,6 +648,22 @@ QVariantList AppUpdate::notesBlocks(const QString &markdown, const QVariantMap &
         // Qt leaves an empty paragraph after a table.
         if (block.length() <= 1 && !block.blockFormat().nonBreakableLines())
             continue;
+        // Rich text lays a picture out at the height it has before it is fitted to the width, which leaves a
+        // gap under it, so a paragraph that is only a picture is drawn by QML.
+        if (!block.textList() && !block.blockFormat().nonBreakableLines()) {
+            auto fragment = block.begin();
+            if (!fragment.atEnd() && fragment.fragment().charFormat().isImageFormat()) {
+                const QTextImageFormat image = fragment.fragment().charFormat().toImageFormat();
+                if ((++fragment).atEnd()) {
+                    flush();
+                    parts.append(QVariantMap{{QStringLiteral("type"), QStringLiteral("image")},
+                                             {QStringLiteral("source"), image.name()},
+                                             {QStringLiteral("link"), image.anchorHref()},
+                                             {QStringLiteral("alt"), image.property(QTextFormat::ImageAltText).toString()}});
+                    continue;
+                }
+            }
+        }
         const int level = block.blockFormat().headingLevel();
         if (level >= 1 && level <= 2) {
             flush();

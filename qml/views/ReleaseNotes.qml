@@ -51,7 +51,39 @@ Item {
 
                 Layout.fillWidth: true
                 sourceComponent: modelData.type === "table" ? tableComponent
-                                 : modelData.type === "code" ? codeComponent : textComponent
+                                 : modelData.type === "code" ? codeComponent
+                                 : modelData.type === "image" ? imageComponent : textComponent
+
+                Component {
+                    id: imageComponent
+
+                    Item {
+                        id: picture
+
+                        // Never enlarged past its own size; the height follows from the fitted width.
+                        readonly property real fitted: Math.min(width, image.implicitWidth)
+
+                        width: parent.width
+                        implicitHeight: image.height + 16
+
+                        Image {
+                            id: image
+                            width: picture.fitted
+                            height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+                            source: part.modelData.source
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            mipmap: true
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.follow(part.modelData.link)
+                            }
+                        }
+                    }
+                }
 
                 Component {
                     id: textComponent

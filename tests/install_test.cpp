@@ -220,6 +220,7 @@ private slots:
     void appUpdateWhatsNew();
     void appUpdateNotesLinksTakeTheLinkColor_data();
     void appUpdateNotesLinksTakeTheLinkColor();
+    void appUpdateNotesPictureAloneIsItsOwnPart();
     void appUpdateDailyCheck();
     void failedWritesGoToProblems();
 
@@ -3302,6 +3303,23 @@ void InstallTest::appUpdateWhatsNew()
     AppUpdate after(h.setup());
     after.setCurrentVersion("1.2.0");
     QVERIFY(after.whatsNewVersion().isEmpty());
+}
+
+void InstallTest::appUpdateNotesPictureAloneIsItsOwnPart()
+{
+    const QString notes = QStringLiteral(
+        "![Banner](https://example.com/a.png)\n\n"
+        "[![Linked](https://example.com/b.png)](https://example.com/page)\n\n"
+        "Text with a ![badge](https://example.com/c.png) inside.\n");
+    const QVariantList parts = AppUpdate::notesBlocks(notes, {});
+    QCOMPARE(parts.size(), 3);
+    const QVariantMap first = parts.at(0).toMap();
+    QCOMPARE(first.value("type").toString(), QStringLiteral("image"));
+    QCOMPARE(first.value("source").toString(), QStringLiteral("https://example.com/a.png"));
+    QCOMPARE(first.value("link").toString(), QStringLiteral("lattis-image:https://example.com/a.png"));
+    const QVariantMap second = parts.at(1).toMap();
+    QCOMPARE(second.value("type").toString(), QStringLiteral("image"));
+    QCOMPARE(parts.at(2).toMap().value("type").toString(), QStringLiteral("html"));
 }
 
 void InstallTest::appUpdateNotesLinksTakeTheLinkColor_data()
