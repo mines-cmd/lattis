@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 TextField {
     id: root
 
-    property color fieldBackground: Theme.frost.enabled ? Theme.frost.control : Theme.controls.inputBackground
+    property color fieldBackground: Frosting.on(root) ? Theme.frost.control : Theme.controls.inputBackground
     property color textColor: Theme.controls.inputText
     property color placeholderColor: Theme.controls.placeholderColor
     property bool invalid: false

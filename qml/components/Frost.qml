@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 
 // See docs/code/qml.md.
 Loader {
@@ -9,10 +10,13 @@ Loader {
     // For what floats above the page (popups, menus, toasts, the toolbar), which can sample all of it.
     property bool overlay: false
 
-    readonly property Item source: !Theme.frost.enabled ? null
+    // What floats over a large dialog would show the window behind it rather than the dialog.
+    readonly property Item source: !Theme.frost.enabled || (overlay && !largeDialog && Frosting.solidIn(Overlay.overlay)) ? null
         : (overlay ? Window.window?.frostSource : Window.window?.frostBackdrop) ?? null
     // What the host multiplies its own fill's alpha by.
-    readonly property real tint: source === null ? 1 : overlay ? Theme.frost.tint : Theme.frost.cardTint
+    readonly property real tint: source === null ? 1 : largeDialog ? Theme.frost.dialogTint : overlay ? Theme.frost.tint : Theme.frost.cardTint
+    // The large dialog's own background, which frosts although what it holds and what floats over it do not.
+    property bool largeDialog: false
     property point origin
 
     function track() {

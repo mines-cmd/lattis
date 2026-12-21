@@ -170,13 +170,14 @@ Panels that open from a button: the filter panel, Collections, the stats period 
 
 ## Frost (`[frost]`)
 
-Frosted glass: what is behind a panel shows through it, blurred and grainy. The main window uses it: popups, menus, dialogs, toasts, the toolbar, the rail, the search box, buttons and the game page's cards. Settings and the full pages stay solid.
+Frosted glass: what is behind a panel shows through it, blurred and grainy. The main window uses it: popups, menus, dialogs, toasts, the toolbar, the rail, the search box, buttons and the game page's cards. Settings and the full pages stay solid, as do the controls in large dialogs such as Properties; their cards let some of the dialog through (`card_tint`).
 
 - `enabled`: turn frost on. Off by default.
-- `card_tint`: how solid the fill of the rail, search box, icon buttons and game page cards is.
+- `card_tint`: how solid the fill of the rail, search box, toolbar, icon buttons and game page cards is.
 - `blur`: how blurred what is behind looks.
 - `saturation`: extra color in the blur, so it does not turn gray.
-- `tint`: how solid the fill of a popup, menu, dialog, toast or the toolbar is; 1 = nothing shows through.
+- `tint`: how solid the fill of a popup, menu, small dialog or toast is; 1 = nothing shows through.
+- `dialog_tint`: the same for a large dialog such as Properties.
 - `grain`: strength of the grain; 0 = smooth.
 - `control`, `control_hover`: the see-through fill of buttons and fields on a frosted panel, and what hovering adds over it.
 - `selected_opacity`: how solid a picked button is there.

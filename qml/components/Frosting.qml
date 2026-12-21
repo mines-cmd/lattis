@@ -1,0 +1,28 @@
+pragma Singleton
+import QtQuick
+
+// See docs/code/qml.md.
+QtObject {
+    // The overlay of every window that has a large dialog showing, once per dialog.
+    property var solidOverlays: []
+
+    function enterSolid(overlay) { solidOverlays = [...solidOverlays, overlay] }
+
+    function leaveSolid(overlay) {
+        const at = solidOverlays.indexOf(overlay)
+        if (at >= 0)
+            solidOverlays = solidOverlays.filter((_, i) => i !== at)
+    }
+
+    function solidIn(overlay): bool { return overlay !== null && solidOverlays.includes(overlay) }
+
+    // False inside a large dialog, whose background alone frosts: its cards and controls take their solid colors.
+    function on(item): bool {
+        if (!Theme.frost.enabled)
+            return false
+        for (let at = item; at; at = at.parent)
+            if (at.frostSolid === true)
+                return false
+        return true
+    }
+}

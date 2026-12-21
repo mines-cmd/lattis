@@ -1415,6 +1415,7 @@ Item {
                 Surface {
                     anchors.fill: parent
                     radius: Theme.gameEditor.railRadius
+                    fillOpacity: Theme.frost.enabled ? Theme.frost.cardTint : 1
                     fill: Theme.gameEditor.railBackground
                     fillEnd: Theme.gameEditor.railBackgroundEnd
                     direction: Theme.controls.gradientDirection

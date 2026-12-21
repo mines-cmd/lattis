@@ -89,8 +89,17 @@ MotionPopup {
 
     Connections {
         target: root
-        function onAboutToShow() { if (root.liftsToasts) OpenDialogs.enter(root.parent) }
-        function onClosed() { OpenDialogs.leave(root.parent) }
+        function onAboutToShow() {
+            if (root.liftsToasts)
+                OpenDialogs.enter(root.parent)
+            if (root.windowLike)
+                Frosting.enterSolid(root.parent)
+        }
+        function onClosed() {
+            OpenDialogs.leave(root.parent)
+            if (root.windowLike)
+                Frosting.leaveSolid(root.parent)
+        }
     }
     Overlay.modal: Scrim {
         target: root.scrim ? root.scrimTarget : null
@@ -107,11 +116,17 @@ MotionPopup {
         border.width: Theme.gameEditor.borderWidth
         fillOpacity: dialogFrost.tint
 
-        Frost { id: dialogFrost; overlay: true; radius: Theme.gameEditor.radius }
+        Frost {
+            id: dialogFrost
+            overlay: true
+            largeDialog: root.windowLike
+            radius: Theme.gameEditor.radius
+        }
     }
 
     contentItem: ColumnLayout {
         id: dialogContent
+        readonly property bool frostSolid: root.windowLike
         spacing: root.sectionSpacing
         transform: Translate { id: contentLift }
         Keys.onEscapePressed: event => {

@@ -107,18 +107,18 @@ AbstractButton {
             : root.fillOverride.a > 0 ? root.fillOverride
             : root.primary ? Theme.controls.buttonPrimaryBackground
             : root.danger ? Theme.controls.buttonDangerBackground
-            : Theme.frost.enabled ? root.frostFill
+            : Frosting.on(root) ? root.frostFill
             : root.lit ? Theme.controls.buttonHoverBackground
             : Theme.controls.buttonBackground
         fillEnd: root.flat || root.ghost || root.ring ? "transparent"
                : root.fillOverride.a > 0 ? root.fillOverride
                : root.primary ? Theme.controls.buttonPrimaryBackgroundEnd
                : root.danger ? Theme.controls.buttonDangerBackground
-               : Theme.frost.enabled ? root.frostFill
+               : Frosting.on(root) ? root.frostFill
                : root.lit ? Theme.controls.buttonHoverBackgroundEnd
                : Theme.controls.buttonBackgroundEnd
         direction: Theme.controls.gradientDirection
-        fillOpacity: Theme.frost.enabled && root.filled ? Theme.frost.selectedOpacity : 1
+        fillOpacity: Frosting.on(root) && root.filled ? Theme.frost.selectedOpacity : 1
         border.color: root.borderColor
         border.width: root.filled || root.flat || root.ghost || !(root.bordered || root.ring) ? 0 : root.borderWidth
 

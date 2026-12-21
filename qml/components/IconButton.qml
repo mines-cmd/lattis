@@ -32,7 +32,7 @@ Surface {
     fill: plain ? "transparent" : mouse.containsMouse ? Theme.iconButton.hoverBackground : Theme.iconButton.background
     fillEnd: plain ? "transparent" : mouse.containsMouse ? Theme.iconButton.hoverBackgroundEnd : Theme.iconButton.backgroundEnd
     direction: Theme.iconButton.gradientDirection
-    fillOpacity: Theme.frost.enabled ? Theme.frost.cardTint : 1
+    fillOpacity: Frosting.on(root) ? Theme.frost.cardTint : 1
     border.color: plain ? "transparent" : Theme.iconButton.border
     border.width: Theme.iconButton.borderWidth
     scale: mouse.pressed ? Theme.motion.pressScale : 1

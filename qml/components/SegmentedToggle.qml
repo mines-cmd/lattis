@@ -16,7 +16,7 @@ Rectangle {
     // The indicator eases to the picked segment instead of springing, and the labels fade to their colors.
     property bool slides: false
     property bool outlined: true
-    property color trackColor: Theme.frost.enabled ? Theme.frost.control : Theme.segmented.background
+    property color trackColor: Frosting.on(root) ? Theme.frost.control : Theme.segmented.background
     property real inset: Theme.layout.spacing / 2 + Theme.iconButton.borderWidth
 
     signal picked(string id)

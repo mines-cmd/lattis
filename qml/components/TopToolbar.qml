@@ -169,7 +169,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 2 * Theme.toolbar.padding
     implicitHeight: row.implicitHeight + 2 * Theme.toolbar.padding
     radius: Theme.toolbar.backgroundRadius
-    color: Qt.alpha(Theme.toolbar.background, Theme.toolbar.background.a * barFrost.tint)
+    color: Qt.alpha(Theme.toolbar.background, Theme.toolbar.background.a * (barFrost.source === null ? 1 : Theme.frost.cardTint))
     border.color: Theme.toolbar.border
     border.width: Theme.layout.borderWidth
 

@@ -55,8 +55,8 @@ AbstractButton {
     background: Rectangle {
         radius: Theme.filters.sortRadius
         color: chip.excluded ? Theme.filters.excludedBackground
-             : chip.selected ? Qt.alpha(Theme.filters.sortSelected, Theme.frost.enabled ? Theme.frost.selectedOpacity : 1)
-             : Theme.frost.enabled ? Theme.frost.control : Theme.filters.sortBackground
+             : chip.selected ? Qt.alpha(Theme.filters.sortSelected, Frosting.on(chip) ? Theme.frost.selectedOpacity : 1)
+             : Frosting.on(chip) ? Theme.frost.control : Theme.filters.sortBackground
         border.color: Theme.filters.excludedBorder
         border.width: chip.excluded ? Theme.filters.excludedBorderWidth : 0
 
@@ -64,7 +64,7 @@ AbstractButton {
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: Theme.frost.enabled ? Theme.frost.controlHover : Theme.filters.sortHover
+            color: Frosting.on(chip) ? Theme.frost.controlHover : Theme.filters.sortHover
             visible: !chip.selected && !chip.excluded
             opacity: chip.hovered ? 1 : 0
             Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true; speed: "normal"; linear: true } }

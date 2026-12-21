@@ -16,6 +16,19 @@ Rectangle {
     }
 
     color: faded(fill)
+
+    // A Rectangle paints no fill under its border, so a see-through border over frost would show the raw blur.
+    Loader {
+        anchors.fill: parent
+        z: -0.5
+        active: root.fillOpacity < 1 && root.border.width > 0
+        sourceComponent: Rectangle {
+            color: "transparent"
+            radius: root.radius
+            border.width: root.border.width
+            border.color: root.faded(root.fill)
+        }
+    }
     // A square, unantialiased rectangle that switches between gradient and flat can stay in an
     // opaque batch and write alpha 0 for a transparent fill, punching a hole to the desktop.
     antialiasing: true
