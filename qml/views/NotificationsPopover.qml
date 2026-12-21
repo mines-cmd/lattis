@@ -29,7 +29,6 @@ Popup {
     signal notesRequested(string kind, var item)
     signal problemsRequested()
     signal undoRequested()
-    signal settingsRequested()
     // Settings at the Lattis update card (the Lattis card's "Update settings…").
     signal updateSettingsRequested()
     signal checkRequested()
@@ -52,7 +51,8 @@ Popup {
 
     readonly property var updates: Installer.updates
     readonly property bool canReplaceApp: AppUpdate.canReplace && !AppUpdate.noChecksum
-    readonly property string checkedText: { void checking; void shownCount; return Notifications.checkedText() }
+    // Set by hand: the compiled binding drops reads made only to depend on them, so it never ran again.
+    property string checkedText: Notifications.checkedText()
 
     // The row built from the state each time it changes (see build()); the list's model follows it.
     readonly property var built: build()
@@ -434,10 +434,14 @@ Popup {
         if (checking && visible && !turn.running)
             turn.start()
     }
-    onCheckingChanged: spinCheckIcon()
+    onCheckingChanged: {
+        checkedText = Notifications.checkedText()
+        spinCheckIcon()
+    }
 
     onAboutToShow: {
         root.shownCount += 1
+        root.checkedText = Notifications.checkedText()
         list.positionViewAtBeginning()
     }
     onOpened: {
@@ -557,13 +561,19 @@ Popup {
                 font.pixelSize: Theme.font.headingSize
                 font.weight: Theme.font.emphasisWeight
             }
+            PlainLabel {
+                text: root.checking ? qsTr("Checking…")
+                    : root.checkedText !== "" ? qsTr("Checked %1").arg(root.checkedText)
+                    : qsTr("Not checked yet")
+                color: Theme.notifications.mutedText
+                font.pixelSize: Theme.notifications.detailSize
+            }
             IconButton {
                 plain: true
                 implicitWidth: Theme.notifications.headerButtonSize
                 implicitHeight: Theme.notifications.headerButtonSize
                 hoverTint: Theme.controls.buttonHoverBackground
-                tip: root.checkedText !== "" ? qsTr("Check for updates now · checked %1").arg(root.checkedText)
-                                             : qsTr("Check for updates now")
+                tip: qsTr("Check for updates now")
                 onClicked: root.checkRequested()
 
                 Icon {
@@ -583,17 +593,6 @@ Popup {
                         onFinished: root.spinCheckIcon()
                     }
                 }
-            }
-            IconButton {
-                plain: true
-                implicitWidth: Theme.notifications.headerButtonSize
-                implicitHeight: Theme.notifications.headerButtonSize
-                hoverTint: Theme.controls.buttonHoverBackground
-                icon: Icons.gear
-                iconSize: Theme.notifications.tileIconSize
-                iconColor: Theme.notifications.mutedText
-                tip: qsTr("Notification settings")
-                onClicked: root.settingsRequested()
             }
         }
 
@@ -951,7 +950,7 @@ Popup {
                             MoreButton {
                                 id: more
                                 visible: line.status === "idle" || line.status === "failed"
-                                shown: line.active || rowMenu.visible && rowMenu.row === line.u
+                                shown: line.active || rowMenu.visible && rowMenu.row.id === line.u.id
                                 onClicked: {
                                     rowMenu.row = line.u
                                     rowMenu.toggle(more, more.width - rowMenu.width, more.height + Theme.layout.spacingSmall)
@@ -1056,15 +1055,6 @@ Popup {
                             color: Theme.palette.text
                             font.pixelSize: Theme.notifications.calmTitleSize
                             font.weight: Theme.font.emphasisWeight
-                        }
-                        PlainLabel {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.bottomMargin: Theme.layout.spacingSmall
-                            text: root.checking ? qsTr("Checking for updates…")
-                                : root.checkedText !== "" ? qsTr("Checked for updates %1").arg(root.checkedText)
-                                : qsTr("Not checked for updates yet")
-                            color: Theme.notifications.mutedText
-                            font.pixelSize: Theme.notifications.detailSize
                         }
                         NotificationButton {
                             Layout.alignment: Qt.AlignHCenter
