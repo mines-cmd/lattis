@@ -35,6 +35,9 @@ AppDialog {
     readonly property bool single: rows.length === 1 && !notesWindow
     readonly property real prefaceScroll: view.contentY - prefaceLoader.y
     readonly property var prefaceItem: prefaceLoader.item
+    // Space the scroll bar would take while it is hidden: notes in the list pad their right side by it, so they keep one
+    // width whether the list scrolls or not. Otherwise rewrapped notes change the height that decides whether it scrolls.
+    readonly property real barSpace: view.scrolls ? 0 : bar.reserve
     property var rowIcon: row => ""
 
     signal updateRequested(string id)
@@ -465,7 +468,7 @@ AppDialog {
                                 open: (row.hasNotes ? row.expanded : !row.listed) && root.showNotes
                                 Layout.fillWidth: true
                                 leftPadding: Theme.settingsWindow.rowPadding
-                                rightPadding: Theme.settingsWindow.rowPadding + (view.scrolls ? 0 : bar.reserve)
+                                rightPadding: Theme.settingsWindow.rowPadding + root.barSpace
                                 topPadding: Theme.settingsWindow.rowPadding * 1.5
                                 bottomPadding: Theme.settingsWindow.rowPadding * 1.5
                                 lazyContent: row.hasNotes ? notesView : noNotes

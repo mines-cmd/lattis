@@ -50,6 +50,7 @@ UpdateRowsDialog {
 
         LattisUpdateSection {
             scrollY: root.prefaceScroll
+            notesEndInset: root.barSpace
             notesOpen: root.focusId === ""
             onPinnedHeightChanged: root.pinnedHeight = pinnedHeight
             Component.onCompleted: root.pinnedHeight = pinnedHeight

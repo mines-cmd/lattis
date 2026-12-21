@@ -12,6 +12,8 @@ Item {
     property real scrollY: 0
     // The notes show; the window opened for one other update starts with them closed.
     property bool notesOpen: true
+    // Kept clear right of the notes while the window's scroll bar is hidden, so they wrap the same either way.
+    property real notesEndInset: 0
 
     signal updateSettingsRequested()
     signal restartFailed(string title, string error)
@@ -60,7 +62,7 @@ Item {
                 id: inner
                 x: root.notesPadding
                 y: root.overlap + root.notesPadding
-                width: parent.width - 2 * root.notesPadding
+                width: parent.width - 2 * root.notesPadding - root.notesEndInset
                 spacing: Theme.layout.spacingSmall
 
                 Item {
@@ -90,6 +92,10 @@ Item {
                 }
                 NotificationButton {
                     visible: root.hasNotes && root.overflows
+                    // Never widens the column: while the window first lays out narrow, it widened it until the notes
+                    // no longer overflowed, which hid it and narrowed the column again, endlessly.
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: parent.width
                     quiet: true
                     pullStart: true
                     text: root.showAll ? qsTr("Show less")
