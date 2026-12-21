@@ -13,9 +13,11 @@ Loader {
     // see-through outline would ring the host with untinted blur.
     property color fill: "transparent"
     property int borderWidth: 0
+    // Frosts although the theme has frost off.
+    property bool forced: false
 
     // What floats over a large dialog would show the window behind it rather than the dialog.
-    readonly property Item source: !Theme.frost.enabled || (overlay && !largeDialog && Frosting.solidIn(Overlay.overlay)) ? null
+    readonly property Item source: !(Theme.frost.enabled || forced) || (overlay && !largeDialog && Frosting.solidIn(Overlay.overlay)) ? null
         : (overlay ? Window.window?.frostSource : Window.window?.frostBackdrop) ?? null
     // What the host multiplies its own fill's alpha by.
     property real tint: source === null ? 1 : largeDialog ? Theme.frost.dialogTint : overlay ? Theme.frost.tint : Theme.frost.cardTint

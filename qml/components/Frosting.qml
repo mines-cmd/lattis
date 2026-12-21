@@ -17,6 +17,14 @@ QtObject {
     function solidIn(overlay): bool { return overlay !== null && solidOverlays.includes(overlay) }
 
     // False inside a large dialog, whose background alone frosts: its cards and controls take their solid colors.
+    // Under a page that shows the backdrop, where `backdrop.pages` frosts cards and buttons.
+    function onPage(item): bool {
+        for (let at = item; at; at = at.parent)
+            if (at.backdropPage === true)
+                return true
+        return false
+    }
+
     function on(item): bool {
         if (!Theme.frost.enabled)
             return false

@@ -196,6 +196,8 @@ qt_add_qml_module(lattis
         qml/components/BellSwing.qml
         qml/components/CaptionLabel.qml
         qml/components/CardFrame.qml
+        qml/components/CardFrost.qml
+        qml/components/PageBackground.qml
         qml/components/Card.qml
         qml/components/CardTitle.qml
         qml/components/CardLabel.qml

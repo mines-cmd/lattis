@@ -7,6 +7,8 @@ Part of the [Customize reference](customize.md). Everything around a game's page
 A blurred, dimmed copy of the selected game's banner behind the window, fading into the background toward the bottom. The Grid view has its own copy of the strength and reach settings, under [Grid view](#backdrop-in-grid-view).
 
 - `enabled`: turns the backdrop on or off.
+- `pages`: keeps the current game's backdrop behind Library overview, Gallery and Play statistics, and frosts their cards and header buttons, even with [frost](customize-basics.md#frost-frost) off (its settings still set the look). Off by default; needs `enabled`.
+- `pages_opacity`: how strongly the art shows behind those pages; 0.2 by default.
 - `placeholder`: for games without banner art, show a soft color gradient instead of nothing.
 - `area`: cover the whole window, or only the area right of the game list.
 - `height`: how far down it reaches, as a fraction of the window's height.

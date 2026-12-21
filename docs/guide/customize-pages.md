@@ -39,6 +39,7 @@ The summary tiles across the top (Hours played, Games played, Sessions…).
 - `bar_active`, `bar_active_end`: the hovered column, and the picked month in the year strip.
 - `merged_bar`, `merged_opacity`: play time from Steam while Lattis was closed, drawn fainter.
 - `track`: behind the platform and most played bars and the year strip. Many placeholders follow it.
+- `track_opacity`: how solid that track is; 0.5 by default, 1 = solid.
 - `bar_radius`, `bar_gap`: the bars' roundness and the gap between day columns.
 - `chart_height`: the hours-by-day chart's height.
 - `week_label_opacity`: the week names under the daily chart.
@@ -65,7 +66,7 @@ Follows the [two-way toggles](customize-basics.md#two-way-and-three-way-toggles-
 
 - `card_background`, `card_background_end`, `card_border`, `card_radius`, `card_padding`, `card_title_size`: the cards (Continue playing, Storage, Games by platform…).
 - `tile_value_size`, `tile_primary_value`, `tile_padding_x`: the tiles across the top.
-- `tile_hover_tint`: the wash over a tile under the mouse.
+- `tile_hover_tint`: the wash over a tile or a row in a card under the mouse, here and on Play statistics.
 
 ### Continue playing
 

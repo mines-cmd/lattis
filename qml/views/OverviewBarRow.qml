@@ -44,7 +44,7 @@ Item {
         anchors.leftMargin: -Theme.layout.spacing / 2
         anchors.rightMargin: -Theme.layout.spacing / 2
         radius: Theme.overview.storageRowRadius
-        color: Theme.palette.hoverOverlay
+        color: Theme.overview.tileHoverTint
         opacity: root.hovered ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }

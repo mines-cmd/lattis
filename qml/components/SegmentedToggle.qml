@@ -41,11 +41,18 @@ Rectangle {
     implicitWidth: segmentWidths.reduce((a, b) => a + b, 0) + 2 * inset
     implicitHeight: Theme.layout.toolbarHeight
     radius: Theme.iconButton.radius
-    color: trackColor
+    color: Qt.alpha(trackColor, trackColor.a * frost.tint)
     border.color: Theme.iconButton.border
     border.width: outlined ? Theme.iconButton.borderWidth : 0
     Accessible.role: Accessible.RadioButton
     Accessible.name: accessibleName
+
+    CardFrost {
+        id: frost
+        radius: root.radius
+        fill: root.trackColor
+        borderWidth: root.border.width
+    }
 
     Repeater {
         id: probes

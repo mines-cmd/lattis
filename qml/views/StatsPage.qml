@@ -8,6 +8,8 @@ import QtQuick.Effects
 FocusScope {
     id: root
 
+    readonly property bool backdropPage: true
+
     property real dragReserve: 0
 
     // Bars are drawn opaque so the gridlines don't show through them.
@@ -408,11 +410,8 @@ FocusScope {
         }
     }
 
-    Surface {
+    PageBackground {
         anchors.fill: parent
-        fill: Theme.palette.background
-        fillEnd: Theme.palette.backgroundEnd
-        direction: Theme.palette.gradientDirection
     }
 
     Item {
@@ -537,7 +536,7 @@ FocusScope {
         Layout.fillWidth: true
         Layout.preferredHeight: 6
         radius: height / 2
-        color: Theme.stats.track
+        color: Qt.alpha(Theme.stats.track, Theme.stats.track.a * Theme.stats.trackOpacity)
 
         property real fraction: 0
         Component.onCompleted: fraction = Qt.binding(() => root.share(shareBar.minutes))
@@ -668,7 +667,7 @@ FocusScope {
                     width: parent.width
                     height: Theme.stats.stripHeight
                     radius: Theme.stats.barRadius
-                    color: stripMonth.available ? Theme.stats.track : "transparent"
+                    color: stripMonth.available ? Qt.alpha(Theme.stats.track, Theme.stats.track.a * Theme.stats.trackOpacity) : "transparent"
                     opacity: stripMouse.containsMouse ? 0.8 : 1
 
                     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
@@ -736,7 +735,7 @@ FocusScope {
                 Layout.preferredHeight: Theme.layout.toolbarHeight
                 Layout.alignment: Qt.AlignVCenter
                 radius: Theme.stats.cardRadius * 0.7
-                color: Theme.stats.track
+                color: Qt.alpha(Theme.stats.track, Theme.stats.track.a * Theme.stats.trackOpacity)
 
                 Icon {
                     anchors.centerIn: parent
@@ -868,7 +867,7 @@ FocusScope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: Theme.stats.barRadius
-                                color: Theme.palette.hoverOverlay
+                                color: Theme.overview.tileHoverTint
                                 opacity: monthColumn.active ? 1 : 0
                                 visible: opacity > 0
 
@@ -1442,7 +1441,7 @@ FocusScope {
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: Theme.stats.barRadius
-                                            color: Theme.palette.hoverOverlay
+                                            color: Theme.overview.tileHoverTint
                                             opacity: dayColumn.active && !dayColumn.future ? 1 : 0
                                             visible: opacity > 0
 
@@ -1940,7 +1939,7 @@ FocusScope {
                                             anchors.leftMargin: -Theme.layout.spacing / 2
                                             anchors.rightMargin: -Theme.layout.spacing / 2
                                             radius: Theme.overview.storageRowRadius
-                                            color: Theme.palette.hoverOverlay
+                                            color: Theme.overview.tileHoverTint
                                             opacity: topMouse.containsMouse ? 1 : 0
                                             visible: opacity > 0
                                             Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }

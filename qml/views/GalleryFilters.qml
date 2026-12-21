@@ -61,13 +61,22 @@ FocusScope {
     }
 
     Surface {
+        id: panelFrame
         anchors.fill: parent
+        fillOpacity: panelFrost.tint
         radius: Theme.gallery.sidebarRadius
         fill: Theme.gallery.sidebarBackground
         fillEnd: Theme.gallery.sidebarBackgroundEnd
         direction: Theme.gallery.sidebarGradientDirection
         border.color: Theme.gallery.sidebarBorder
         border.width: Theme.gallery.sidebarBorderWidth
+
+        CardFrost {
+            id: panelFrost
+            radius: panelFrame.radius
+            fill: panelFrame.fill
+            borderWidth: panelFrame.border.width
+        }
     }
 
     component ClearLink: AbstractButton {

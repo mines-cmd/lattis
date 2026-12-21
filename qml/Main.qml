@@ -309,6 +309,9 @@ ApplicationWindow {
     }
     readonly property bool galleryCovering: galleryOpen && galleryPage.opacity === 1
     readonly property bool pageCovering: statsCovering || galleryCovering || overviewCovering
+    // A page showing the backdrop behind it, also while it fades out.
+    readonly property bool pageBackdrop: Theme.backdrop.pages
+        && (openPage !== "" || statsPage.visible || galleryPage.visible || overviewPage.visible)
     readonly property bool gridView: General.view === "grid"
     // Here rather than in GameGrid: a Binding destroyed with its Loader item doesn't restore the value.
     Binding { target: Library; property: "gridView"; value: window.gridView }
@@ -1854,7 +1857,7 @@ ApplicationWindow {
 
         Loader {
             id: frostBlur
-            active: Theme.frost.enabled
+            active: Theme.frost.enabled || window.pageBackdrop
             sourceComponent: FrostBlur { backdrop: backdropArea }
         }
 
@@ -1873,13 +1876,16 @@ ApplicationWindow {
 
             Backdrop {
                 readonly property bool on: window.gridView ? Theme.grid.backdropEnabled : Theme.backdrop.enabled
-                visible: on && !window.pageCovering
+                visible: on && (!window.pageCovering || Theme.backdrop.pages)
                 instant: window.pageCovering
-                x: Theme.backdrop.area === "details" && !window.gridView ? listDetails.x : 0
+                x: Theme.backdrop.area === "details" && !window.gridView && !window.pageBackdrop ? listDetails.x : 0
                 width: parent.width - x
                 height: parent.height * heightFraction
                 heightFraction: window.gridView ? Theme.grid.backdropHeight : Theme.backdrop.height
-                strength: window.gridView ? Theme.grid.backdropOpacity : Theme.backdrop.opacity
+                strength: window.pageBackdrop ? Theme.backdrop.pagesOpacity
+                    : window.gridView ? Theme.grid.backdropOpacity : Theme.backdrop.opacity
+                // The library still shows under a page fading in, so the change can't be a jump.
+                Behavior on strength { enabled: Motion.fades; MotionNumber { fade: true; speed: "normal" } }
                 saturation: window.gridView ? Theme.grid.backdropSaturation : Theme.backdrop.saturation
                 blurAmount: window.gridView ? Theme.grid.backdropBlur : Theme.backdrop.blur
                 fadeStart: window.gridView ? Theme.grid.backdropFadeStart : Theme.backdrop.fadeStart

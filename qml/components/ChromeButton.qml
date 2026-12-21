@@ -22,12 +22,20 @@ Surface {
     direction: Theme.iconButton.gradientDirection
     border.color: Theme.iconButton.border
     border.width: Theme.iconButton.borderWidth
+    fillOpacity: frost.tint
     scale: chromeMouse.pressed ? Theme.motion.pressScale : 1
 
     Behavior on fill { enabled: Motion.fades; MotionColor {} }
     Behavior on fillEnd { enabled: Motion.fades; MotionColor {} }
     Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
     Behavior on scale { enabled: Motion.on; MotionNumber {} }
+
+    CardFrost {
+        id: frost
+        radius: chrome.radius
+        fill: chrome.fill
+        borderWidth: chrome.border.width
+    }
 
     Row {
         id: chromeRow

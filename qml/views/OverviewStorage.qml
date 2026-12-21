@@ -302,7 +302,7 @@ OverviewCard {
                         anchors.leftMargin: -Theme.layout.spacing * 1.5
                         anchors.rightMargin: -Theme.layout.spacing * 1.5
                         radius: Theme.overview.storageRowRadius
-                        color: Theme.palette.hoverOverlay
+                        color: Theme.overview.tileHoverTint
                         opacity: rowArea.containsMouse ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }

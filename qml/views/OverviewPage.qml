@@ -7,6 +7,8 @@ import QtQuick.Layouts
 FocusScope {
     id: root
 
+    readonly property bool backdropPage: true
+
     property real dragReserve: 0
     property var overview: ({})
     property bool achievementsRead: false
@@ -680,11 +682,8 @@ FocusScope {
         speed: "normal"
     }
 
-    Surface {
+    PageBackground {
         anchors.fill: parent
-        fill: Theme.palette.background
-        fillEnd: Theme.palette.backgroundEnd
-        direction: Theme.palette.gradientDirection
     }
 
     Item {

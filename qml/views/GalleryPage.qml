@@ -7,6 +7,8 @@ import QtQuick.Layouts
 FocusScope {
     id: root
 
+    readonly property bool backdropPage: true
+
     property real dragReserve: 0
 
     // Every item found whose game the library shows, and the games' names and platforms by id.
@@ -645,11 +647,8 @@ FocusScope {
         }
     }
 
-    Surface {
+    PageBackground {
         anchors.fill: parent
-        fill: Theme.palette.background
-        fillEnd: Theme.palette.backgroundEnd
-        direction: Theme.palette.gradientDirection
     }
 
     ChromeButton {
@@ -803,6 +802,14 @@ FocusScope {
                     direction: Theme.iconButton.gradientDirection
                     border.color: Theme.iconButton.border
                     border.width: Theme.iconButton.borderWidth
+                    fillOpacity: sizeFrost.tint
+
+                    CardFrost {
+                        id: sizeFrost
+                        radius: sizePill.radius
+                        fill: sizePill.fill
+                        borderWidth: sizePill.border.width
+                    }
 
                     function resize(width) {
                         root.dragWidth = Math.round(Math.max(sizeSlider.from, Math.min(sizeSlider.to, width)))
@@ -1113,7 +1120,18 @@ FocusScope {
 
                 Rectangle {
                     anchors.fill: parent
+                    visible: !Theme.backdrop.pages
                     color: Theme.gallery.groupBackground
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: Theme.backdrop.pages
+                    sourceComponent: ShaderEffectSource {
+                        readonly property point at: sticky.parent.mapToItem(root, sticky.x, sticky.y)
+                        readonly property var host: root.Window.window
+                        sourceItem: host?.frostBackdrop ?? null
+                        sourceRect: Qt.rect(at.x, at.y + sticky.push, width, height)
+                    }
                 }
                 CardSlice {
                     anchors.fill: parent
@@ -1235,10 +1253,18 @@ FocusScope {
             width: parent.width
             height: parent.height + (slice.first ? 0 : hidden) + (slice.last ? 0 : hidden)
             radius: Theme.gallery.groupRadius
-            color: Theme.gallery.groupCardBackground
+            color: Qt.alpha(Theme.gallery.groupCardBackground,
+                            Theme.gallery.groupCardBackground.a * sliceFrost.tint)
             border.color: Theme.gallery.groupCardBorder
             border.width: Theme.gallery.groupCardBorderWidth
             antialiasing: true
+
+            CardFrost {
+                id: sliceFrost
+                radius: Theme.gallery.groupRadius
+                fill: Theme.gallery.groupCardBackground
+                borderWidth: Theme.gallery.groupCardBorderWidth
+            }
         }
     }
 
