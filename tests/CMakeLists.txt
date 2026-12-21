@@ -240,6 +240,11 @@ lattis_test(steamauth_test
             ../src/steam/steamauth.h ../src/steam/steamauth.cpp
             ../src/core/secretstore.h ../src/core/secretstore.cpp
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent)
+lattis_test(githubauth_test
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
+            ../src/install/githubauth.h ../src/install/githubauth.cpp
+            ../src/core/secretstore.h ../src/core/secretstore.cpp
+    LIBS Qt6::Network Qt6::DBus Qt6::Concurrent)
 lattis_test(steamlibrarysync_test OFFSCREEN
     SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/steam/steamlibrarysync.h ../src/steam/steamlibrarysync.cpp

@@ -1,7 +1,6 @@
 #include "steamauth.h"
 #include "http.h"
 
-#include <QFutureWatcher>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -11,7 +10,6 @@
 #include <QNetworkRequest>
 #include <QUrlQuery>
 #include <QUuid>
-#include <QtConcurrent>
 
 class SteamCookieJar : public QNetworkCookieJar
 {
@@ -94,39 +92,6 @@ QString interfaceMethod(const QString &name)
 {
     return QStringLiteral("/IAuthenticationService/%1/v1/").arg(name);
 }
-
-// Runs `work` on a worker thread (the keyring can block on a prompt) and `done` on the main one, then `next`.
-template<typename Result, typename Work, typename Done>
-void inBackground(QObject *context, Work work, Done done, std::function<void()> next = {})
-{
-    auto *watcher = new QFutureWatcher<Result>(context);
-    QObject::connect(watcher, &QFutureWatcherBase::finished, context, [watcher, done, next] {
-        done(watcher->result());
-        watcher->deleteLater();
-        if (next)
-            next();
-    });
-    watcher->setFuture(QtConcurrent::run(std::move(work)));
-}
-}
-
-void SteamAuth::enqueue(std::function<void()> start)
-{
-    m_jobs.push_back(std::move(start));
-    if (!m_jobRunning)
-        jobFinished();
-}
-
-void SteamAuth::jobFinished()
-{
-    if (m_jobs.empty()) {
-        m_jobRunning = false;
-        return;
-    }
-    m_jobRunning = true;
-    auto next = std::move(m_jobs.front());
-    m_jobs.pop_front();
-    next();
 }
 
 SteamAuth::SteamAuth(std::shared_ptr<SecretStore> store, QUrl apiBase, QUrl loginBase, QUrl storeBase, QObject *parent)
@@ -377,25 +342,21 @@ void SteamAuth::storeItem(const QString &refreshToken)
 {
     const auto store = m_store;
     const QString id = m_steamId;
-    enqueue([this, store, id, refreshToken] {
-        inBackground<bool>(
-            this,
-            [store, id, refreshToken] {
-                return store->store(QStringLiteral("Lattis Steam sign-in"), itemAttributes(id),
-                                    refreshToken.toUtf8());
-            },
-            [this, id](bool kept) {
-                if (id != m_steamId || m_status != Status::SignedIn)
-                    return;
-                m_keptInKeyring = kept && m_store->persistent();
-                const bool refused = !kept && m_store->persistent();
-                if (refused != m_keyringRefused) {
-                    m_keyringRefused = refused;
-                    emit keyringRefusedChanged();
-                }
-            },
-            [this] { jobFinished(); });
-    });
+    m_keyring.add<bool>(
+        this,
+        [store, id, refreshToken] {
+            return store->store(QStringLiteral("Lattis Steam sign-in"), itemAttributes(id), refreshToken.toUtf8());
+        },
+        [this, id](bool kept) {
+            if (id != m_steamId || m_status != Status::SignedIn)
+                return;
+            m_keptInKeyring = kept && m_store->persistent();
+            const bool refused = !kept && m_store->persistent();
+            if (refused != m_keyringRefused) {
+                m_keyringRefused = refused;
+                emit keyringRefusedChanged();
+            }
+        });
 }
 
 void SteamAuth::deleteItem()
@@ -404,10 +365,7 @@ void SteamAuth::deleteItem()
         return;
     const auto store = m_store;
     const QString id = m_steamId;
-    enqueue([this, store, id] {
-        inBackground<bool>(
-            this, [store, id] { return store->remove(itemAttributes(id)); }, [](bool) {}, [this] { jobFinished(); });
-    });
+    m_keyring.add<bool>(this, [store, id] { return store->remove(itemAttributes(id)); }, [](bool) {});
 }
 
 void SteamAuth::forgetTokens()

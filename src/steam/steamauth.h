@@ -1,5 +1,6 @@
 #pragma once
 
+#include "backgroundjobs.h"
 #include "secretstore.h"
 
 #include <QDateTime>
@@ -10,7 +11,6 @@
 #include <QTimer>
 #include <QUrl>
 
-#include <deque>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -112,9 +112,6 @@ private:
     void failWaiting(const QString &error);
     void deleteItem();
     void storeItem(const QString &refreshToken);
-    // Keyring writes and deletes run one at a time, in the order asked.
-    void enqueue(std::function<void()> start);
-    void jobFinished();
 
     std::shared_ptr<SecretStore> m_store;
     QUrl m_base;
@@ -141,8 +138,8 @@ private:
     int m_pollFailures = 0;
     bool m_keptInKeyring = false;
     bool m_keyringRefused = false;
-    std::deque<std::function<void()>> m_jobs;
-    bool m_jobRunning = false;
+    // Writes and deletes; restore()'s read goes around it.
+    BackgroundQueue m_keyring;
     bool m_refreshing = false;
     QList<std::pair<QPointer<QObject>, TokenCallback>> m_waiting;
 };

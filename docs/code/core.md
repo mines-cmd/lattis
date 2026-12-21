@@ -340,6 +340,7 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 | `gameupdate.h` | `GameUpdate` (`None`, `Waiting`, `Downloading`, `Paused`, `Queued`): a game's update state, shared by Steam and Epic games |
 | `uninstall.*` | `Uninstall`: which folders may be deleted, and deleting them |
 | `qrcode.*` | `QrCode`: a QR encoder (byte mode, level M, versions 1–10); `encode()`, `toSvgPath()`, `selfCheck()` |
+| `backgroundjobs.h` | `inBackground()` and `BackgroundQueue`: keyring calls (which can block on a prompt) off the main thread, in order |
 | `secretstore.*` | `SecretStore`, `SecretServiceStore`, `MemorySecretStore`: one secret in the Secret Service or in memory |
 | `autostart.*` | XDG autostart entry: read, write, remove, the Exec line |
 | `notificationlogic.*` | The notification center's plain parts: where the bell goes (`NotificationPlace::resolve()`), its tooltip, and the Recent store (`RecentStore`) |

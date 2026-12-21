@@ -49,6 +49,12 @@ An emulator with `release` and `release_asset` can be installed as an AppImage. 
 
 `ReleaseFetcher` (`releasefetcher.*`) is how the `Installer`, `AppUpdate` and `FfmpegTool` get a release. A `Request` names the source and says what may answer it: `url` instead of the API's address, a `cacheFile` that keeps a good answer from the network and, with `useCache`, answers for an hour, or a `fixtureFile` that stands in for the network and leaves the cache alone. `fetch(request, owner, done)` asks through [`Http`](core.md#network-requests) (`Accept: application/vnd.github+json`, the app's user agent, a transfer timeout) and calls `done` later with an `Answer`: the JSON, Qt's error, and `fromCache` for an answer that isn't fresh from the network. It gives back the reply, for the caller to abort (null when the cache or the fixture answers), and an aborted one calls nothing; quitting the app aborts it. An answer over 4 MB is stopped, and `done` gets "<service> sent more than the launcher accepts" as its error, with no JSON, so the cache keeps what it had. `read(request, answer, &reason)` parses it, writes the cache or drops one that doesn't parse, and on failure gives the reason the callers put after their "Couldn't check…" sentence. The two are separate so a caller can drop a stale answer before it touches the cache.
 
+### Signing in to GitHub
+
+`GitHubAuth` (`githubauth.*`) is the optional GitHub sign-in, for the higher request limit. It uses OAuth's device flow with no scopes and no client secret: `startSignIn()` asks `github.com/login/device/code`, shows `userCode()` and `verificationUrl()` while `Waiting`, and polls `/login/oauth/access_token` (`slow_down` adds 5 s; `expired_token` ends in `CodeExpired`, `access_denied` in `SignedOut`; five unanswered polls give up). It then reads the login name from `api.github.com/user`. Both base URLs and the `SecretStore` are constructor arguments.
+
+The token goes to `SecretStore` only (label "Lattis GitHub sign-in", `application=lattis`, `service=github`). The login name goes to `<state>/github-login`, which also marks "signed in": a start reads that file, and the keyring is read off the main thread at the first `token()`. The file is not written without a keyring or when the keyring refuses the write, so such a sign-in lasts until Lattis quits (`keyringAvailable()`, `keyringRefused()`); a token that can't be read back signs out. `signOut()` deletes the token locally only, since revoking needs a client secret.
+
 ### An AppImage's own update information
 
 `appimageupdateinfo.*` is pure too: it runs no program. `AppImageUpdateInfo::readSection(path)` reads the `.upd_info` section of a 64-bit little-endian ELF through its section header table (bounds-checked: at most 4096 sections, 64 KiB per section, offsets inside the file) and returns its text up to the first NUL, or nothing for a missing file, a non-ELF file, a 32-bit or big-endian ELF, no such section or an empty one. `parse(info)` maps `gh-releases-zsync|<owner>|<repo>|<tag>|<file>` (and `gh-releases-direct|…`, same fields) to `source` (`github:<owner>/<repo>`), `asset` (`<file>` through `withoutZsync()`) and `prereleases` (any tag but `latest`); other forms (`zsync|<url>`, `pling-v1-zsync|…`) and names that aren't a GitHub source give nothing. `read(path)` is both. The library scan uses it for AppImage games with no `update_source` (see [library](library.md#linux-games-update-source)).
@@ -258,6 +264,7 @@ Tests and screenshots set `HOME` to a scratch folder, so nothing is installed fo
 |---|---|
 | `releasesource.*` | `ReleaseSource`, `Release`, `ReleaseAsset`; parsing a `release` value and the two APIs' JSON; asset patterns; a pasted repository URL as a source (`fromUrl`) |
 | `releasefetcher.*` | `ReleaseFetcher::fetch()` and `read()` |
+| `githubauth.*` | `GitHubAuth`: the device flow sign-in and its token |
 | `archiveunpacker.*` | `ArchiveUnpacker` |
 | `tomlrecords.h` | `TomlRecords<T>` |
 | `appimageupdateinfo.*` | `AppImageUpdateInfo`: `readSection()`, `parse()`, `read()` |
