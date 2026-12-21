@@ -26,9 +26,21 @@ Open the bell and click **Release notes** beside Updates to see the release note
 
 - **Skip this version** hides the card and the dot until a newer one comes out; Settings → General and About still list it as "Update skipped" with an **Unskip** button that brings it back.
 - **Check now** in Settings → General looks right away.
-- The check is one request to `api.github.com` for the project's latest release, and nothing else is sent. The emulators Lattis installed as AppImages, and AppImage games with an update source, are checked the same way, once a day; one with an update also puts the dot on the bell. Turn both off with **Check for updates** in Settings → General.
+- The check is one request to `api.github.com` for the project's latest release, and nothing else is sent (signed in to GitHub, it also carries your sign-in token; see [Signing in to GitHub](#signing-in-to-github)). The emulators Lattis installed as AppImages, and AppImage games with an update source, are checked the same way, once a day; one with an update also puts the dot on the bell. Turn both off with **Check for updates** in Settings → General.
 - If the AppImage's folder can't be written to, or Gear Lever or AppImageLauncher manages it, the button is **Open release page** instead; update it in that tool.
 - A build from source, a distro package and a local test AppImage never check.
+
+## Signing in to GitHub
+
+Signing in is optional. Lattis asks GitHub for releases: its own, those of the emulators, mod managers and AppImage games it updates, and `ffmpeg`'s. Without a sign-in GitHub answers 60 such requests an hour from your network; signed in, 5,000 an hour for your account. Once the limit is used up, a check says until when, and signing in gets you going again. Signed in, asking about a release that hasn't changed usually doesn't count against the limit either.
+
+Click **Sign in** beside "GitHub", under Updates on Settings → General. A window shows a code: **Copy** it, click **Open GitHub**, enter it there and approve. Lattis asks for no access to your repositories. If the code runs out, **Get a new code** gives you another.
+
+The sign-in token is kept in your system keyring (GNOME Keyring, KWallet), never in your data folder, a backup or a log, and is sent only to `api.github.com`. Without a keyring, or if it refuses to save the token, the sign-in lasts until Lattis quits, and the GitHub row says so.
+
+**Sign out** makes Lattis forget the token. That doesn't revoke it: to do that, remove Lattis on [GitHub's Applications page](https://github.com/settings/applications) (the **revoke it on GitHub** link in the row). If GitHub stops accepting the token, Lattis signs out by itself and carries on without it.
+
+Games launched with umu-launcher that download Proton make their own requests to GitHub, without your sign-in.
 
 ## The setup guide
 
@@ -65,7 +77,7 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 
 | Page | What's on it |
 |---|---|
-| General | Show toolbar, Show rail, where the notification bell shows (Automatic, Toolbar, Rail or Logo menu; a note says when it can't be where you asked), the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now), the setup guide, the logs (under Troubleshooting), About |
+| General | Show toolbar, Show rail, where the notification bell shows (Automatic, Toolbar, Rail or Logo menu; a note says when it can't be where you asked), the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now, [GitHub sign-in](#signing-in-to-github)), the setup guide, the logs (under Troubleshooting), About |
 | Game page | What the game's page shows and in what order: the chips beside Launch (the eye beside a chip hides or shows its icon), the buttons, the panels beside the description (the info panel, Friends and Achievements: drag to reorder, switch to hide), the info panel rows (the same entries as the chips, Steam ones and Last backup included; drag a row by its dots to move it; holding it near the top or bottom of the page scrolls it), how play time is written ("206,7 hours" or "206h 42m"), the period Recent play time counts, and which of the description, tags and media (Steam clips and screenshots, an emulator's screenshots) show and in what order, and whether the media shows screenshots and video |
 | Appearance | The theme in use: pick one, or mix colors and a style, and save the pair as a theme |
 | Customize | Every color and style setting, by part of the window, with the colors and style in use |

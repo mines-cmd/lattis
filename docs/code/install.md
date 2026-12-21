@@ -342,4 +342,15 @@ FfmpegTool.install()
 FfmpegTool.cancel()           also clears a failure
 FfmpegTool.remove()
 FfmpegTool.refresh()
+
+GitHubAuth.status             SignedOut, Waiting, CodeExpired or SignedIn
+GitHubAuth.userCode           the code to enter while Waiting, else ""
+GitHubAuth.verificationUrl    where to enter it
+GitHubAuth.login              who signed in, "" when signed out or GitHub didn't say
+GitHubAuth.error              why the last sign-in failed, else ""
+GitHubAuth.keyringAvailable   false: no Secret Service, the sign-in lasts until Lattis quits
+GitHubAuth.keyringRefused     the keyring refused the write, same result
+GitHubAuth.startSignIn()
+GitHubAuth.cancel()           gives up a sign-in under way
+GitHubAuth.signOut()
 ```
