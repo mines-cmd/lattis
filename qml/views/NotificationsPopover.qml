@@ -393,14 +393,14 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     x: {
         const a = anchorRect
-        const wanted = place === "rail" ? a.x + a.width + Theme.notifications.gapBesideRail
-                     : place === "logo" ? a.x : a.x + (a.width - width) / 2
+        const wanted = place === "toolbar" ? a.x + (a.width - width) / 2
+                     : a.x + a.width + Theme.notifications.gapBesideRail
         return Math.max(edge, Math.min(wanted, (parent?.width ?? width) - width - edge))
     }
     y: {
         const a = anchorRect
         const wanted = place === "rail" ? a.y + a.height + Theme.notifications.railOverhang - height
-                     : a.y + a.height + (place === "logo" ? Theme.notifications.gapBelowLogo : Theme.notifications.gapBelowToolbar)
+                     : place === "logo" ? a.y : a.y + a.height + Theme.notifications.gapBelowToolbar
         return Math.max(edge, Math.min(wanted, (parent?.height ?? height) - height - edge))
     }
     transformOrigin: place === "rail" ? Popup.BottomLeft : place === "logo" ? Popup.TopLeft : Popup.Top
