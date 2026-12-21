@@ -11,8 +11,8 @@ BELL = "Notifications: All caught up (F6)"
 HAS_BELL = f"expect {BELL}\n"
 NO_BELL = f"expect-not {BELL}\n"
 # What F6 opens, whatever the bell's place: no animation, so it is there at once.
-POPOVER = "key F6\nwait 500\nexpect All caught up\nexpect Check for updates\n"
-CLOSED = "expect-not Check for updates\n"
+POPOVER = "key F6\nwait 500\nexpect All caught up\nexpect Nothing needs your attention.\n"
+CLOSED = "expect-not Nothing needs your attention.\n"
 MENU_ITEM = "key F10\nwait 600\nexpect About Lattis\n"
 
 
@@ -58,10 +58,10 @@ SCENARIOS = [
              settings("toolbar = true")),
     Scenario("with the toolbar and the rail both off the bell is in the logo menu, as its first item",
              [(FIRST + NO_BELL + MENU_ITEM + "expect Notifications\nclick Notifications\nwait 600\n"
-               + "expect All caught up\nexpect Check for updates\n", None)],
+               + "expect All caught up\nexpect Nothing needs your attention.\n", None)],
              settings("rail_hidden = true")),
     Scenario("a fixed Logo menu choice shows no bell button, and its entry opens the popover",
-             [(FIRST + NO_BELL + MENU_ITEM + "click Notifications\nwait 600\nexpect Check for updates\n"
+             [(FIRST + NO_BELL + MENU_ITEM + "click Notifications\nwait 600\nexpect Nothing needs your attention.\n"
                + "key Escape\nwait 400\n" + CLOSED, None)],
              settings('notifications_place = "logo"', "toolbar = true")),
     Scenario("a bell hidden in the rail's button list falls back to the logo menu",
@@ -99,11 +99,11 @@ SCENARIOS = [
              [(FIRST + POPOVER + "key F6\nwait 500\n" + CLOSED, None)],
              settings('notifications_place = "logo"')),
     Scenario("clicking the bell opens the popover, its settings button opens Settings → General",
-             [(FIRST + f"click {BELL}\nwait 700\nexpect Check for updates\nclick Notification settings\nwait 900\n"
+             [(FIRST + f"click {BELL}\nwait 700\nexpect Nothing needs your attention.\nclick Notification settings\nwait 900\n"
                + "expect General\nexpect Where the bell shows. Only one place at a time.\n" + "expect-not All caught up\n", None)],
              settings()),
     Scenario("a rebound shortcut opens the popover and F6 no longer does",
-             [(FIRST + "key F6\nwait 500\n" + CLOSED + "key F4\nwait 500\nexpect Check for updates\n"
+             [(FIRST + "key F6\nwait 500\n" + CLOSED + "key F4\nwait 500\nexpect Nothing needs your attention.\n"
                + "key F4\nwait 500\n" + CLOSED, None)],
              rebound),
 ]

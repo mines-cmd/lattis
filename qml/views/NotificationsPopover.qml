@@ -1056,14 +1056,12 @@ Popup {
                             font.pixelSize: Theme.notifications.calmTitleSize
                             font.weight: Theme.font.emphasisWeight
                         }
-                        NotificationButton {
+                        PlainLabel {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.bottomMargin: Theme.notifications.calmPadding - Theme.layout.spacingSmall
-                            iconPath: Icons.refresh
-                            iconSize: Theme.notifications.tileIconSize - 2
-                            text: qsTr("Check for updates")
-                            enabled: !root.checking
-                            onClicked: root.checkRequested()
+                            text: qsTr("Nothing needs your attention.")
+                            color: Theme.notifications.mutedText
+                            font.pixelSize: Theme.notifications.detailSize
                         }
                     }
                 }
