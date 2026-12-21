@@ -45,7 +45,7 @@ StatChip {
     clickable: !leaving && (opensHistory || opensUrl || opensUpdate || unskips || startsEpicUpdate || (field.filterPlatform ?? "") !== "")
     tip: clickable ? field.tip ?? "" : ""
     tipStars: field.stars ?? -1
-    ToolTip.visible: chipHover.hovered && (field.hoverTip ?? "") !== ""
+    ToolTip.visible: hovered && (field.hoverTip ?? "") !== ""
     ToolTip.text: field.hoverTip ?? ""
     ToolTip.delay: 500
     onClicked: {
@@ -62,6 +62,4 @@ StatChip {
         else
             Library.showPlatform(field.filterPlatform)
     }
-
-    HoverHandler { id: chipHover }
 }

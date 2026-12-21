@@ -31,6 +31,7 @@ Surface {
     // A rating shown as stars in the tooltip instead of tip; -1 for none.
     property real tipStars: -1
     readonly property bool lit: clickable && mouse.containsMouse
+    readonly property alias hovered: hover.hovered
     default property alias extras: row.data
 
     signal clicked()
@@ -54,17 +55,20 @@ Surface {
         visible: root.clickable
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        // What a click opens would otherwise get the tooltip on top of it.
+        property bool used: false
+        onClicked: {
+            used = true
+            root.clicked()
+        }
+        onExited: used = false
 
-        ToolTip.visible: root.tip !== "" && containsMouse
+        ToolTip.visible: root.tip !== "" && containsMouse && !used
         ToolTip.delay: Theme.tooltip.delay
         ToolTip.text: root.tip
     }
 
-    HoverHandler {
-        id: hover
-        enabled: root.tipStars >= 0
-    }
+    HoverHandler { id: hover }
     // Its own tooltip: the shared one shows text only.
     Loader {
         active: root.tipStars >= 0
