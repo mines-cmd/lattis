@@ -257,7 +257,15 @@ The merge is described in [library.md](library.md#the-whole-steam-library).
 - **Lookup:** `friendsOf(appId)` reads the cache and sends nothing: `playing`, `recent` (most played in the last two weeks first) and `previous` (most total play first). A friend playing now is also in the group their play time gives. `playingNow()` lists everyone in a game.
 - **Playing now:** `refreshPlaying()` asks the summaries' `gameid` (one request per 100 friends) at most once per `playingIntervalMs` (a minute), never during a fetch. Nothing calls it on a timer: whatever shows the data calls it while it is visible. `changed()` is emitted when the cache or who plays changes.
 - **QML side:** `FriendsActivity` (`friendsactivity.*`, a QML singleton) wraps `SteamFriends`: `forGame(appId)` returns `{playing, recent, previous}` as lists of `{steamId, name, avatar, recentMinutes, totalMinutes, gameName, online}`, `playedCount(appId)` the friends in `recent` plus `previous` (0 when `enabled()` is false: no key, or `[steam] friends_activity` off), `refreshPlaying()`, `openChat()` and `openFriendsWhoPlay()` (`steam://` URLs through the setup's open function). `changed()` follows `SteamFriends::changed()`. The Friends panel is `FriendsPanel.qml`; the `friends_playing` field is in `GameFields`.
-- **Fixtures:** a call with a `steamid` first looks for `<Interface>-<Method>-<version>-<steamid>.json`, so each friend can have their own `GetOwnedGames` answer.
+- **Fixtures:** a call with a `steamid` first looks for `<Interface>-<Method>-<version>-<steamid>.json`, so each friend can have their own `GetOwnedGames` answer. A call with a `steamid2` (a chat's other side) is looked up the same way.
+
+### Friends' messages
+
+`SteamWebApi` has the requests and parsers for `IFriendMessagesService`, which Steam doesn't document. They are read with the QR sign-in's access token (`SteamAuth::accessToken()`, as `access_token=`), never the Web API key.
+
+- **`activeMessageSessionsRequest(since, token)`** (`GetActiveMessageSessions/v1`, `lastmessage_since`) and `parseMessageSessions()`: `MessageSessions{ok, items, timestamp}`, each `MessageSession{accountId, lastMessage, lastView, unread}` (`steamId()` adds `kAccountIdBase`). `timestamp` is Steam's clock, the next call's `since`. A session with no account id is skipped. A friend has unread messages when `unread` is above 0.
+- **`recentMessagesRequest(self, friend, count, token)`** (`GetRecentMessages/v1`: `steamid1`, `steamid2`, `count`, `most_recent_conversation=1`, `bbcode_format=0`) and `parseRecentMessages()`: `RecentMessages{ok, items, moreAvailable}`, each `ChatMessage{accountId, timestamp, text}`.
+- **Answers:** both parsers read the body bare or wrapped in `response`. An empty array is `ok` with no items; a body without the array (`{}`, `{"response":{}}`, another type) is not `ok`. A good answer is HTTP 200 with `x-eresult` 1 (`kEresultOk`): `MetadataReply::eresult` carries the header (0 when there is none), and a 200 with another eresult has no array. A refused token is an HTTP error in `MetadataReply::error`, as for any Steam request. Fixture answers have eresult 1.
 
 ## ProtonDB chip
 

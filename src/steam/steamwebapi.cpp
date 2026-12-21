@@ -512,4 +512,76 @@ bool saveFriendsCache(const QString &path, const FriendsCache &cache)
     QDir().mkpath(QFileInfo(path).absolutePath());
     return writeAtomically(path, formatFriendsCache(cache)).isEmpty();
 }
+
+Request activeMessageSessionsRequest(qint64 since, const QString &accessToken)
+{
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("access_token"), accessToken);
+    query.addQueryItem(QStringLiteral("lastmessage_since"), QString::number(since));
+    return {QStringLiteral("/IFriendMessagesService/GetActiveMessageSessions/v1/"), query};
+}
+
+Request recentMessagesRequest(const QString &selfSteamId, const QString &steamId, int count, const QString &accessToken)
+{
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("access_token"), accessToken);
+    query.addQueryItem(QStringLiteral("steamid1"), selfSteamId);
+    query.addQueryItem(QStringLiteral("steamid2"), steamId);
+    query.addQueryItem(QStringLiteral("count"), QString::number(count));
+    query.addQueryItem(QStringLiteral("most_recent_conversation"), QStringLiteral("1"));
+    query.addQueryItem(QStringLiteral("bbcode_format"), QStringLiteral("0"));
+    return {QStringLiteral("/IFriendMessagesService/GetRecentMessages/v1/"), query};
+}
+
+namespace {
+// Through api.steampowered.com the service's answer comes wrapped in "response"; read bare, it doesn't.
+QJsonObject unwrapped(const QJsonDocument &json, const QString &member)
+{
+    const QJsonObject root = json.object();
+    return root.contains(member) ? root : root.value(QLatin1String("response")).toObject();
+}
+}
+
+MessageSessions parseMessageSessions(const QJsonDocument &json)
+{
+    MessageSessions out;
+    const QJsonObject root = unwrapped(json, QStringLiteral("message_sessions"));
+    out.ok = root.value(QLatin1String("message_sessions")).isArray();
+    if (!out.ok)
+        return out;
+    out.timestamp = asInteger(root.value(QLatin1String("timestamp")));
+    for (const QJsonValue &v : root.value(QLatin1String("message_sessions")).toArray()) {
+        const QJsonObject o = v.toObject();
+        MessageSession s;
+        s.accountId = asInteger(o.value(QLatin1String("accountid_friend")));
+        if (s.accountId <= 0)
+            continue;
+        s.lastMessage = asInteger(o.value(QLatin1String("last_message")));
+        s.lastView = asInteger(o.value(QLatin1String("last_view")));
+        s.unread = int(asInteger(o.value(QLatin1String("unread_message_count"))));
+        out.items.append(s);
+    }
+    return out;
+}
+
+RecentMessages parseRecentMessages(const QJsonDocument &json)
+{
+    RecentMessages out;
+    const QJsonObject root = unwrapped(json, QStringLiteral("messages"));
+    out.ok = root.value(QLatin1String("messages")).isArray();
+    if (!out.ok)
+        return out;
+    out.moreAvailable = root.value(QLatin1String("more_available")).toBool();
+    for (const QJsonValue &v : root.value(QLatin1String("messages")).toArray()) {
+        const QJsonObject o = v.toObject();
+        ChatMessage m;
+        m.accountId = asInteger(o.value(QLatin1String("accountid")));
+        if (m.accountId <= 0)
+            continue;
+        m.timestamp = asInteger(o.value(QLatin1String("timestamp")));
+        m.text = o.value(QLatin1String("message")).toString();
+        out.items.append(m);
+    }
+    return out;
+}
 }

@@ -39,6 +39,7 @@ struct MetadataReply
     int status = 0;
     QByteArray body;
     int retryAfterSeconds = -1; // the Retry-After header; -1 when there is none
+    int eresult = 0; // Steam's x-eresult header (1 = OK); 0 when there is none
 
     bool ok() const { return error.isEmpty(); }
 };

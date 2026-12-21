@@ -656,6 +656,162 @@ private slots:
         // Pictures are made on the spot, with no request.
         QVERIFY(QFileInfo::exists(ten.recent.first().avatarPath));
     }
+    void parsesMessageSessions()
+    {
+        const auto sessions = SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(
+            R"({"message_sessions":[{"accountid_friend":1000,"last_message":1766300000,"last_view":1766290000,)"
+            R"("unread_message_count":3},{"accountid_friend":"2000","last_message":5,"last_view":9,)"
+            R"("unread_message_count":0},{"last_message":7},{"accountid_friend":0}],"timestamp":1766300100})"));
+        QVERIFY(sessions.ok);
+        QCOMPARE(sessions.timestamp, 1766300100);
+        QCOMPARE(sessions.items.size(), 2);
+        QCOMPARE(sessions.items.at(0), (SteamWebApi::MessageSession{1000, 1766300000, 1766290000, 3}));
+        QCOMPARE(sessions.items.at(0).steamId(), QStringLiteral("76561197960266728"));
+        QCOMPARE(sessions.items.at(1).accountId, 2000);
+        QCOMPARE(sessions.items.at(1).unread, 0);
+
+        // Wrapped in "response", as api.steampowered.com may send it.
+        const auto wrapped = SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(
+            R"({"response":{"message_sessions":[{"accountid_friend":5,"unread_message_count":1}],"timestamp":9}})"));
+        QVERIFY(wrapped.ok);
+        QCOMPARE(wrapped.items.size(), 1);
+        QCOMPARE(wrapped.timestamp, 9);
+    }
+
+    void emptyAndOddMessageSessionsAnswers()
+    {
+        // No sessions yet: an answer, with nothing in it.
+        const auto none = SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(R"({"message_sessions":[],"timestamp":4})"));
+        QVERIFY(none.ok);
+        QVERIFY(none.items.isEmpty());
+        QCOMPARE(none.timestamp, 4);
+        // Steam leaves the array out when there is nothing to say: that is not an answer to trust.
+        QVERIFY(!SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(R"({"timestamp":4})")).ok);
+        QVERIFY(!SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(R"({"response":{}})")).ok);
+        QVERIFY(!SteamWebApi::parseMessageSessions(QJsonDocument::fromJson(R"({"message_sessions":{}})")).ok);
+        QVERIFY(!SteamWebApi::parseMessageSessions(QJsonDocument()).ok);
+        QVERIFY(!SteamWebApi::parseMessageSessions(QJsonDocument::fromJson("[]")).ok);
+    }
+
+    void parsesRecentMessages()
+    {
+        const auto recent = SteamWebApi::parseRecentMessages(QJsonDocument::fromJson(
+            R"({"messages":[{"accountid":1000,"timestamp":10,"message":"hi"},)"
+            R"({"accountid":2000,"timestamp":11,"message":"back [b]x[/b]"},{"timestamp":12,"message":"no sender"}],)"
+            R"("more_available":true})"));
+        QVERIFY(recent.ok);
+        QVERIFY(recent.moreAvailable);
+        QCOMPARE(recent.items.size(), 2);
+        QCOMPARE(recent.items.at(0), (SteamWebApi::ChatMessage{1000, 10, QStringLiteral("hi")}));
+        QCOMPARE(recent.items.at(1).text, QStringLiteral("back [b]x[/b]"));
+
+        const auto wrapped = SteamWebApi::parseRecentMessages(
+            QJsonDocument::fromJson(R"({"response":{"messages":[{"accountid":1,"timestamp":2,"message":"m"}]}})"));
+        QVERIFY(wrapped.ok);
+        QVERIFY(!wrapped.moreAvailable);
+        QCOMPARE(wrapped.items.size(), 1);
+
+        const auto empty = SteamWebApi::parseRecentMessages(QJsonDocument::fromJson(R"({"messages":[],"more_available":false})"));
+        QVERIFY(empty.ok);
+        QVERIFY(empty.items.isEmpty());
+        QVERIFY(!SteamWebApi::parseRecentMessages(QJsonDocument::fromJson("{}")).ok);
+        QVERIFY(!SteamWebApi::parseRecentMessages(QJsonDocument::fromJson(R"({"messages":"x"})")).ok);
+    }
+
+    void messageRequestsCarryTheTokenAndTheirArguments()
+    {
+        const auto sessions = SteamWebApi::activeMessageSessionsRequest(1766300000, QStringLiteral("tok"));
+        QCOMPARE(sessions.path, QStringLiteral("/IFriendMessagesService/GetActiveMessageSessions/v1/"));
+        QCOMPARE(sessions.query.queryItemValue(QStringLiteral("access_token")), QStringLiteral("tok"));
+        QCOMPARE(sessions.query.queryItemValue(QStringLiteral("lastmessage_since")), QStringLiteral("1766300000"));
+
+        const auto recent = SteamWebApi::recentMessagesRequest(QStringLiteral("76561198000000001"),
+                                                               QStringLiteral("76561197960266728"), 1, QStringLiteral("tok"));
+        QCOMPARE(recent.path, QStringLiteral("/IFriendMessagesService/GetRecentMessages/v1/"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("access_token")), QStringLiteral("tok"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("steamid1")), QStringLiteral("76561198000000001"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("steamid2")), QStringLiteral("76561197960266728"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("count")), QStringLiteral("1"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("most_recent_conversation")), QStringLiteral("1"));
+        QCOMPARE(recent.query.queryItemValue(QStringLiteral("bbcode_format")), QStringLiteral("0"));
+    }
+
+    void messageAnswersShowTheirEresult()
+    {
+        const auto request = SteamWebApi::activeMessageSessionsRequest(0, QStringLiteral("tok"));
+        const QByteArray path = request.path.toUtf8();
+        m_server->on(path, {200, R"({"message_sessions":[],"timestamp":1})", 0, "x-eresult: 1\r\n"});
+        m_server->on(path, {200, R"({})", 0, "x-eresult: 15\r\n"});
+        m_server->on(path, {200, R"({})", 0, {}});
+
+        const auto ask = [&] {
+            MetadataReply got;
+            bool done = false;
+            m_http->steamWeb(request.path, request.query, this, [&](const MetadataReply &reply) {
+                got = reply;
+                done = true;
+            });
+            [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return got;
+        };
+        const MetadataReply good = ask();
+        QVERIFY(good.ok());
+        QCOMPARE(good.eresult, SteamWebApi::kEresultOk);
+        QVERIFY(SteamWebApi::parseMessageSessions(good.json).ok);
+        // Steam answers 200 with another eresult (15, access denied) and no sessions.
+        const MetadataReply denied = ask();
+        QVERIFY(denied.ok());
+        QCOMPARE(denied.eresult, 15);
+        QVERIFY(!SteamWebApi::parseMessageSessions(denied.json).ok);
+        // No header at all.
+        QCOMPARE(ask().eresult, 0);
+    }
+
+    void aRefusedTokenIsAnError()
+    {
+        const auto request = SteamWebApi::recentMessagesRequest(kMe, friendId(0), 1, QStringLiteral("old"));
+        m_server->on(request.path.toUtf8(), {401, "Unauthorized", 0, {}});
+        MetadataReply got;
+        bool done = false;
+        m_http->steamWeb(request.path, request.query, this, [&](const MetadataReply &reply) {
+            got = reply;
+            done = true;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(done, 5000);
+        QVERIFY(!got.ok());
+        QCOMPARE(got.status, 401);
+        QVERIFY(!SteamWebApi::parseRecentMessages(got.json).ok);
+    }
+
+    void fixturesAnswerMessagesPerFriend()
+    {
+        const QString fixtures = m_dir.filePath(QStringLiteral("fixtures"));
+        writeFile(fixtures + "/IFriendMessagesService-GetActiveMessageSessions-v1.json",
+                  R"({"message_sessions":[{"accountid_friend":1000,"unread_message_count":2}],"timestamp":3})");
+        writeFile(fixtures + "/IFriendMessagesService-GetRecentMessages-v1.json",
+                  R"({"messages":[{"accountid":1,"timestamp":1,"message":"anyone"}]})");
+        writeFile(fixtures + "/IFriendMessagesService-GetRecentMessages-v1-" + friendId(1) + ".json",
+                  R"({"messages":[{"accountid":2,"timestamp":2,"message":"this one"}]})");
+        m_http->setSteamWebFixturesDir(fixtures);
+
+        const auto fetch = [&](const SteamWebApi::Request &request) {
+            MetadataReply got;
+            bool done = false;
+            m_http->steamWeb(request.path, request.query, this, [&](const MetadataReply &reply) {
+                got = reply;
+                done = true;
+            });
+            [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return got;
+        };
+        const MetadataReply sessions = fetch(SteamWebApi::activeMessageSessionsRequest(0, QStringLiteral("tok")));
+        QCOMPARE(sessions.eresult, SteamWebApi::kEresultOk);
+        QCOMPARE(SteamWebApi::parseMessageSessions(sessions.json).items.size(), 1);
+        QCOMPARE(SteamWebApi::parseRecentMessages(fetch(SteamWebApi::recentMessagesRequest(kMe, friendId(0), 1, {})).json)
+                     .items.at(0).text, QStringLiteral("anyone"));
+        QCOMPARE(SteamWebApi::parseRecentMessages(fetch(SteamWebApi::recentMessagesRequest(kMe, friendId(1), 1, {})).json)
+                     .items.at(0).text, QStringLiteral("this one"));
+    }
 };
 
 QTEST_GUILESS_MAIN(SteamFriendsTest)

@@ -125,6 +125,7 @@ void MetadataHttp::send(Service service, QNetworkReply *reply, QPointer<QObject>
         const int retryAfter = reply->rawHeader("Retry-After").trimmed().toInt(&hasRetryAfter);
         if (hasRetryAfter && retryAfter >= 0)
             out.retryAfterSeconds = retryAfter;
+        out.eresult = reply->rawHeader("x-eresult").trimmed().toInt();
         const QString name = serviceName(service);
         const QByteArray body = reply->readAll();
         if (Http::timedOut(reply)) {
@@ -425,8 +426,13 @@ void MetadataHttp::steamWeb(const QString &path, const QUrlQuery &query, QObject
         QByteArray body = R"({"response": {}})";
         // A call about one account (a friend's games) may have its own file: <method>-<steamid>.json.
         QStringList candidates{name + QStringLiteral(".json")};
-        if (const QString account = query.queryItemValue(QStringLiteral("steamid")); !account.isEmpty())
-            candidates.prepend(name + u'-' + account + QStringLiteral(".json"));
+        // `steamid2` is the friend in a chat's messages (`steamid1` is the user).
+        for (const QString &item : {QStringLiteral("steamid"), QStringLiteral("steamid2")}) {
+            if (const QString account = query.queryItemValue(item); !account.isEmpty()) {
+                candidates.prepend(name + u'-' + account + QStringLiteral(".json"));
+                break;
+            }
+        }
         for (const QString &candidate : std::as_const(candidates)) {
             if (QFile file(QDir(m_steamWebFixturesDir).filePath(candidate)); file.open(QIODevice::ReadOnly)) {
                 body = file.readAll();
@@ -434,7 +440,7 @@ void MetadataHttp::steamWeb(const QString &path, const QUrlQuery &query, QObject
             }
         }
         const QJsonDocument json = QJsonDocument::fromJson(body);
-        QTimer::singleShot(0, context, [json, done = std::move(done)] { done({json, {}, 200}); });
+        QTimer::singleShot(0, context, [json, done = std::move(done)] { done({json, {}, 200, {}, -1, 1}); });
         return;
     }
     QUrl url = m_endpoints.steamWeb;

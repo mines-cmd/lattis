@@ -188,4 +188,54 @@ QByteArray formatFriendsCache(const FriendsCache &cache);
 bool parseFriendsCache(const QByteArray &bytes, FriendsCache *out);
 bool loadFriendsCache(const QString &path, FriendsCache *out);
 bool saveFriendsCache(const QString &path, const FriendsCache &cache);
+
+// Friends' chat messages (IFriendMessagesService): unofficial, read with the sign-in's access token only.
+// `x-eresult` 1 is a good answer (MetadataReply::eresult); the parsers only look at the body.
+constexpr int kEresultOk = 1;
+// steamid64 = kAccountIdBase + account id.
+constexpr qint64 kAccountIdBase = 76561197960265728;
+
+struct MessageSession
+{
+    qint64 accountId = 0; // the friend's account id
+    qint64 lastMessage = 0;
+    qint64 lastView = 0;
+    int unread = 0;
+
+    QString steamId() const { return QString::number(kAccountIdBase + accountId); }
+    bool operator==(const MessageSession &) const = default;
+};
+
+struct MessageSessions
+{
+    bool ok = false; // the answer had the shape of an answer
+    QList<MessageSession> items;
+    qint64 timestamp = 0; // Steam's clock: the next call's `since`
+};
+
+struct ChatMessage
+{
+    qint64 accountId = 0; // the sender
+    qint64 timestamp = 0;
+    QString text;
+
+    bool operator==(const ChatMessage &) const = default;
+};
+
+struct RecentMessages
+{
+    bool ok = false;
+    QList<ChatMessage> items; // oldest first, as Steam sends them
+    bool moreAvailable = false;
+};
+
+// `since` 0 asks for every session; later, only those with a message newer than it.
+Request activeMessageSessionsRequest(qint64 since, const QString &accessToken);
+// `selfSteamId` and `steamId` (the friend) are steamid64s. The newest `count` messages.
+Request recentMessagesRequest(const QString &selfSteamId, const QString &steamId, int count, const QString &accessToken);
+
+// A session without an account id is skipped. An answer without a message_sessions array is not ok; an empty array is
+// ok with no items.
+MessageSessions parseMessageSessions(const QJsonDocument &json);
+RecentMessages parseRecentMessages(const QJsonDocument &json);
 }
