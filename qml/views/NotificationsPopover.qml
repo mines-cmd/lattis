@@ -9,7 +9,8 @@ import QtQuick.Layouts
 Popup {
     id: root
 
-    // The bell's button, in the overlay's coordinates and without any press dip, and the place the bell is in
+    // What it opens from (the bell's button; in the toolbar, the toolbar's width), in the overlay's coordinates and
+    // without any press dip, and the place the bell is in
     // ("toolbar", "rail" or "logo"): where the panel opens and which corner it grows from.
     property rect anchorRect: Qt.rect(0, 0, 0, 0)
     property string place: "toolbar"
