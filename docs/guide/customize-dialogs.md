@@ -200,7 +200,7 @@ Add a game's list of installed Flatpaks and AppImages.
 - `uninstall_width`, `backup_width`: dialogs that show folder paths.
 - `update_width`: the dialogs that update Lattis, emulators and games, and the Release notes window.
 - `release_notes_height`, `release_notes_fade`: how tall Lattis's notes are in the Release notes window before **Show all** (tall enough for a screenshot) and the fade at their foot.
-- `release_notes_edge`, `release_notes_edge_color`: the edge marking the update that window was opened for.
+- `release_notes_edge`, `release_notes_edge_color`: the rounded bar inside the card, along the update that window was opened for.
 - `install_target_popup_width`: the list of games an installer can run into (Already in the library?).
 - `whats_new_width`, `whats_new_height_percent`: the What's new window's width, and how tall it and the update dialogs grow with their notes, as a percentage of the app window (90 by default).
 - `update_notes_background`, `update_notes_text`, `update_notes_padding`, `update_notes_radius`: the release notes box.

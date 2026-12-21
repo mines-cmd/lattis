@@ -177,7 +177,7 @@ AppDialog {
                 sourceComponent: root.preface
             }
             NotesSectionHeading {
-                visible: root.listHeading !== "" && root.rows.length > 0
+                visible: root.listHeading !== "" && root.preface !== null && root.rows.length > 0
                 heading: root.listHeading
                 count: root.rows.length
             }
@@ -229,11 +229,14 @@ AppDialog {
                                 Layout.preferredWidth: 0
                                 Layout.preferredHeight: 0
 
+                                // Inside the row and short of its ends: on the card's edge it ran past the rounded corners.
                                 Rectangle {
                                     visible: root.focusId === row.modelData.id
-                                    x: -(Theme.settingsWindow.cardPadding - Theme.settingsWindow.cardBorderWidth)
+                                    x: Theme.gameEditor.releaseNotesEdge
+                                    y: Theme.settingsWindow.rowPadding
                                     width: Theme.gameEditor.releaseNotesEdge
-                                    height: row.height
+                                    height: Math.max(0, row.height - 2 * Theme.settingsWindow.rowPadding)
+                                    radius: width / 2
                                     color: Theme.gameEditor.releaseNotesEdgeColor
                                 }
                             }
@@ -503,8 +506,13 @@ AppDialog {
         popDirection: "below"
 
         SettingsMenuItem {
+            want: String(rowMenu.row.url ?? "") !== ""
+            text: UpdateInfo.pageText(rowMenu.row.url)
+            onTriggered: GameRunner.openUrl(rowMenu.row.url)
+        }
+        SettingsMenuItem {
             text: qsTr("Skip this version")
-            hint: qsTr("Comes back when there's a version newer than %1.").arg(rowMenu.row.version ?? "")
+            hint: qsTr("Until a newer one is out")
             onTriggered: root.skipRequested(rowMenu.row.id)
         }
         SettingsMenuItem {

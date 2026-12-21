@@ -184,8 +184,13 @@ Item {
         popDirection: "below"
 
         SettingsMenuItem {
+            want: AppUpdate.releasePage !== ""
+            text: UpdateInfo.pageText(AppUpdate.releasePage)
+            onTriggered: GameRunner.openUrl(AppUpdate.releasePage)
+        }
+        SettingsMenuItem {
             text: qsTr("Skip this version")
-            hint: qsTr("Comes back when there's a version newer than %1.").arg(AppUpdate.latestVersion)
+            hint: qsTr("Until a newer one is out")
             onTriggered: AppUpdate.skip()
         }
         SettingsMenuItem {

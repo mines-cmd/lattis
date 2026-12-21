@@ -136,7 +136,7 @@ SCENARIOS = [
              manager_update),
     Scenario("several emulator updates open one dialog with the notes and update one after another",
              [(CHECKED + POPOVER + "click Release notes\nwait 800\nexpect Release notes\nexpect-has 2 updates waiting\n"
-               + "expect-not Notifications\nexpect-not-has Lattis updates last\n"
+               + "expect-not Notifications\nexpect-not-has Lattis updates last\nexpect-not-has OTHER UPDATES\n"
                # The first row with notes starts open, and each says what kind it is.
                + "expect-has Emulator ·\nexpect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"
                + "click mGBA\nwait 500\nexpect-has a change in 0.10.6\nexpect-not-has a change in v0.1-2\n"
@@ -152,7 +152,7 @@ SCENARIOS = [
              emulator_updates("mgba")),
     Scenario("a row's ⋯ in the Release notes window skips it, and the rest stay",
              [(CHECKED + POPOVER + "click Release notes\nwait 800\nclick-first More\nwait 400\nexpect Skip this version\n"
-               + "expect-has Go to\nexpect-has Comes back when there's a version newer than\n"
+               + "expect-has Go to\nexpect-has Until a newer one is out\n"
                + "click Skip this version\nwait 800\nexpect-has 1 update waiting\nexpect Release notes\n"
                + "expect-not Skip this version\n", None)],
              emulator_updates("mgba", "duckstation")),
@@ -184,9 +184,9 @@ SCENARIOS = [
                + "click Close\nwait 600\n" + POPOVER + "expect Updated mGBA to 0.10.6\nhover Updated mGBA to 0.10.6\n"
                + "wait 400\nclick Remove\nwait 600\nexpect-not Updated mGBA to 0.10.6\nexpect-not RECENT\n", None)],
              emulator_updates("mgba")),
-    Scenario("Hide until a newer version in a row's menu skips it, also after a restart",
+    Scenario("Skip this version in a row's menu skips it, also after a restart",
              [(CHECKED + POPOVER + "hover mGBA\nwait 400\nclick More\nwait 400\nexpect-has Release notes for 0.10.6\n"
-               + "click Hide until a newer version\nwait 800\nexpect-not UPDATES\nexpect All caught up\n", None),
+               + "click Skip this version\nwait 800\nexpect-not UPDATES\nexpect All caught up\n", None),
               (CHECKED + POPOVER + "expect-not UPDATES\nexpect All caught up\n", None)],
              emulator_updates("mgba")),
     Scenario("Clear empties Recent",

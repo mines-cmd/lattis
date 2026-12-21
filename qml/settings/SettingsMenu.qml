@@ -76,6 +76,7 @@ Menu {
     onClosed: {
         flatten(false)
         closedAt = Date.now()
+        anchorTop = 0
     }
 
     // A press outside closes the menu before the click on its button lands, so the button would reopen
@@ -84,9 +85,11 @@ Menu {
     // Sits above its parent, `button_gap` clear of it: popup() is given y = 0 and the height, which an unshown
     // menu doesn't have yet, moves it up once the entries are laid out.
     property bool above: false
+    // Where the button's top is in the item the menu opened on (see toggle()).
+    property real anchorTop: 0
     function placeAbove() {
         if (above && visible)
-            y = -height - Theme.menu.buttonGap
+            y = anchorTop - height - Theme.menu.buttonGap
     }
     onHeightChanged: placeAbove()
     onVisibleChanged: placeAbove()
@@ -97,7 +100,13 @@ Menu {
         }
         if (Date.now() - closedAt < 200)
             return
-        popup(anchor, x, y)
+        // A popup follows its parent's transform, so one opened on a button still springing back from its press dip
+        // would slide with it: open it on the button's parent, at the button's unscaled place.
+        anchorTop = anchor.parent ? anchor.y : 0
+        if (anchor.parent)
+            popup(anchor.parent, anchor.x + x, anchor.y + y)
+        else
+            popup(anchor, x, y)
     }
     // Faded as separate items, the entries showed over whatever was behind the see-through panel, so
     // a popping menu closes as one flattened image. Only then: the layer softens text.

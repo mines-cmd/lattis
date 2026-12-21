@@ -79,12 +79,12 @@ Popup {
     }
 
     function kindIcon(u) {
-        return u.kind === "emulator" ? Icons.cpu : u.kind === "manager" ? Icons.puzzle : Icons.gamepadLine
+        return u.kind === "manager" ? Icons.puzzle : Icons.gamepadLine
     }
 
     function snippet(u) {
         return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
-                 hasNotes: (u.notes ?? "").trim() !== "" }
+                 hasNotes: (u.notes ?? "").trim() !== "", icon: UpdateInfo.icon(u), url: String(u.url ?? "") }
     }
 
     // The updates shown: those Installer lists, and those that just finished while their row folds away.
@@ -465,18 +465,15 @@ Popup {
 
         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.radius.small
-            color: link.accent ? Qt.alpha(Theme.notifications.linkText, 0.12) : Theme.controls.buttonBackground
-            opacity: mouse.containsMouse ? 1 : 0
-            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-        }
         PlainLabel {
             id: label
             anchors.centerIn: parent
             text: link.text
-            color: link.accent ? Theme.notifications.linkText : mouse.containsMouse ? Theme.palette.text : Theme.notifications.mutedText
+            color: link.accent ? (mouse.containsMouse ? Qt.lighter(Theme.notifications.linkText, Theme.notifications.linkHoverLighten)
+                                                      : Theme.notifications.linkText)
+                 : mouse.containsMouse ? Theme.palette.text : Theme.notifications.mutedText
+
+            Behavior on color { enabled: Motion.fades; MotionColor {} }
             font.pixelSize: Theme.notifications.linkSize
             font.weight: link.accent ? Theme.font.emphasisWeight : Font.Normal
         }
@@ -938,6 +935,7 @@ Popup {
                         kid: kidRow
                         reveal: root.revealAll
                         iconPath: root.kindIcon(u)
+                        tileImage: u.icon ?? ""
                         title: u.name
                         detail: status === "done" ? qsTr("Updated to %1").arg(u.version)
                               : status === "queued" ? qsTr("Waiting")
@@ -963,6 +961,7 @@ Popup {
                                 }
                             }
                             NotificationButton {
+                                rowLit: line.active
                                 visible: line.status === "idle" || line.status === "failed"
                                 text: line.status === "failed" ? qsTr("Try again") : qsTr("Update")
                                 onClicked: root.enqueue([line.u.id])
@@ -1014,6 +1013,7 @@ Popup {
                             spacing: Theme.layout.spacingSmall / 2
 
                             NotificationButton {
+                                rowLit: imported.active
                                 visible: imported.n.folder !== ""
                                 text: qsTr("Show")
                                 onClicked: GameRunner.openUrl(imported.n.folder)
@@ -1156,8 +1156,13 @@ Popup {
         popDirection: "below"
 
         SettingsMenuItem {
+            want: AppUpdate.releasePage !== ""
+            text: UpdateInfo.pageText(AppUpdate.releasePage)
+            onTriggered: GameRunner.openUrl(AppUpdate.releasePage)
+        }
+        SettingsMenuItem {
             text: qsTr("Skip this version")
-            hint: qsTr("Comes back when there's a version newer than %1.").arg(AppUpdate.latestVersion)
+            hint: qsTr("Until a newer one is out")
             onTriggered: AppUpdate.skip()
         }
         SettingsMenuItem {
@@ -1180,12 +1185,17 @@ Popup {
             onTriggered: Qt.callLater(() => root.notesRequested("one", rowMenu.row))
         }
         SettingsMenuItem {
+            want: (rowMenu.row.url ?? "") !== ""
+            text: UpdateInfo.pageText(rowMenu.row.url)
+            onTriggered: GameRunner.openUrl(rowMenu.row.url)
+        }
+        SettingsMenuItem {
             text: qsTr("Go to %1").arg(rowMenu.row.name ?? "")
             onTriggered: Qt.callLater(() => root.goToRequested(rowMenu.row))
         }
         SettingsMenuItem {
-            text: qsTr("Hide until a newer version")
-            hint: qsTr("Comes back when there's a version newer than %1.").arg(rowMenu.row.version ?? "")
+            text: qsTr("Skip this version")
+            hint: qsTr("Until a newer one is out")
             onTriggered: Installer.skipUpdate(rowMenu.row.id)
         }
     }

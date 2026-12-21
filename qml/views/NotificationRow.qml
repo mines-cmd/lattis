@@ -41,6 +41,9 @@ Item {
     property bool actionsShown: true
     // Something in the square in place of the icon (the dog).
     property Component tileContent
+    // A picture in place of the square (an emulator's or a game's icon); until it loads, or without one, the square
+    // with `iconPath` stays.
+    property string tileImage
 
     readonly property bool stacked: needs || card
     readonly property bool hovered: hover.hovered
@@ -74,7 +77,8 @@ Item {
         fill: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardTopOpacity)
             : root.needs ? Qt.alpha(root.toneColor, root.hovered ? Theme.notifications.needsHoverOpacity
                                                                  : Theme.notifications.needsFillOpacity)
-            : root.hovered ? Theme.notifications.rowHover : "transparent"
+            : root.hovered ? Qt.alpha(Theme.notifications.rowHover, Theme.notifications.rowHover.a * Theme.notifications.rowHoverStrength)
+            : "transparent"
         fillEnd: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardBottomOpacity) : fill
         direction: "down"
         border.width: root.stacked ? Theme.layout.hairlineWidth : 0
@@ -112,7 +116,7 @@ Item {
                 implicitWidth: root.tileSize
                 implicitHeight: root.tileSize
                 radius: root.kid ? Theme.notifications.kidTileRadius : Theme.notifications.tileRadius
-                color: root.tileContent ? "transparent"
+                color: root.tileContent || picture.visible ? "transparent"
                      : root.tone === "" ? Theme.notifications.tileBackground
                                         : Qt.alpha(root.toneColor, Theme.notifications.tileOpacity)
 
@@ -121,9 +125,19 @@ Item {
                     active: root.tileContent !== null
                     sourceComponent: root.tileContent
                 }
+                Image {
+                    id: picture
+                    anchors.fill: parent
+                    visible: status === Image.Ready
+                    source: root.tileImage
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                }
                 Icon {
                     anchors.centerIn: parent
-                    visible: root.iconPath !== "" && root.tileText === ""
+                    visible: root.iconPath !== "" && root.tileText === "" && !picture.visible
                     path: root.iconPath
                     size: root.kid ? Theme.notifications.tileIconSize - 2 : Theme.notifications.tileIconSize
                     color: root.toneColor

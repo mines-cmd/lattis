@@ -18,6 +18,8 @@ SettingsButton {
     // up with the titles and the right edges with the filled buttons and the time.
     property bool pullStart: false
     property bool pullEnd: false
+    // The row it is on is under the pointer: a plain button lightens so the row's hover fill doesn't swallow it.
+    property bool rowLit: false
 
     readonly property color tintColor: tint === "danger" ? Theme.notifications.dangerColor : Theme.notifications.warningColor
     readonly property bool reddening: dangerOnHover && lit
@@ -25,6 +27,8 @@ SettingsButton {
     flat: quiet && !reddening
     fillOverride: tint !== "" ? Qt.alpha(tintColor, Theme.notifications.buttonTintOpacity)
                 : reddening ? Qt.alpha(Theme.notifications.dangerColor, Theme.notifications.buttonTintOpacity)
+                : rowLit && !quiet && !primary ? Qt.lighter(lit ? Theme.controls.buttonHoverBackground : Theme.controls.buttonBackground,
+                                                            Theme.notifications.buttonRowHoverLighten)
                 : "transparent"
     implicitHeight: Theme.notifications.buttonHeight
     leftPadding: Theme.notifications.buttonPadding

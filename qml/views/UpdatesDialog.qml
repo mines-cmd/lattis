@@ -90,19 +90,11 @@ UpdateRowsDialog {
         return row.kind === "emulator" ? Installer.emulators[row.id] : Installer.games[row.gameId]
     }
 
-    function iconOf(u) {
-        if (u.kind === "emulator")
-            return Library.emulatorIcon(u.id)
-        if (u.kind === "manager")
-            return Library.modManagers.find(m => "mod-manager:" + m.id === u.gameId)?.icon ?? ""
-        return Library.gameWithId(u.gameId).iconUrl ?? ""
-    }
-
     // Opening while updates are still running keeps the rows and the queue as they are.
     function rowOf(u) {
         return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
                  size: u.size, notes: u.notes, url: u.url,
-                 icon: iconOf(u) }
+                 icon: UpdateInfo.icon(u) }
     }
 
     function show(gameId) {

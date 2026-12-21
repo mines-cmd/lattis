@@ -82,6 +82,7 @@ set_source_files_properties(qml/components/Motion.qml PROPERTIES QT_QML_SINGLETO
 set_source_files_properties(qml/components/FailedSaves.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/components/SettingUndo.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 set_source_files_properties(qml/components/OpenDialogs.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/components/UpdateInfo.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 # licensed/ holds icons that may ship inside the app but not in the public repo; without it,
 # the stand-ins in qml/components/LicensedIcons.qml build.
@@ -130,6 +131,7 @@ qt_add_qml_module(lattis
         qml/components/TagSearch.js
         qml/components/Icons.qml
         qml/components/Motion.qml
+        qml/components/UpdateInfo.qml
         qml/components/FailedSaves.qml
         qml/components/SettingUndo.qml
         qml/components/OpenDialogs.qml
