@@ -10,6 +10,8 @@ ApplicationWindow {
     readonly property Item frostSource: viewArea
     // A card can't sample what it is part of, so it sees only what is behind the page.
     readonly property Item frostBackdrop: backdropArea
+    // Blurred once for every card to take its slice of.
+    readonly property Item frostBlurred: frostBlur.item as Item
     property bool toolbarHovered: false
     property bool noticesHovered: false
 
@@ -1849,6 +1851,13 @@ ApplicationWindow {
     Item {
         id: viewArea
         anchors.fill: parent
+
+        Loader {
+            id: frostBlur
+            anchors.fill: parent
+            active: Theme.frost.enabled
+            sourceComponent: FrostBlur { backdrop: backdropArea }
+        }
 
         Item {
             id: backdropArea

@@ -18,6 +18,8 @@ Loader {
     // The large dialog's own background, which frosts although what it holds and what floats over it do not.
     property bool largeDialog: false
     property point origin
+    // Cards share the window's one blur of the backdrop; what floats above the page blurs its own.
+    readonly property Item blurred: overlay ? null : Window.window?.frostBlurred ?? null
 
     function track() {
         origin = mapToItem(source, 0, 0)
@@ -35,9 +37,22 @@ Loader {
         function onAfterAnimating() { root.track() }
     }
 
-    sourceComponent: FrostLayer {
-        source: root.source
-        origin: root.origin
-        radius: root.radius
+    sourceComponent: root.blurred ? slice : layer
+
+    Component {
+        id: slice
+        FrostSlice {
+            blurred: root.blurred
+            origin: root.origin
+            radius: root.radius
+        }
+    }
+    Component {
+        id: layer
+        FrostLayer {
+            source: root.source
+            origin: root.origin
+            radius: root.radius
+        }
     }
 }

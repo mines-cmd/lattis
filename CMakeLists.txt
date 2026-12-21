@@ -111,6 +111,8 @@ qt_add_qml_module(lattis
         qml/components/RareGlow.qml
         qml/components/IconWall.qml
         qml/components/Frost.qml
+        qml/components/FrostBlur.qml
+        qml/components/FrostSlice.qml
         qml/components/FrostLayer.qml
         qml/components/GameIcon.qml
         qml/components/CheckList.qml
@@ -725,6 +727,7 @@ qt_add_shaders(lattis "shaders"
         qml/shaders/coverround.frag
         qml/shaders/coverwall.frag
         qml/shaders/frostgrain.frag
+        qml/shaders/frostslice.frag
 )
 
 # The subfolders are listed too: Qt's generated type registration includes QML_ELEMENT
