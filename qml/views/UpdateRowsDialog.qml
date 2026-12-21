@@ -27,7 +27,7 @@ AppDialog {
     property Component preface: null
     // The heading over the list when there is a preface ("Other updates").
     property string listHeading: ""
-    // The row the window was opened for: marked with an accent edge.
+    // The row the window was opened for: opened and scrolled to.
     property string focusId: ""
     // Kept clear above the row `scrollToRow` brings up, for what the preface pins (set by the preface).
     property real pinnedHeight: 0
@@ -225,24 +225,6 @@ AppDialog {
 
                             Layout.fillWidth: true
                             spacing: 0
-
-                            // The row the window was opened for, marked along the open row's edge.
-                            Item {
-                                z: 1
-                                Layout.preferredWidth: 0
-                                Layout.preferredHeight: 0
-
-                                // Inside the row and short of its ends: on the card's edge it ran past the rounded corners.
-                                Rectangle {
-                                    visible: root.focusId === row.modelData.id
-                                    x: Theme.gameEditor.releaseNotesEdge
-                                    y: Theme.settingsWindow.rowPadding
-                                    width: Theme.gameEditor.releaseNotesEdge
-                                    height: Math.max(0, row.height - 2 * Theme.settingsWindow.rowPadding)
-                                    radius: width / 2
-                                    color: Theme.gameEditor.releaseNotesEdgeColor
-                                }
-                            }
 
                             Rectangle {
                                 id: header
