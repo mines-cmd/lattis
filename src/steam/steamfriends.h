@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 class MetadataHttp;
 struct MetadataReply;
@@ -87,6 +88,8 @@ public:
     // Fetches now, whatever the last fetch time says. Nothing is sent when the switch is off or no key is set.
     void syncNow();
 
+    // A friend of the cache by steamid64, if there is one; reads the cache only.
+    std::optional<Person> person(const QString &steamId) const;
     // Reads the cache only: sends nothing.
     GameFriends friendsOf(qint64 appId) const;
     // Everyone playing something now, by name. Only as fresh as the last refreshPlaying() or fetch.

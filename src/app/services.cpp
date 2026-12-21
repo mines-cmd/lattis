@@ -28,6 +28,7 @@
 #include "steam/friendsactivity.h"
 #include "steam/steamfriends.h"
 #include "steam/steamlibrarysync.h"
+#include "steam/steammessages.h"
 #include "steam/steamstatus.h"
 
 #include <QClipboard>
@@ -136,6 +137,37 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
         friends.http = web.http;
         friends.fixturesDir = web.fixturesDir;
         SteamFriends::setup(friends);
+
+        SteamMessages::Setup messages;
+        messages.dataDir = dataDir;
+        messages.steamId = web.steamId;
+        messages.held = web.held;
+        messages.http = web.http;
+        messages.fixturesDir = web.fixturesDir;
+        // Only an account that is signed in: the keyring is never asked here.
+        messages.accessToken = [](QObject *context, std::function<void(const QString &)> done) {
+            SteamLibrarySync *sync = SteamLibrarySync::instance();
+            if (!sync->signedIn()) {
+                done({});
+                return;
+            }
+            if (!sync->authStarted() || sync->auth()->status() != SteamAuth::Status::SignedIn) {
+                // A fixture run is signed in without a real session.
+                done(QStringLiteral("fixture-token"));
+                return;
+            }
+            sync->auth()->accessToken(context, [done = std::move(done)](const QString &token, const QString &) { done(token); });
+        };
+        messages.contact = [](const QString &steamId) {
+            SteamMessages::Contact contact;
+            if (const auto person = SteamFriends::instance()->person(steamId)) {
+                contact.known = true;
+                contact.name = person->name;
+                contact.avatarPath = person->avatarPath;
+            }
+            return contact;
+        };
+        SteamMessages::setup(messages);
     }
     SteamStatus::setup({[&library] { return library.store().snapshot().steam.install; },
                         [&runner] { return runner.steamRunning(); },
@@ -428,4 +460,5 @@ void Services::startAfterFirstFrame()
     QTimer::singleShot(0, [&library] { SavesSettings::startDailyCheck([&library] { return SavesBackup::anyOn(library); }); });
     QTimer::singleShot(0, [] { SteamLibrarySync::instance()->startDaily(); });
     QTimer::singleShot(0, [] { SteamFriends::instance()->startDaily(); });
+    QTimer::singleShot(0, [] { SteamMessages::instance()->start(); });
 }

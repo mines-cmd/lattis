@@ -428,7 +428,7 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
 
     const QStringList known = {QStringLiteral("enabled"), QStringLiteral("path"), QStringLiteral("user"),
                                QStringLiteral("default_presets"), QStringLiteral("default_proton_presets"), QStringLiteral("default_linux_presets"), QStringLiteral("default_proton"),QStringLiteral("default_run_with"), QStringLiteral("whole_library"),
-                               QStringLiteral("friends_activity"), QStringLiteral("prefix_folder"), QStringLiteral("install_folder"), QStringLiteral("presets")};
+                               QStringLiteral("friends_activity"), QStringLiteral("friend_messages"), QStringLiteral("message_text"), QStringLiteral("prefix_folder"), QStringLiteral("install_folder"), QStringLiteral("presets")};
     bool protonGiven = false, linuxGiven = false;
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
@@ -449,6 +449,16 @@ Parsed<SteamSettings> parseSteamSettings(const QByteArray &bytes, const QString 
                 out.value.friendsActivity = b->get();
             else
                 out.warnings.append(QStringLiteral("%1: friends_activity must be true or false").arg(section.where(node)));
+        } else if (key == u"friend_messages") {
+            if (const auto *b = node.as_boolean())
+                out.value.friendMessages = b->get();
+            else
+                out.warnings.append(QStringLiteral("%1: friend_messages must be true or false").arg(section.where(node)));
+        } else if (key == u"message_text") {
+            if (const auto *b = node.as_boolean())
+                out.value.messageText = b->get();
+            else
+                out.warnings.append(QStringLiteral("%1: message_text must be true or false").arg(section.where(node)));
         } else if (key == u"path") {
             if (const auto *s = node.as_string())
                 out.value.path = toQString(s->get());

@@ -1,0 +1,438 @@
+#include "fakehttpserver.h"
+#include "metadatahttp.h"
+#include "steammessages.h"
+#include "testfiles.h"
+
+#include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimeZone>
+
+namespace {
+const QString kMe = QStringLiteral("76561198000000001");
+const QByteArray kSessions = "/IFriendMessagesService/GetActiveMessageSessions/v1/";
+const QByteArray kRecent = "/IFriendMessagesService/GetRecentMessages/v1/";
+
+QString friendId(qint64 account)
+{
+    return QString::number(SteamWebApi::kAccountIdBase + account);
+}
+
+QJsonObject session(qint64 account, qint64 lastMessage, int unread, qint64 lastView = 0)
+{
+    return {{"accountid_friend", account}, {"last_message", lastMessage}, {"last_view", lastView},
+            {"unread_message_count", unread}};
+}
+
+FakeHttpServer::Response sessions(const QJsonArray &list, qint64 timestamp)
+{
+    return {200, QJsonDocument(QJsonObject{{"response", QJsonObject{{"message_sessions", list}, {"timestamp", timestamp}}}})
+                     .toJson(QJsonDocument::Compact),
+            0, "x-eresult: 1\r\n"};
+}
+
+FakeHttpServer::Response recent(const QString &text, qint64 account = 5, qint64 at = 100)
+{
+    const QJsonObject message{{"accountid", account}, {"timestamp", at}, {"message", text}};
+    return {200, QJsonDocument(QJsonObject{{"response", QJsonObject{{"messages", QJsonArray{message}}}}}).toJson(QJsonDocument::Compact),
+            0, "x-eresult: 1\r\n"};
+}
+
+FakeHttpServer::Response failure(int status, int eresult)
+{
+    return {status, "{}", 0, QByteArray("x-eresult: ") + QByteArray::number(eresult) + "\r\n"};
+}
+}
+
+class SteamMessagesTest : public QObject
+{
+    Q_OBJECT
+
+    // The fake clock: what was scheduled, run by hand.
+    struct Clock
+    {
+        int ms = -1;
+        std::function<void()> go;
+        int scheduled = 0;
+
+        void run()
+        {
+            auto next = std::move(go);
+            go = nullptr;
+            if (next)
+                next();
+        }
+    };
+
+    QTemporaryDir m_dir;
+    FakeHttpServer *m_server = nullptr;
+    MetadataHttp *m_http = nullptr;
+    SteamMessages *m_messages = nullptr;
+    Clock m_clock;
+    QString m_token;
+    QString m_account;
+    QHash<QString, SteamMessages::Contact> m_contacts;
+
+    QString data() const { return m_dir.filePath(QStringLiteral("data")); }
+    QString cache() const { return m_dir.filePath(QStringLiteral("cache")); }
+
+    void make()
+    {
+        SteamMessages::Setup setup;
+        setup.dataDir = data();
+        setup.steamId = [this] { return m_account; };
+        setup.held = [] { return false; };
+        setup.http = [this] { return m_http; };
+        setup.accessToken = [this](QObject *, std::function<void(const QString &)> done) { done(m_token); };
+        setup.contact = [this](const QString &id) { return m_contacts.value(id); };
+        setup.after = [this](int ms, std::function<void()> go) {
+            m_clock.ms = ms;
+            m_clock.go = std::move(go);
+            ++m_clock.scheduled;
+        };
+        m_messages = new SteamMessages(setup);
+    }
+
+    // One poll, to its end.
+    void poll()
+    {
+        QSignalSpy spy(m_messages, &SteamMessages::polled);
+        m_messages->pollNow();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 10000);
+    }
+
+    void answer(const FakeHttpServer::Response &response)
+    {
+        m_server->clear(kSessions);
+        m_server->on(kSessions, response);
+    }
+
+private slots:
+    void init()
+    {
+        QVERIFY(m_dir.isValid());
+        QDir().mkpath(data());
+        m_server = new FakeHttpServer;
+        MetadataEndpoints endpoints;
+        endpoints.steamWeb = m_server->url();
+        m_http = new MetadataHttp(cache(), endpoints);
+        m_token = QStringLiteral("TOKEN");
+        m_account = kMe;
+        m_contacts.clear();
+        m_clock = {};
+        make();
+    }
+
+    void cleanup()
+    {
+        delete m_messages;
+        delete m_http;
+        delete m_server;
+        QDir(m_dir.path()).removeRecursively();
+    }
+
+    void startsAfterTheDelayAndPollsEveryMinute()
+    {
+        answer(sessions({}, 10));
+        m_messages->start(10000);
+        QCOMPARE(m_clock.ms, 10000);
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 0);
+
+        QSignalSpy spy(m_messages, &SteamMessages::polled);
+        m_clock.run();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 10000);
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+        QCOMPARE(m_messages->failures(), 0);
+
+        const QByteArray target = m_server->requestsTo(kSessions).first().target;
+        QVERIFY(target.contains("access_token=TOKEN"));
+        QVERIFY(target.contains("lastmessage_since=0"));
+    }
+
+    void aPollNowMakesTheScheduledOneStale()
+    {
+        answer(sessions({}, 10));
+        m_messages->start(10000);
+        const auto stale = m_clock.go;
+        poll();
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+        // The start's timer was replaced by the poll's: running it now polls nothing.
+        stale();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+    }
+
+    void aFriendIsUnreadWhenTheCountIsAboveZero()
+    {
+        m_contacts.insert(friendId(5), {true, QStringLiteral("Ann"), QStringLiteral("/tmp/ann.jpg")});
+        answer(sessions({session(5, 300, 2), session(6, 200, 0, 200), session(7, 400, 1)}, 500));
+        m_server->on(kRecent, recent(QStringLiteral("hello"), 5));
+        poll();
+
+        const auto list = m_messages->messages();
+        QCOMPARE(list.size(), 2);
+        // Newest first; 7 is nobody the user knows.
+        QCOMPARE(list.at(0).steamId, friendId(7));
+        QCOMPARE(list.at(0).name, QStringLiteral("Steam user"));
+        QVERIFY(list.at(0).avatar.isEmpty());
+        QCOMPARE(list.at(1).steamId, friendId(5));
+        QCOMPARE(list.at(1).name, QStringLiteral("Ann"));
+        QCOMPARE(list.at(1).avatar, QStringLiteral("/tmp/ann.jpg"));
+        QCOMPARE(list.at(1).count, 2);
+        QCOMPARE(list.at(1).lastMessage, qint64(300));
+        QCOMPARE(list.at(1).at, QDateTime::fromSecsSinceEpoch(300, QTimeZone::UTC));
+        // One text request per unread friend, for one message each.
+        QCOMPARE(m_server->requestsTo(kRecent).size(), 2);
+        QVERIFY(m_server->requestsTo(kRecent).first().target.contains("count=1"));
+        QVERIFY(m_server->requestsTo(kRecent).first().target.contains("steamid1=" + kMe.toUtf8()));
+    }
+
+    void theTextOfAMessageIsFetchedOncePerMessage()
+    {
+        answer(sessions({session(5, 300, 1)}, 500));
+        m_server->on(kRecent, recent(QStringLiteral("hi there")));
+        poll();
+        QCOMPARE(m_messages->messages().at(0).text, QStringLiteral("hi there"));
+        poll();
+        QCOMPARE(m_server->requestsTo(kRecent).size(), 1);
+        QCOMPARE(m_messages->messages().at(0).text, QStringLiteral("hi there"));
+
+        // Another message from the same friend: asked again.
+        answer(sessions({session(5, 350, 2)}, 600));
+        m_server->clear(kRecent);
+        m_server->on(kRecent, recent(QStringLiteral("and again")));
+        poll();
+        QCOMPARE(m_server->requestsTo(kRecent).size(), 2);
+        QCOMPARE(m_messages->messages().at(0).text, QStringLiteral("and again"));
+    }
+
+    void withTheTextOffNothingIsAskedFor()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 3)}, 500));
+        poll();
+        QCOMPARE(m_server->requestsTo(kRecent).size(), 0);
+        const auto list = m_messages->messages();
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.at(0).count, 3);
+        QVERIFY(list.at(0).text.isEmpty());
+    }
+
+    void sinceFollowsTheAnswerWhileNobodyIsUnread()
+    {
+        answer(sessions({}, 777));
+        poll();
+        poll();
+        const auto requests = m_server->requestsTo(kSessions);
+        QVERIFY(requests.at(0).target.contains("lastmessage_since=0"));
+        QVERIFY(requests.at(1).target.contains("lastmessage_since=777"));
+    }
+
+    void whileAFriendIsUnreadEveryPollAsksForAll()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        poll();
+        QVERIFY(m_server->requestsTo(kSessions).at(1).target.contains("lastmessage_since=0"));
+
+        // Read on another device: the last message didn't move, the count did.
+        answer(sessions({session(5, 300, 0, 310)}, 600));
+        QSignalSpy changed(m_messages, &SteamMessages::changed);
+        poll();
+        QVERIFY(m_messages->messages().isEmpty());
+        QCOMPARE(changed.count(), 1);
+        // Nobody unread again: back to the incremental asks.
+        answer(sessions({}, 700));
+        poll();
+        QVERIFY(m_server->requestsTo(kSessions).last().target.contains("lastmessage_since=600"));
+    }
+
+    void aFriendWhoWritesWhileNobodyIsUnreadIsFound()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({}, 500));
+        poll();
+        // The incremental answer has only the sessions with news.
+        answer(sessions({session(6, 520, 4)}, 600));
+        poll();
+        QVERIFY(m_server->requestsTo(kSessions).last().target.contains("lastmessage_since=500"));
+        QCOMPARE(m_messages->messages().size(), 1);
+        QCOMPARE(m_messages->messages().at(0).count, 4);
+    }
+
+    void failuresBackOffAndASuccessResets()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(failure(429, 0));
+        poll();
+        QCOMPARE(m_messages->failures(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+
+        answer(failure(200, 15));
+        poll();
+        QCOMPARE(m_messages->failures(), 2);
+        QCOMPARE(m_clock.ms, 120000);
+
+        answer({200, "not json", 0, "x-eresult: 1\r\n"});
+        poll();
+        QCOMPARE(m_messages->failures(), 3);
+        QCOMPARE(m_clock.ms, 300000);
+
+        answer(failure(500, 0));
+        poll();
+        QCOMPARE(m_messages->failures(), 4);
+        QCOMPARE(m_clock.ms, 300000);
+
+        answer({200, R"({"response":{"timestamp":5}})", 0, "x-eresult: 1\r\n"});
+        poll();
+        // No message_sessions at all is an answer of the wrong shape.
+        QCOMPARE(m_messages->failures(), 5);
+
+        answer(sessions({}, 5));
+        poll();
+        QCOMPARE(m_messages->failures(), 0);
+        QCOMPARE(m_clock.ms, 60000);
+    }
+
+    void aFailedPollKeepsWhatWasShown()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        answer(failure(429, 0));
+        poll();
+        QCOMPARE(m_messages->messages().size(), 1);
+    }
+
+    void aFailedTextBacksOffButStillShowsTheFriend()
+    {
+        answer(sessions({session(5, 300, 2)}, 500));
+        m_server->on(kRecent, failure(200, 15));
+        poll();
+        QCOMPARE(m_messages->failures(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+        const auto list = m_messages->messages();
+        QCOMPARE(list.size(), 1);
+        QVERIFY(list.at(0).text.isEmpty());
+
+        // The next poll asks again.
+        m_server->clear(kRecent);
+        m_server->on(kRecent, recent(QStringLiteral("late")));
+        poll();
+        QCOMPARE(m_messages->failures(), 0);
+        QCOMPARE(m_messages->messages().at(0).text, QStringLiteral("late"));
+    }
+
+    void withoutASignInNothingIsSentAndNothingFails()
+    {
+        m_token.clear();
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        QCOMPARE(m_server->requests.size(), 0);
+        QCOMPARE(m_messages->failures(), 0);
+        QCOMPARE(m_clock.ms, 60000);
+        QVERIFY(m_messages->messages().isEmpty());
+    }
+
+    void signingOutEmptiesTheList()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        QCOMPARE(m_messages->messages().size(), 1);
+        m_token.clear();
+        QSignalSpy changed(m_messages, &SteamMessages::changed);
+        poll();
+        QVERIFY(m_messages->messages().isEmpty());
+        QCOMPARE(changed.count(), 1);
+    }
+
+    void theSwitchOffSendsNothing()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nfriend_messages = false\n");
+        QVERIFY(!m_messages->enabled());
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        QCOMPARE(m_server->requests.size(), 0);
+        QVERIFY(m_messages->messages().isEmpty());
+        QCOMPARE(m_clock.ms, 60000);
+    }
+
+    void aHeldSetupSendsNothing()
+    {
+        delete m_messages;
+        SteamMessages::Setup setup;
+        setup.dataDir = data();
+        setup.steamId = [] { return kMe; };
+        setup.held = [] { return true; };
+        setup.http = [this] { return m_http; };
+        setup.accessToken = [this](QObject *, std::function<void(const QString &)> done) { done(m_token); };
+        setup.after = [this](int ms, std::function<void()>) { m_clock.ms = ms; };
+        m_messages = new SteamMessages(setup);
+        poll();
+        QCOMPARE(m_server->requests.size(), 0);
+    }
+
+    void aMessageArrivesOnceAndADismissedRowStaysHidden()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
+        poll();
+        poll();
+        QCOMPARE(arrived.count(), 1);
+
+        m_messages->dismiss(friendId(5));
+        QVERIFY(m_messages->messages().isEmpty());
+        poll();
+        QVERIFY(m_messages->messages().isEmpty());
+        QCOMPARE(arrived.count(), 1);
+
+        // They write again: back, and told once more.
+        answer(sessions({session(5, 340, 2)}, 600));
+        poll();
+        QCOMPARE(m_messages->messages().size(), 1);
+        QCOMPARE(arrived.count(), 2);
+        QCOMPARE(arrived.at(1).at(0).value<SteamMessages::Message>().count, 2);
+        poll();
+        QCOMPARE(arrived.count(), 2);
+    }
+
+    void aDismissedFriendWhoReadsAndWritesAgainIsBack()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        m_messages->dismiss(friendId(5));
+        answer(sessions({session(5, 300, 0, 320)}, 600));
+        poll();
+        answer(sessions({session(5, 400, 1, 320)}, 700));
+        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
+        poll();
+        QCOMPARE(m_messages->messages().size(), 1);
+        QCOMPARE(arrived.count(), 1);
+    }
+
+    void anotherAccountStartsFromNothing()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(sessions({session(5, 300, 1)}, 500));
+        poll();
+        m_account = QStringLiteral("76561198000000002");
+        answer(sessions({}, 900));
+        poll();
+        QVERIFY(m_messages->messages().isEmpty());
+        QVERIFY(m_server->requestsTo(kSessions).last().target.contains("lastmessage_since=0"));
+    }
+};
+
+QTEST_GUILESS_MAIN(SteamMessagesTest)
+
+#include "steammessages_test.moc"

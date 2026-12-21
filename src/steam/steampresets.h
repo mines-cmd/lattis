@@ -41,6 +41,9 @@ struct SteamSettings
     bool wholeLibrary = true;
     // Friends' play for the game page; fetched only with a Web API key set.
     bool friendsActivity = true;
+    // A notice for friends' unread Steam messages (needs the sign-in), and whether it shows the newest one's text.
+    bool friendMessages = true;
+    bool messageText = true;
     // Which presets new Steam games start with, and new Proton and Linux/Flatpak games. A Proton or Linux key that is
     // absent from the file reads as a copy of defaultPresets, so nothing changes for a file that never had them.
     QStringList defaultPresets;

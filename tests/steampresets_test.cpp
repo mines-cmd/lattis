@@ -87,6 +87,10 @@ void SteamPresetsTest::defaults()
     QVERIFY(parsed.value.enabled);
     QVERIFY(parsed.value.friendsActivity);
     QVERIFY(!parse("[steam]\nfriends_activity = false\n").value.friendsActivity);
+    QVERIFY(parsed.value.friendMessages && parsed.value.messageText);
+    QVERIFY(!parse("[steam]\nfriend_messages = false\n").value.friendMessages);
+    QVERIFY(!parse("[steam]\nmessage_text = false\n").value.messageText);
+    QVERIFY(parse("[steam]\nmessage_text = false\n").value.friendMessages);
     QVERIFY(parsed.value.path.isEmpty());
     QVERIFY(parsed.value.user.isEmpty());
     QVERIFY(parsed.value.defaultPresets.isEmpty());

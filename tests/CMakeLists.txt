@@ -309,6 +309,20 @@ lattis_test(steamfriends_test OFFSCREEN
             ../src/install/releasesource.h ../src/install/releasesource.cpp
             ${CORE_SOURCES}
     LIBS Qt6::Network Qt6::Gui tomlplusplus::tomlplusplus)
+lattis_test(steammessages_test OFFSCREEN
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
+            ../src/steam/steammessages.h ../src/steam/steammessages.cpp
+            ../src/steam/steamwebapi.h ../src/steam/steamwebapi.cpp
+            ../src/steam/steampresets.h ../src/steam/steampresets.cpp
+            ../src/launch/launchoptions.h ../src/launch/launchoptions.cpp
+            ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp
+            ../src/metadata/credentials.h ../src/metadata/credentials.cpp
+            ../src/metadata/metadatahttp.h ../src/metadata/metadatahttp.cpp
+            ../src/core/gameid.h ../src/core/gameid.cpp
+            ../src/library/gamefile.h ../src/library/gamefile.cpp
+            ../src/install/releasesource.h ../src/install/releasesource.cpp
+            ${CORE_SOURCES}
+    LIBS Qt6::Network Qt6::Gui tomlplusplus::tomlplusplus)
 lattis_test(autostart_test OFFSCREEN
     SOURCES ../src/core/autostart.h ../src/core/autostart.cpp
     LIBS Qt6::Gui)

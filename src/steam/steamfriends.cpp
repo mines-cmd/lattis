@@ -476,6 +476,15 @@ SteamFriends::Person SteamFriends::personOf(const SteamWebApi::Friend &f) const
     return p;
 }
 
+std::optional<SteamFriends::Person> SteamFriends::person(const QString &steamId) const
+{
+    for (const SteamWebApi::Friend &f : m_cache.friends) {
+        if (f.steamId == steamId)
+            return personOf(f);
+    }
+    return std::nullopt;
+}
+
 SteamFriends::GameFriends SteamFriends::friendsOf(qint64 appId) const
 {
     GameFriends out;

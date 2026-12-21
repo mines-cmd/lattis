@@ -643,6 +643,7 @@ qt_add_qml_module(lattis
         src/steam/steamwebapi.h src/steam/steamwebapi.cpp
         src/steam/steamlibrarysync.h src/steam/steamlibrarysync.cpp
         src/steam/steamfriends.h src/steam/steamfriends.cpp
+        src/steam/steammessages.h src/steam/steammessages.cpp
         src/steam/friendsactivity.h src/steam/friendsactivity.cpp
         src/steam/steamlibrary.h src/steam/steamlibrary.cpp
         src/core/qrcode.h src/core/qrcode.cpp
