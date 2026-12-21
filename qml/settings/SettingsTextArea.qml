@@ -30,7 +30,7 @@ TextArea {
 
     background: Rectangle {
         radius: Theme.controls.inputRadius
-        color: Theme.controls.inputBackground
+        color: Theme.frost.enabled ? Theme.frost.control : Theme.controls.inputBackground
         border.color: root.invalid ? Theme.controls.inputBorderInvalid
                       : root.activeFocus ? Theme.controls.inputBorderFocus : Theme.controls.inputBorder
         border.width: root.activeFocus || root.invalid ? Theme.controls.inputBorderFocusWidth : Theme.controls.inputBorderWidth

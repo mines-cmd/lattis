@@ -168,6 +168,19 @@ Panels that open from a button: the filter panel, Collections, the stats period 
 - `shadow_color`, `shadow_size`: the shadow around it; 0 size = none.
 - `list_width`, `list_height`: a popover that lists things, such as the games a launch preset is on in: its width, and how tall its list grows before it scrolls.
 
+## Frost (`[frost]`)
+
+Frosted glass: what is behind a panel shows through it, blurred and grainy. The main window uses it: popups, menus, dialogs, toasts, the toolbar, the rail, the search box, buttons and the game page's cards. Settings and the full pages stay solid.
+
+- `enabled`: turn frost on. Off by default.
+- `card_tint`: how solid the fill of the rail, search box, icon buttons and game page cards is.
+- `blur`: how blurred what is behind looks.
+- `saturation`: extra color in the blur, so it does not turn gray.
+- `tint`: how solid the fill of a popup, menu, dialog, toast or the toolbar is; 1 = nothing shows through.
+- `grain`: strength of the grain; 0 = smooth.
+- `control`, `control_hover`: the see-through fill of buttons and fields on a frosted panel, and what hovering adds over it.
+- `selected_opacity`: how solid a picked button is there.
+
 ## Color picker (`[color_picker]`)
 
 The picker that opens from a color swatch in Customize and from the tag palette in the Tag colors card on Settings → Library.

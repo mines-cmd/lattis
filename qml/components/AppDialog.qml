@@ -105,6 +105,9 @@ MotionPopup {
         direction: Theme.gameEditor.gradientDirection
         border.color: Theme.gameEditor.border
         border.width: Theme.gameEditor.borderWidth
+        fillOpacity: dialogFrost.tint
+
+        Frost { id: dialogFrost; overlay: true; radius: Theme.gameEditor.radius }
     }
 
     contentItem: ColumnLayout {

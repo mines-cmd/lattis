@@ -19,6 +19,9 @@ Surface {
     direction: Theme.infoPanel.gradientDirection
     border.color: Theme.infoPanel.border
     border.width: Theme.infoPanel.borderWidth
+    fillOpacity: frost.tint
+
+    Frost { id: frost; radius: root.radius }
 
     ColumnLayout {
         id: column

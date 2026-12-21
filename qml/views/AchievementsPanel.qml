@@ -32,6 +32,9 @@ Surface {
     direction: Theme.achievements.gradientDirection
     border.color: Theme.achievements.border
     border.width: Theme.achievements.borderWidth
+    fillOpacity: frost.tint
+
+    Frost { id: frost; radius: root.radius }
 
     function reload() {
         if (wanted)
@@ -164,7 +167,7 @@ Surface {
 
                     aspect: 1
                     cornerRadius: Theme.achievements.iconRadius
-                    color: Theme.achievements.iconPlaceholder
+                    color: Theme.frost.enabled ? Theme.frost.control : Theme.achievements.iconPlaceholder
                     implicitHeight: Theme.achievements.iconSize
                     // Steam's CDN answers 503 to a burst of requests, so icons start a few at a time and a
                     // failed one is tried again.

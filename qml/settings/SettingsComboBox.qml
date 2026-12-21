@@ -6,7 +6,7 @@ import QtQuick.Window
 ComboBox {
     id: root
 
-    property color fieldBackground: Theme.controls.inputBackground
+    property color fieldBackground: Theme.frost.enabled ? Theme.frost.control : Theme.controls.inputBackground
     property color hoverBackground: Theme.controls.buttonHoverBackground
     property color textColor: Theme.controls.inputText
     property color iconColor: Theme.controls.iconColor

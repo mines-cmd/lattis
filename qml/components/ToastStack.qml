@@ -604,6 +604,7 @@ Item {
                 direction: Theme.toast.gradientDirection
                 border.color: Theme.toast.border
                 border.width: Theme.toast.borderWidth
+                fillOpacity: toastFrost.tint
 
                 RectangularShadow {
                     z: -1
@@ -614,6 +615,8 @@ Item {
                     blur: Theme.toast.shadowSize
                     color: Theme.toast.shadowColor
                 }
+
+                Frost { id: toastFrost; overlay: true; radius: card.radius }
 
                 onPlaceChanged: settle()
                 onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)

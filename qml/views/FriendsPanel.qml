@@ -57,6 +57,9 @@ Surface {
     direction: Theme.friends.gradientDirection
     border.color: Theme.friends.border
     border.width: Theme.friends.borderWidth
+    fillOpacity: frost.tint
+
+    Frost { id: frost; radius: root.radius }
 
     function reload() {
         activity = wanted ? FriendsActivity.forGame(appId) : { playing: [], recent: [], previous: [] }

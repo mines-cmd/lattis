@@ -607,7 +607,8 @@ MotionPopup {
 
                 background: Rectangle {
                     radius: Theme.filters.sortRadius
-                    color: moreButton.hovered ? Theme.filters.sortHover : Theme.filters.sortBackground
+                    color: !Theme.frost.enabled ? (moreButton.hovered ? Theme.filters.sortHover : Theme.filters.sortBackground)
+                         : moreButton.hovered ? Qt.tint(Theme.frost.control, Theme.frost.controlHover) : Theme.frost.control
                 }
                 contentItem: RowLayout {
                     id: moreRow

@@ -167,6 +167,9 @@ ColumnLayout {
         fill: Theme.media.cardBackground
         border.color: Theme.media.cardBorder
         border.width: Theme.media.cardBorderWidth
+        fillOpacity: frost.tint
+
+        Frost { id: frost; radius: card.radius }
 
         Flickable {
             id: flick

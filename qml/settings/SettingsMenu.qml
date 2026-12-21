@@ -191,9 +191,11 @@ Menu {
         height: root.height * t
         implicitWidth: root.minWidth
         radius: Theme.controls.inputRadius
-        color: Theme.menu.popupBackground
+        color: Qt.alpha(Theme.menu.popupBackground, Theme.menu.popupBackground.a * menuFrost.tint)
         border.color: Theme.controls.inputBorder
         border.width: Math.max(1, Theme.controls.inputBorderWidth)
+
+        Frost { id: menuFrost; overlay: true; radius: outline.radius }
 
         Item {
             id: growMask

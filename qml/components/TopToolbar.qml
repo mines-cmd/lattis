@@ -169,7 +169,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 2 * Theme.toolbar.padding
     implicitHeight: row.implicitHeight + 2 * Theme.toolbar.padding
     radius: Theme.toolbar.backgroundRadius
-    color: Theme.toolbar.background
+    color: Qt.alpha(Theme.toolbar.background, Theme.toolbar.background.a * barFrost.tint)
     border.color: Theme.toolbar.border
     border.width: Theme.layout.borderWidth
 
@@ -192,6 +192,8 @@ Rectangle {
     }
 
     HoverHandler { id: hover }
+
+    Frost { id: barFrost; overlay: true; radius: root.radius }
 
     // Also keeps the strip's drag-to-move zone from starting under the toolbar.
     MouseArea {

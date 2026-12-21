@@ -23,12 +23,19 @@ Item {
         blur: root.shadowSize
         color: root.shadowColor
     }
+    Frost {
+        id: frost
+        z: 0
+        overlay: true
+        radius: root.radius
+    }
     Surface {
         anchors.fill: parent
         radius: root.radius
         fill: root.fill
         fillEnd: root.fillEnd
         direction: root.direction
+        fillOpacity: frost.tint
         border.color: root.borderColor
         border.width: root.borderWidth
     }

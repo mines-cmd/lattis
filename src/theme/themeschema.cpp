@@ -63,6 +63,8 @@ constexpr Section kSections[] = {
              "Settings.", true},
     {"popover", "Panels that open from a button: the filter panel, collections, period picker, tag lists, calendar, color picker. "
                 "Each of those has its own settings that start from these.", true},
+    {"frost", "Frosted glass: what is behind a panel shows through it, blurred and grainy. So far only the "
+              "main window uses it."},
     {"color_picker", "The color picker and the color swatches and palettes beside it, used by the color editors in "
                      "Customize, the tag palette and the Library page."},
     {"backdrop", "A blurred copy of the game's banner behind the window, fading into the background toward the "
@@ -321,6 +323,16 @@ constexpr Setting kSettings[] = {
     color("popover", "shadow_color", "#000000b3", "Popover shadow"),
     integer("popover", "list_width", "340", 200, 800, "Width of a popover that lists things, such as the games a preset is on in"),
     integer("popover", "list_height", "200", 80, 800, "Tallest the list in such a popover gets before it scrolls"),
+
+    boolean("frost", "enabled", "false", "Frost panels, popups, menus and toasts"),
+    integer("frost", "blur", "48", 0, 64, "How blurred what is behind looks"),
+    real("frost", "saturation", "0.3", -1, 1, "Extra color in the blur, so it does not turn gray; 0 = none"),
+    real("frost", "tint", "0.82", 0, 1, "How solid the fill of a popup, menu, dialog, toast or the toolbar is over the blur; 1 = nothing shows through"),
+    real("frost", "card_tint", "0.55", 0, 1, "How solid the fill of the rail, search box, icon buttons and game page cards is"),
+    real("frost", "grain", "0.035", 0, 0.3, "Strength of the grain; 0 = smooth"),
+    color("frost", "control", "#ffffff14", "Buttons and fields on a frosted panel"),
+    color("frost", "control_hover", "#ffffff14", "Added over a button on a frosted panel under the pointer"),
+    real("frost", "selected_opacity", "0.72", 0, 1, "How solid a picked button is on a frosted panel"),
 
     integer("color_picker", "swatch_size", "24", 8, 100, "Color swatch size"),
     integer("color_picker", "editor_swatch_radius", "@radius.tiny", 0, 100, "Corner radius of color swatches in the color editors"),

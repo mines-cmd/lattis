@@ -109,7 +109,7 @@ MotionPopup {
                               : Theme.collections.rowRadius
             color: row.selected ? Theme.collections.rowSelected
                  : row.hovered ? Theme.collections.rowHover
-                 : row.quiet ? "transparent" : Theme.collections.rowBackground
+                 : row.quiet ? "transparent" : Theme.frost.enabled ? Theme.frost.control : Theme.collections.rowBackground
         }
         contentItem: RowLayout {
             spacing: row.quiet ? Theme.collections.footerPadding : Theme.layout.spacing

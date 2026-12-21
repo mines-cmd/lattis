@@ -6,6 +6,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: window
+
+    readonly property Item frostSource: viewArea
+    // A card can't sample what it is part of, so it sees only what is behind the page.
+    readonly property Item frostBackdrop: backdropArea
     property bool toolbarHovered: false
     property bool noticesHovered: false
 
@@ -1846,31 +1850,36 @@ ApplicationWindow {
         id: viewArea
         anchors.fill: parent
 
-        // Window background gradient; when backgroundEnd equals background this is flat,
-        // and the ApplicationWindow.color above provides the same solid fill at no extra cost.
-        Surface {
+        Item {
+            id: backdropArea
             anchors.fill: parent
-            fill: Theme.palette.background
-            fillEnd: Theme.palette.backgroundEnd
-            direction: Theme.palette.gradientDirection
-        }
 
-        Backdrop {
-            readonly property bool on: window.gridView ? Theme.grid.backdropEnabled : Theme.backdrop.enabled
-            visible: on && !window.pageCovering
-            instant: window.pageCovering
-            x: Theme.backdrop.area === "details" && !window.gridView ? listDetails.x : 0
-            width: parent.width - x
-            height: parent.height * heightFraction
-            heightFraction: window.gridView ? Theme.grid.backdropHeight : Theme.backdrop.height
-            strength: window.gridView ? Theme.grid.backdropOpacity : Theme.backdrop.opacity
-            saturation: window.gridView ? Theme.grid.backdropSaturation : Theme.backdrop.saturation
-            blurAmount: window.gridView ? Theme.grid.backdropBlur : Theme.backdrop.blur
-            fadeStart: window.gridView ? Theme.grid.backdropFadeStart : Theme.backdrop.fadeStart
-            lightLimit: window.gridView ? Theme.grid.backdropLightLimit : Theme.backdrop.lightLimit
-            game: !on ? ({})
-                : window.gridView && !window.gamePageOpen ? window.gridHeroGame
-                : (details?.shownHeroGame ?? ({}))
+            // Window background gradient; when backgroundEnd equals background this is flat,
+            // and the ApplicationWindow.color above provides the same solid fill at no extra cost.
+            Surface {
+                anchors.fill: parent
+                fill: Theme.palette.background
+                fillEnd: Theme.palette.backgroundEnd
+                direction: Theme.palette.gradientDirection
+            }
+
+            Backdrop {
+                readonly property bool on: window.gridView ? Theme.grid.backdropEnabled : Theme.backdrop.enabled
+                visible: on && !window.pageCovering
+                instant: window.pageCovering
+                x: Theme.backdrop.area === "details" && !window.gridView ? listDetails.x : 0
+                width: parent.width - x
+                height: parent.height * heightFraction
+                heightFraction: window.gridView ? Theme.grid.backdropHeight : Theme.backdrop.height
+                strength: window.gridView ? Theme.grid.backdropOpacity : Theme.backdrop.opacity
+                saturation: window.gridView ? Theme.grid.backdropSaturation : Theme.backdrop.saturation
+                blurAmount: window.gridView ? Theme.grid.backdropBlur : Theme.backdrop.blur
+                fadeStart: window.gridView ? Theme.grid.backdropFadeStart : Theme.backdrop.fadeStart
+                lightLimit: window.gridView ? Theme.grid.backdropLightLimit : Theme.backdrop.lightLimit
+                game: !on ? ({})
+                    : window.gridView && !window.gamePageOpen ? window.gridHeroGame
+                    : (details?.shownHeroGame ?? ({}))
+            }
         }
 
         RowLayout {

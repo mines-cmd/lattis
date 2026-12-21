@@ -191,6 +191,10 @@ ColumnLayout {
 
                     Behavior on border.color { enabled: Motion.fades; MotionColor {} }
 
+                    fillOpacity: searchFrost.tint
+
+                    Frost { id: searchFrost; radius: parent.radius }
+
                     Rectangle {
                         width: parent.width
                         height: parent.height

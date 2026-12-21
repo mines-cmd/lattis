@@ -521,6 +521,9 @@ Item {
         direction: Theme.rail.gradientDirection
         border.color: Theme.rail.border
         border.width: Theme.rail.container ? Theme.rail.borderWidth : 0
+        fillOpacity: railFrost.tint
+
+        Frost { id: railFrost; radius: panel.radius }
     }
 
     MouseArea {
