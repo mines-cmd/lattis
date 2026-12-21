@@ -315,10 +315,10 @@ constexpr Setting kSettings[] = {
 
     integer("popover", "radius", "@radius.large", 0, 100, "Corner radius of popovers"),
     color("popover", "background", "@surface", "Popover background"),
-    color("popover", "border", "@border", "Popover outline"),
+    color("popover", "border", "#ffffff26", "Popover outline"),
     integer("popover", "border_width", "@layout.border_width", 0, 20, "Popover outline thickness; 0 = none"),
-    integer("popover", "shadow_size", "@menu.popup_shadow_size", 0, 200, "How far a popover's shadow spreads; 0 = none"),
-    color("popover", "shadow_color", "@menu.popup_shadow_color", "Popover shadow"),
+    integer("popover", "shadow_size", "48", 0, 200, "How far a popover's shadow spreads; 0 = none"),
+    color("popover", "shadow_color", "#000000b3", "Popover shadow"),
     integer("popover", "list_width", "340", 200, 800, "Width of a popover that lists things, such as the games a preset is on in"),
     integer("popover", "list_height", "200", 80, 800, "Tallest the list in such a popover gets before it scrolls"),
 
