@@ -174,6 +174,8 @@ Popup {
                                                                            when: Notifications.when(r.at) } })
             }
         }
+        if (out[out.length - 1]?.type === "calm")
+            out[out.length - 1].alone = true
         return out
     }
 
@@ -1058,7 +1060,11 @@ Popup {
                         }
                         PlainLabel {
                             Layout.alignment: Qt.AlignHCenter
-                            Layout.bottomMargin: Theme.notifications.calmPadding - Theme.layout.spacingSmall
+                            // With nothing under it, as much room below as there is above the tile, header included.
+                            Layout.bottomMargin: cell.row.alone === true
+                                ? header.height + header.Layout.topMargin + header.Layout.bottomMargin + Theme.notifications.calmPadding
+                                  + 2 * Theme.layout.spacingSmall - list.bottomMargin
+                                : Theme.notifications.calmPadding - Theme.layout.spacingSmall
                             text: qsTr("Nothing needs your attention.")
                             color: Theme.notifications.mutedText
                             font.pixelSize: Theme.notifications.detailSize
