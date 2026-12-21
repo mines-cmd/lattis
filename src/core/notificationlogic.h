@@ -55,6 +55,10 @@ struct RecentEntry
     qint64 at = 0; // ms since the epoch
     // The item and version whose release notes can be shown again, as "<item>|<version>"; empty: none.
     QString notesRef;
+    // The release notes (Markdown) and release page notesRef names, kept here because the update they came with is
+    // gone from the installer's lists once it is done; empty: none.
+    QString notes;
+    QString notesUrl;
 
     bool operator==(const RecentEntry &) const = default;
 };

@@ -44,7 +44,7 @@ class Notifications : public QObject
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
     // Why the bell isn't where the user chose, or empty.
     Q_PROPERTY(QString placeNote READ placeNote NOTIFY placeChanged)
-    // Newest first: {id, kind, icon, title, detail, at, notesRef}.
+    // Newest first: {id, kind, icon, title, detail, at, notesRef, notes, notesUrl}.
     Q_PROPERTY(QVariantList recent READ recent NOTIFY recentChanged)
 
 public:
@@ -70,7 +70,7 @@ public:
     // keeps the real one.
     Q_INVOKABLE void setSample(int needs, int updates, int imports);
 
-    // Adds a finished event under Recent: {kind, icon, title, detail, notesRef}. Gives its id.
+    // Adds a finished event under Recent: {kind, icon, title, detail, notesRef, notes, notesUrl}. Gives its id.
     Q_INVOKABLE QString addRecent(const QVariantMap &entry);
     Q_INVOKABLE void dismissRecent(const QString &id);
     Q_INVOKABLE void clearRecent();

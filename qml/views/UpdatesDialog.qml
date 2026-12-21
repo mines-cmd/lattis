@@ -21,13 +21,22 @@ UpdateRowsDialog {
     // The one game this was opened on (its chip, info row or menu entry); empty: every update.
     property string onlyGame: ""
 
-    title: rows.length === 0 ? qsTr("Updates")
+    // Opened from the notification center: Update and Update all go back there to run, and the rows are one update
+    // or the waiting ones, as they were when it opened.
+    property bool fromCenter: false
+    // The title of the read-only notes (readOnly): "<name> <version>".
+    property string readOnlyTitle: ""
+
+    // The notification center is to do these updates.
+    signal handOff(var ids)
+
+    title: root.readOnly ? root.readOnlyTitle : rows.length === 0 ? qsTr("Updates")
          : single ? qsTr("Update %1 to %2").arg(rows[0].name).arg(rows[0].version)
          : rows.every(r => r.kind === "game") ? qsTr("Update %1 games").arg(rows.length)
          : rows.every(r => r.kind === "emulator") ? qsTr("Update %1 emulators").arg(rows.length)
          : rows.every(r => r.kind === "manager") ? qsTr("Update %1 mod managers").arg(rows.length)
          : qsTr("Updates")
-    rowIcon: row => Icons.gamepadLine
+    rowIcon: row => root.readOnly ? Icons.cpu : Icons.gamepadLine
     canSkip: true
 
     // Skipped updates are listed only when asked for; the choice isn't remembered.
@@ -58,11 +67,42 @@ UpdateRowsDialog {
     function show(gameId) {
         if (!busy) {
             onlyGame = gameId ?? ""
+            fromCenter = false
+            readOnly = false
             showSkipped = false
             rows = Installer.updates.filter(u => onlyGame === "" || u.gameId === onlyGame).map(rowOf)
             queue = []
             openId = rows.length > 0 ? rows[0].id : ""
         }
+        open()
+    }
+
+    // The update `id`, or every waiting one when empty, from the notification center.
+    function showFromCenter(id) {
+        if (!busy) {
+            onlyGame = ""
+            fromCenter = true
+            readOnly = false
+            showSkipped = false
+            rows = Installer.updates.filter(u => id === "" || u.id === id).map(rowOf)
+            queue = []
+            openId = ""
+        }
+        open()
+    }
+
+    // A Recent entry's notes: {id, notesRef: "<name>|<version>", notes, notesUrl, when}. Nothing to update or skip.
+    function showReadOnly(entry) {
+        const at = entry.notesRef.lastIndexOf("|")
+        const name = entry.notesRef.slice(0, at)
+        const version = entry.notesRef.slice(at + 1)
+        readOnly = true
+        fromCenter = false
+        readOnlyTitle = qsTr("%1 %2").arg(name).arg(version)
+        subtitle = qsTr("Updated %1").arg(entry.when.toLowerCase())
+        rows = [{ id: entry.id, name, from: "", version, size: 0, notes: entry.notes, url: entry.notesUrl}]
+        queue = []
+        openId = entry.id
         open()
     }
 
@@ -79,7 +119,7 @@ UpdateRowsDialog {
         Installer.skipUpdate(id)
         if (!showSkipped) {
             rows = rows.filter(r => r.id !== id)
-            if (rows.length === 0 && onlyGame !== "")
+            if (rows.length === 0 && (onlyGame !== "" || fromCenter))
                 close()
         } else {
             rows = rows.filter(r => statusOf(r.id) !== "skipped").concat(rows.filter(r => statusOf(r.id) === "skipped"))
@@ -126,7 +166,13 @@ UpdateRowsDialog {
     }
 
     function updateAll() {
-        enqueue(rows.map(r => r.id).filter(id => ["pending", "failed"].includes(statusOf(id))))
+        const ids = rows.map(r => r.id).filter(id => ["pending", "failed"].includes(statusOf(id)))
+        if (fromCenter) {
+            handOff(ids)
+            close()
+        } else {
+            enqueue(ids)
+        }
     }
 
     function cancelAll() {
@@ -207,7 +253,7 @@ UpdateRowsDialog {
     }
 
     footerStart: SettingsButton {
-        visible: root.skippedRows.length > 0 && !root.busy
+        visible: root.skippedRows.length > 0 && !root.busy && !root.readOnly && !root.fromCenter
         flat: true
         text: root.showSkipped ? qsTr("Hide skipped (%1)").arg(root.skippedRows.length)
                                : qsTr("Show skipped (%1)").arg(root.skippedRows.length)
@@ -216,7 +262,7 @@ UpdateRowsDialog {
 
     footer: [
         SettingsButton {
-            visible: root.single && !root.busy && root.statusOf(root.rows[0].id) === "pending"
+            visible: root.single && !root.readOnly && !root.busy && root.statusOf(root.rows[0].id) === "pending"
             text: qsTr("Skip this version")
             onClicked: root.skip(root.rows[0].id)
         },
@@ -232,7 +278,7 @@ UpdateRowsDialog {
             onClicked: root.updateRequested(root.rows[0].id)
         },
         SettingsButton {
-            visible: !root.busy && root.pendingCount > 0
+            visible: !root.readOnly && !root.busy && root.pendingCount > 0
             text: qsTr("Later")
             onClicked: root.close()
         },
@@ -242,15 +288,20 @@ UpdateRowsDialog {
             onClicked: root.cancelAll()
         },
         SettingsButton {
-            visible: !root.busy && root.pendingCount > 0
+            visible: !root.readOnly && !root.busy && root.pendingCount > 0
             primary: true
             text: root.anyUnchecked ? qsTr("Install anyway") : root.onlyFailed ? qsTr("Try again") : root.pendingCount === 1 ? qsTr("Update") : qsTr("Update all")
             onClicked: root.updateAll()
         },
         SettingsButton {
-            visible: !root.busy && root.pendingCount === 0
+            visible: !root.readOnly && !root.busy && root.pendingCount === 0
             primary: !root.singleSkipped
             text: qsTr("Done")
+            onClicked: root.close()
+        },
+        SettingsButton {
+            visible: root.readOnly
+            text: qsTr("Close")
             onClicked: root.close()
         }
     ]

@@ -166,6 +166,7 @@ Popup {
             for (const r of recent) {
                 out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, title: r.title,
                                                                            detail: r.detail, notesRef: r.notesRef,
+                                                                           notes: r.notes, notesUrl: r.notesUrl,
                                                                            when: Notifications.when(r.at) } })
             }
         }
@@ -968,6 +969,9 @@ Popup {
                         id: recent
                         readonly property var e: cell.row.entry
                         opacity: hovered ? 1 : Theme.notifications.recentOpacity / 100
+                        clickable: e.notes !== "" && e.notesRef !== ""
+                        tip: clickable ? qsTr("What's new in %1").arg(e.notesRef.slice(e.notesRef.lastIndexOf("|") + 1)) : ""
+                        onClicked: root.notesRequested("recent", e)
                         tone: root.toneOf(e)
                         iconPath: root.recentIcon(e.icon)
                         title: e.title

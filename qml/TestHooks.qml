@@ -485,6 +485,35 @@ Item {
             Qt.callLater(() => popover.menuForScreenshot())
     }
 
+    // "<which>[/<option>]": the dialog a notification center entry point opens. `app`: Lattis's (What's new on its
+    // card), `one[=<id>]`: one update's (the first with notes unless an id is given), `all`: every waiting update's,
+    // with `expand` (the first row with notes, or `expand=<id>`) unfolding a row, `one/update` pressing Update in the one, `recent`: the newest Recent entry with notes.
+    function releaseNotesForScreenshot(spec) {
+        const options = spec.split("/")
+        const [which, id] = options[0].split("=")
+        if (which === "app") {
+            window.showReleaseNotes("app", null)
+        } else if (which === "one") {
+            const update = Installer.updates.find(u => id ? u.id === id : (u.notes ?? "").trim() !== "")
+            if (update)
+                window.showReleaseNotes("one", update)
+            // Presses Update: the dialog closes and the notification center opens with the update running.
+            if (options.includes("update"))
+                window.updatesDialogItem().updateAll()
+        } else if (which === "all") {
+            window.showReleaseNotes("all", null)
+            const expand = options.find(o => o.startsWith("expand"))
+            const dialog = window.updatesDialogItem()
+            if (expand !== undefined)
+                dialog.openId = expand.split("=")[1] ?? dialog.rows.find(r => (r.notes ?? "").trim() !== "")?.id ?? ""
+        } else if (which === "recent") {
+            const entry = Notifications.recent.find(r => r.notes !== "" && r.notesRef !== "")
+            if (entry)
+                window.showReleaseNotes("recent", { id: entry.id, notesRef: entry.notesRef, notes: entry.notes,
+                                                    notesUrl: entry.notesUrl, when: Notifications.when(entry.at) })
+        }
+    }
+
     function toolbarMenuForScreenshot() {
         toolbar.openMenu(toolbar.width / 2, toolbar.height)
     }

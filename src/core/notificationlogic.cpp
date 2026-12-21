@@ -86,7 +86,9 @@ const TomlRecords<RecentEntry> &file()
          {"title", &RecentEntry::title},
          {"detail", &RecentEntry::detail},
          {"at", &RecentEntry::at},
-         {"notes", &RecentEntry::notesRef}},
+         {"notes", &RecentEntry::notesRef},
+         {"notes_text", &RecentEntry::notes},
+         {"notes_url", &RecentEntry::notesUrl}},
         [](const RecentEntry &r) { return !r.title.isEmpty() && r.at > 0; }};
     return file;
 }

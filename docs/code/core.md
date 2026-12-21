@@ -304,7 +304,7 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 
 **Where the bell goes.** `NotificationPlace::resolve()` (`notificationlogic.*`, plain functions, tested without a `General`) takes `[general] notifications_place` and says where it is: `"toolbar"`, `"rail"` or `"logo"`. The toolbar counts as on when `General.toolbar` is true and `notifications` isn't in `toolbar_hidden_buttons`; the rail when it isn't hidden and `notifications` isn't in `rail_hidden_buttons`; the logo menu is always on. `"auto"` takes the first that's on in that order. A fixed choice that's off falls back in the same order, and `placeNote` then says so ("The toolbar is off, so the bell is in the rail for now."); it is empty otherwise. `place` and `placeNote` follow `General`'s toolbar, rail and button-list signals. The bell is a button named `notifications` in `railButtons()` and `toolbarButtons()` (just before `open_settings`), and the action `notifications` (F6) opens and closes its popover.
 
-**Recent.** The things that finished stay under Recent for a while: an entry is `{id, kind, icon, title, detail, at, notesRef}` (`notesRef` is `"<item>|<version>"`, naming release notes that can be shown again). `RecentStore` keeps at most 20, newest first (`kMax`), drops those older than 24 hours when it loads (`kMaxAgeMs`), and is written to `recent-notifications.toml` in the state dir through `TomlRecords`, one table per id (ids only grow, so they also order the entries). `Notifications.addRecent()`, `dismissRecent()` and `clearRecent()` change it and save at once; `when(at)` gives the relative time ("Just now", "2 min ago", "1 h ago", "Yesterday").
+**Recent.** The things that finished stay under Recent for a while: an entry is `{id, kind, icon, title, detail, at, notesRef, notes, notesUrl}` (`notesRef` is `"<item>|<version>"`, naming release notes that can be shown again; `notes` and `notesUrl` are those notes (Markdown) and the release page, kept in the entry because the update they came with has left `Installer.updates` by then, and so they also survive a restart; saved as `notes_text` and `notes_url`). `RecentStore` keeps at most 20, newest first (`kMax`), drops those older than 24 hours when it loads (`kMaxAgeMs`), and is written to `recent-notifications.toml` in the state dir through `TomlRecords`, one table per id (ids only grow, so they also order the entries). `Notifications.addRecent()`, `dismissRecent()` and `clearRecent()` change it and save at once; `when(at)` gives the relative time ("Just now", "2 min ago", "1 h ago", "Yesterday").
 
 ### Notifications (QML singleton)
 
@@ -315,8 +315,8 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 | `place`, `placeNote` | Where the bell is now, and why it isn't where the user chose; both forward to `General.bellPlace` / `bellPlaceNote`, which resolve it in `load()` so the toolbar and rail can place the bell before `Notifications` exists |
 | `setSample(needs, updates, imports)` | Screenshot hook: counts shown in place of the real ones (-1 = real); see `LATTIS_NOTIFICATIONS` |
 | `checkedText()` | "checked 5 min ago": when the last update check ran (the newer of the emulator/game and Lattis checks), or empty |
-| `recent` | Recent, newest first, as `{id, kind, icon, title, detail, at, notesRef}` |
-| `addRecent(entry)` | Adds `{kind, icon, title, detail, notesRef}` (a title is required); returns its id |
+| `recent` | Recent, newest first, as `{id, kind, icon, title, detail, at, notesRef, notes, notesUrl}` |
+| `addRecent(entry)` | Adds `{kind, icon, title, detail, notesRef, notes, notesUrl}` (a title is required); returns its id |
 | `dismissRecent(id)`, `clearRecent()` | Removes one entry, or all |
 | `when(at)` | The relative time text for an entry's `at` |
 | `needsYouArrived()` | Signal: a new item appeared under Needs you |

@@ -18,6 +18,8 @@ AppDialog {
     property bool showNotes: true
     // Rows get a Skip this version button, and a skipped row Update anyway and Unskip.
     property bool canSkip: false
+    // Only reads the notes: no Update, Skip or Try again on the rows, and the dialog's own footer says Close.
+    property bool readOnly: false
 
     readonly property bool single: rows.length === 1
     property var rowIcon: row => ""
@@ -152,6 +154,7 @@ AppDialog {
 
                         readonly property var current: root.stateOf(modelData.id)
                         readonly property bool skipped: current.status === "skipped"
+                        readonly property bool hasNotes: row.modelData.notes !== undefined && row.modelData.notes !== ""
                         readonly property bool expanded: root.single || root.openId === modelData.id
                         readonly property bool firstInCard: index === 0
                         readonly property bool lastInCard: index === root.rows.length - 1
@@ -207,6 +210,7 @@ AppDialog {
                                     size: Theme.controls.iconSize
                                     color: Theme.controls.iconColor
                                     rotation: row.expanded ? 90 : 0
+                                    opacity: row.hasNotes ? 1 : 0
                                     Behavior on rotation { enabled: Motion.on; MotionNumber {} }
                                 }
                                 Item {
@@ -264,7 +268,7 @@ AppDialog {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: row.skipped ? qsTr("Update anyway") : qsTr("Update")
-                                        opacity: row.current.status === "pending" || row.skipped ? 1 : 0
+                                        opacity: !root.readOnly && (row.current.status === "pending" || row.skipped) ? 1 : 0
                                         visible: opacity > 0
                                         Behavior on opacity { enabled: Motion.on; MotionNumber {} }
                                         onClicked: root.updateRequested(row.modelData.id)
@@ -277,7 +281,7 @@ AppDialog {
                                         text: row.skipped ? qsTr("Unskip") : qsTr("Skip this version")
                                         tip: row.skipped ? qsTr("Show it as an update again")
                                                          : qsTr("Hide this version from the badge and the notice until a newer one comes out")
-                                        opacity: root.canSkip && (row.current.status === "pending" || row.skipped) ? 1 : 0
+                                        opacity: root.canSkip && !root.readOnly && (row.current.status === "pending" || row.skipped) ? 1 : 0
                                         visible: opacity > 0
                                         Behavior on opacity { enabled: Motion.on; MotionNumber {} }
                                         onClicked: row.skipped ? root.unskipRequested(row.modelData.id)
@@ -340,7 +344,7 @@ AppDialog {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Try again")
-                                        opacity: row.current.status === "failed" ? 1 : 0
+                                        opacity: !root.readOnly && row.current.status === "failed" ? 1 : 0
                                         visible: opacity > 0
                                         Behavior on opacity { enabled: Motion.on; MotionNumber {} }
                                         onClicked: root.updateRequested(row.modelData.id)
@@ -363,17 +367,33 @@ AppDialog {
 
                         Unfold {
                             id: details
-                            open: row.expanded && root.showNotes
+                            // A row without notes says so at once: there is nothing to open.
+                            open: (row.expanded || !row.hasNotes) && root.showNotes
                             Layout.fillWidth: true
                             leftPadding: Theme.settingsWindow.rowPadding
                             rightPadding: Theme.settingsWindow.rowPadding + (view.scrolls ? 0 : bar.reserve)
                             topPadding: Theme.settingsWindow.rowPadding * 1.5
                             bottomPadding: Theme.settingsWindow.rowPadding * 1.5
-                            lazyContent: Component {
-                                ReleaseNotes {
-                                    markdown: row.modelData.notes
-                                    releaseUrl: row.modelData.url ?? ""
-                                }
+                            lazyContent: row.hasNotes ? notesView : noNotes
+                        }
+
+                        Component {
+                            id: notesView
+
+                            ReleaseNotes {
+                                markdown: row.modelData.notes
+                                releaseUrl: row.modelData.url ?? ""
+                            }
+                        }
+                        Component {
+                            id: noNotes
+
+                            Label {
+                                // Under the name, past the arrow and the icon.
+                                leftPadding: Theme.controls.iconSize * 2.5 + Theme.layout.spacing * 2
+                                text: qsTr("No release notes for this version.")
+                                color: Theme.controls.descriptionColor
+                                font.pixelSize: Theme.controls.descriptionFontSize
                             }
                         }
                     }

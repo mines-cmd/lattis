@@ -585,7 +585,8 @@ ApplicationWindow {
         updatedVersion = version
         updatedNotes = notes
         Notifications.addRecent({ kind: "updated", icon: "chip", title: qsTr("Updated Lattis to %1").arg(version),
-                                  detail: qsTr("Restarted"), notesRef: notes.trim() !== "" ? "Lattis|" + version : "" })
+                                  detail: qsTr("Restarted"), notesRef: notes.trim() !== "" ? "Lattis|" + version : "",
+                                  notes: notes })
         toast.show(qsTr("Updated to %1").arg(version), {
             text: qsTr("What's new"),
             run: () => openWhatsNew()
@@ -609,7 +610,10 @@ ApplicationWindow {
 
     function emulatorUpdated(name, version, notes) {
         Notifications.addRecent({ kind: "updated", icon: "chip", title: qsTr("Updated %1 to %2").arg(name).arg(version),
-                                  notesRef: notes.trim() !== "" ? name + "|" + version : "" })
+                                  notesRef: notes.trim() !== "" ? name + "|" + version : "", notes: notes,
+                                  // Still listed while this signal is handled; the entry keeps what it needs
+                                  // for good, as the update will be gone from Installer.updates.
+                                  notesUrl: Installer.updates.find(u => u.name === name && u.version === version)?.url ?? "" })
         // The open updates dialog shows the notes and the result itself.
         if (updatesDialog.item?.opened)
             return
@@ -1385,6 +1389,17 @@ ApplicationWindow {
     Connections {
         target: updatesDialog.item
         function onClosed() { browser.focusList() }
+        function onHandOff(ids) { window.updatesHandedOver(ids) }
+    }
+
+    Loader {
+        id: notesDialog
+        active: false
+        source: "views/UpdatesDialog.qml"
+    }
+    Connections {
+        target: notesDialog.item
+        function onClosed() { browser.focusList() }
     }
 
     Loader {
@@ -1527,9 +1542,32 @@ ApplicationWindow {
         if (kind === "app")
             openUpdate()
         else if (kind === "one")
-            openUpdates(item.gameId)
+            openUpdatesFromCenter(item.id)
         else if (kind === "all")
-            openUpdates("")
+            openUpdatesFromCenter("")
+        else if (kind === "recent")
+            openNotesReadOnly(item)
+    }
+
+    // The notes of one update (`id`) or every waiting one (""), whose Update comes back to the notification center.
+    function openUpdatesFromCenter(id) {
+        updatesDialog.active = true
+        updatesDialog.item.showFromCenter(id)
+    }
+
+    // For the screenshot hooks.
+    function updatesDialogItem() { return updatesDialog.item }
+
+    // A Recent "Updated ..." entry's notes, read-only. Its own dialog, so updates running in the other stay as they are.
+    function openNotesReadOnly(entry) {
+        notesDialog.active = true
+        notesDialog.item.showReadOnly(entry)
+    }
+
+    // What the notes dialog's Update hands over: the notification center opens again and does these updates.
+    function updatesHandedOver(ids) {
+        toggleNotifications(true)
+        notificationsLoader.item?.enqueue(ids)
     }
 
     function openProblems() {

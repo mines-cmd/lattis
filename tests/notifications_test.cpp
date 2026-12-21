@@ -125,6 +125,8 @@ void NotificationsTest::recentRoundTrip()
     RecentStore store;
     RecentEntry first = entry(QStringLiteral("Updated Dolphin to 2503"), kNow - 5 * 60 * 1000);
     first.notesRef = QStringLiteral("dolphin|2503");
+    first.notes = QStringLiteral("## Highlights\n- Faster shaders\n\n\"quoted\" line");
+    first.notesUrl = QStringLiteral("https://example.invalid/dolphin/releases");
     store.add(first, kNow - 5 * 60 * 1000);
     store.add(entry(QStringLiteral("Closed Steam, \"changes\" written\nnow")), kNow);
     QString error;
@@ -140,6 +142,8 @@ void NotificationsTest::recentRoundTrip()
     // Newest first, with everything kept.
     QCOMPARE(loaded.entries().first().title, QStringLiteral("Closed Steam, \"changes\" written\nnow"));
     QCOMPARE(loaded.entries().last().notesRef, QStringLiteral("dolphin|2503"));
+    QCOMPARE(loaded.entries().last().notes, first.notes);
+    QCOMPARE(loaded.entries().last().notesUrl, first.notesUrl);
     QCOMPARE(loaded.entries().last().at, kNow - 5 * 60 * 1000);
 
     // A new entry after loading still sorts above what was kept.

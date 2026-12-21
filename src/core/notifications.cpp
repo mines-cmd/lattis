@@ -105,7 +105,9 @@ QVariantList Notifications::recent() const
                                {QStringLiteral("title"), entry.title},
                                {QStringLiteral("detail"), entry.detail},
                                {QStringLiteral("at"), entry.at},
-                               {QStringLiteral("notesRef"), entry.notesRef}});
+                               {QStringLiteral("notesRef"), entry.notesRef},
+                               {QStringLiteral("notes"), entry.notes},
+                               {QStringLiteral("notesUrl"), entry.notesUrl}});
     }
     return out;
 }
@@ -118,6 +120,8 @@ QString Notifications::addRecent(const QVariantMap &entry)
     e.title = entry.value(QStringLiteral("title")).toString();
     e.detail = entry.value(QStringLiteral("detail")).toString();
     e.notesRef = entry.value(QStringLiteral("notesRef")).toString();
+    e.notes = entry.value(QStringLiteral("notes")).toString();
+    e.notesUrl = entry.value(QStringLiteral("notesUrl")).toString();
     if (e.title.isEmpty())
         return {};
     const QString id = m_recent.add(e, QDateTime::currentMSecsSinceEpoch());
