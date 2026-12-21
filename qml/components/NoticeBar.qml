@@ -129,6 +129,8 @@ Surface {
         }
         RowLayout {
             id: actionRow
+            // A nested layout fills by default, which would take half the bar from the text when it has no buttons.
+            Layout.fillWidth: false
             spacing: Theme.layout.spacing
         }
     }
