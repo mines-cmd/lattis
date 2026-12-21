@@ -89,7 +89,7 @@ For a mistake in a file, Lattis uses the default for that value and names the fi
 
 ## A read-only library
 
-A library saved by a newer version of Lattis (say, a backup restored under an older one) opens read-only: you can browse and launch, but nothing is saved, not even play time. A yellow banner right of the toolbar says so. Update Lattis to use it normally.
+A library saved by a newer version of Lattis (say, a backup restored under an older one) opens read-only: you can browse and launch, but nothing is saved, not even play time. The [notification center](notifications.md) says so under Needs you. Update Lattis to use it normally.
 
 When Lattis is updated and its library format changes, it upgrades your library at start, after copying it to `library/backup-v<old version>/`.
 

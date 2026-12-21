@@ -1508,6 +1508,10 @@ ApplicationWindow {
             notificationsLoader.item.close()
             window.showReleaseNotes(kind, item)
         }
+        function onUndoRequested() {
+            notificationsLoader.item.close()
+            window.askSteamUndo()
+        }
         function onProblemsRequested() {
             notificationsLoader.item.close()
             window.openProblems()
@@ -2289,7 +2293,8 @@ ApplicationWindow {
     TopNotices {
         id: notices
         Component.onCompleted: window.noticesHovered = Qt.binding(() => notices.hovered)
-        visible: !window.pageCovering && !setupGuide.active
+        // Hidden for now: the notification center lists the same notices.
+        visible: false
         x: toolbar.x + toolbar.width + Theme.layout.spacing
         y: Theme.layout.margin
         width: Math.max(0, toolbar.high - x)

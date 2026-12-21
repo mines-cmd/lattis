@@ -420,6 +420,8 @@ The play time, last played and other facts.
 
 ## Banners right of the toolbar (`[notice]`)
 
+The banners are hidden for now; the [notification center](notifications.md) lists the same notices.
+
 Lasting notices beside the toolbar: a read-only library and Steam or Heroic changes waiting, the same two the [notification center](notifications.md) lists under Needs you (what an Import moved aside is in the center, not here). Green ones tell you something happened; yellow ones mean something is blocked until you act; gray ones show a state you chose.
 
 ### Look

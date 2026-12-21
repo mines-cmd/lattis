@@ -27,6 +27,7 @@ Popup {
     // for a Recent row (`entry`).
     signal notesRequested(string kind, var item)
     signal problemsRequested()
+    signal undoRequested()
     signal settingsRequested()
     // Settings at the Lattis update card (the Lattis card's "Update settings…").
     signal updateSettingsRequested()
@@ -787,6 +788,13 @@ Popup {
                                         waitingMenu.toggle(show, 0, show.height)
                                     }
                                 }
+                            }
+                            NotificationButton {
+                                quiet: true
+                                text: qsTr("Undo")
+                                tip: wait.steam ? qsTr("Drops the changes waiting for Steam and keeps what Steam has")
+                                                : qsTr("Drops the changes waiting for Heroic and keeps what Heroic has")
+                                onClicked: root.undoRequested()
                             }
                             NotificationButton {
                                 tint: "warning"
