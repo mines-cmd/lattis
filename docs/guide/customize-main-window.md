@@ -107,6 +107,7 @@ Clicking the bell opens the notification center under it. These keys, in the sam
 - `popover_width`, `popover_max_height`, `open_duration`, `close_duration`, `open_scale`: its size, how long it takes to open and close, and how small it starts.
 - `gap_below_toolbar`, `gap_beside_rail`, `rail_overhang`, `gap_below_logo`: where it sits against the bell: the space under the toolbar's bell, beside the rail's, how far its bottom edge hangs below the rail bell's, and the space under the logo.
 - `header_top`, `header_left`, `header_right`, `header_bottom`, `list_padding`: the space around the title, and left and right of the rows.
+- `scrollbar_inset`, `scrollbar_end_inset`: the space between the scroll bar and the panel's right edge, and above and below it (so its ends stay inside the rounded corners).
 - `header_button_size`: the check-for-updates and settings buttons beside the title.
 - `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Recent…): its height, the space at its sides, its text size and color (also the time on a Recent row).
 - `link_size`, `link_text`: the links beside a heading (Update all, What's new, Clear): their size and color.

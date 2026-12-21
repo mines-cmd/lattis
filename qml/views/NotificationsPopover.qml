@@ -521,6 +521,11 @@ Popup {
                 id: bar
                 thin: true
                 onList: true
+                // Padding shrinks the track inside the bar, so the bar itself stays at the view's edge
+                // and the handle ends clear of the panel's rounded corners.
+                rightPadding: Theme.notifications.scrollbarInset
+                topPadding: Theme.notifications.scrollbarEndInset
+                bottomPadding: Theme.notifications.scrollbarEndInset
             }
 
             displaced: Transition {
