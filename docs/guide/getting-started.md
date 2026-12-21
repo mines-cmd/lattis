@@ -20,13 +20,13 @@ To build it yourself instead, see the project's README.
 
 ## Updating Lattis
 
-The released AppImage looks for a newer version by itself, once a day. When there is one, the app menu gets an **Update to <version>** entry at the top, the logo gets a small dot, and Settings → General and About show "Update available". Nothing pops up on its own.
+The released AppImage looks for a newer version by itself, once a day. When there is one, the notification bell shows a dot, and Settings → General and About show "Update available". Nothing pops up on its own.
 
 Open the entry to see the release notes (click a picture in them to enlarge it), then click **Update**. Lattis downloads the new AppImage, checks it, and replaces the file you started it from, keeping its name and place, so your menu entries, autostart and Steam shortcut keep working. The old file goes to the trash. Then **Restart now** starts the new version; **Later** leaves it for the next start. Restart is off while a game runs. The first start afterwards shows "Updated to <version>" with a **What's new** link to the notes.
 
 - **Skip this version** hides the entry and the dot until a newer one comes out; Settings → General and About still list it as "Update skipped" with an **Unskip** button that brings it back.
 - **Check now** in Settings → General looks right away.
-- The check is one request to `api.github.com` for the project's latest release, and nothing else is sent. The emulators Lattis installed as AppImages, and AppImage games with an update source, are checked the same way, once a day; one with an update also puts the dot on the logo and its own entry in the app menu. Turn both off with **Check for updates** in Settings → General.
+- The check is one request to `api.github.com` for the project's latest release, and nothing else is sent. The emulators Lattis installed as AppImages, and AppImage games with an update source, are checked the same way, once a day; one with an update also puts the dot on the bell. Turn both off with **Check for updates** in Settings → General.
 - If the AppImage's folder can't be written to, or Gear Lever or AppImageLauncher manages it, the button is **Open release page** instead; update it in that tool.
 - A build from source, a distro package and a local test AppImage never check.
 
@@ -54,7 +54,7 @@ Nothing is imported or scanned until you finish or skip, so your games come in w
 
 Two menus hold most of what isn't on screen:
 
-- **The app menu**: click or right-click the logo, or press F10. When something is wrong with your files, it starts with the [list of problems](data-folder.md#problems), and the logo has a red dot if one of them needs your attention. It has Add game, looking up missing info, scanning ROM folders and syncing your Steam library (when you're signed in); then the Library overview, Play statistics and Gallery; theme, fullscreen, grid view and hiding the toolbar or rail; backups and Import; and Settings, keyboard shortcuts, About and Quit. Everything stays reachable when you hide the rail's buttons.
+- **The app menu**: click or right-click the logo, or press F10. When the notification bell is in the logo's menu, it starts with **Notifications**, and the logo carries the bell's badge. It has Add game, looking up missing info, scanning ROM folders and syncing your Steam library (when you're signed in); then the Library overview, Play statistics and Gallery; theme, fullscreen, grid view and hiding the toolbar or rail; backups and Import; and Settings, keyboard shortcuts, About and Quit. Everything stays reachable when you hide the rail's buttons.
 - **A game's menu**: right-click a game in the list, press the Menu key, or click ⋯ on its page (add that button in `[game_page] buttons` as `menu`). In groups: Launch; favorite, collections and **Status** (also for several selected games); opening its launcher, folder or save folder; play history and Properties; Hide, and Uninstall where it applies.
 
 Press F1 at any time for the list of keyboard shortcuts.
@@ -65,7 +65,7 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 
 | Page | What's on it |
 |---|---|
-| General | Show toolbar, Show rail, the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now), the setup guide, the logs (under Troubleshooting), About |
+| General | Show toolbar, Show rail, where the notification bell shows (Automatic, Toolbar, Rail or Logo menu; a note says when it can't be where you asked), the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now), the setup guide, the logs (under Troubleshooting), About |
 | Game page | What the game's page shows and in what order: the chips beside Launch (the eye beside a chip hides or shows its icon), the buttons, the panels beside the description (the info panel, Friends and Achievements: drag to reorder, switch to hide), the info panel rows (the same entries as the chips, Steam ones and Last backup included; drag a row by its dots to move it; holding it near the top or bottom of the page scrolls it), how play time is written ("206,7 hours" or "206h 42m"), the period Recent play time counts, and which of the description, tags and media (Steam clips and screenshots, an emulator's screenshots) show and in what order, and whether the media shows screenshots and video |
 | Appearance | The theme in use: pick one, or mix colors and a style, and save the pair as a theme |
 | Customize | Every color and style setting, by part of the window, with the colors and style in use |

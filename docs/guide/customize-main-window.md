@@ -42,11 +42,6 @@ The narrow bar on the far left with the logo and the navigation icons.
 
 The app icon (Settings → General → App icon) is the same dog in a color theme's five `dog_background`…`dog_details` colors, without the barks and with the tile's gradient always running top to bottom; under Match theme it follows your changes to them.
 - `logo_hover`: the wash over the logo under the mouse or while its menu is open.
-- `update_dot`, `update_dot_size`: the dot on the logo when a newer version is waiting, and its size.
-- `update_dot_corner`, `update_dot_margin`: which corner it sits in, and how far in from the edges (negative pushes it out past the edge).
-- `update_dot_gap`: the space cut out of the logo around that dot, where the rail shows through; 0 for none.
-- `problem_dot`: the dot on the logo while a [problem with your files](data-folder.md#problems) needs your attention.
-- `problem_dot_size`, `problem_dot_corner`, `problem_dot_margin`, `problem_dot_gap`: that dot's size, corner, distance from the edges and cut-out, each like the update dot's; except for the corner, they follow it unless set.
 
 ### Buttons
 
@@ -80,6 +75,30 @@ The row of round buttons at the top, centered on the window (List/Grid, Overview
 - `status_avatar_size`, `status_avatar_hover`: the Steam friends button's profile picture, and the ring around it under the mouse.
 - `status_size`, `status_border`, `status_border_width`: the status dot on that picture, and the ring that cuts it out of the picture.
 - `status_online`, `status_away`, `status_invisible`: the dot's color when online, away, and the hollow ring when invisible.
+
+## The notification bell (`[notifications]`)
+
+The bell shows what needs you (a number), and, when nothing does but an update is waiting or an Import set folders aside, a dot. It sits in the toolbar, the rail or the logo, as set in Settings → General → Notifications. A theme that still has the rail's `update_dot*` or `problem_dot*` keys gets a "was removed" line under the Customize page's problems button; these keys are now in `[notifications]`.
+
+### Badge
+
+- `count_background`, `count_text`: the number's badge and its text.
+- `count_size`, `count_padding`, `count_font_size`: the badge's height (it is never narrower), the space left and right of the number, and its size.
+- `dot_color`, `dot_size`: the dot.
+- `ring_color`, `ring_width`: the ring around the badge so it reads on the button under it; 0 for none.
+
+### Where the badge sits
+
+- `rail_count_top`, `rail_count_right`, `rail_dot_top`, `rail_dot_right`: the badge and the dot on the rail's bell, as the distance from the button's top and right edges (negative pushes it out past the edge).
+- `toolbar_count_top`, `toolbar_count_right`, `toolbar_dot_top`, `toolbar_dot_right`: the same on the toolbar's bell.
+- `logo_count_top`, `logo_count_right`, `logo_dot_top`, `logo_dot_right`: the same on the logo, when the bell is in the logo menu.
+- `logo_gap`: the space cut out of the logo around its badge, where the rail shows through; 0 for none.
+- `menu_badge_width`, `menu_dot_right`: the badge's room at the right of the logo menu's Notifications entry, and how far in its dot sits.
+
+### Swing
+
+- `swing_duration`: how long the bell's swing lasts when something new needs you, in milliseconds; 0 for none. Reduce motion turns it off.
+- `swing_angle`: how far it swings to the first side, in degrees; each swing after it is smaller.
 
 ## Search box (`[search]`)
 

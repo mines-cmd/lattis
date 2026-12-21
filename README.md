@@ -71,7 +71,7 @@ Lattis takes care of the rest itself:
 
 - **Menu entry.** The first time it runs, it adds itself to your applications menu, with its icon. If you move the file, the entry follows it.
 - **A place for it.** **Move** in Settings → General, or on the setup guide's last step, puts the AppImage in `~/Applications`, next to the emulators it installs. The menu entry follows it.
-- **Updates.** Once a day it checks for a new release (one request to GitHub). When there is one, the app menu offers **Update to &lt;version&gt;** with the release notes. Lattis downloads it, replaces its own file in place, and restarts when you're ready. Turn the check off with **Check for updates** in Settings → General.
+- **Updates.** Once a day it checks for a new release (one request to GitHub). When there is one, the notification bell offers **Update to &lt;version&gt;** with the release notes. Lattis downloads it, replaces its own file in place, and restarts when you're ready. Turn the check off with **Check for updates** in Settings → General.
 - **Start at login.** Turn it on in Settings → General.
 
 See [Getting started](docs/guide/getting-started.md) in the user guide for more.

@@ -129,6 +129,28 @@ SettingsPage {
             }
         }
         SettingsLabeledRow {
+            label: qsTr("Notifications")
+            note: qsTr("Where the bell shows. Only one place at a time.")
+            SegmentedToggle {
+                accessibleName: qsTr("Notifications")
+                choices: [{ id: "auto", text: qsTr("Automatic") },
+                          { id: "toolbar", text: qsTr("Toolbar") },
+                          { id: "rail", text: qsTr("Rail") },
+                          { id: "logo", text: qsTr("Logo menu") }]
+                current: General.notificationsPlace
+                onPicked: id => {
+                    const err = General.setNotificationsPlace(id)
+                    error.text = err
+                }
+            }
+        }
+        SettingsStrip {
+            visible: General.bellPlaceNote !== ""
+            outlined: false
+            iconPath: Icons.alertTriangleLine
+            text: General.bellPlaceNote
+        }
+        SettingsLabeledRow {
             label: qsTr("App icon")
             note: General.appIconManagedBy !== ""
                   ? qsTr("The icon on the window. %1 manages your applications menu entry, so the icon there stays as it set it.").arg(General.appIconManagedBy)

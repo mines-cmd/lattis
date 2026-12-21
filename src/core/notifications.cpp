@@ -39,16 +39,9 @@ Notifications::Notifications(const Setup &setup, QObject *parent)
     connect(AppUpdate::instance(), &AppUpdate::changed, this, onChange);
     connect(Installer::instance(), &Installer::emulatorsChanged, this, onChange);
     connect(Backups::instance(), &Backups::importsChanged, this, onChange);
-    if (m_setup.general) {
-        const auto onPlace = [this] { refreshPlace(); };
-        connect(m_setup.general, &General::notificationsPlaceChanged, this, onPlace);
-        connect(m_setup.general, &General::toolbarChanged, this, onPlace);
-        connect(m_setup.general, &General::toolbarHiddenButtonsChanged, this, onPlace);
-        connect(m_setup.general, &General::railHiddenChanged, this, onPlace);
-        connect(m_setup.general, &General::railHiddenButtonsChanged, this, onPlace);
-    }
+    if (m_setup.general)
+        connect(m_setup.general, &General::bellPlaceChanged, this, &Notifications::placeChanged);
     refresh();
-    refreshPlace();
 }
 
 void Notifications::refresh()
@@ -56,8 +49,14 @@ void Notifications::refresh()
     int needs = Problems::instance()->seriousCount();
     if (m_setup.libraryNeeds)
         needs += m_setup.libraryNeeds();
-    const int updates = (AppUpdate::instance()->notify() ? 1 : 0) + int(Installer::instance()->updates().size());
-    const int imports = int(Backups::instance()->notices().size());
+    int updates = (AppUpdate::instance()->notify() ? 1 : 0) + int(Installer::instance()->updates().size());
+    int imports = int(Backups::instance()->notices().size());
+    if (m_sampleNeeds >= 0)
+        needs = m_sampleNeeds;
+    if (m_sampleUpdates >= 0)
+        updates = m_sampleUpdates;
+    if (m_sampleImports >= 0)
+        imports = m_sampleImports;
     if (needs == m_needs && updates == m_updates && imports == m_imports)
         return;
     const bool arrived = needs > m_needs;
@@ -69,21 +68,22 @@ void Notifications::refresh()
         emit needsYouArrived();
 }
 
-void Notifications::refreshPlace()
+QString Notifications::place() const
 {
-    NotificationPlace::Input input;
-    if (m_setup.general) {
-        input.choice = m_setup.general->notificationsPlace();
-        input.toolbarOn = m_setup.general->toolbar();
-        input.toolbarBellHidden = m_setup.general->toolbarHiddenButtons().contains(QLatin1String("notifications"));
-        input.railHidden = m_setup.general->railHidden();
-        input.railBellHidden = m_setup.general->railHiddenButtons().contains(QLatin1String("notifications"));
-    }
-    const NotificationPlace::Result result = NotificationPlace::resolve(input);
-    if (result == m_place)
-        return;
-    m_place = result;
-    emit placeChanged();
+    return m_setup.general ? m_setup.general->bellPlace() : NotificationPlace::kLogo;
+}
+
+QString Notifications::placeNote() const
+{
+    return m_setup.general ? m_setup.general->bellPlaceNote() : QString();
+}
+
+void Notifications::setSample(int needs, int updates, int imports)
+{
+    m_sampleNeeds = needs;
+    m_sampleUpdates = updates;
+    m_sampleImports = imports;
+    refresh();
 }
 
 QString Notifications::tooltip() const

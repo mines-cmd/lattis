@@ -223,6 +223,8 @@ ApplicationWindow {
 
     property bool statsOpen: false
     property bool overviewOpen: false
+    // The notification center's popover is open: its bell (toolbar or rail) shows it.
+    property bool notificationsOpen: false
     // The views under the page stay drawn while it fades in and out.
     readonly property bool statsCovering: statsOpen && statsPage.opacity === 1
     readonly property bool overviewCovering: overviewOpen && overviewPage.opacity === 1
@@ -1124,6 +1126,7 @@ ApplicationWindow {
                 browser.openMenu(Library.rowOfGame(browser.currentGame.id))
             break
         case "app_menu": rail.openMenu(); break
+        case "notifications": toggleNotifications(); break
         case "undo": toast.undo(); break
         case "overview": setOverviewOpen(!overviewOpen); break
         case "play_statistics": setStatsOpen(!statsOpen); break
@@ -1428,6 +1431,12 @@ ApplicationWindow {
         target: aboutDialog.item
         function onClosed() { browser.focusList() }
         function onUpdateRequested() { window.openUpdate() }
+    }
+
+    // PLACEHOLDER: the bell, F6 and the logo menu's Notifications entry all end here, and the popover replaces the
+    // body (it opens under the bell Notifications picks and sets notificationsOpen while it is shown).
+    function toggleNotifications() {
+        toast.show(qsTr("The notification center isn't ready yet."))
     }
 
     function openProblems() {
@@ -1739,13 +1748,13 @@ ApplicationWindow {
                 // Above the list, which reaches into the rail's slot while the rail is hidden, so the logo stays on top.
                 z: 1
                 startedUp: window.startedUp
+                bellOpen: window.notificationsOpen
                 Layout.fillHeight: true
                 Layout.preferredWidth: Theme.rail.width
                 onAddGame: window.addGame()
                 onOpenSettings: window.openSettings()
                 onAction: name => window.run(name)
                 onEditTheme: window.openSettingsAt("appearance")
-                onShowProblems: window.openProblems()
                 onFailed: (title, error) => toast.fail(title, error)
                 onUndoable: (text, link) => toast.show(text, link)
                 onEditPlatform: id => window.openSettingsAt("platforms", id)
@@ -2129,6 +2138,7 @@ ApplicationWindow {
                               : Math.max(low, Math.min(high - width, (window.width - width) / 2))
         y: Theme.toolbar.marginTop
         started: window.startedUp
+        bellOpen: window.notificationsOpen
         checkedButton: window.statsOpen ? "play_statistics" : window.galleryOpen ? "gallery" : window.overviewOpen ? "overview" : ""
         onTriggered: name => window.run(name)
         onFailed: (title, error) => toast.fail(title, error)

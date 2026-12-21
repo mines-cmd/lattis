@@ -4,6 +4,7 @@
 #include "gamepagesettings.h"
 #include "gallerysettings.h"
 #include "generalsettings.h"
+#include "notificationlogic.h"
 #include "overviewsettings.h"
 
 #include <QCoreApplication>
@@ -37,6 +38,10 @@ class General : public QObject
     // "auto", "toolbar", "rail" or "logo": where the user asked for the notifications bell (Notifications.place
     // is where it is).
     Q_PROPERTY(QString notificationsPlace READ notificationsPlace NOTIFY notificationsPlaceChanged)
+    // "toolbar", "rail" or "logo": where the bell is, whatever the user chose (resolved here, not in Notifications,
+    // so the toolbar and the rail know before the first frame), and why it isn't where they chose, or empty.
+    Q_PROPERTY(QString bellPlace READ bellPlace NOTIFY bellPlaceChanged)
+    Q_PROPERTY(QString bellPlaceNote READ bellPlaceNote NOTIFY bellPlaceChanged)
     Q_PROPERTY(int gridCoverWidth READ gridCoverWidth NOTIFY gridChanged)
     Q_PROPERTY(bool gridPanel READ gridPanel NOTIFY gridChanged)
     Q_PROPERTY(bool gridShowTitles READ gridShowTitles NOTIFY gridChanged)
@@ -109,6 +114,8 @@ public:
     bool toolbar() const { return m_settings.toolbar; }
     QString view() const { return m_settings.view; }
     QString notificationsPlace() const { return m_settings.notificationsPlace; }
+    QString bellPlace() const { return m_bellPlace.place; }
+    QString bellPlaceNote() const { return m_bellPlace.note; }
     int gridCoverWidth() const { return m_settings.gridCoverWidth; }
     bool gridPanel() const { return m_settings.gridPanel; }
     bool gridShowTitles() const { return m_settings.gridShowTitles; }
@@ -216,6 +223,7 @@ signals:
     void toolbarChanged();
     void viewChanged();
     void notificationsPlaceChanged();
+    void bellPlaceChanged();
     void gridChanged();
     void clipVolumeChanged();
     void railHiddenButtonsChanged();
@@ -248,6 +256,7 @@ private:
     bool m_startedFullscreen = false;
     QString m_missingLibrary;
     GeneralSettings m_settings;
+    NotificationPlace::Result m_bellPlace;
     GamePageSettings m_gamePage;
     GallerySettings m_gallery;
     QStringList m_galleryProblems;

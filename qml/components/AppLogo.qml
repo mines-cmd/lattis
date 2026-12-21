@@ -8,23 +8,11 @@ Item {
 
     property real size: Theme.rail.logoSize
     property bool highlighted: false
-    property bool updateWaiting: false
-    property bool problemWaiting: false
+    // The bell's badge is on the logo while the bell is in the logo menu.
+    property bool bellStarted: false
 
     readonly property real radius: Theme.rail.logoRadius * size / Theme.rail.logoSize
-
-    readonly property real dotSize: Theme.rail.updateDotSize
-    readonly property real dotX: Theme.rail.updateDotCorner.endsWith("left")
-                                 ? Theme.rail.updateDotMargin : width - dotSize - Theme.rail.updateDotMargin
-    readonly property real dotY: Theme.rail.updateDotCorner.startsWith("top")
-                                 ? Theme.rail.updateDotMargin : height - dotSize - Theme.rail.updateDotMargin
-    readonly property real problemSize: Theme.rail.problemDotSize
-    readonly property real problemX: Theme.rail.problemDotCorner.endsWith("left")
-                                     ? Theme.rail.problemDotMargin : width - problemSize - Theme.rail.problemDotMargin
-    readonly property real problemY: Theme.rail.problemDotCorner.startsWith("top")
-                                     ? Theme.rail.problemDotMargin : height - problemSize - Theme.rail.problemDotMargin
-    readonly property bool cut: (updateWaiting && Theme.rail.updateDotGap > 0)
-                                || (problemWaiting && Theme.rail.problemDotGap > 0)
+    readonly property bool cut: badge.shown && Theme.notifications.logoGap > 0
     property real lift: highlighted ? 1 : 0
     Behavior on lift { enabled: Motion.on; MotionNumber {} }
 
@@ -72,40 +60,19 @@ Item {
 
         // Not `visible`: showing a child of a hidden item doesn't redraw it in the layer.
         Rectangle {
-            opacity: root.updateWaiting && Theme.rail.updateDotGap > 0 ? 1 : 0
-            x: root.dotX + 2 - Theme.rail.updateDotGap
-            y: root.dotY + 2 - Theme.rail.updateDotGap
-            width: root.dotSize + 2 * Theme.rail.updateDotGap
-            height: width
-            radius: width / 2
-        }
-        Rectangle {
-            opacity: root.problemWaiting && Theme.rail.problemDotGap > 0 ? 1 : 0
-            x: root.problemX + 2 - Theme.rail.problemDotGap
-            y: root.problemY + 2 - Theme.rail.problemDotGap
-            width: root.problemSize + 2 * Theme.rail.problemDotGap
-            height: width
-            radius: width / 2
+            opacity: root.cut ? 1 : 0
+            x: badge.x + 2 - Theme.notifications.logoGap
+            y: badge.y + 2 - Theme.notifications.logoGap
+            width: badge.width + 2 * Theme.notifications.logoGap
+            height: badge.height + 2 * Theme.notifications.logoGap
+            radius: Math.min(width, height) / 2
         }
     }
 
-    Rectangle {
-        visible: root.updateWaiting
-        x: root.dotX
-        y: root.dotY
-        width: root.dotSize
-        height: width
-        radius: width / 2
-        color: Theme.rail.updateDot
-    }
-
-    Rectangle {
-        visible: root.problemWaiting
-        x: root.problemX
-        y: root.problemY
-        width: root.problemSize
-        height: width
-        radius: width / 2
-        color: Theme.rail.problemDot
+    NotificationBadge {
+        id: badge
+        place: "logo"
+        started: root.bellStarted
+        ring: false
     }
 }

@@ -297,6 +297,8 @@ const Hook kHooks[] = {
     {"LATTIS_STATS", {6}, "statsForScreenshot"},
     {"LATTIS_OVERVIEW", {6}, "overviewForScreenshot", Argument::IfSet},
     {"LATTIS_GALLERY", {6}, "galleryForScreenshot"},
+    // Puts these numbers on the notification bell's badge (needs, updates, imports; `open` shows it open).
+    {"LATTIS_NOTIFICATIONS", {2}, "notificationsForScreenshot"},
     // Opens the app menu, a platform button's menu, the rail's or the toolbar's.
     {"LATTIS_APP_MENU", {6}, "appMenuForScreenshot"},
     {"LATTIS_PLATFORM_MENU", {6}, "platformMenuForScreenshot"},
@@ -305,7 +307,7 @@ const Hook kHooks[] = {
     {"LATTIS_TOOLBAR_MENU", {6}, "toolbarMenuForScreenshot", Argument::One},
     // Runs an action.
     {"LATTIS_ACTION", {6}, "run", Argument::Text, onWindow},
-    // Opens the app menu's list of problems.
+    // Opens the Problems dialog.
     {"LATTIS_PROBLEMS", {6}, "openProblems", Argument::Presence, onWindow},
     // Opens the setup guide at a step.
     {"LATTIS_SETUP_STEP", {4}, "openSetupAt"},

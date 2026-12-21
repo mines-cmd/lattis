@@ -18,6 +18,9 @@ Surface {
     signal menuRequested()
     property bool hasMenu: false
     property bool menuOpen: false
+    // The icon's turn, in degrees (the bell's swing), about a point a little below its top.
+    property real iconAngle: 0
+    property real iconPivot: 0.5
     readonly property bool hot: mouse.containsMouse || menuOpen
     // Pointer positions are in this button's coordinates: map them with mapToItem(), since the
     // button itself moves while it's dragged.
@@ -77,6 +80,11 @@ Surface {
         anchors.centerIn: parent
         path: root.icon
         size: Theme.rail.iconSize
+        transform: Rotation {
+            origin.x: Theme.rail.iconSize / 2
+            origin.y: Theme.rail.iconSize * root.iconPivot
+            angle: root.iconAngle
+        }
         color: root.selected ? Theme.rail.selectedIcon
                              : root.hot ? Theme.rail.iconHover : Theme.rail.icon
 

@@ -11,6 +11,8 @@ Rectangle {
     property string iconPath: Icons.informationLine
     // The amber look, for something that holds an action back.
     property bool warning: false
+    // The outline; off for a strip that is only a quiet note.
+    property bool outlined: true
     property int textFormat: Text.PlainText
     default property alias actions: actionRow.data
 
@@ -19,7 +21,7 @@ Rectangle {
     radius: Theme.notice.radius
     color: Qt.alpha(warning ? Theme.notice.warningTint : Theme.notice.neutralTint, Theme.notice.tintOpacity)
     border.color: warning ? Theme.notice.warningBorder : Theme.notice.neutralBorder
-    border.width: Theme.notice.borderWidth
+    border.width: outlined ? Theme.notice.borderWidth : 0
 
     RowLayout {
         id: content

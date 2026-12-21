@@ -455,6 +455,13 @@ Item {
             rail.openRailMenu(rail.height / 2)
     }
 
+    // "<needs>,<updates>,<imports>[,open]": the bell's badge as if that many waited, and with `open` its open look.
+    function notificationsForScreenshot(spec) {
+        const parts = spec.split(",")
+        Notifications.setSample(Number(parts[0] ?? 0), Number(parts[1] ?? 0), Number(parts[2] ?? 0))
+        window.notificationsOpen = parts.includes("open")
+    }
+
     function toolbarMenuForScreenshot() {
         toolbar.openMenu(toolbar.width / 2, toolbar.height)
     }

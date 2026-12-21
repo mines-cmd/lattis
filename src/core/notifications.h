@@ -40,7 +40,7 @@ class Notifications : public QObject
     // The Imports with a notice to show.
     Q_PROPERTY(int importCount READ importCount NOTIFY changed)
     Q_PROPERTY(QString tooltip READ tooltip NOTIFY changed)
-    // "toolbar", "rail" or "logo": where the bell is, whatever the user chose.
+    // "toolbar", "rail" or "logo": where the bell is, whatever the user chose (General's bellPlace).
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
     // Why the bell isn't where the user chose, or empty.
     Q_PROPERTY(QString placeNote READ placeNote NOTIFY placeChanged)
@@ -62,9 +62,13 @@ public:
     bool updatesWaiting() const { return m_updates > 0; }
     int importCount() const { return m_imports; }
     QString tooltip() const;
-    QString place() const { return m_place.place; }
-    QString placeNote() const { return m_place.note; }
+    QString place() const;
+    QString placeNote() const;
     QVariantList recent() const;
+
+    // Shows these counts instead of the real ones, for the screenshot hook (LATTIS_NOTIFICATIONS): negative
+    // keeps the real one.
+    Q_INVOKABLE void setSample(int needs, int updates, int imports);
 
     // Adds a finished event under Recent: {kind, icon, title, detail, notesRef}. Gives its id.
     Q_INVOKABLE QString addRecent(const QVariantMap &entry);
@@ -84,7 +88,6 @@ private slots:
     void refresh();
 
 private:
-    void refreshPlace();
     void saveRecent();
 
     static inline Setup s_setup;
@@ -92,6 +95,8 @@ private:
     int m_needs = 0;
     int m_updates = 0;
     int m_imports = 0;
-    NotificationPlace::Result m_place;
+    int m_sampleNeeds = -1;
+    int m_sampleUpdates = -1;
+    int m_sampleImports = -1;
     RecentStore m_recent;
 };

@@ -41,6 +41,7 @@ private slots:
     void railButtonOrderSetting();
     void toolbarSettings();
     void notificationsPlaceSetting();
+    void bellPlaceFollowsTheSettings();
     void gridSettings();
     void gridGamePageLists();
     void gallerySettings();
@@ -563,6 +564,46 @@ void GeneralTest::notificationsPlaceSetting()
     QCOMPARE(general.notificationsPlace(), QStringLiteral("auto"));
     QVERIFY(settings.open(QIODevice::ReadOnly));
     QVERIFY(!settings.readAll().contains("notifications_place"));
+}
+
+void GeneralTest::bellPlaceFollowsTheSettings()
+{
+    QTemporaryDir data;
+    General general(data.path());
+    QFile settings(data.filePath(QStringLiteral("settings.toml")));
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.close();
+    QSignalSpy changed(&general, &General::bellPlaceChanged);
+
+    // Automatic: the toolbar is off by default, the rail is on.
+    QCOMPARE(general.bellPlace(), QStringLiteral("rail"));
+    QCOMPARE(general.bellPlaceNote(), QString());
+
+    QCOMPARE(general.setToolbar(true), QString());
+    QCOMPARE(general.bellPlace(), QStringLiteral("toolbar"));
+    QCOMPARE(changed.size(), 1);
+
+    // A choice that is on stays put, whatever else is on.
+    QCOMPARE(general.setNotificationsPlace(QStringLiteral("rail")), QString());
+    QCOMPARE(general.bellPlace(), QStringLiteral("rail"));
+    QCOMPARE(general.bellPlaceNote(), QString());
+    QCOMPARE(changed.size(), 2);
+
+    // One that is turned off falls back, with the reason.
+    QCOMPARE(general.setRailHidden(true), QString());
+    QCOMPARE(general.bellPlace(), QStringLiteral("toolbar"));
+    QCOMPARE(general.bellPlaceNote(), QStringLiteral("The rail is off, so the bell is in the toolbar for now."));
+    QCOMPARE(changed.size(), 3);
+
+    // Hiding the bell in a list counts as that place being off.
+    QCOMPARE(general.setToolbarButtonShown(QStringLiteral("notifications"), false), QString());
+    QCOMPARE(general.bellPlace(), QStringLiteral("logo"));
+    QCOMPARE(general.bellPlaceNote(), QStringLiteral("The rail is off, so the bell is in the logo menu for now."));
+    QCOMPARE(changed.size(), 4);
+
+    // Turning the toolbar off changes nothing about where the bell is, so nothing is announced.
+    QCOMPARE(general.setToolbar(false), QString());
+    QCOMPARE(changed.size(), 4);
 }
 
 void GeneralTest::toolbarSettings()

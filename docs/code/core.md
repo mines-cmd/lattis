@@ -162,7 +162,7 @@ Two kinds of writer don't use it. `SteamSync` writes Steam's own files with a `Q
 
 ## Problems
 
-A write that fails, or a file that doesn't parse, is told in one place: `Problems` (`problems.*`), a list of problems that each have a source, a message and a file. While it isn't empty the app menu has an entry with their count, which lists them all, and each Settings page that has a problems button shows the ones of its sources. The rail's logo has a red dot only for the serious ones ([below](#the-red-dot)).
+A write that fails, or a file that doesn't parse, is told in one place: `Problems` (`problems.*`), a list of problems that each have a source, a message and a file. While it isn't empty the notification center counts them, and each Settings page that has a problems button shows the ones of its sources. The notification center's count includes only the serious ones ([below](#the-red-dot)).
 
 It holds two kinds, because they end differently.
 
@@ -184,7 +184,7 @@ A writer reports even when its caller shows the error too, as a dialog that clos
 
 ### The red dot
 
-`serious` is true while anything in the list lights the logo's dot. The dot is for what leaves something broken: every write that failed or change that wasn't applied (all of `report`, `saved` and `savedMessage`); a whole file that can't be read or parsed; a library that can't be created or upgraded; a Flatpak emulator that can't read a ROM folder. Nothing else: an ignored line (a wrong value, an unknown setting or name), an entry skipped or changed, a shortcut conflict, a theme notice, an emulator that isn't installed, a ROM folder that isn't found, platform setup, Steam not found. The list and its count have all of them.
+`serious` is true while anything in the list counts as needing you. The dot is for what leaves something broken: every write that failed or change that wasn't applied (all of `report`, `saved` and `savedMessage`); a whole file that can't be read or parsed; a library that can't be created or upgraded; a Flatpak emulator that can't read a ROM folder. Nothing else: an ignored line (a wrong value, an unknown setting or name), an entry skipped or changed, a shortcut conflict, a theme notice, an emulator that isn't installed, a ROM folder that isn't found, platform setup, Steam not found. The list and its count have all of them.
 
 `Problems` can't tell these apart by their words, so `setLoaded` takes a second list, `serious`, with those of the messages that light the dot. Every caller says:
 
@@ -312,7 +312,8 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 |---|---|
 | `needsCount`, `updatesCount`, `updatesWaiting`, `importCount` | The counts above |
 | `tooltip` | The bell's tooltip |
-| `place`, `placeNote` | Where the bell is now, and why it isn't where the user chose |
+| `place`, `placeNote` | Where the bell is now, and why it isn't where the user chose; both forward to `General.bellPlace` / `bellPlaceNote`, which resolve it in `load()` so the toolbar and rail can place the bell before `Notifications` exists |
+| `setSample(needs, updates, imports)` | Screenshot hook: counts shown in place of the real ones (-1 = real); see `LATTIS_NOTIFICATIONS` |
 | `recent` | Recent, newest first, as `{id, kind, icon, title, detail, at, notesRef}` |
 | `addRecent(entry)` | Adds `{kind, icon, title, detail, notesRef}` (a title is required); returns its id |
 | `dismissRecent(id)`, `clearRecent()` | Removes one entry, or all |
@@ -369,10 +370,10 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 |---|---|
 | `entries` | One `{message, text, path, line, file, sources, dismissable}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it. `dismissable` is true when only failed writes say it |
 | `count` | The number of entries |
-| `serious` | Whether any problem lights the logo's dot |
+| `serious` | Whether any problem needs you (the bell's count) |
 | `seriousCount()` | C++: how many of `count` are serious (one per distinct message) |
 | `dismiss(message)` | Takes a `dismissable` entry off the list; the next failure of that write lists it again |
-| `setLoaded(source, messages, serious, dataDir, file)` | C++: what `source` found in its files, in place of what it found before; `serious` are those of `messages` that light the dot |
+| `setLoaded(source, messages, serious, dataDir, file)` | C++: what `source` found in its files, in place of what it found before; `serious` are those of `messages` that need you |
 | `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
 | `saved(source, file, error)` | C++: `report` with "Couldn't save <name>: <error>"; returns `error` |
 | `savedMessage(source, file, error)` | C++: the same report, but returns that message (empty if the write worked), for a caller that shows it as it is |
@@ -467,7 +468,7 @@ Items are found in the main window and in any other visible window (Settings); t
 | `railHiddenButtons` | The rail's bottom buttons turned off in its menu, by action name (`steam_friends`, `add_game`, `overview`, `play_statistics`, `gallery`, `toggle_view`, `notifications`, `open_settings`; `rail_hidden_buttons`). `setRailButtonShown(name, shown)` writes it, removing the key when none is hidden; its own signal, `railHiddenButtonsChanged`, for the same reason |
 | `railButtonOrder` | The same buttons in the order the rail shows them (`rail_button_order`; a button the key leaves out follows the listed ones, via `orderedRailButtons()`). `setRailButtonOrder(order)` takes every name and removes the key when the order is the default; its own signal, `railButtonOrderChanged` |
 | `toolbar`, `toolbarHiddenButtons`, `toolbarButtonOrder` | The top toolbar: `[general] toolbar` (default false) shows it; `toolbar_hidden_buttons` and `toolbar_button_order` are the rail's two lists for its own buttons, with the same names, validation and warnings. `setToolbar(bool)`, `setToolbarButtonShown(name, shown)` and `setToolbarButtonOrder(order)` write them, removing a key at its default |
-| `notificationsPlace` | Where the user asked for the notifications bell: `[general] notifications_place`, `"auto"` (the default), `"toolbar"`, `"rail"` or `"logo"`; another value warns and keeps `"auto"`. `setNotificationsPlace(place)` writes it, removing the key at `"auto"`; its own signal, `notificationsPlaceChanged`. `Notifications.place` is where the bell really is |
+| `notificationsPlace` | Where the user asked for the notifications bell: `[general] notifications_place`, `"auto"` (the default), `"toolbar"`, `"rail"` or `"logo"`; another value warns and keeps `"auto"`. `setNotificationsPlace(place)` writes it, removing the key at `"auto"`; its own signal, `notificationsPlaceChanged`. `bellPlace` (`"toolbar"`, `"rail"` or `"logo"`) is where the bell really is, and `bellPlaceNote` says why it isn't where the user chose (empty otherwise), each with `bellPlaceChanged`; they follow `notificationsPlace`, `toolbar`, `railHidden` and the two hidden-button lists |
 | `view`, `gridCoverWidth`, `gridPanel`, `gridShowTitles` | The library view and the Grid view's saved state: `[general] view` (`"list"` by default, or `"grid"`), `grid_cover_width` (target cover width, 80 to 600, default 220), `grid_panel` (the side panel shows, default true) and `grid_show_titles` (default false). `setView(view)`, `setGridCoverWidth(width)` (clamped), `setGridPanel(bool)` and `setGridShowTitles(bool)` write them, removing a key at its default. `view` has its own signal, `viewChanged`, and the other three `gridChanged`, so a switch leaves the window alone |
 | `appMenuEntry`, `isAppImage` | `[general] app_menu_entry` (default true; written only as `false`) keeps Lattis's own applications-menu entry ([install](install.md#lattiss-own-menu-entry)). `isAppImage` is true when `$APPIMAGE` is set. `setAppMenuEntry(bool)` |
 | `appIcon`, `appIconManagedBy` | `[general] app_icon`: `"theme"` (Match theme, the default; the key is then left out) or a color theme's name, whose `[rail] dog_*` colors the app icon takes ([install](install.md#applying-the-app-icon)); any other string, such as a deleted theme's name, is kept and counts as Match theme. `appIconManagedBy` names Gear Lever or AppImageLauncher when one owns the AppImage's menu entry, which the icon then leaves alone, else `""`. `setAppIcon(choice)`; its own signal, `appIconChanged`, so a change leaves the window alone |

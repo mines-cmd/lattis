@@ -79,6 +79,7 @@ Open save folder, [Run a program in the prefix](windows-games.md#running-a-progr
 | F11 | Fullscreen |
 | Ctrl+Shift+L | Look up missing info |
 | F10 | The app menu |
+| F6 | The notification center (the bell) |
 
 Scan ROM folders now, Sync Steam library, Close Steam and apply, Close Heroic and apply, Setup guide and About have no keys at first.
 

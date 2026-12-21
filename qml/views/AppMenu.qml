@@ -10,7 +10,6 @@ SettingsMenu {
 
     signal chosen(string name)
     signal editTheme()
-    signal showProblems()
 
     readonly property int steamWaiting: Library.steamWaiting.length
     readonly property bool hasRomFolders: Library.platformSettings.some(p => (p.romFolders ?? []).length > 0)
@@ -35,12 +34,22 @@ SettingsMenu {
     }
 
     SettingsMenuItem {
-        iconPath: Icons.alertTriangleLine
-        visible: Problems.count > 0
-        text: qsTr("%n problem(s)", "", Problems.count)
-        onTriggered: Qt.callLater(root.showProblems)
+        iconPath: Icons.bell
+        visible: General.bellPlace === "logo"
+        text: qsTr("Notifications")
+        trailing: Item {
+            implicitWidth: Theme.notifications.menuBadgeWidth
+            implicitHeight: Theme.notifications.countSize
+
+            NotificationBadge {
+                place: "menu"
+                started: true
+                ring: false
+            }
+        }
+        onTriggered: Qt.callLater(() => root.chosen("notifications"))
     }
-    SettingsMenuSeparator { visible: Problems.count > 0 }
+    SettingsMenuSeparator { visible: General.bellPlace === "logo" }
     Entry {
         actionName: "apply_steam_changes"
         iconPath: Icons.steamLine
@@ -51,29 +60,6 @@ SettingsMenu {
             : qsTr("Apply %1 Steam changes").arg(root.steamWaiting)
     }
     SettingsMenuSeparator { visible: root.steamWaiting > 0 }
-    SettingsMenuItem {
-        iconPath: Icons.download
-        visible: AppUpdate.notify
-        text: AppUpdate.state === "ready" ? qsTr("Restart to update to %1").arg(AppUpdate.latestVersion)
-            : qsTr("Update to %1").arg(AppUpdate.latestVersion)
-        onTriggered: Qt.callLater(() => root.chosen("update_app"))
-    }
-    SettingsMenuItem {
-        readonly property var updates: Installer.updates
-        readonly property var waiting: updates.filter(u => u.state === "idle" || u.state === "failed")
-        iconPath: Icons.download
-        visible: updates.length > 0
-        enabled: waiting.length > 0
-        text: waiting.length === 0
-              ? (updates.length === 1 ? qsTr("Updating %1").arg(updates[0].name) : qsTr("Updating"))
-            : waiting.length === 1 ? qsTr("Update %1 to %2").arg(waiting[0].name).arg(waiting[0].version)
-            : waiting.every(u => u.kind === "game") ? qsTr("Update %1 games").arg(waiting.length)
-            : waiting.every(u => u.kind === "emulator") ? qsTr("Update %1 emulators").arg(waiting.length)
-            : waiting.every(u => u.kind === "manager") ? qsTr("Update %1 mod managers").arg(waiting.length)
-            : qsTr("Update %1 items").arg(waiting.length)
-        onTriggered: Qt.callLater(() => root.chosen("update_emulators"))
-    }
-    SettingsMenuSeparator { visible: AppUpdate.notify || Installer.updates.length > 0 }
     Entry {
         actionName: "add_game"
         iconPath: Icons.add
@@ -91,14 +77,6 @@ SettingsMenu {
         visible: root.hasRomFolders
         enabled: !Library.scanning
         text: Library.scanning ? qsTr("Scanning") : qsTr("Scan ROM folders now")
-    }
-    SettingsMenuItem {
-        iconPath: Icons.download
-        visible: Object.values(Installer.emulators).some(e => e.installedByApp && e.route === "appimage")
-                 || (void Installer.games, Installer.checkableGames() > 0)
-                 || (AppUpdate.available && General.checkForUpdates)
-        text: qsTr("Check for updates")
-        onTriggered: Qt.callLater(() => root.chosen("check_updates"))
     }
     Entry {
         actionName: "sync_steam"

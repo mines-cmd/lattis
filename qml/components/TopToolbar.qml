@@ -14,6 +14,8 @@ Rectangle {
 
     // Not before the first frame: the friends button reads Steam's files once it exists.
     property bool started: false
+    // The notification center's popover is open: the bell looks as under the pointer.
+    property bool bellOpen: false
     readonly property bool steamFound: Library.steam.found === true
 
     readonly property var fixedButtons: ({
@@ -23,13 +25,16 @@ Rectangle {
         gallery: { icon: Icons.image, checkedIcon: Icons.imageFill, tip: qsTr("Gallery"), action: "gallery" },
         toggle_view: { icon: Icons.layoutGrid, gridIcon: Icons.viewList, tip: qsTr("Grid view"), gridTip: qsTr("List view"),
                        menuText: qsTr("Switch view"), action: "toggle_view" },
+        notifications: { icon: Icons.bell, tip: qsTr("Notifications"), action: "notifications", bell: true },
         open_settings: { icon: Icons.gear, tip: qsTr("Settings"), action: "open_settings" }
     })
     readonly property var known: steamFound
         ? Object.assign({}, fixedButtons, { steam_friends: { icon: Icons.users, tip: qsTr("Steam friends"), friends: true } })
         : fixedButtons
+    // The bell is only in the place Notifications picks, even though both button lists name it.
     readonly property var buttons: General.toolbar
-        ? General.toolbarButtonOrder.filter(b => known[b] !== undefined && !General.toolbarHiddenButtons.includes(b)) : []
+        ? General.toolbarButtonOrder.filter(b => known[b] !== undefined && !General.toolbarHiddenButtons.includes(b)
+                                                 && (b !== "notifications" || General.bellPlace === "toolbar")) : []
 
     property string dragName: ""
     property int dragFrom: -1
@@ -203,6 +208,7 @@ Rectangle {
                 required property int index
                 readonly property var info: root.known[modelData]
                 readonly property bool checked: root.checkedButton === modelData
+                readonly property bool open: info.bell === true && root.bellOpen
                 readonly property bool dragged: root.dragging && root.dragName === modelData
                 readonly property bool lifted: mouse.dragging
                 readonly property real offsetX: !dragged ? root.shiftOf(index)
@@ -216,7 +222,7 @@ Rectangle {
                 width: Theme.toolbar.size
                 height: Theme.toolbar.size
                 radius: Theme.toolbar.radius
-                readonly property color restFill: mouse.containsMouse ? Theme.toolbar.hoverBackground
+                readonly property color restFill: mouse.containsMouse || open ? Theme.toolbar.hoverBackground
                                                                       : Qt.alpha(Theme.toolbar.hoverBackground, 0)
                 fill: checked ? Theme.toolbar.checkedBackground : restFill
                 fillEnd: checked ? Theme.toolbar.checkedBackgroundEnd : restFill
@@ -252,15 +258,29 @@ Rectangle {
                     value: mouse.containsMouse
                 }
 
+                BellSwing {
+                    id: bellSwing
+                    started: root.started && button.info.bell === true
+                }
                 Icon {
                     anchors.centerIn: parent
                     visible: !face.item
                     size: Theme.toolbar.iconSize
+                    transform: Rotation {
+                        origin.x: Theme.toolbar.iconSize / 2
+                        origin.y: Theme.toolbar.iconSize * bellSwing.pivot
+                        angle: button.info.bell === true ? bellSwing.angle : 0
+                    }
                     color: button.checked ? Theme.toolbar.checkedIcon : Theme.toolbar.icon
                     path: button.checked && button.info.checkedIcon ? button.info.checkedIcon
                         : button.info.gridIcon && General.view === "grid" ? button.info.gridIcon : button.info.icon
 
                     Behavior on color { enabled: Motion.fades; MotionColor {} }
+                }
+
+                NotificationBadge {
+                    place: "toolbar"
+                    started: root.started && button.info.bell === true
                 }
 
                 MouseArea {
@@ -315,6 +335,7 @@ Rectangle {
                 }
 
                 readonly property string tip: button.info.friends ? (face.item?.text ?? button.info.tip)
+                    : button.info.bell && root.started ? Actions.tip(Notifications.tooltip, Actions.keys.notifications)
                     : Actions.tip(button.info.gridTip && General.view === "grid" ? button.info.gridTip : button.info.tip,
                                   Actions.keys[button.info.action] ?? [])
                 ToolTip.visible: mouse.containsMouse && !mouse.dragging && !root.dragging

@@ -11,20 +11,16 @@ Item {
     signal addGame()
     signal action(string name)
     signal editTheme()
-    signal showProblems()
     signal failed(string title, string error)
     signal undoable(string text, var link)
     signal editPlatform(string id)
     signal editCollection(string id)
 
-    // AppUpdate and Installer are only touched after the first frame.
+    // Notifications (and through it AppUpdate and Installer) is only touched after the first frame.
     property bool startedUp: false
-    readonly property var emulatorUpdates: startedUp ? Installer.updates : []
-    readonly property string updateTip: !startedUp ? ""
-        : AppUpdate.notify ? qsTr("Update to %1 available").arg(AppUpdate.latestVersion)
-        : emulatorUpdates.length === 1 ? qsTr("%1 update available").arg(emulatorUpdates[0].name)
-        : emulatorUpdates.length > 1 ? qsTr("%1 updates available").arg(emulatorUpdates.length)
-        : ""
+    // The notification center's popover is open (its bell shows it).
+    property bool bellOpen: false
+    readonly property bool bellInLogo: General.bellPlace === "logo"
     readonly property var pins: Library.railPins
     readonly property bool pinOpen: pins.some(p => p.id === Library.collectionId)
 
@@ -195,10 +191,14 @@ Item {
         toggle_view: { icon: General.view === "grid" ? Icons.viewList : Icons.layoutGrid,
                        tip: Actions.tip(General.view === "grid" ? qsTr("List view") : qsTr("Grid view"), Actions.keys.toggle_view),
                        run: () => root.action("toggle_view") },
+        notifications: { icon: Icons.bell, tip: Actions.tip(qsTr("Notifications"), Actions.keys.notifications),
+                         run: () => root.action("notifications"), bell: true },
         open_settings: { icon: Icons.gear, tip: Actions.tip(qsTr("Settings"), Actions.keys.open_settings),
                          run: () => root.openSettings() }
     })
+    // The bell is only in the place Notifications picks, even though both button lists name it.
     readonly property var bottomShown: General.railButtonOrder.filter(name => bottomDefs[name] !== undefined && (name !== "steam_friends" || steamFound)
+                                                                              && (name !== "notifications" || General.bellPlace === "rail")
                                                                               && !General.railHiddenButtons.includes(name))
 
     property string bottomDragName: ""
@@ -472,7 +472,6 @@ Item {
         function onClosed() { appMenu.closedAt = Date.now() }
         function onChosen(name) { root.action(name) }
         function onEditTheme() { root.editTheme() }
-        function onShowProblems() { root.showProblems() }
     }
 
     readonly property int inset: Theme.rail.container ? Theme.rail.containerMargin : 0
@@ -533,8 +532,7 @@ Item {
             // padding, which puts it as far from the search box as from the window's edge.
             Layout.leftMargin: Theme.list.padding * (1 - root.shown)
             highlighted: logoMouse.containsMouse || (appMenu.item?.visible ?? false)
-            updateWaiting: root.updateTip !== ""
-            problemWaiting: Problems.serious
+            bellStarted: root.startedUp && root.bellInLogo
 
             MouseArea {
                 id: logoMouse
@@ -557,10 +555,10 @@ Item {
 
             ToolTip.visible: logoMouse.containsMouse && !(appMenu.item?.visible ?? false)
             ToolTip.delay: Theme.tooltip.delay
-            readonly property var waiting: [root.updateTip,
-                Problems.count > 0 ? qsTr("%n problem(s)", "", Problems.count) : ""].filter(t => t !== "")
-            ToolTip.text: waiting.length > 0 ? qsTr("Menu · %1").arg(waiting.join(" · "))
-                          : Actions.tip(qsTr("Menu"), Actions.keys.app_menu)
+            // In the logo menu place the badge is on the logo, so the tip says what it means.
+            readonly property bool marked: root.startedUp && root.bellInLogo
+                                           && (Notifications.needsCount > 0 || Notifications.updatesCount > 0 || Notifications.importCount > 0)
+            ToolTip.text: marked ? qsTr("Menu · %1").arg(Notifications.tooltip) : Actions.tip(qsTr("Menu"), Actions.keys.app_menu)
         }
 
         RailButton {
@@ -756,9 +754,21 @@ Item {
                     onDragMoved: (x, y) => root.moveBottomDrag(bottomButton, x, y)
                     onDragEnded: dropped => root.endBottomDrag(dropped)
                     icon: face.item ? "" : def.icon
-                    tip: def.friends ? (face.item?.text ?? def.tip) : def.tip
-                    menuOpen: def.friends === true && (statusMenu.item?.visible ?? false)
+                    tip: def.friends ? (face.item?.text ?? def.tip)
+                         : def.bell && root.startedUp ? Actions.tip(Notifications.tooltip, Actions.keys.notifications) : def.tip
+                    menuOpen: (def.friends === true && (statusMenu.item?.visible ?? false)) || (def.bell === true && root.bellOpen)
+                    iconAngle: bellSwing.angle
+                    iconPivot: def.bell ? bellSwing.pivot : 0.5
                     onClicked: def.friends ? root.openStatusMenu(bottomButton) : def.run()
+
+                    BellSwing {
+                        id: bellSwing
+                        started: root.startedUp && bottomButton.def.bell === true
+                    }
+                    NotificationBadge {
+                        place: "rail"
+                        started: root.startedUp && bottomButton.def.bell === true
+                    }
 
                     // Not before the first frame: the picture reads Steam's files once it exists.
                     Loader {

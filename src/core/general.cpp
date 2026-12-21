@@ -714,6 +714,16 @@ void General::load()
         emit viewChanged();
     if (m_settings.notificationsPlace != prev.notificationsPlace)
         emit notificationsPlaceChanged();
+    NotificationPlace::Input bell;
+    bell.choice = m_settings.notificationsPlace;
+    bell.toolbarOn = m_settings.toolbar;
+    bell.toolbarBellHidden = m_settings.toolbarHiddenButtons.contains(QLatin1String("notifications"));
+    bell.railHidden = m_settings.railHidden;
+    bell.railBellHidden = m_settings.railHiddenButtons.contains(QLatin1String("notifications"));
+    if (const NotificationPlace::Result place = NotificationPlace::resolve(bell); place != m_bellPlace) {
+        m_bellPlace = place;
+        emit bellPlaceChanged();
+    }
     if (m_settings.gridCoverWidth != prev.gridCoverWidth || m_settings.gridPanel != prev.gridPanel
         || m_settings.gridShowTitles != prev.gridShowTitles)
         emit gridChanged();

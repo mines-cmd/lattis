@@ -26,6 +26,8 @@ MenuItem {
     property bool checkRow: false
     property bool partial: false
     property Component leading: null
+    // Something at the right, after the text and before the keys (the logo menu's Notifications badge).
+    property Component trailing: null
     property int textFormat: Text.AutoText
     readonly property bool iconColumnActive: !checkRow && (item.menu?.iconColumn ?? false)
     readonly property bool checkShown: !iconColumnActive && (checkRow || checkable || (item.menu?.checkColumn ?? false))
@@ -97,6 +99,7 @@ MenuItem {
         if (checkShown) { width += 16; ++parts }
         if (iconColumnActive) { width += Theme.menu.iconSize; ++parts }
         if (leadingLoader.item) { width += leadingLoader.item.implicitWidth; ++parts }
+        if (trailingLoader.item) { width += Theme.menu.keysSpacing + trailingLoader.item.implicitWidth; ++parts }
         if (keys !== "") { width += Theme.menu.keysSpacing + Math.ceil(keysMetrics.advanceWidth); ++parts }
         if (subMenu !== null) { width += Theme.menu.keysSpacing + 16; ++parts }
         return width + spacing * (parts - 1)
@@ -171,6 +174,14 @@ MenuItem {
                 font.pixelSize: Theme.menu.hintFontSize
                 elide: Text.ElideRight
             }
+        }
+        Loader {
+            id: trailingLoader
+            Layout.leftMargin: Theme.menu.keysSpacing
+            Layout.fillHeight: true
+            active: item.trailing !== null
+            visible: active
+            sourceComponent: item.trailing
         }
         Label {
             id: keysLabel

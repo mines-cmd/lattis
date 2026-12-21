@@ -184,6 +184,8 @@ qt_add_qml_module(lattis
         ${licensed_icons}
         qml/components/LaunchButton.qml
         qml/components/NoticeBar.qml
+        qml/components/NotificationBadge.qml
+        qml/components/BellSwing.qml
         qml/components/CaptionLabel.qml
         qml/components/CardFrame.qml
         qml/components/Card.qml

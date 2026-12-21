@@ -198,6 +198,8 @@ lattis_test(general_test OFFSCREEN
             ../src/core/overviewsettings.h ../src/core/overviewsettings.cpp
             ../src/core/gamepagemigration.h ../src/core/gamepagemigration.cpp
             ../src/core/autostart.h ../src/core/autostart.cpp
+            ../src/core/notificationlogic.h ../src/core/notificationlogic.cpp
+            ../src/core/atomicwrite.h ../src/install/tomlrecords.h
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${APPLOG_SOURCES} ${CORE_SOURCES}
     LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
 lattis_test(notifications_test OFFSCREEN
