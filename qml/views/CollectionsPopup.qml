@@ -107,9 +107,12 @@ MotionPopup {
             // A link's corners follow the card's, but don't turn square when the card's padding is the larger.
             radius: row.quiet ? Math.max(Theme.radius.small, Theme.filters.radius - Theme.filters.padding)
                               : Theme.collections.rowRadius
-            color: row.selected ? Theme.collections.rowSelected
+            color: row.selected ? Qt.alpha(Theme.collections.rowSelected,
+                                           Theme.frost.enabled ? Theme.frost.selectedOpacity : 1)
+                 : Theme.frost.enabled ? (row.hovered ? Qt.tint(Theme.frost.control, Theme.frost.controlHover)
+                                          : row.quiet ? "transparent" : Theme.frost.control)
                  : row.hovered ? Theme.collections.rowHover
-                 : row.quiet ? "transparent" : Theme.frost.enabled ? Theme.frost.control : Theme.collections.rowBackground
+                 : row.quiet ? "transparent" : Theme.collections.rowBackground
         }
         contentItem: RowLayout {
             spacing: row.quiet ? Theme.collections.footerPadding : Theme.layout.spacing
