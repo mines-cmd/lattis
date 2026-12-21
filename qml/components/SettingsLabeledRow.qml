@@ -4,11 +4,14 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 RowLayout {
+    id: row
+
     property alias label: name.text
     property alias note: noteLabel.text
     property alias labelFormat: name.textFormat
     // A muted line at the right, before the controls ("Updated 2 days ago").
     property alias status: statusLabel.text
+    signal linkActivated(string link)
 
     Layout.fillWidth: true
     spacing: Theme.layout.spacing
@@ -27,11 +30,14 @@ RowLayout {
             id: noteLabel
             Layout.fillWidth: true
             visible: text !== ""
+            linkColor: Theme.gameEditor.linkColor
+            onLinkActivated: link => row.linkActivated(link)
         }
     }
     Label {
         id: statusLabel
         visible: text !== ""
+        textFormat: Text.PlainText
         Layout.alignment: Qt.AlignVCenter
         horizontalAlignment: Text.AlignRight
         color: Theme.controls.descriptionColor

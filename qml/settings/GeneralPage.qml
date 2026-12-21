@@ -14,7 +14,8 @@ SettingsPage {
     function reveal(item) {
         const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField
                      : item === "troubleshooting" ? troubleshootingCard : item === "updates" ? updateRow
-                     : item === "notifications" ? notificationsRow : null
+                     : item === "notifications" ? notificationsRow
+                     : item === "github" || item === "github_signin" ? githubRow : null
         if (target === null)
             return
         const flick = root.flickable
@@ -22,7 +23,25 @@ SettingsPage {
         flick.contentY = Math.max(0, Math.min(y - flick.height / 2, flick.contentHeight - flick.height))
         if (target === appIconField)
             appIconField.popup.open()
+        if (item === "github_signin")
+            Qt.callLater(openGitHubSignIn)
     }
+
+    readonly property bool githubSignedIn: GitHubAuth.status === GitHubAuth.SignedIn
+
+    function openGitHubSignIn() {
+        githubSignIn.active = true
+        const popup = githubSignIn.item as GitHubSignInPopup
+        popup.ask()
+    }
+
+    extras: [
+        Loader {
+            id: githubSignIn
+            active: false
+            sourceComponent: GitHubSignInPopup { onCopied: root.message(qsTr("Copied")) }
+        }
+    ]
 
     Component.onCompleted: General.reload()
     onVisibleChanged: if (visible) General.reload()
@@ -313,8 +332,11 @@ SettingsPage {
         SettingsLabeledRow {
             label: qsTr("Check for updates")
             note: AppUpdate.available
-                ? qsTr("Once a day Lattis asks api.github.com for its latest release and those of the emulators it installed. Nothing else is sent.")
+                ? qsTr("Once a day Lattis asks api.github.com for its latest release and those of the emulators it installed.") + " "
+                  + (root.githubSignedIn ? qsTr("Those requests carry your GitHub sign-in token. Nothing else is sent.")
+                                         : qsTr("Nothing else is sent."))
                 : qsTr("Once a day Lattis asks for the latest releases of the emulators it installed. Only a release AppImage checks for its own.")
+                  + (root.githubSignedIn ? " " + qsTr("Requests to GitHub carry your sign-in token.") : "")
             SettingsSwitch {
                 checked: General.checkForUpdates
                 onToggled: {
@@ -359,6 +381,25 @@ SettingsPage {
                 enabled: AppUpdate.state !== "checking"
                 text: qsTr("Check now")
                 onClicked: AppUpdate.check()
+            }
+        }
+        SettingsLabeledRow {
+            id: githubRow
+            readonly property string keyringNote: !GitHubAuth.keyringAvailable
+                ? qsTr("No keyring found: the sign-in lasts until Lattis quits.")
+                : GitHubAuth.keyringRefused ? qsTr("Your keyring refused the sign-in: it lasts only until Lattis quits.") : ""
+            label: qsTr("GitHub")
+            status: !root.githubSignedIn ? ""
+                  : GitHubAuth.login !== "" ? qsTr("Signed in as %1").arg(GitHubAuth.login) : qsTr("Signed in")
+            note: (root.githubSignedIn
+                   ? qsTr("GitHub allows 5,000 release checks an hour. Signing out forgets the sign-in here; <a href=\"%1\">revoke it on GitHub</a> too.")
+                         .arg("https://github.com/settings/applications")
+                   : qsTr("Optional. Signing in raises GitHub's limit on release checks from 60 to 5,000 an hour."))
+                  + (keyringNote !== "" ? " " + keyringNote : "")
+            onLinkActivated: link => GameRunner.openUrl(link)
+            SettingsButton {
+                text: root.githubSignedIn ? qsTr("Sign out") : qsTr("Sign in")
+                onClicked: root.githubSignedIn ? GitHubAuth.signOut() : root.openGitHubSignIn()
             }
         }
     }

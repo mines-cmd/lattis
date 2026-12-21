@@ -8,17 +8,29 @@
 #include <QPointer>
 #include <QTimer>
 #include <QUrl>
+#include <QtQmlIntegration>
 
 #include <functional>
 #include <memory>
 
 class QNetworkReply;
 class QNetworkRequest;
+class QJSEngine;
+class QQmlEngine;
 
 // See docs/code/install.md.
 class GitHubAuth : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(Status status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString userCode READ userCode NOTIFY userCodeChanged)
+    Q_PROPERTY(QString verificationUrl READ verificationUrl NOTIFY userCodeChanged)
+    Q_PROPERTY(QString login READ login NOTIFY loginChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(bool keyringAvailable READ keyringAvailable CONSTANT)
+    Q_PROPERTY(bool keyringRefused READ keyringRefused NOTIFY keyringRefusedChanged)
 
 public:
     enum class Status { SignedOut, Waiting, CodeExpired, SignedIn };
@@ -50,10 +62,11 @@ public:
     static void setup(const QString &stateDir) { s_stateDir = stateDir; }
     // The app's one sign-in, made on first use.
     static GitHubAuth *instance();
+    static GitHubAuth *create(QQmlEngine *, QJSEngine *) { return instance(); }
 
-    void startSignIn();
-    void cancel();
-    void signOut();
+    Q_INVOKABLE void startSignIn();
+    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void signOut();
     // GitHub refused this token: signs out, unless another one has replaced it.
     void tokenRefused(const QString &token);
     // Calls back with the token, or an empty string when signed out; the first call reads the keyring off the
@@ -64,6 +77,7 @@ signals:
     void statusChanged();
     void userCodeChanged();
     void loginChanged();
+    void errorChanged();
     void keyringRefusedChanged();
 
 private:

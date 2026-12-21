@@ -435,6 +435,8 @@ qt_add_qml_module(lattis
         qml/settings/ShortcutPicker.qml
         qml/settings/SteamAccountBox.qml
         qml/settings/SteamSignInPopup.qml
+        qml/settings/SignInDialog.qml
+        qml/settings/GitHubSignInPopup.qml
         qml/settings/SteamWholeLibrary.qml
         qml/settings/BackupDialog.qml
         qml/settings/ImportDialog.qml

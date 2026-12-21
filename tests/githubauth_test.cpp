@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrlQuery>
@@ -158,6 +159,22 @@ private slots:
         QVERIFY(auth->userCode().isEmpty());
         QVERIFY(!setup.stored());
         QVERIFY(!QFile::exists(setup.loginFile()));
+    }
+
+    void reportsAStartThatFails()
+    {
+        Setup setup;
+        setup.server.clear(kCode);
+        setup.server.on(kCode, json({}, 404));
+        const auto auth = setup.auth();
+        QSignalSpy errors(auth.get(), &GitHubAuth::errorChanged);
+        auth->startSignIn();
+        QTRY_COMPARE(errors.count(), 1);
+        QCOMPARE(auth->status(), Status::SignedOut);
+        QVERIFY(!auth->error().isEmpty());
+        auth->cancel();
+        QCOMPARE(errors.count(), 2);
+        QVERIFY(auth->error().isEmpty());
     }
 
     void signsOut()

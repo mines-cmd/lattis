@@ -197,6 +197,7 @@ Add a game's list of installed Flatpaks and AppImages.
 
 - `confirm_width`: questions before removing a game or restarting Steam.
 - `sign_in_width`, `qr_size`, `qr_quiet_modules`, `qr_dark`, `qr_light`, `qr_radius`: the Steam sign-in window and its QR code. Keep dark on light for phones to read it.
+- `sign_in_code_size`: the code shown when signing in to GitHub. `sign_in_width` sets that window's width too.
 - `uninstall_width`, `backup_width`: dialogs that show folder paths.
 - `update_width`: the dialogs that update Lattis, emulators and games, and the Release notes window.
 - `release_notes_height`, `release_notes_fade`: how tall Lattis's notes are in the Release notes window before **Show all** (tall enough for a screenshot) and the fade at their foot.

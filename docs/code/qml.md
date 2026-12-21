@@ -696,6 +696,8 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `settings/SteamPresetRemoveDialog.qml` | Delete preset, or Back to the built-in version for a changed built-in one: `openFor(preset, uses)`, `uses` the games that have it on across the platforms |
 | `settings/SteamWholeLibrary.qml` | The Owned and Family games card: switch, the two ways of fetching (sign-in, recommended; Web API key, fallback) as option cards, status, Sync now |
 | `settings/SteamSignInPopup.qml` | The QR sign-in popup (also used by the setup guide) |
+| `settings/SignInDialog.qml` | What the two sign-in popups share: the content above a `message` (`problem` colors it as an error), Cancel and the `actionText` button |
+| `settings/GitHubSignInPopup.qml` | GitHub's device flow sign-in: the code with Copy, Open GitHub, waiting, expired and failed |
 
 ## Reference
 

@@ -38,6 +38,17 @@ QUrl at(QUrl base, const QString &path)
     base.setPath(base.path() + path);
     return base;
 }
+
+// A screenshot run's stand-in for the keyring: it never reaches the real one.
+class FixtureStore : public MemorySecretStore
+{
+public:
+    explicit FixtureStore(bool keyring) : m_keyring(keyring) {}
+    bool persistent() const override { return m_keyring; }
+
+private:
+    const bool m_keyring;
+};
 }
 
 GitHubAuth::GitHubAuth(std::shared_ptr<SecretStore> store, QString stateDir, QUrl webBase, QUrl apiBase, QObject *parent)
@@ -60,8 +71,15 @@ GitHubAuth::GitHubAuth(std::shared_ptr<SecretStore> store, QString stateDir, QUr
 
 GitHubAuth *GitHubAuth::instance()
 {
-    static GitHubAuth *auth = new GitHubAuth(SecretStore::create(), s_stateDir, QUrl(QStringLiteral("https://github.com")),
-                                             QUrl(QStringLiteral("https://api.github.com")), QCoreApplication::instance());
+    static GitHubAuth *auth = [] {
+        const QUrl fixture(qEnvironmentVariable("LATTIS_GITHUB_URL"));
+        if (fixture.isEmpty())
+            return new GitHubAuth(SecretStore::create(), s_stateDir, QUrl(QStringLiteral("https://github.com")),
+                                  QUrl(QStringLiteral("https://api.github.com")), QCoreApplication::instance());
+        const bool keyring = qEnvironmentVariable("LATTIS_GITHUB_KEYRING") != QLatin1String("0");
+        return new GitHubAuth(std::make_shared<FixtureStore>(keyring), s_stateDir, fixture, fixture,
+                              QCoreApplication::instance());
+    }();
     return auth;
 }
 
@@ -336,11 +354,14 @@ void GitHubAuth::flushWaiting()
 
 void GitHubAuth::setStatus(Status status, const QString &error)
 {
+    const bool errored = m_error != error;
     m_error = error;
-    if (m_status == status)
-        return;
-    m_status = status;
-    emit statusChanged();
+    if (m_status != status) {
+        m_status = status;
+        emit statusChanged();
+    }
+    if (errored)
+        emit errorChanged();
 }
 
 void GitHubAuth::setLogin(const QString &login)

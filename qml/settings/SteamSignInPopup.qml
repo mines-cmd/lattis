@@ -1,16 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Shapes
 
 // See docs/code/qml.md.
-AppDialog {
+SignInDialog {
     id: root
 
-    carded: false
-    size: "small"
-    scrim: false
     title: qsTr("Sign in with Steam")
 
     readonly property string auth: SteamLibrary.authState
@@ -24,9 +20,11 @@ AppDialog {
         open()
     }
 
-    width: Math.min(Theme.gameEditor.signInWidth, parent.width - 2 * Theme.gameEditor.padding)
-
-    onOpened: cancelButton.forceActiveFocus()
+    problem: auth === "expired"
+    message: auth === "expired" ? qsTr("The code ran out.")
+             : qsTr("Scan this code with the Steam app on your phone, then approve the sign-in. Lattis never sees your password.")
+    actionText: auth === "expired" ? qsTr("New code") : ""
+    onAction: SteamLibrary.signIn()
     onClosed: if (SteamLibrary.authState === "waiting" || SteamLibrary.authState === "expired") SteamLibrary.cancelSignIn()
 
     Connections {
@@ -65,27 +63,4 @@ AppDialog {
             }
         }
     }
-
-    Label {
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        color: root.auth === "expired" ? Theme.controls.problemsText : Theme.gameEditor.labelColor
-        text: root.auth === "expired" ? qsTr("The code ran out.")
-              : qsTr("Scan this code with the Steam app on your phone, then approve the sign-in. Lattis never sees your password.")
-    }
-
-    footer: [
-        SettingsButton {
-            visible: root.auth === "expired"
-            text: qsTr("New code")
-            primary: true
-            onClicked: SteamLibrary.signIn()
-        },
-        SettingsButton {
-            id: cancelButton
-            text: qsTr("Cancel")
-            onClicked: root.close()
-        }
-    ]
 }
