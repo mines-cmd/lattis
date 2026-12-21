@@ -11,6 +11,8 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "
 
 # The daily check starts 10 s after the first frame.
 CHECKED = "wait 11500\n"
+# F6 opens the notification center wherever the bell is, with no animation.
+POPOVER = "key F6\nwait 600\n"
 # About's version link is styled text, so the item's text holds the number inside a font tag.
 ABOUT_VERSION = "expect-has >" + VERSION + "</font>\n"
 ABOUT = "key F10\nwait 500\nclick About Lattis\nwait 600\n" + ABOUT_VERSION
@@ -109,28 +111,67 @@ EDIT_MANAGER = ("key Ctrl+Comma\nwait 800\nexpect General\nclick Mod managers\nw
 
 SCENARIOS = [
     Scenario("an AppImage mod manager with a newer release is offered as an update",
-             [(CHECKED + "key F10\nwait 500\nclick Update Grimoire to 2.0\nwait 800\nexpect-has Update Grimoire to 2.0\n"
-               + "expect-has a change in 2.0\n", None)],
+             [(CHECKED + POPOVER + "expect Grimoire\nexpect-has 2.0\nclick-first Grimoire\nwait 800\n"
+               + "expect-has Update Grimoire to 2.0\nexpect-has a change in 2.0\n", None)],
              manager_update),
     Scenario("the mod manager dialog has an Updates card that checks with the typed source",
              [("wait 600\n" + EDIT_MANAGER + "expect Updates\nexpect Source\nexpect Release file name\n"
                + "click Check now\nwait 4000\nexpect-has Update available: 2.0\n", None)],
              manager_update),
     Scenario("several emulator updates open one dialog with the notes and update one after another",
-             [(CHECKED + "key F10\nwait 500\nclick Update 2 emulators\nwait 800\nexpect-has Update 2 emulators\n"
-               + "expect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"
+             [(CHECKED + POPOVER + "click What's new\nwait 800\nexpect-has Update 2 emulators\nexpect-not Notifications\n"
+               + "click DuckStation\nwait 500\nexpect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"
                + "click mGBA\nwait 500\nexpect-has a change in 0.10.6\nexpect-not-has a change in v0.1-2\n"
-               + "click Update all\nwait 1200\nwait 7000\nexpect Done\nexpect-has Updated\n"
-               + "click Done\nwait 600\nkey F10\nwait 500\nexpect-not-has Update 2 emulators\nexpect-not-has Updating\n", None)],
+               # Update all closes the dialog and brings the popover back, where the rows finish into Recent.
+               + "click Update all\nwait 1200\nwait 7000\nexpect Notifications\nexpect-not-has Update 2 emulators\n"
+               + "expect-not Update all\nexpect-not UPDATES\nexpect RECENT\n"
+               + "expect Updated DuckStation to v0.1-2\nexpect Updated mGBA to 0.10.6\n", None)],
              emulator_updates("mgba", "duckstation")),
     Scenario("one emulator update shows its notes and a single Update button",
-             [(CHECKED + "key F10\nwait 500\nclick Update mGBA to 0.10.6\nwait 800\nexpect-has Update mGBA to 0.10.6\n"
-               + "expect-has a change in 0.10.6\nclick Update\nwait 5000\nexpect Done\n"
-               + "expect-has Updated to 0.10.6\n", None)],
+             [(CHECKED + POPOVER + "click-first mGBA\nwait 800\nexpect-has Update mGBA to 0.10.6\n"
+               + "expect-has a change in 0.10.6\nexpect-not Notifications\nclick Update\nwait 1500\n"
+               + "expect Notifications\nexpect-has Updated to 0.10.6\n", None)],
              emulator_updates("mgba")),
-    scenario("a newer release shows the notice in About and the entry in the app menu",
-             [(CHECKED + "key F10\nwait 500\nexpect-has Update to 99.0.0\nclick About Lattis\nwait 600\n"
+    Scenario("the bell's tooltip counts the updates and the badge is a dot, not a number",
+             [(CHECKED + "hover Notifications: 2 updates (F6)\nwait 1200\nexpect-has Notifications: 2 updates\n", None)],
+             emulator_updates("mgba", "duckstation")),
+    Scenario("Update on a row updates it in place, then it folds into Recent, which stays after a restart",
+             [(CHECKED + POPOVER + "expect-has 0.10.5 → 0.10.6\nclick Update\nwait 1500\nexpect-has Updated to 0.10.6\n"
+               + "wait 4000\nexpect RECENT\nexpect Updated mGBA to 0.10.6\nexpect-not UPDATES\nexpect All caught up\n", None),
+              (POPOVER + "expect RECENT\nexpect Updated mGBA to 0.10.6\nexpect-not UPDATES\n", None)],
+             emulator_updates("mgba")),
+    Scenario("a Recent update opens its notes read-only, and × removes the entry",
+             [(CHECKED + POPOVER + "click Update\nwait 6000\nclick Updated mGBA to 0.10.6\nwait 800\n"
+               + "expect-has Updated just now\nexpect-has a change in 0.10.6\nexpect Close\nexpect-not Update\n"
+               + "click Close\nwait 600\n" + POPOVER + "expect Updated mGBA to 0.10.6\nhover Updated mGBA to 0.10.6\n"
+               + "wait 400\nclick Remove\nwait 600\nexpect-not Updated mGBA to 0.10.6\nexpect-not RECENT\n", None)],
+             emulator_updates("mgba")),
+    Scenario("Hide until a newer version in a row's menu skips it, also after a restart",
+             [(CHECKED + POPOVER + "hover mGBA\nwait 400\nclick More\nwait 400\nexpect-has What's new in 0.10.6\n"
+               + "click Hide until a newer version\nwait 800\nexpect-not UPDATES\nexpect All caught up\n", None),
+              (CHECKED + POPOVER + "expect-not UPDATES\nexpect All caught up\n", None)],
+             emulator_updates("mgba")),
+    Scenario("Clear empties Recent",
+             [(CHECKED + POPOVER + "click Update\nwait 6000\nexpect RECENT\nclick Clear\nwait 600\n"
+               + "expect-not RECENT\n", None)],
+             emulator_updates("mgba")),
+    scenario("a newer release shows the notice in About and no entry in the app menu",
+             [(CHECKED + "key F10\nwait 500\nexpect-not-has Update to 99.0.0\nclick About Lattis\nwait 600\n"
                + UPDATE_NOTICE, None)],
+             release("99.0.0")),
+    scenario("a newer release shows the Lattis card and the bell's dot, and What's new opens the update dialog",
+             [(CHECKED + POPOVER + "expect Lattis 99.0.0\nexpect-has You have " + VERSION + "\nexpect Skip this version\n"
+               + "expect Update\nclick What's new\nwait 800\nexpect-has 99.0.0\nexpect-has a thing\nexpect-not Notifications\n"
+               + "expect Later\n", None)],
+             release("99.0.0")),
+    scenario("skipping the release from the notification center hides it, also after a restart",
+             [(CHECKED + POPOVER + "expect Lattis 99.0.0\nclick Skip this version\nwait 800\nexpect-not Lattis 99.0.0\n"
+               + "expect All caught up\n", None),
+              (CHECKED + POPOVER + "expect-not Lattis 99.0.0\nexpect All caught up\n", None)],
+             release("99.0.0")),
+    scenario("the Lattis card's Update starts the download, and a failed one says so with Try again",
+             [(CHECKED + POPOVER + "click Update\nwait 1500\nexpect-has The download failed\nexpect Try again\n"
+               + "expect Lattis 99.0.0\n", None)],
              release("99.0.0")),
     scenario("the notice's Update button opens the update dialog",
              [(CHECKED + ABOUT + "click Update\nwait 800\nexpect-has 99.0.0\nexpect-not-has Update available\n", None)],

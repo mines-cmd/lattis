@@ -164,8 +164,8 @@ SCENARIOS = [
              [(OPEN + "toggle Show toolbar\nwait 400\nclick 1 problem\nwait 500\nclick Dismiss\nwait 500\n"
                + "expect-not 1 problem\nexpect-not Dismiss\ntoggle Show toolbar\nwait 400\nexpect 1 problem\n",
                None)], read_only("settings.toml")),
-    Scenario("the app menu's Problems dialog dismisses a failed save and nothing that a read found",
-             [(FIRST + "click Mario Kart 8 Deluxe\nkey Ctrl+D\nwait 600\nkey F10\nwait 600\nclick 3 problems\n"
+    Scenario("the notification center's Problems dialog dismisses a failed save and nothing that a read found",
+             [(FIRST + "click Mario Kart 8 Deluxe\nkey Ctrl+D\nwait 600\nkey F6\nwait 600\nclick Show\n"
                + "wait 600\nexpect-has Could not save library/games\nclick Dismiss\nwait 4000\n"
                + "expect-not Dismiss\nexpect-not-has Could not save library/games\nexpect-has Azahar isn't installed\n",
                None)], read_only(f"library/games/{MARIO_KART}")),
@@ -209,9 +209,9 @@ SCENARIOS = [
                + "expect Delete 2 unknown settings?\nclick Delete\nwait 600\nexpect Deleted 2 unknown settings\n"
                + "expect-not 2 problems\nclick Undo\nwait 600\nexpect 2 problems\n",
                style_lacks_only("nope_one", ("nope_two", "nope_three")))], unknown_settings),
-    Scenario("the app menu's Problems dialog shows each problem's file and line, and deletes every unknown theme "
+    Scenario("the notification center's Problems dialog shows each problem's file and line, and deletes every unknown theme "
              "setting at once",
-             [(FIRST + "key F10\nwait 600\nclick 5 problems\nwait 600\n"
+             [(FIRST + "key F6\nwait 600\nclick Show\nwait 600\n"
                + "expect unknown setting rail.nope_one\nexpect themes/styles/Soft.toml · line 2\n"
                + "expect Delete 3 unknown settings?\nclick Delete\nwait 800\nexpect Deleted 3 unknown settings\n"
                + "expect-not unknown setting rail.nope_one\n",
@@ -220,8 +220,8 @@ SCENARIOS = [
              [(OPEN + "click Platforms\nwait 800\nclick 3 problems\nwait 500\nclick Remove roms/gone from 3DS\nwait 800\n"
                + "expect Removed a ROM folder from 3DS\nexpect 2 problems\n", platforms_lack("roms/gone")),
               (OPEN + "click Platforms\nwait 800\nexpect 2 problems\n", None)], missing_rom_folder),
-    Scenario("the app menu's Problems dialog takes a missing ROM folder off its platform, and Undo puts it back",
-             [(FIRST + "key F10\nwait 600\nclick 3 problems\nwait 600\nclick Remove roms/gone from 3DS\nwait 800\n"
+    Scenario("the notification center's Problems dialog takes a missing ROM folder off its platform, and Undo puts it back",
+             [(FIRST + "key F6\nwait 600\nclick Show\nwait 600\nclick Remove roms/gone from 3DS\nwait 800\n"
                + "expect Removed a ROM folder from 3DS\nclick Undo\nwait 1500\nexpect-has ROM folder roms/gone\n",
                platforms_have('rom_folders = ["roms/3ds", "roms/gone"]'))], missing_rom_folder),
     Scenario("the Library page's problems popup takes a missing ROM folder off its platform, and Undo puts it back",

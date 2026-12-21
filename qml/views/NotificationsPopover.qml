@@ -400,6 +400,16 @@ Popup {
 
     background: PopoverBackground {}
 
+    // The window's shortcuts don't fire while this popup has the focus, so F6 closes it from in here.
+    Shortcut {
+        sequences: Actions.keys.notifications
+        enabled: root.visible && !Actions.recording
+        onActivated: {
+            root.instant = true
+            root.close()
+        }
+    }
+
     // A text link beside a section's heading.
     component SectionLink: Item {
         id: link
@@ -548,7 +558,10 @@ Popup {
                     }
                 }
 
-                ListView.onRemove: SequentialAnimation {
+                ListView.onRemove: removal.start()
+
+                SequentialAnimation {
+                    id: removal
                     PropertyAction { target: cell; property: "ListView.delayRemove"; value: true }
                     ParallelAnimation {
                         NumberAnimation {
