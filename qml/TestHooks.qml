@@ -463,7 +463,7 @@ Item {
     }
 
     // Opens the notification center (at once, as the shortcut does); "/"-separated options: `animate` opens it as a
-    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu.
+    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `reveal` shows what shows on hover (the dots, Delete, the crosses, Clear).
     function notificationCenterForScreenshot(spec) {
         const options = spec.split("/")
         window.toggleNotifications(options.includes("animate"))
@@ -476,9 +476,15 @@ Item {
             popover.sample = {
                 steam: [{ id: "a", title: "Hades", changes: "launch options" }, { id: "b", title: "Celeste", changes: "launch options" }],
                 heroic: [{ id: "c", title: "Fortnite", changes: "launch options" }],
-                readOnly: "A newer version of Lattis saved this library (format 2; this copy knows 1). Nothing is saved until you update."
+                readOnly: qsTr("A newer Lattis saved this library. Changes here won't be saved."),
+                problems: [{ message: "x", path: "library/games/zz-broken.toml", line: 1, file: "library/games/zz-broken.toml",
+                             text: "Error while parsing key-value pair: expected '=', saw 'i'" }]
             }
         }
+        if (options.includes("reveal"))
+            popover.revealAll = true
+        if (options.includes("appmenu"))
+            Qt.callLater(() => popover.appMenuForScreenshot())
         if (options.includes("expand") || options.includes("menu"))
             popover.expanded = true
         if (options.includes("menu"))

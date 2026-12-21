@@ -854,13 +854,16 @@ QVariantMap Backups::noticeAt(int index) const
                     {{size}});
     else
         appendParts(parts, text, tr("Previous ones moved aside: %1%2."), {{placesText(import.paths)}, {size}});
-    // What the notification center's row says: "3 folders set aside", then the import's date, size and what it restored.
-    QString title = import.paths.isEmpty() ? tr("Nothing was replaced") : tr("%1 set aside").arg(placesText(import.paths));
+    // What the notification center's row says: "3 folders kept from an import", then when it was and how much it holds.
+    QString title = import.paths.isEmpty() ? tr("Nothing was replaced") : tr("%1 kept from an import").arg(placesText(import.paths));
     title[0] = title[0].toUpper();
-    QStringList detail{tr("Import on %1").arg(DateFormat::shortDate(import.time.toLocalTime().date()))};
+    const QDate day = import.time.toLocalTime().date();
+    const qint64 daysAgo = day.daysTo(QDate::currentDate());
+    QStringList detail{daysAgo == 0   ? tr("From today's import")
+                       : daysAgo == 1 ? tr("From yesterday's import")
+                                      : tr("From the import on %1").arg(DateFormat::shortDate(day))};
     if (bytes >= 0 && !import.paths.isEmpty())
-        detail.append(sizeText(bytes));
-    detail.append(import.kind == Backup::kLibrary ? tr("library") : tr("saves"));
+        detail.append(import.kind == Backup::kLibrary ? sizeText(bytes) : tr("%1 of saves").arg(sizeText(bytes)));
     return {
         {QStringLiteral("index"), index},
         {QStringLiteral("text"), text},

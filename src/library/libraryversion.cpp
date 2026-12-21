@@ -75,6 +75,7 @@ Status prepare(const QString &dataDir, int appVersion, const QList<Upgrade> &ste
         status.readOnly = true;
         status.problems = info.warnings;
         status.notice = tr("Read-only: library/library.toml has an error. Changes won't be saved until it's fixed.");
+        status.shortNotice = tr("library.toml has an error. Changes here won't be saved until it's fixed.");
         status.reason = tr("library/library.toml has an error");
         return status;
     }
@@ -86,6 +87,7 @@ Status prepare(const QString &dataDir, int appVersion, const QList<Upgrade> &ste
                            "Changes won't be saved.")
                             .arg(status.version)
                             .arg(appVersion);
+        status.shortNotice = tr("A newer Lattis saved this library. Changes here won't be saved.");
         status.reason = tr("the library was saved by a newer version of Lattis");
         qCInfo(lcLibrary).noquote() << QStringLiteral("library format %1 is newer than %2; opening read-only")
                                            .arg(status.version)
@@ -123,6 +125,7 @@ Status prepare(const QString &dataDir, int appVersion, const QList<Upgrade> &ste
                   .arg(info.value.version)
             : tr("Read-only: the library needs an upgrade but couldn't be backed up first, so it was left as "
                  "it was.");
+        status.shortNotice = tr("Upgrading the library failed. Changes here won't be saved.");
         status.reason = tr("the library upgrade failed");
         qCWarning(lcLibrary).noquote() << error;
         return status;

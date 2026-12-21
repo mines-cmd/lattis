@@ -146,8 +146,8 @@ private:
     void loadImports();
     void saveImports();
     int noticed() const;
-    // What the notification center's "Set aside by imports" row shows: title ("2 folders set aside"), detail
-    // (date, size, what was imported), plus what the Show and Delete buttons need.
+    // What the notification center's Also section shows for an Import: title ("2 folders kept from an import"), detail
+    // (when, size), plus what the Show and Delete buttons need.
     QVariantMap noticeAt(int index) const;
     QString removeImport(int index);
 

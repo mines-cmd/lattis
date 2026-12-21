@@ -109,20 +109,21 @@ Clicking the bell opens the notification center under it. These keys, in the sam
 - `header_top`, `header_left`, `header_right`, `header_bottom`, `list_padding`: the space around the title, and left and right of the rows.
 - `scrollbar_inset`, `scrollbar_end_inset`: the space between the scroll bar and the panel's right edge, and above and below it (so its ends stay inside the rounded corners).
 - `header_button_size`: the check-for-updates and settings buttons beside the title.
-- `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Recent…): its height, the space at its sides, its text size and color (also the time on a Recent row).
-- `link_size`, `link_text`: the links beside a heading (Update all, What's new, Clear): their size and color.
+- `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Also, Recent…): its height, the space at its sides, its text size and color.
+- `time_text`, `time_opacity`: the color of the time on a Recent row and of the arrow on a row that opens something (Lines skipped), and how strongly they are drawn (they are information, so dimmer than the text).
+- `link_size`, `link_text`: the links beside a heading (Release notes, Update all, Clear): their size and color.
 - `muted_text`: the line under a row's title.
 - `row_min_height`, `row_radius`, `row_padding`, `row_side_padding`, `row_gap`, `row_hover`: a row's height, corners, the space inside it, the gap between its icon, text and buttons, and its color under the mouse.
 - `title_size`, `detail_size`, `time_size`: the text sizes of a row's title, the line under it, and the time on a Recent row.
-- `button_size`, `button_height`, `button_padding`: a row's small buttons: their text, height, and the space at the sides of the text.
+- `button_size`, `button_height`, `button_padding`, `button_tint_opacity`: a row's small buttons: their text, height, the space at the sides of the text, and how strongly a button tinted with its card's color (Close Heroic, Update Lattis, Open file) is filled.
 - `tile_size`, `tile_radius`, `tile_icon_size`, `tile_background`, `tile_icon`, `tile_opacity`: the square behind a row's icon: its size, corners, icon size, color, icon color, and how strongly a colored one is filled.
-- `warning_color`, `danger_color`, `success_color`, `accent_color`: the icon colors for what needs you, a failure, something that went well, and updates and progress bars.
-- `needs_fill_opacity`, `needs_hover_opacity`, `needs_border_opacity`, `needs_padding`, `needs_spacing`, `needs_buttons_indent`: a row under Needs you: its tint, its tint under the mouse, its outline, the space inside it, the gap between such rows, and how far its buttons, on a line of their own, sit from the left.
-- `card_color`, `card_top_opacity`, `card_bottom_opacity`, `card_border_opacity`, `card_radius`, `card_padding`, `card_indent`: the Lattis update card: its tint at the top and bottom, outline, corners, inner space, and how far its buttons and bar sit from the left.
+- `warning_color`, `danger_color`, `success_color`, `accent_color`: the icon colors for what needs you, a failure (also the red card of a file that can't be read, its button and Delete under the mouse), something that went well (a finished update in Recent too), and updates and progress bars.
+- `needs_fill_opacity`, `needs_hover_opacity`, `needs_border_opacity`, `needs_padding`, `needs_spacing`: a card under Needs you: its tint (in its icon's color), its tint under the mouse, its outline, the space inside it, and the gap between such cards.
+- `card_color`, `card_top_opacity`, `card_bottom_opacity`, `card_border_opacity`, `card_radius`, `card_padding`: the Lattis update card: its tint at the top and bottom, outline, corners, and inner space.
 - `kid_indent`, `kid_min_height`, `kid_tile_size`, `kid_tile_radius`: the updates inside an "N updates" row.
 - `group_duration`, `collapse_duration`, `finished_hold`: how long that row takes to open and close, how long a row that was dealt with takes to fold away, and how long a finished update stays ("Updated to …") before it does.
 - `bar_height`, `percent_width`: a progress bar's thickness, and the room for its percentage.
-- `recent_opacity`: how strong Recent's rows are until the mouse is over them, in percent.
+- `recent_title`: the color of a Recent row's title (the row itself is drawn in full).
 - `calm_tile_size`, `calm_tile_radius`, `calm_icon_size`, `calm_title_size`, `calm_padding`: the "All caught up" tile: its square, corners, check, title size and the space around it.
 - `menu_min_width`: the narrowest the menu from a row's dots gets.
 

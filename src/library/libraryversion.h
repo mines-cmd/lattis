@@ -22,6 +22,8 @@ struct Status
     int version = kCurrent;
     bool readOnly = false;
     QString notice;
+    // The same in one short line, for the notification center (the long one is its tooltip).
+    QString shortNotice;
     QString reason;
     QStringList problems;
     QString id;

@@ -74,6 +74,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QStringList problems READ problems NOTIFY problemsChanged)
     Q_PROPERTY(bool readOnly READ readOnly CONSTANT)
     Q_PROPERTY(QString readOnlyNotice READ readOnlyNotice CONSTANT)
+    Q_PROPERTY(QString readOnlyShort READ readOnlyShort CONSTANT)
     Q_PROPERTY(bool setupPending READ setupPending NOTIFY setupPendingChanged)
     Q_PROPERTY(QStringList platformFilter READ platformFilter WRITE setPlatformFilter NOTIFY platformFilterChanged)
     // The picked platform when there is exactly one; "" for All and for several.
@@ -183,6 +184,7 @@ public:
     QStringList problems() const { return m_problems; }
     bool readOnly() const { return m_store.readOnly(); }
     QString readOnlyNotice() const { return m_store.versionStatus().notice; }
+    QString readOnlyShort() const { return m_store.versionStatus().shortNotice; }
     bool setupPending() const { return m_store.setupPending(); }
     Q_INVOKABLE QString finishSetup() { return m_store.finishSetup(); }
 

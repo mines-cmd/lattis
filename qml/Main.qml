@@ -1506,6 +1506,10 @@ ApplicationWindow {
             notificationsLoader.item.close()
             window.openProblems()
         }
+        function onUpdateSettingsRequested() {
+            notificationsLoader.item.close()
+            window.openSettingsAt("general", "updates")
+        }
         function onSettingsRequested() {
             notificationsLoader.item.close()
             window.openSettingsAt("general", "notifications")

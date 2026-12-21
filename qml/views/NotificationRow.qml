@@ -4,7 +4,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // One row of the notification center: an icon in a square, a title, a line of detail (or a progress bar) and buttons
-// at the right, or under the text for a row that needs you and for Lattis's own update. See docs/code/qml.md.
+// at the right (centered on the text, also in the tinted boxes of a row that needs you and of Lattis's own update).
+// See docs/code/qml.md.
 Item {
     id: root
 
@@ -16,12 +17,17 @@ Item {
     property string title
     property string detail
     property color detailColor: Theme.notifications.mutedText
-    // Tinted warning, with its buttons on a line of their own.
+    property color titleColor: Theme.palette.text
+    // A box tinted with the row's tone (its color, not always the warning's), the detail wrapping.
     property bool needs: false
     // The detail wraps instead of being cut off (a long Import line next to its three buttons).
     property bool wrapDetail: false
     // Tinted accent, the same layout: Lattis's own update.
     property bool card: false
+    // Whether the pointer is over the row or a button in it has the keyboard focus: what shows only then (a row's ⋯).
+    readonly property bool active: hovered || focusWithin || reveal
+    // Screenshot hook: shows what shows on hover.
+    property bool reveal: false
     // Inside the "N updates" group: smaller, indented.
     property bool kid: false
     property bool clickable: false
@@ -38,6 +44,14 @@ Item {
 
     readonly property bool stacked: needs || card
     readonly property bool hovered: hover.hovered
+    readonly property Item focusItem: Window.window ? Window.window.activeFocusItem : null
+    readonly property bool focusWithin: {
+        for (let item = focusItem; item; item = item.parent) {
+            if (item === root)
+                return true
+        }
+        return false
+    }
     readonly property real tileSize: kid ? Theme.notifications.kidTileSize : Theme.notifications.tileSize
     readonly property real padding: card ? Theme.notifications.cardPadding : needs ? Theme.notifications.needsPadding
                                                                                    : Theme.notifications.rowPadding
@@ -58,13 +72,13 @@ Item {
         anchors.fill: parent
         radius: root.card ? Theme.notifications.cardRadius : Theme.notifications.rowRadius
         fill: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardTopOpacity)
-            : root.needs ? Qt.alpha(Theme.notifications.warningColor, root.hovered ? Theme.notifications.needsHoverOpacity
-                                                                                   : Theme.notifications.needsFillOpacity)
+            : root.needs ? Qt.alpha(root.toneColor, root.hovered ? Theme.notifications.needsHoverOpacity
+                                                                 : Theme.notifications.needsFillOpacity)
             : root.hovered ? Theme.notifications.rowHover : "transparent"
         fillEnd: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardBottomOpacity) : fill
         direction: "down"
         border.width: root.stacked ? Theme.layout.hairlineWidth : 0
-        border.color: Qt.alpha(root.card ? Theme.notifications.cardColor : Theme.notifications.warningColor,
+        border.color: Qt.alpha(root.card ? Theme.notifications.cardColor : root.toneColor,
                                root.card ? Theme.notifications.cardBorderOpacity : Theme.notifications.needsBorderOpacity)
 
         Behavior on fill { enabled: Motion.fades; MotionColor {} }
@@ -133,7 +147,7 @@ Item {
                 PlainLabel {
                     Layout.fillWidth: true
                     text: root.title
-                    color: Theme.palette.text
+                    color: root.titleColor
                     elide: Text.ElideRight
                     font.pixelSize: Theme.notifications.titleSize
                     font.weight: Theme.font.emphasisWeight
@@ -179,17 +193,9 @@ Item {
 
             Loader {
                 Layout.alignment: Qt.AlignVCenter
-                active: !root.stacked && root.actionsShown
+                active: root.actionsShown && root.actions !== null
                 sourceComponent: root.actions
             }
-        }
-
-        Loader {
-            Layout.fillWidth: true
-            Layout.leftMargin: root.card ? Theme.notifications.cardIndent : Theme.notifications.needsButtonsIndent
-            visible: active
-            active: root.stacked && root.actionsShown && root.actions !== null
-            sourceComponent: root.actions
         }
     }
 }
