@@ -50,6 +50,8 @@ struct RecentEntry
     // What finished: "updated", "failed", "steam", "heroic", "backup"...
     QString kind;
     QString icon;
+    // The updated item's own picture (an image URL), shown in place of `icon`; empty: none.
+    QString image;
     QString title;
     QString detail;
     qint64 at = 0; // ms since the epoch

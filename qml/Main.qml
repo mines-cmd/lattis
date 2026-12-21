@@ -618,11 +618,13 @@ ApplicationWindow {
     property var emulatorReleases: []
 
     function emulatorUpdated(name, version, notes) {
-        Notifications.addRecent({ kind: "updated", icon: "chip", title: qsTr("Updated %1 to %2").arg(name).arg(version),
+        // Still listed while this signal is handled; the entry keeps what it needs for good, as the update will
+        // be gone from Installer.updates.
+        const update = Installer.updates.find(u => u.name === name && u.version === version)
+        Notifications.addRecent({ kind: "updated", icon: "chip", image: update ? UpdateInfo.icon(update) : "",
+                                  title: qsTr("Updated %1 to %2").arg(name).arg(version),
                                   notesRef: notes.trim() !== "" ? name + "|" + version : "", notes: notes,
-                                  // Still listed while this signal is handled; the entry keeps what it needs
-                                  // for good, as the update will be gone from Installer.updates.
-                                  notesUrl: Installer.updates.find(u => u.name === name && u.version === version)?.url ?? "" })
+                                  notesUrl: update?.url ?? "" })
         // The open updates dialog shows the notes and the result itself.
         if (updatesDialog.item?.opened)
             return

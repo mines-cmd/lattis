@@ -70,7 +70,7 @@ public:
     // keeps the real one.
     Q_INVOKABLE void setSample(int needs, int updates, int imports);
 
-    // Adds a finished event under Recent: {kind, icon, title, detail, notesRef, notes, notesUrl}. Gives its id.
+    // Adds a finished event under Recent: {kind, icon, image, title, detail, notesRef, notes, notesUrl}. Gives its id.
     Q_INVOKABLE QString addRecent(const QVariantMap &entry);
     Q_INVOKABLE void dismissRecent(const QString &id);
     Q_INVOKABLE void clearRecent();

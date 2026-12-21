@@ -127,6 +127,7 @@ void NotificationsTest::recentRoundTrip()
     first.notesRef = QStringLiteral("dolphin|2503");
     first.notes = QStringLiteral("## Highlights\n- Faster shaders\n\n\"quoted\" line");
     first.notesUrl = QStringLiteral("https://example.invalid/dolphin/releases");
+    first.image = QStringLiteral("file:///tmp/dolphin.png");
     store.add(first, kNow - 5 * 60 * 1000);
     store.add(entry(QStringLiteral("Closed Steam, \"changes\" written\nnow")), kNow);
     QString error;
@@ -143,6 +144,7 @@ void NotificationsTest::recentRoundTrip()
     QCOMPARE(loaded.entries().first().title, QStringLiteral("Closed Steam, \"changes\" written\nnow"));
     QCOMPARE(loaded.entries().last().notesRef, QStringLiteral("dolphin|2503"));
     QCOMPARE(loaded.entries().last().notes, first.notes);
+    QCOMPARE(loaded.entries().last().image, first.image);
     QCOMPARE(loaded.entries().last().notesUrl, first.notesUrl);
     QCOMPARE(loaded.entries().last().at, kNow - 5 * 60 * 1000);
 

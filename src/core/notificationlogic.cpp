@@ -83,6 +83,7 @@ const TomlRecords<RecentEntry> &file()
         "# What the notification center lists under Recent; written by the app.",
         {{"kind", &RecentEntry::kind},
          {"icon", &RecentEntry::icon},
+         {"image", &RecentEntry::image},
          {"title", &RecentEntry::title},
          {"detail", &RecentEntry::detail},
          {"at", &RecentEntry::at},

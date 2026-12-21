@@ -168,7 +168,7 @@ Popup {
         if (recent.length > 0) {
             out.push({ key: "head:recent", type: "head", title: qsTr("Recent"), clear: true })
             for (const r of recent) {
-                out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, title: r.title,
+                out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, image: r.image, title: r.title,
                                                                            detail: r.detail, notesRef: r.notesRef,
                                                                            notes: r.notes, notesUrl: r.notesUrl,
                                                                            when: Notifications.when(r.at) } })
@@ -1098,6 +1098,7 @@ Popup {
                         onClicked: root.notesRequested("recent", e)
                         tone: root.toneOf(e)
                         iconPath: root.recentIcon(e.icon)
+                        tileImage: e.image
                         title: e.title
                         detail: e.detail
                         actions: Item {
