@@ -229,6 +229,9 @@ qt_add_qml_module(lattis
         qml/views/WaitingGamesMenu.qml
         qml/views/NotificationsPopover.qml
         qml/views/NotificationRow.qml
+        qml/views/MoreButton.qml
+        qml/views/NotesSectionHeading.qml
+        qml/views/LattisUpdateSection.qml
         qml/views/NotificationButton.qml
         qml/views/NotificationFeed.qml
         qml/views/DeckSlot.qml

@@ -1389,7 +1389,13 @@ ApplicationWindow {
     Connections {
         target: updatesDialog.item
         function onClosed() { browser.focusList() }
-        function onHandOff(ids) { window.updatesHandedOver(ids) }
+        function onHandOff(ids, withApp) { window.updatesHandedOver(ids, withApp) }
+        function onRestartFailed(title, error) { toast.fail(title, error) }
+        function onUpdateSettingsRequested() { window.openSettingsAt("general", "updates") }
+        function onGoToRequested(row) {
+            updatesDialog.item.close()
+            window.goToUpdate(row)
+        }
     }
 
     Loader {
@@ -1569,9 +1575,9 @@ ApplicationWindow {
     }
 
     // What the notes dialog's Update hands over: the notification center opens again and does these updates.
-    function updatesHandedOver(ids) {
+    function updatesHandedOver(ids, withApp) {
         toggleNotifications(true)
-        notificationsLoader.item?.enqueue(ids)
+        notificationsLoader.item?.enqueue(ids, withApp)
     }
 
     function openProblems() {

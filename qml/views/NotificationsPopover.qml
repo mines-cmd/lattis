@@ -23,7 +23,7 @@ Popup {
     signal gameRequested(string id)
     // Go to an update's emulator, game or mod manager.
     signal goToRequested(var update)
-    // Release notes: "one" for an update row (`update`), "all" for the Updates header's, "recent"
+    // Release notes: "one" for an update row (`update`), "all" for the Updates header's (Lattis's included), "recent"
     // for a Recent row (`entry`).
     signal notesRequested(string kind, var item)
     signal problemsRequested()
@@ -290,8 +290,13 @@ Popup {
         }
     }
 
-    function enqueue(ids) {
+    // Lattis's own update waits for the others: it ends in a restart (which it asks for first).
+    property bool appAfter: false
+
+    function enqueue(ids, thenApp = false) {
         root.queue = root.queue.concat(ids.filter(id => !root.queue.includes(id)))
+        if (thenApp)
+            root.appAfter = true
         pump()
     }
 
@@ -308,6 +313,10 @@ Popup {
             else
                 Installer.update(id)
         }
+        if (root.appAfter && root.queue.length === 0 && !root.updates.some(u => stateOf(u) === "running")) {
+            root.appAfter = false
+            AppUpdate.update()
+        }
         pumping = false
     }
 
@@ -318,9 +327,8 @@ Popup {
 
     function updateAll() {
         root.expanded = true
-        if (root.appShown && root.appState !== "downloading" && root.appState !== "ready" && root.canReplaceApp)
-            AppUpdate.update()
-        enqueue(root.updates.filter(u => ["idle", "failed"].includes(stateOf(u))).map(u => u.id))
+        enqueue(root.updates.filter(u => ["idle", "failed"].includes(stateOf(u))).map(u => u.id),
+                root.appShown && root.appState !== "downloading" && root.appState !== "ready" && root.canReplaceApp)
     }
 
     function closeSteam() {

@@ -493,7 +493,8 @@ Item {
 
     // "<which>[/<option>]": the dialog a notification center entry point opens. `app`: Lattis's (What's new on its
     // card), `one[=<id>]`: one update's (the first with notes unless an id is given), `all`: every waiting update's,
-    // with `expand` (the first row with notes, or `expand=<id>`) unfolding a row, `one/update` pressing Update in the one, `recent`: the newest Recent entry with notes.
+    // with `expand` (the first row with notes, or `expand=<id>`) unfolding a row, `showall` lifting the cap on Lattis's
+    // notes, `scroll=<pixels>` scrolling the window, `one/update` pressing Update in the one, `recent`: the newest Recent entry with notes.
     function releaseNotesForScreenshot(spec) {
         const options = spec.split("/")
         const [which, id] = options[0].split("=")
@@ -503,15 +504,22 @@ Item {
             const update = Installer.updates.find(u => id ? u.id === id : (u.notes ?? "").trim() !== "")
             if (update)
                 window.showReleaseNotes("one", update)
-            // Presses Update: the dialog closes and the notification center opens with the update running.
-            if (options.includes("update"))
-                window.updatesDialogItem().updateAll()
+            // Presses Update: the window closes and the notification center opens with the update running.
+            if (update && options.includes("update")) {
+                window.updatesDialogItem().handOff([update.id], false)
+                window.updatesDialogItem().close()
+            }
         } else if (which === "all") {
             window.showReleaseNotes("all", null)
             const expand = options.find(o => o.startsWith("expand"))
             const dialog = window.updatesDialogItem()
             if (expand !== undefined)
                 dialog.openId = expand.split("=")[1] ?? dialog.rows.find(r => (r.notes ?? "").trim() !== "")?.id ?? ""
+            if (options.includes("showall") && dialog.prefaceItem)
+                dialog.prefaceItem.showAll = true
+            const scroll = options.find(o => o.startsWith("scroll="))
+            if (scroll !== undefined)
+                Qt.callLater(() => dialog.scrollForScreenshot(Number(scroll.split("=")[1])))
         } else if (which === "recent") {
             const entry = Notifications.recent.find(r => r.notes !== "" && r.notesRef !== "")
             if (entry)

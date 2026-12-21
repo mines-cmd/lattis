@@ -27,10 +27,51 @@ UpdateRowsDialog {
     // The title of the read-only notes (readOnly): "<name> <version>".
     property string readOnlyTitle: ""
 
-    // The notification center is to do these updates.
-    signal handOff(var ids)
+    // Lattis's own update shows first (the notification center's card shows it too) and is done last.
+    readonly property bool appShown: fromCenter && AppUpdate.available
+        && (AppUpdate.notify || AppUpdate.state === "downloading" || AppUpdate.state === "ready")
+    readonly property bool appPending: appShown && AppUpdate.canReplace && !AppUpdate.noChecksum
+        && AppUpdate.state !== "downloading" && AppUpdate.state !== "ready"
+    readonly property int waitingCount: rows.length + (appShown ? 1 : 0)
+    readonly property int toDoCount: pendingCount + (appPending ? 1 : 0)
 
-    title: root.readOnly ? root.readOnlyTitle : rows.length === 0 ? qsTr("Updates")
+    // The notification center is to do these updates, and Lattis's after them.
+    signal handOff(var ids, bool withApp)
+    signal updateSettingsRequested()
+    signal restartFailed(string title, string error)
+
+    notesWindow: fromCenter
+    preface: appShown ? lattisSection : null
+    listHeading: qsTr("Other updates")
+    subheader: fromCenter && !readOnly ? waitingLine : null
+
+    Component {
+        id: lattisSection
+
+        LattisUpdateSection {
+            scrollY: root.prefaceScroll
+            notesOpen: root.focusId === ""
+            onPinnedHeightChanged: root.pinnedHeight = pinnedHeight
+            Component.onCompleted: root.pinnedHeight = pinnedHeight
+            Component.onDestruction: root.pinnedHeight = 0
+            onUpdateSettingsRequested: {
+                root.close()
+                root.updateSettingsRequested()
+            }
+            onRestartFailed: (title, error) => root.restartFailed(title, error)
+        }
+    }
+
+    Component {
+        id: waitingLine
+
+        Label {
+            text: qsTr("%n update(s) waiting", "", root.waitingCount)
+            color: Theme.gameEditor.labelColor
+        }
+    }
+
+    title: root.readOnly ? root.readOnlyTitle : fromCenter ? qsTr("Release notes") : rows.length === 0 ? qsTr("Updates")
          : single ? qsTr("Update %1 to %2").arg(rows[0].name).arg(rows[0].version)
          : rows.every(r => r.kind === "game") ? qsTr("Update %1 games").arg(rows.length)
          : rows.every(r => r.kind === "emulator") ? qsTr("Update %1 emulators").arg(rows.length)
@@ -68,6 +109,7 @@ UpdateRowsDialog {
         if (!busy) {
             onlyGame = gameId ?? ""
             fromCenter = false
+            focusId = ""
             readOnly = false
             showSkipped = false
             rows = Installer.updates.filter(u => onlyGame === "" || u.gameId === onlyGame).map(rowOf)
@@ -77,18 +119,22 @@ UpdateRowsDialog {
         open()
     }
 
-    // The update `id`, or every waiting one when empty, from the notification center.
+    // Every waiting update, from the notification center: `id` is the one it was opened for (scrolled to, open and
+    // marked, with Lattis's notes closed); empty, the first with notes is open unless Lattis's are showing.
     function showFromCenter(id) {
         if (!busy) {
             onlyGame = ""
             fromCenter = true
             readOnly = false
             showSkipped = false
-            rows = Installer.updates.filter(u => id === "" || u.id === id).map(rowOf)
+            rows = Installer.updates.map(rowOf)
             queue = []
-            openId = ""
+            focusId = id
+            openId = id !== "" ? id : appShown ? "" : rows.find(r => (r.notes ?? "").trim() !== "")?.id ?? ""
         }
         open()
+        if (focusId !== "")
+            Qt.callLater(() => scrollToRow(focusId))
     }
 
     // A Recent entry's notes: {id, notesRef: "<name>|<version>", notes, notesUrl, when}. Nothing to update or skip.
@@ -98,6 +144,7 @@ UpdateRowsDialog {
         const version = entry.notesRef.slice(at + 1)
         readOnly = true
         fromCenter = false
+        focusId = ""
         readOnlyTitle = qsTr("%1 %2").arg(name).arg(version)
         subtitle = qsTr("Updated %1").arg(entry.when.toLowerCase())
         rows = [{ id: entry.id, name, from: "", version, size: 0, notes: entry.notes, url: entry.notesUrl}]
@@ -119,7 +166,7 @@ UpdateRowsDialog {
         Installer.skipUpdate(id)
         if (!showSkipped) {
             rows = rows.filter(r => r.id !== id)
-            if (rows.length === 0 && (onlyGame !== "" || fromCenter))
+            if (rows.length === 0 && !appShown && (onlyGame !== "" || fromCenter))
                 close()
         } else {
             rows = rows.filter(r => statusOf(r.id) !== "skipped").concat(rows.filter(r => statusOf(r.id) === "skipped"))
@@ -167,8 +214,11 @@ UpdateRowsDialog {
 
     function updateAll() {
         const ids = rows.map(r => r.id).filter(id => ["pending", "failed"].includes(statusOf(id)))
-        if (fromCenter) {
-            handOff(ids)
+        if (fromCenter && ids.length === 0) {
+            if (appPending)
+                AppUpdate.update()
+        } else if (fromCenter) {
+            handOff(ids, appPending)
             close()
         } else {
             enqueue(ids)
@@ -202,7 +252,7 @@ UpdateRowsDialog {
     }
 
     ColumnLayout {
-        visible: root.rows.length === 0
+        visible: root.rows.length === 0 && !root.appShown
         Layout.fillWidth: true
         Layout.topMargin: Theme.font.titleSize
         Layout.bottomMargin: Theme.font.size
@@ -252,13 +302,21 @@ UpdateRowsDialog {
         text: qsTr("This release has no checksum. Lattis can't check the download.")
     }
 
-    footerStart: SettingsButton {
-        visible: root.skippedRows.length > 0 && !root.busy && !root.readOnly && !root.fromCenter
-        flat: true
-        text: root.showSkipped ? qsTr("Hide skipped (%1)").arg(root.skippedRows.length)
-                               : qsTr("Show skipped (%1)").arg(root.skippedRows.length)
-        onClicked: root.setShowSkipped(!root.showSkipped)
-    }
+    footerStart: [
+        SettingsButton {
+            visible: root.skippedRows.length > 0 && !root.busy && !root.readOnly && !root.fromCenter
+            flat: true
+            text: root.showSkipped ? qsTr("Hide skipped (%1)").arg(root.skippedRows.length)
+                                   : qsTr("Show skipped (%1)").arg(root.skippedRows.length)
+            onClicked: root.setShowSkipped(!root.showSkipped)
+        },
+        Label {
+            // Only with something else to do first: alone, Lattis's own Update says the rest.
+            visible: root.appPending && root.pendingCount > 0 && !root.busy
+            text: qsTr("Lattis updates last and asks before it restarts.")
+            color: Theme.gameEditor.labelColor
+        }
+    ]
 
     footer: [
         SettingsButton {
@@ -278,7 +336,7 @@ UpdateRowsDialog {
             onClicked: root.updateRequested(root.rows[0].id)
         },
         SettingsButton {
-            visible: !root.readOnly && !root.busy && root.pendingCount > 0
+            visible: !root.readOnly && !root.busy && root.toDoCount > 0
             text: qsTr("Later")
             onClicked: root.close()
         },
@@ -288,13 +346,13 @@ UpdateRowsDialog {
             onClicked: root.cancelAll()
         },
         SettingsButton {
-            visible: !root.readOnly && !root.busy && root.pendingCount > 0
+            visible: !root.readOnly && !root.busy && root.toDoCount > 0
             primary: true
-            text: root.anyUnchecked ? qsTr("Install anyway") : root.onlyFailed ? qsTr("Try again") : root.pendingCount === 1 ? qsTr("Update") : qsTr("Update all")
+            text: root.anyUnchecked ? qsTr("Install anyway") : root.onlyFailed && !root.appPending ? qsTr("Try again") : root.toDoCount === 1 ? qsTr("Update") : qsTr("Update all")
             onClicked: root.updateAll()
         },
         SettingsButton {
-            visible: !root.readOnly && !root.busy && root.pendingCount === 0
+            visible: !root.readOnly && !root.busy && root.toDoCount === 0
             primary: !root.singleSkipped
             text: qsTr("Done")
             onClicked: root.close()

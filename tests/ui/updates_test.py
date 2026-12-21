@@ -85,6 +85,22 @@ def emulator_updates(*ids):
     return setup
 
 
+def emulators_and_lattis(*ids):
+    """Emulator updates and a newer Lattis release waiting together."""
+    def setup(dirs):
+        emulator_updates(*ids)(dirs)
+        dirs.write("../release.json", release("99.0.0"))
+        appimage = os.path.join(dirs.root, "Lattis.AppImage")
+        with open(appimage, "w") as f:
+            f.write("old")
+        dirs.env.update({
+            "LATTIS_UPDATE_RELEASE": os.path.join(dirs.root, "release.json"),
+            "LATTIS_UPDATE_APPIMAGE": appimage,
+        })
+
+    return setup
+
+
 def manager_update(dirs):
     """The demo plus an AppImage mod manager with its own release source and a newer release waiting."""
     dirs.use_demo()
@@ -112,26 +128,48 @@ EDIT_MANAGER = ("key Ctrl+Comma\nwait 800\nexpect General\nclick Mod managers\nw
 SCENARIOS = [
     Scenario("an AppImage mod manager with a newer release is offered as an update",
              [(CHECKED + POPOVER + "expect Grimoire\nexpect-has 2.0\nclick-first Grimoire\nwait 800\n"
-               + "expect-has Update Grimoire to 2.0\nexpect-has a change in 2.0\n", None)],
+               + "expect Release notes\nexpect-has Mod manager ·\nexpect-has a change in 2.0\n", None)],
              manager_update),
     Scenario("the mod manager dialog has an Updates card that checks with the typed source",
              [("wait 600\n" + EDIT_MANAGER + "expect Updates\nexpect Source\nexpect Release file name\n"
                + "click Check now\nwait 4000\nexpect-has Update available: 2.0\n", None)],
              manager_update),
     Scenario("several emulator updates open one dialog with the notes and update one after another",
-             [(CHECKED + POPOVER + "click Release notes\nwait 800\nexpect-has Update 2 emulators\nexpect-not Notifications\n"
-               + "click DuckStation\nwait 500\nexpect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"
+             [(CHECKED + POPOVER + "click Release notes\nwait 800\nexpect Release notes\nexpect-has 2 updates waiting\n"
+               + "expect-not Notifications\nexpect-not-has Lattis updates last\n"
+               # The first row with notes starts open, and each says what kind it is.
+               + "expect-has Emulator ·\nexpect-has a change in v0.1-2\nexpect-not-has a change in 0.10.6\n"
                + "click mGBA\nwait 500\nexpect-has a change in 0.10.6\nexpect-not-has a change in v0.1-2\n"
                # Update all closes the dialog and brings the popover back, where the rows finish into Recent.
-               + "click Update all\nwait 1200\nwait 7000\nexpect Notifications\nexpect-not-has Update 2 emulators\n"
+               + "click Update all\nwait 1200\nwait 7000\nexpect Notifications\nexpect-not Release notes\n"
                + "expect-not Update all\nexpect-not UPDATES\nexpect RECENT\n"
                + "expect Updated DuckStation to v0.1-2\nexpect Updated mGBA to 0.10.6\n", None)],
              emulator_updates("mgba", "duckstation")),
-    Scenario("one emulator update shows its notes and a single Update button",
-             [(CHECKED + POPOVER + "click-first mGBA\nwait 800\nexpect-has Update mGBA to 0.10.6\n"
+    Scenario("one emulator update opens the Release notes window on its row, and Update goes back to the popover",
+             [(CHECKED + POPOVER + "click-first mGBA\nwait 800\nexpect Release notes\nexpect-has 1 update waiting\n"
                + "expect-has a change in 0.10.6\nexpect-not Notifications\nclick Update\nwait 1500\n"
                + "expect Notifications\nexpect-has Updated to 0.10.6\n", None)],
              emulator_updates("mgba")),
+    Scenario("a row's ⋯ in the Release notes window skips it, and the rest stay",
+             [(CHECKED + POPOVER + "click Release notes\nwait 800\nclick-first More\nwait 400\nexpect Skip this version\n"
+               + "expect-has Go to\nexpect-has Comes back when there's a version newer than\n"
+               + "click Skip this version\nwait 800\nexpect-has 1 update waiting\nexpect Release notes\n"
+               + "expect-not Skip this version\n", None)],
+             emulator_updates("mgba", "duckstation")),
+    Scenario("Release notes from the Updates heading shows Lattis first, then the other updates, and Update all keeps Lattis last",
+             [(CHECKED + POPOVER + "click Release notes\nwait 800\nexpect Release notes\nexpect-has 2 updates waiting\n"
+               + "expect Lattis 99.0.0\nexpect-has a thing\nexpect-has OTHER UPDATES\nexpect-not Show notes\n"
+               + "expect-has Lattis updates last and asks before it restarts.\nexpect Later\nexpect Update all\n", None)],
+             emulators_and_lattis("mgba")),
+    Scenario("Release notes opened for one update scrolls to it, with Lattis's notes closed behind Show notes",
+             [(CHECKED + POPOVER + "click-first mGBA\nwait 800\nexpect Release notes\nexpect Lattis 99.0.0\n"
+               + "expect-has a change in 0.10.6\nexpect-not-has a thing\nclick Show notes\nwait 500\nexpect-has a thing\n"
+               + "expect-not Show notes\n", None)],
+             emulators_and_lattis("mgba")),
+    Scenario("with only a Lattis update the Release notes window shows just its section",
+             [(CHECKED + POPOVER + "click Release notes\nwait 800\nexpect Release notes\nexpect-has 1 update waiting\n"
+               + "expect Lattis 99.0.0\nexpect-has a thing\nexpect-not-has OTHER UPDATES\nexpect Later\nexpect Update\n", None)],
+             emulators_and_lattis()),
     Scenario("the bell's tooltip counts the updates and the badge is a dot, not a number",
              [(CHECKED + "hover Notifications: 2 updates (F6)\nwait 1200\nexpect-has Notifications: 2 updates\n", None)],
              emulator_updates("mgba", "duckstation")),

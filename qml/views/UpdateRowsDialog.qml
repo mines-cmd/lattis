@@ -21,12 +21,47 @@ AppDialog {
     // Only reads the notes: no Update, Skip or Try again on the rows, and the dialog's own footer says Close.
     property bool readOnly: false
 
-    readonly property bool single: rows.length === 1
+    // The Release notes window: always a list, even of one row, and what `preface` holds comes before it.
+    property bool notesWindow: false
+    // Made above the list (inside what scrolls); `prefaceScroll` is how far the list has scrolled past its top.
+    property Component preface: null
+    // The heading over the list when there is a preface ("Other updates").
+    property string listHeading: ""
+    // The row the window was opened for: marked with an accent edge.
+    property string focusId: ""
+    // Kept clear above the row `scrollToRow` brings up, for what the preface pins (set by the preface).
+    property real pinnedHeight: 0
+
+    readonly property bool single: rows.length === 1 && !notesWindow
+    readonly property real prefaceScroll: view.contentY - prefaceLoader.y
+    readonly property var prefaceItem: prefaceLoader.item
     property var rowIcon: row => ""
 
     signal updateRequested(string id)
     signal skipRequested(string id)
     signal unskipRequested(string id)
+    // The ⋯ menu's "Go to <name>".
+    signal goToRequested(var row)
+
+    function kindName(row) {
+        return row.kind === "emulator" ? qsTr("Emulator") : row.kind === "manager" ? qsTr("Mod manager")
+             : row.kind === "game" ? qsTr("Game") : ""
+    }
+
+    // For the screenshot hooks.
+    function scrollForScreenshot(y) {
+        view.contentY = y
+    }
+
+    // Brings a row to the top of the list, under what the preface pins.
+    function scrollToRow(id) {
+        const index = rows.findIndex(r => r.id === id)
+        const item = index >= 0 ? rowsRepeater.itemAt(index) : null
+        if (!item)
+            return
+        const y = item.mapToItem(content, 0, 0).y - pinnedHeight - Theme.layout.spacing
+        view.contentY = Math.max(0, Math.min(y, view.contentHeight - view.height))
+    }
 
     // The one row's icon sits left of the title.
     header: single ? singleHeader : null
@@ -105,12 +140,12 @@ AppDialog {
 
     Flickable {
         id: view
-        visible: root.rows.length > 0
+        visible: root.rows.length > 0 || root.preface !== null
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.preferredHeight: card.implicitHeight
+        Layout.preferredHeight: content.implicitHeight
         contentWidth: width
-        contentHeight: card.implicitHeight
+        contentHeight: content.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         ScrollBar.vertical: SettingsScrollBar { id: bar }
@@ -119,286 +154,362 @@ AppDialog {
         // It settles: a narrower card is only taller, and the notes, whose pictures would get shorter with it,
         // keep one width either way.
         property bool scrolls: false
-        function recheck() { scrolls = card.implicitHeight > height + 1 }
+        function recheck() { scrolls = content.implicitHeight > height + 1 }
         onHeightChanged: recheck()
 
         Connections {
-            target: card
+            target: content
             function onImplicitHeightChanged() { view.recheck() }
         }
 
-        // The Platforms page's list: one card, its rows told apart by lines, the open one on a darker panel.
-        Rectangle {
-            id: card
+        ColumnLayout {
+            id: content
             width: view.width - (view.scrolls ? bar.reserve : 0)
-            implicitHeight: cardColumn.implicitHeight + Theme.settingsWindow.cardPadding * 2
-            radius: Theme.settingsWindow.cardRadius
-            color: Theme.settingsWindow.cardBackground
-            border.color: Theme.settingsWindow.cardBorder
-            border.width: Theme.settingsWindow.cardBorderWidth
+            spacing: 0
 
-            ColumnLayout {
-                id: cardColumn
-                anchors.fill: parent
-                anchors.margins: Theme.settingsWindow.cardPadding
-                spacing: 0
+            Loader {
+                id: prefaceLoader
+                active: root.preface !== null
+                visible: active
+                z: 10
+                Layout.fillWidth: true
+                Layout.bottomMargin: Theme.layout.spacing
+                sourceComponent: root.preface
+            }
+            NotesSectionHeading {
+                visible: root.listHeading !== "" && root.rows.length > 0
+                heading: root.listHeading
+                count: root.rows.length
+            }
 
-                Repeater {
-                    model: root.rows
+            // The Platforms page's list: one card, its rows told apart by lines, the open one on a darker panel.
+            Rectangle {
+                id: card
+                visible: root.rows.length > 0
+                Layout.fillWidth: true
+                implicitHeight: cardColumn.implicitHeight + Theme.settingsWindow.cardPadding * 2
+                radius: Theme.settingsWindow.cardRadius
+                color: Theme.settingsWindow.cardBackground
+                border.color: Theme.settingsWindow.cardBorder
+                border.width: Theme.settingsWindow.cardBorderWidth
 
-                    ColumnLayout {
-                        id: row
+                ColumnLayout {
+                    id: cardColumn
+                    anchors.fill: parent
+                    anchors.margins: Theme.settingsWindow.cardPadding
+                    spacing: 0
 
-                        required property var modelData
-                        required property int index
+                    Repeater {
+                        id: rowsRepeater
+                        model: root.rows
 
-                        readonly property var current: root.stateOf(modelData.id)
-                        readonly property bool skipped: current.status === "skipped"
-                        readonly property bool hasNotes: row.modelData.notes !== undefined && row.modelData.notes !== ""
-                        readonly property bool expanded: root.single || root.openId === modelData.id
-                        readonly property bool firstInCard: index === 0
-                        readonly property bool lastInCard: index === root.rows.length - 1
-                        readonly property real cardCornerRadius: Math.max(Theme.settingsWindow.rowRadius,
-                                                                          Theme.settingsWindow.cardRadius - Theme.settingsWindow.cardPadding)
+                        ColumnLayout {
+                            id: row
 
-                        Layout.fillWidth: true
-                        spacing: 0
+                            required property var modelData
+                            required property int index
 
-                        Rectangle {
-                            id: header
-                            visible: !root.single
+                            readonly property var current: root.stateOf(modelData.id)
+                            readonly property bool skipped: current.status === "skipped"
+                            readonly property bool hasNotes: row.modelData.notes !== undefined && row.modelData.notes !== ""
+                            readonly property bool expanded: root.single || root.openId === modelData.id
+                            // A row of a list that has no notes says so on its line, and has nothing to open.
+                            readonly property bool listed: !root.single && !root.readOnly
+                            readonly property bool firstInCard: index === 0
+                            readonly property bool lastInCard: index === root.rows.length - 1
+                            readonly property real cardCornerRadius: Math.max(Theme.settingsWindow.rowRadius,
+                                                                              Theme.settingsWindow.cardRadius - Theme.settingsWindow.cardPadding)
+
                             Layout.fillWidth: true
-                            implicitHeight: headerRow.implicitHeight + Theme.settingsWindow.rowPadding * 2
-                            radius: Theme.settingsWindow.rowRadius
-                            topLeftRadius: row.firstInCard ? row.cardCornerRadius : radius
-                            topRightRadius: topLeftRadius
-                            bottomLeftRadius: details.progress > 0 ? 0 : row.lastInCard ? row.cardCornerRadius : radius
-                            bottomRightRadius: bottomLeftRadius
-                            readonly property bool lit: headerHover.hovered
-                            color: "transparent"
-                            activeFocusOnTab: true
+                            spacing: 0
 
-                            function toggle() { root.openId = row.expanded ? "" : row.modelData.id }
+                            // The row the window was opened for, marked along the open row's edge.
+                            Item {
+                                z: 1
+                                Layout.preferredWidth: 0
+                                Layout.preferredHeight: 0
 
-                            Keys.onReturnPressed: toggle()
-                            Keys.onEnterPressed: toggle()
-                            Keys.onSpacePressed: toggle()
-
-                            HoverHandler { id: headerHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: { header.forceActiveFocus(); header.toggle() }
-                            }
-
-                            OpenRowCard {
-                                row: row
-                                progress: details.progress
-                                lit: header.lit
-                                firstInCard: row.firstInCard
-                                lastInCard: row.lastInCard
-                            }
-
-                            RowLayout {
-                                id: headerRow
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.margins: Theme.settingsWindow.rowPadding
-                                spacing: Theme.layout.spacing
-
-                                Icon {
-                                    path: Icons.chevronRight
-                                    size: Theme.controls.iconSize
-                                    color: Theme.controls.iconColor
-                                    rotation: row.expanded ? 90 : 0
-                                    opacity: row.hasNotes ? 1 : 0
-                                    Behavior on rotation { enabled: Motion.on; MotionNumber {} }
+                                Rectangle {
+                                    visible: root.focusId === row.modelData.id
+                                    x: -(Theme.settingsWindow.cardPadding - Theme.settingsWindow.cardBorderWidth)
+                                    width: Theme.gameEditor.releaseNotesEdge
+                                    height: row.height
+                                    color: Theme.gameEditor.releaseNotesEdgeColor
                                 }
-                                Item {
-                                    visible: (row.modelData.icon ?? "") !== "" || root.rowIcon(row.modelData) !== ""
-                                    implicitWidth: Theme.controls.iconSize * 1.5
-                                    implicitHeight: implicitWidth
+                            }
 
-                                    Image {
-                                        id: rowImage
-                                        anchors.fill: parent
-                                        visible: status === Image.Ready
-                                        source: row.modelData.icon ?? ""
-                                        sourceSize.width: width
-                                        sourceSize.height: height
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                    }
+                            Rectangle {
+                                id: header
+                                visible: !root.single
+                                Layout.fillWidth: true
+                                implicitHeight: headerRow.implicitHeight + Theme.settingsWindow.rowPadding * 2
+                                radius: Theme.settingsWindow.rowRadius
+                                topLeftRadius: row.firstInCard ? row.cardCornerRadius : radius
+                                topRightRadius: topLeftRadius
+                                bottomLeftRadius: details.progress > 0 ? 0 : row.lastInCard ? row.cardCornerRadius : radius
+                                bottomRightRadius: bottomLeftRadius
+                                readonly property bool lit: headerHover.hovered
+                                color: "transparent"
+                                activeFocusOnTab: true
+
+                                function toggle() {
+                                    if (row.hasNotes)
+                                        root.openId = row.expanded ? "" : row.modelData.id
+                                }
+
+                                Keys.onReturnPressed: toggle()
+                                Keys.onEnterPressed: toggle()
+                                Keys.onSpacePressed: toggle()
+
+                                HoverHandler { id: headerHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    onTapped: { header.forceActiveFocus(); header.toggle() }
+                                }
+
+                                OpenRowCard {
+                                    row: row
+                                    progress: details.progress
+                                    lit: header.lit
+                                    firstInCard: row.firstInCard
+                                    lastInCard: row.lastInCard
+                                }
+
+                                RowLayout {
+                                    id: headerRow
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.margins: Theme.settingsWindow.rowPadding
+                                    spacing: Theme.layout.spacing
+
                                     Icon {
-                                        anchors.centerIn: parent
-                                        visible: !rowImage.visible
-                                        path: root.rowIcon(row.modelData)
+                                        path: Icons.chevronRight
                                         size: Theme.controls.iconSize
                                         color: Theme.controls.iconColor
+                                        rotation: row.expanded ? 90 : 0
+                                        opacity: row.hasNotes ? 1 : 0
+                                        Behavior on rotation { enabled: Motion.on; MotionNumber {} }
                                     }
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    opacity: row.skipped ? Theme.controls.skippedOpacity : 1
+                                    Item {
+                                        visible: (row.modelData.icon ?? "") !== "" || root.rowIcon(row.modelData) !== ""
+                                        implicitWidth: Theme.controls.iconSize * 1.5
+                                        implicitHeight: implicitWidth
 
-                                    PlainLabel {
-                                        Layout.fillWidth: true
-                                        text: row.modelData.name
-                                        color: Theme.controls.labelColor
-                                        font.pixelSize: Theme.controls.labelFontSize
-                                        elide: Text.ElideRight
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: row.skipped ? qsTr("Skipped · %1").arg(root.sizeVersions(row.modelData))
-                                                          : root.sizeVersions(row.modelData)
-                                        color: Theme.controls.descriptionColor
-                                        font.pixelSize: Theme.controls.descriptionFontSize
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                Item {
-                                    implicitWidth: Math.max(update.implicitWidth + (skip.visible ? skip.implicitWidth + Theme.layout.spacingSmall : 0),
-                                                            waiting.implicitWidth, progress.implicitWidth,
-                                                            done.implicitWidth, retry.implicitWidth)
-                                    implicitHeight: Math.max(update.implicitHeight, retry.implicitHeight)
-
-                                    SettingsButton {
-                                        id: update
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: row.skipped ? qsTr("Update anyway") : qsTr("Update")
-                                        opacity: !root.readOnly && (row.current.status === "pending" || row.skipped) ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
-                                        onClicked: root.updateRequested(row.modelData.id)
-                                    }
-                                    SettingsButton {
-                                        id: skip
-                                        anchors.right: update.left
-                                        anchors.rightMargin: Theme.layout.spacingSmall
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: row.skipped ? qsTr("Unskip") : qsTr("Skip this version")
-                                        tip: row.skipped ? qsTr("Show it as an update again")
-                                                         : qsTr("Hide this version from the badge and the notice until a newer one comes out")
-                                        opacity: root.canSkip && !root.readOnly && (row.current.status === "pending" || row.skipped) ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
-                                        onClicked: row.skipped ? root.unskipRequested(row.modelData.id)
-                                                               : root.skipRequested(row.modelData.id)
-                                    }
-                                    Label {
-                                        id: waiting
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: Theme.controls.descriptionColor
-                                        font.pixelSize: Theme.controls.descriptionFontSize
-                                        text: qsTr("Waiting")
-                                        opacity: row.current.status === "waiting" ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                        Image {
+                                            id: rowImage
+                                            anchors.fill: parent
+                                            visible: status === Image.Ready
+                                            source: row.modelData.icon ?? ""
+                                            sourceSize.width: width
+                                            sourceSize.height: height
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                        }
+                                        Icon {
+                                            anchors.centerIn: parent
+                                            visible: !rowImage.visible
+                                            path: root.rowIcon(row.modelData)
+                                            size: Theme.controls.iconSize
+                                            color: Theme.controls.iconColor
+                                        }
                                     }
                                     ColumnLayout {
-                                        id: progress
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 12 * Theme.layout.spacing
-                                        spacing: Theme.layout.spacingSmall
-                                        opacity: row.current.status === "active" ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        opacity: row.skipped ? Theme.controls.skippedOpacity : 1
 
-                                        Label {
-                                            Layout.alignment: Qt.AlignRight
-                                            color: Theme.controls.descriptionColor
-                                            font.pixelSize: Theme.controls.descriptionFontSize
-                                            text: row.current.step
-                                        }
-                                        InstallProgress {
+                                        PlainLabel {
                                             Layout.fillWidth: true
-                                            progress: row.current.progress
-                                        }
-                                    }
-                                    RowLayout {
-                                        id: done
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: Theme.layout.spacingSmall
-                                        opacity: row.current.status === "done" ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
-
-                                        Icon {
-                                            path: Icons.check
-                                            size: Theme.controls.iconSize
-                                            color: Theme.settingsWindow.installProgressFill
+                                            text: row.modelData.name
+                                            color: Theme.controls.labelColor
+                                            font.pixelSize: Theme.controls.labelFontSize
+                                            elide: Text.ElideRight
                                         }
                                         Label {
+                                            Layout.fillWidth: true
+                                            text: (row.skipped ? qsTr("Skipped · ") : "")
+                                                + (row.listed && root.kindName(row.modelData) !== "" ? qsTr("%1 · ").arg(root.kindName(row.modelData)) : "")
+                                                + root.sizeVersions(row.modelData)
+                                                + (row.listed && !row.hasNotes ? qsTr(" · no release notes") : "")
                                             color: Theme.controls.descriptionColor
                                             font.pixelSize: Theme.controls.descriptionFontSize
-                                            text: qsTr("Updated")
+                                            elide: Text.ElideRight
                                         }
                                     }
-                                    SettingsButton {
-                                        id: retry
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: qsTr("Try again")
-                                        opacity: !root.readOnly && row.current.status === "failed" ? 1 : 0
-                                        visible: opacity > 0
-                                        Behavior on opacity { enabled: Motion.on; MotionNumber {} }
-                                        onClicked: root.updateRequested(row.modelData.id)
+                                    Item {
+                                        implicitWidth: Math.max(update.implicitWidth + (skip.visible ? skip.implicitWidth + Theme.layout.spacingSmall : 0)
+                                                                + (more.visible ? more.implicitWidth + Theme.layout.spacingSmall : 0),
+                                                                waiting.implicitWidth, progress.implicitWidth,
+                                                                done.implicitWidth, retry.implicitWidth)
+                                        implicitHeight: Math.max(update.implicitHeight, retry.implicitHeight)
+
+                                        SettingsButton {
+                                            id: update
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: row.skipped ? qsTr("Update anyway") : qsTr("Update")
+                                            opacity: !root.readOnly && (row.current.status === "pending" || row.skipped) ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                            onClicked: root.updateRequested(row.modelData.id)
+                                        }
+                                        SettingsButton {
+                                            id: skip
+                                            anchors.right: update.left
+                                            anchors.rightMargin: Theme.layout.spacingSmall
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: qsTr("Unskip")
+                                            tip: qsTr("Show it as an update again")
+                                            opacity: root.canSkip && !root.readOnly && row.skipped ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                            onClicked: root.unskipRequested(row.modelData.id)
+                                        }
+                                        MoreButton {
+                                            id: more
+                                            anchors.right: update.left
+                                            anchors.rightMargin: Theme.layout.spacingSmall
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            opacity: root.canSkip && !root.readOnly && row.current.status === "pending" && !row.skipped ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                            onClicked: {
+                                                rowMenu.row = row.modelData
+                                                rowMenu.toggle(more, more.width - rowMenu.width, more.height + Theme.layout.spacingSmall)
+                                            }
+                                        }
+                                        Label {
+                                            id: waiting
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: Theme.controls.descriptionColor
+                                            font.pixelSize: Theme.controls.descriptionFontSize
+                                            text: qsTr("Waiting")
+                                            opacity: row.current.status === "waiting" ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                        }
+                                        ColumnLayout {
+                                            id: progress
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 12 * Theme.layout.spacing
+                                            spacing: Theme.layout.spacingSmall
+                                            opacity: row.current.status === "active" ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+
+                                            Label {
+                                                Layout.alignment: Qt.AlignRight
+                                                color: Theme.controls.descriptionColor
+                                                font.pixelSize: Theme.controls.descriptionFontSize
+                                                text: row.current.step
+                                            }
+                                            InstallProgress {
+                                                Layout.fillWidth: true
+                                                progress: row.current.progress
+                                            }
+                                        }
+                                        RowLayout {
+                                            id: done
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: Theme.layout.spacingSmall
+                                            opacity: row.current.status === "done" ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+
+                                            Icon {
+                                                path: Icons.check
+                                                size: Theme.controls.iconSize
+                                                color: Theme.settingsWindow.installProgressFill
+                                            }
+                                            Label {
+                                                color: Theme.controls.descriptionColor
+                                                font.pixelSize: Theme.controls.descriptionFontSize
+                                                text: qsTr("Updated")
+                                            }
+                                        }
+                                        SettingsButton {
+                                            id: retry
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: qsTr("Try again")
+                                            opacity: !root.readOnly && row.current.status === "failed" ? 1 : 0
+                                            visible: opacity > 0
+                                            Behavior on opacity { enabled: Motion.on; MotionNumber {} }
+                                            onClicked: root.updateRequested(row.modelData.id)
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        PlainLabel {
-                            visible: row.current.status === "failed" && row.current.error !== ""
-                            Layout.fillWidth: true
-                            Layout.leftMargin: root.single ? 0 : Theme.settingsWindow.rowPadding * 2 + Theme.controls.iconSize
-                            Layout.rightMargin: Theme.settingsWindow.rowPadding
-                            Layout.bottomMargin: Theme.settingsWindow.rowPadding
-                            wrapMode: Text.WordWrap
-                            color: Theme.controls.problemsText
-                            font.pixelSize: Theme.controls.descriptionFontSize
-                            text: row.current.error
-                        }
-
-                        Unfold {
-                            id: details
-                            // A row without notes says so at once: there is nothing to open.
-                            open: (row.expanded || !row.hasNotes) && root.showNotes
-                            Layout.fillWidth: true
-                            leftPadding: Theme.settingsWindow.rowPadding
-                            rightPadding: Theme.settingsWindow.rowPadding + (view.scrolls ? 0 : bar.reserve)
-                            topPadding: Theme.settingsWindow.rowPadding * 1.5
-                            bottomPadding: Theme.settingsWindow.rowPadding * 1.5
-                            lazyContent: row.hasNotes ? notesView : noNotes
-                        }
-
-                        Component {
-                            id: notesView
-
-                            ReleaseNotes {
-                                markdown: row.modelData.notes
-                                releaseUrl: row.modelData.url ?? ""
-                            }
-                        }
-                        Component {
-                            id: noNotes
-
-                            Label {
-                                // Under the name, past the arrow and the icon.
-                                leftPadding: Theme.controls.iconSize * 2.5 + Theme.layout.spacing * 2
-                                text: qsTr("No release notes for this version.")
-                                color: Theme.controls.descriptionColor
+                            PlainLabel {
+                                visible: row.current.status === "failed" && row.current.error !== ""
+                                Layout.fillWidth: true
+                                Layout.leftMargin: root.single ? 0 : Theme.settingsWindow.rowPadding * 2 + Theme.controls.iconSize
+                                Layout.rightMargin: Theme.settingsWindow.rowPadding
+                                Layout.bottomMargin: Theme.settingsWindow.rowPadding
+                                wrapMode: Text.WordWrap
+                                color: Theme.controls.problemsText
                                 font.pixelSize: Theme.controls.descriptionFontSize
+                                text: row.current.error
+                            }
+
+                            Unfold {
+                                id: details
+                                // A row without notes says so at once: there is nothing to open.
+                                open: (row.hasNotes ? row.expanded : !row.listed) && root.showNotes
+                                Layout.fillWidth: true
+                                leftPadding: Theme.settingsWindow.rowPadding
+                                rightPadding: Theme.settingsWindow.rowPadding + (view.scrolls ? 0 : bar.reserve)
+                                topPadding: Theme.settingsWindow.rowPadding * 1.5
+                                bottomPadding: Theme.settingsWindow.rowPadding * 1.5
+                                lazyContent: row.hasNotes ? notesView : noNotes
+                            }
+
+                            Component {
+                                id: notesView
+
+                                ReleaseNotes {
+                                    markdown: row.modelData.notes
+                                    releaseUrl: row.modelData.url ?? ""
+                                }
+                            }
+                            Component {
+                                id: noNotes
+
+                                Label {
+                                    // Under the name, past the arrow and the icon.
+                                    leftPadding: Theme.controls.iconSize * 2.5 + Theme.layout.spacing * 2
+                                    text: qsTr("No release notes for this version.")
+                                    color: Theme.controls.descriptionColor
+                                    font.pixelSize: Theme.controls.descriptionFontSize
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    SettingsMenu {
+        id: rowMenu
+        property var row: ({})
+
+        minWidth: Theme.notifications.menuMinWidth
+        pops: true
+        popDirection: "below"
+
+        SettingsMenuItem {
+            text: qsTr("Skip this version")
+            hint: qsTr("Comes back when there's a version newer than %1.").arg(rowMenu.row.version ?? "")
+            onTriggered: root.skipRequested(rowMenu.row.id)
+        }
+        SettingsMenuItem {
+            text: qsTr("Go to %1").arg(rowMenu.row.name ?? "")
+            onTriggered: Qt.callLater(() => root.goToRequested(rowMenu.row))
         }
     }
 }
