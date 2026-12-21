@@ -4,6 +4,7 @@
 #include "emulators.h"
 #include "flatpakinstall.h"
 #include "installrecord.h"
+#include "releasefetcher.h"
 
 #include <QCoreApplication>
 #include <QHash>
@@ -13,8 +14,6 @@
 
 #include <functional>
 #include <optional>
-
-class QNetworkReply;
 
 // See docs/code/install.md.
 
@@ -90,7 +89,7 @@ public:
         QString error;
         // A failed update check that nobody asked for is only logged.
         bool quiet = false;
-        QPointer<QNetworkReply> reply;
+        QPointer<ReleaseFetcher::Call> call;
         QPointer<AppImageDownload> download;
         QPointer<FlatpakJob> flatpak;
         QString emulatorName;

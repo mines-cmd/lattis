@@ -246,7 +246,7 @@ void InstallJobs::fail(const QString &id, const QString &error)
     it->state = State::Failed;
     it->progress = -1;
     it->error = error;
-    it->reply.clear();
+    it->call.clear();
     events.rebuild();
 }
 
@@ -265,8 +265,8 @@ void InstallJobs::cancel(const QString &id)
         return;
     }
     if (it->state == State::Checking) {
-        if (it->reply)
-            it->reply->abort();
+        if (it->call)
+            it->call->abort();
         jobs.erase(it);
         events.rebuild();
         return;

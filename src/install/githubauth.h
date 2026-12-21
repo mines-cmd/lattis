@@ -47,9 +47,15 @@ public:
 
     static SecretStore::Attributes itemAttributes();
 
+    static void setup(const QString &stateDir) { s_stateDir = stateDir; }
+    // The app's one sign-in, made on first use.
+    static GitHubAuth *instance();
+
     void startSignIn();
     void cancel();
     void signOut();
+    // GitHub refused this token: signs out, unless another one has replaced it.
+    void tokenRefused(const QString &token);
     // Calls back with the token, or an empty string when signed out; the first call reads the keyring off the
     // main thread.
     void token(QObject *context, TokenCallback done);
@@ -87,6 +93,7 @@ private:
     void writeLogin();
     void removeLogin();
 
+    static inline QString s_stateDir;
     std::shared_ptr<SecretStore> m_store;
     QString m_stateDir;
     QUrl m_webBase;

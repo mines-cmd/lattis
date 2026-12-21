@@ -14,7 +14,6 @@
 #include <functional>
 
 class QJSEngine;
-class QNetworkReply;
 class QQmlEngine;
 
 // See docs/code/install.md.
@@ -124,7 +123,7 @@ private:
     qint64 m_size = 0;
     quint64 m_serial = 0;
 
-    QPointer<QNetworkReply> m_reply;
+    QPointer<ReleaseFetcher::Call> m_call;
     QPointer<AppImageDownload> m_download;
     QString m_archive;
     std::atomic_bool m_cancelExtract = false;

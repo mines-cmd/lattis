@@ -152,6 +152,9 @@ set(INSTALL_SOURCES
     ../src/install/appimageinstall.h ../src/install/appimageinstall.cpp
     ../src/install/archiveunpacker.h ../src/install/archiveunpacker.cpp
     ../src/install/releasefetcher.h ../src/install/releasefetcher.cpp
+    ../src/install/githubauth.h ../src/install/githubauth.cpp
+    ../src/core/secretstore.h ../src/core/secretstore.cpp
+    ../src/core/dateformat.h ../src/core/dateformat.cpp
     ../src/install/desktopentry.h ../src/install/desktopentry.cpp
     ../src/install/tomlrecords.h
     ../src/install/installrecord.h ../src/install/installrecord.cpp
@@ -245,6 +248,17 @@ lattis_test(githubauth_test
             ../src/install/githubauth.h ../src/install/githubauth.cpp
             ../src/core/secretstore.h ../src/core/secretstore.cpp
     LIBS Qt6::Network Qt6::DBus Qt6::Concurrent)
+lattis_test(releasefetcher_test
+    SOURCES fakehttpserver.h ${HTTP_SOURCES}
+            ../src/install/releasefetcher.h ../src/install/releasefetcher.cpp
+            ../src/install/releasesource.h ../src/install/releasesource.cpp
+            ../src/install/versions.h ../src/install/versions.cpp
+            ../src/install/githubauth.h ../src/install/githubauth.cpp
+            ../src/core/secretstore.h ../src/core/secretstore.cpp
+            ../src/core/dateformat.h ../src/core/dateformat.cpp
+            ../src/core/atomicwrite.h
+    LIBS Qt6::Network Qt6::DBus Qt6::Concurrent
+    DEFINES "TLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/tls\"")
 lattis_test(steamlibrarysync_test OFFSCREEN
     SOURCES fakehttpserver.h ${HTTP_SOURCES}
             ../src/steam/steamlibrarysync.h ../src/steam/steamlibrarysync.cpp
@@ -631,7 +645,7 @@ lattis_test(install_test OFFSCREEN
             ${INSTALL_SOURCES}
             ../src/install/applocation.h ../src/install/applocation.cpp
             ${LIBRARY_FILE_SOURCES}
-    LIBS Qt6::Network Qt6::Concurrent Qt6::Qml Qt6::Gui LibArchive::LibArchive tomlplusplus::tomlplusplus
+    LIBS Qt6::Network Qt6::DBus Qt6::Concurrent Qt6::Qml Qt6::Gui LibArchive::LibArchive tomlplusplus::tomlplusplus
     DEFINES "TLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/tls\"")
 
 # Saves manifest

@@ -218,7 +218,7 @@ void FfmpegTool::install()
                                           .url = m_releaseUrl,
                                           .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
-    m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial](const ReleaseFetcher::Answer &answer) {
+    m_call = ReleaseFetcher::fetch(request, this, [this, request, serial](const ReleaseFetcher::Answer &answer) {
         gotRelease(serial, request, answer);
     });
 }
@@ -359,8 +359,8 @@ void FfmpegTool::fail(const QString &error)
 void FfmpegTool::abandon()
 {
     ++m_serial;
-    if (m_reply)
-        m_reply->abort();
+    if (m_call)
+        m_call->abort();
     if (m_download) {
         m_download->disconnect(this);
         delete m_download;

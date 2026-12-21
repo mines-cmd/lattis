@@ -129,10 +129,8 @@ AppUpdate::AppUpdate(const Setup &setup, QObject *parent)
 
 AppUpdate::~AppUpdate()
 {
-    if (m_reply) {
-        m_reply->disconnect(this);
-        m_reply->abort();
-    }
+    if (m_call)
+        m_call->abort();
     delete m_download;
 }
 
@@ -236,7 +234,7 @@ void AppUpdate::check(bool quiet, qint64 cacheMaxAgeSeconds)
                                           .cacheMaxAgeSeconds = cacheMaxAgeSeconds >= 0 ? cacheMaxAgeSeconds : quiet ? 3600 : 0,
                                           .timeoutMs = m_transferTimeoutMs};
     setState(State::Checking);
-    m_reply = ReleaseFetcher::fetch(request, this, [this, request, serial, quiet](const ReleaseFetcher::Answer &answer) {
+    m_call = ReleaseFetcher::fetch(request, this, [this, request, serial, quiet](const ReleaseFetcher::Answer &answer) {
         gotRelease(serial, request, answer, quiet);
     });
 }
@@ -336,10 +334,8 @@ void AppUpdate::cancel()
     switch (m_state) {
     case State::Checking:
         ++m_serial;
-        if (m_reply) {
-            m_reply->disconnect(this);
-            m_reply->abort();
-        }
+        if (m_call)
+            m_call->abort();
         setState(State::Idle);
         break;
     case State::Downloading:

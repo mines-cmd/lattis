@@ -96,8 +96,8 @@ void ReleaseLookup::begin(const InstallJobs::Target &target)
     const auto answered = [this, target, serial, request](const ReleaseFetcher::Answer &answer) {
         gotRelease(target, serial, request, answer);
     };
-    if (QNetworkReply *reply = ReleaseFetcher::fetch(request, m_jobs.owner, answered))
-        job.reply = reply;
+    if (ReleaseFetcher::Call *call = ReleaseFetcher::fetch(request, m_jobs.owner, answered))
+        job.call = call;
 }
 
 void ReleaseLookup::gotRelease(const InstallJobs::Target &target, quint64 serial,

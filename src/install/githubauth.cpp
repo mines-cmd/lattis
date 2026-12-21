@@ -2,6 +2,7 @@
 #include "atomicwrite.h"
 #include "http.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -55,6 +56,13 @@ GitHubAuth::GitHubAuth(std::shared_ptr<SecretStore> store, QString stateDir, QUr
         m_status = Status::SignedIn;
         m_keptInKeyring = true;
     }
+}
+
+GitHubAuth *GitHubAuth::instance()
+{
+    static GitHubAuth *auth = new GitHubAuth(SecretStore::create(), s_stateDir, QUrl(QStringLiteral("https://github.com")),
+                                             QUrl(QStringLiteral("https://api.github.com")), QCoreApplication::instance());
+    return auth;
 }
 
 GitHubAuth::~GitHubAuth()
@@ -223,6 +231,12 @@ void GitHubAuth::signOut()
     clearCode();
     setStatus(Status::SignedOut);
     flushWaiting();
+}
+
+void GitHubAuth::tokenRefused(const QString &token)
+{
+    if (m_status == Status::SignedIn && token == m_token)
+        signOut();
 }
 
 void GitHubAuth::forgetToken()

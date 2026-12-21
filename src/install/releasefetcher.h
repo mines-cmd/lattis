@@ -3,14 +3,16 @@
 #include "releasesource.h"
 
 #include <QByteArray>
+#include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QUrl>
 
 #include <functional>
 #include <optional>
 
+class GitHubAuth;
 class QNetworkReply;
-class QObject;
 
 // See docs/code/install.md.
 namespace ReleaseFetcher {
@@ -39,11 +41,37 @@ struct Answer
     QString networkError = QString();
     // Not fresh from the network: the cache's, or a fixture's.
     bool fromCache = false;
+    // GitHub said the cached answer is still the newest; json is that answer.
+    bool notModified = false;
+    QByteArray etag = QByteArray();
 };
 
-// Asks for the release. `done` comes later, for `owner`, and not at all once the reply is aborted. Returns that reply;
+// A request on its way, from reading the token to the answer. Deletes itself when done or aborted.
+class Call : public QObject
+{
+public:
+    Call(Request request, std::function<void(const Answer &)> done, QObject *owner);
+    void start();
+    // `done` is not called any more.
+    void abort();
+
+private:
+    void send(const QString &token);
+    void answered(const QString &token, const QByteArray &sentEtag);
+    void finish(const Answer &answer);
+
+    Request m_request;
+    std::function<void(const Answer &)> m_done;
+    QPointer<QNetworkReply> m_reply;
+    bool m_aborted = false;
+};
+
+// Where api.github.com requests get their token; without one they go unsigned.
+void setAuth(std::function<GitHubAuth *()> auth);
+
+// Asks for the release. `done` comes later, for `owner`, and not at all once the call is aborted. Returns that call;
 // null when the cache or a fixture answers.
-QNetworkReply *fetch(const Request &request, QObject *owner, std::function<void(const Answer &)> done);
+Call *fetch(const Request &request, QObject *owner, std::function<void(const Answer &)> done);
 
 // The release in an answer, keeping a good one from the network in the cache and dropping a cached one that doesn't
 // parse. `reason` says why there is none.

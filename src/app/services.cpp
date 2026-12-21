@@ -13,7 +13,9 @@
 #include "install/applocation.h"
 #include "install/appupdate.h"
 #include "install/ffmpegtool.h"
+#include "install/githubauth.h"
 #include "install/installer.h"
+#include "install/releasefetcher.h"
 #include "launch/launchcommand.h"
 #include "library/romdbfetch.h"
 #include "metadata/bulklookup.h"
@@ -318,6 +320,8 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                           const QStringList running = runner.running();
                           return running.contains(gameId) ? runner.runningTitle(gameId) : QString();
                       }});
+    GitHubAuth::setup(AppPaths::stateDir());
+    ReleaseFetcher::setAuth(&GitHubAuth::instance);
     {
         AppUpdate::Setup update;
         update.stateDir = AppPaths::stateDir();

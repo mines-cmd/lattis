@@ -13,7 +13,6 @@
 #include <functional>
 
 class QJSEngine;
-class QNetworkReply;
 class QQmlEngine;
 
 // See docs/code/install.md.
@@ -183,7 +182,7 @@ private:
     ReleaseAsset m_asset;
     QString m_version;
     bool m_hasUpdate = false;
-    QPointer<QNetworkReply> m_reply;
+    QPointer<ReleaseFetcher::Call> m_call;
     QPointer<AppImageDownload> m_download;
     QTimer m_daily;
     QString m_whatsNewVersion;
