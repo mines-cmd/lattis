@@ -468,6 +468,17 @@ Item {
         const options = spec.split("/")
         window.toggleNotifications(options.includes("animate"))
         const popover = window.notificationsPopover()
+        if (options.includes("appdownloading"))
+            popover.sample = { appState: "downloading", appProgress: 0.42 }
+        if (options.includes("appready"))
+            popover.sample = { appState: "ready", appProgress: 1 }
+        if (options.includes("needs")) {
+            popover.sample = {
+                steam: [{ id: "a", title: "Hades", changes: "launch options" }, { id: "b", title: "Celeste", changes: "launch options" }],
+                heroic: [{ id: "c", title: "Fortnite", changes: "launch options" }],
+                readOnly: "A newer version of Lattis saved this library (format 2; this copy knows 1). Nothing is saved until you update."
+            }
+        }
         if (options.includes("expand") || options.includes("menu"))
             popover.expanded = true
         if (options.includes("menu"))

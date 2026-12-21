@@ -18,6 +18,8 @@ Item {
     property color detailColor: Theme.notifications.mutedText
     // Tinted warning, with its buttons on a line of their own.
     property bool needs: false
+    // The detail wraps instead of being cut off (a long Import line next to its three buttons).
+    property bool wrapDetail: false
     // Tinted accent, the same layout: Lattis's own update.
     property bool card: false
     // Inside the "N updates" group: smaller, indented.
@@ -141,8 +143,8 @@ Item {
                     visible: (root.progress < 0 || root.detailWithBar) && root.detail !== ""
                     text: root.detail
                     color: root.detailColor
-                    elide: root.needs ? Text.ElideNone : Text.ElideRight
-                    wrapMode: root.needs ? Text.WordWrap : Text.NoWrap
+                    elide: root.needs || root.wrapDetail ? Text.ElideNone : Text.ElideRight
+                    wrapMode: root.needs || root.wrapDetail ? Text.WordWrap : Text.NoWrap
                     font.pixelSize: Theme.notifications.detailSize
                 }
                 Rectangle {

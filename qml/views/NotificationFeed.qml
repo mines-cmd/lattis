@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Puts the events that finish something under the notification center's Recent: an update that failed, Steam's or
+// Puts the events that finish something under the notification center's Recent: an update or install that failed, Steam's or
 // Heroic's changes written, a save backup made. (An update that finished and Lattis after its restart are added where
 // the window already hears of them, and an Import's folders moved to the trash by the row that does it.) Not every
 // toast goes in. Made after the first frame. See docs/code/qml.md.
@@ -14,17 +14,28 @@ Item {
     property int steamWaited: 0
     property int heroicWaited: 0
 
+    // An update or an install that ended in an error; the same entry isn't added twice until it has been forgotten.
     function failedUpdates() {
         const now = {}
+        const note = (id, title, info) => {
+            now[id] = true
+            if (root.failed[id] !== true)
+                Notifications.addRecent({ kind: "failed", icon: "warning", title: title, detail: info?.error ?? "" })
+        }
+        const updating = new Set()
         for (const u of Installer.updates) {
-            if (u.state !== "failed")
+            updating.add(u.id)
+            if (u.state === "failed") {
+                const info = u.kind === "emulator" ? Installer.emulators[u.id] : Installer.games[u.gameId]
+                note(u.id, qsTr("Couldn't update %1").arg(u.name), info)
+            }
+        }
+        for (const id of Object.keys(Installer.emulators)) {
+            const info = Installer.emulators[id]
+            if (info.state !== "failed" || updating.has(id))
                 continue
-            now[u.id] = true
-            if (root.failed[u.id] === true)
-                continue
-            const info = u.kind === "emulator" ? Installer.emulators[u.id] : Installer.games[u.gameId]
-            Notifications.addRecent({ kind: "failed", icon: "warning", title: qsTr("Couldn't update %1").arg(u.name),
-                                      detail: info?.error ?? "" })
+            const name = Library.emulators.find(e => e.id === id)?.name ?? id
+            note(id, qsTr("Couldn't install %1").arg(name), info)
         }
         root.failed = now
     }

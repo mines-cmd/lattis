@@ -38,6 +38,8 @@ Popup {
     // Updates seen running, by id, so one that leaves the list unskipped counts as finished.
     property var running: ({})
     property bool expanded: false
+    // Screenshot hook: {steam, heroic, readOnly} shown in place of the real waiting games and read-only notice.
+    property var sample: null
     // Bumped when it opens, so the times in it are worked out again.
     property int shownCount: 0
 
@@ -89,7 +91,9 @@ Popup {
         return list
     }
 
-    readonly property bool appShown: AppUpdate.available && (AppUpdate.notify || AppUpdate.state === "downloading" || AppUpdate.state === "ready")
+    readonly property string appState: sample?.appState ?? AppUpdate.state
+    readonly property real appProgress: sample?.appProgress ?? AppUpdate.progress
+    readonly property bool appShown: AppUpdate.available && (AppUpdate.notify || root.appState === "downloading" || root.appState === "ready")
 
     function problemEntries(serious) {
         return Problems.entries.filter(p => p.serious === serious)
@@ -104,12 +108,15 @@ Popup {
         void root.shownCount
         const out = []
         const needs = []
-        if (Library.steamWaiting.length > 0)
-            needs.push(waitingRow("Steam", Library.steamWaiting))
-        if (Library.heroicWaiting.length > 0)
-            needs.push(waitingRow("Heroic", Library.heroicWaiting))
-        if (Library.readOnly)
-            needs.push({ key: "readonly", type: "readonly", detail: Library.readOnlyNotice })
+        const steam = sample?.steam ?? Library.steamWaiting
+        const heroic = sample?.heroic ?? Library.heroicWaiting
+        const readOnly = sample?.readOnly ?? (Library.readOnly ? Library.readOnlyNotice : "")
+        if (steam.length > 0)
+            needs.push(waitingRow("Steam", steam))
+        if (heroic.length > 0)
+            needs.push(waitingRow("Heroic", heroic))
+        if (readOnly !== "")
+            needs.push({ key: "readonly", type: "readonly", detail: readOnly })
         for (const p of problemEntries(true))
             needs.push({ key: "problem:" + p.message, type: "problem", path: p.path, line: p.line, text: p.text, file: p.file })
         if (needs.length > 0)
@@ -117,7 +124,7 @@ Popup {
 
         const ups = updateRows()
         const idle = ups.filter(u => stateOf(u) === "idle")
-        const appIdle = appShown && AppUpdate.state !== "downloading" && AppUpdate.state !== "ready"
+        const appIdle = appShown && root.appState !== "downloading" && root.appState !== "ready"
         if (appShown || ups.length > 0) {
             out.push({ key: "head:updates", type: "head", title: qsTr("Updates"), several: idle.length >= 2,
                        all: idle.length + (appIdle ? 1 : 0) >= 2 })
@@ -292,7 +299,7 @@ Popup {
 
     function updateAll() {
         root.expanded = true
-        if (root.appShown && AppUpdate.state !== "downloading" && AppUpdate.state !== "ready" && root.canReplaceApp)
+        if (root.appShown && root.appState !== "downloading" && root.appState !== "ready" && root.canReplaceApp)
             AppUpdate.update()
         enqueue(root.updates.filter(u => ["idle", "failed"].includes(stateOf(u))).map(u => u.id))
     }
@@ -714,19 +721,19 @@ Popup {
 
                     NotificationRow {
                         id: app
-                        readonly property bool downloading: AppUpdate.state === "downloading"
-                        readonly property bool ready: AppUpdate.state === "ready"
-                        readonly property bool failedState: AppUpdate.state === "failed"
+                        readonly property bool downloading: root.appState === "downloading"
+                        readonly property bool ready: root.appState === "ready"
+                        readonly property bool failedState: root.appState === "failed"
                         card: true
                         actionsShown: !downloading
                         title: qsTr("Lattis %1").arg(AppUpdate.latestVersion)
                         detail: ready ? qsTr("Downloaded. Restart Lattis to finish.")
-                              : downloading ? (AppUpdate.progress >= 0 ? qsTr("Downloading… %1%").arg(Math.round(AppUpdate.progress * 100))
+                              : downloading ? (root.appProgress >= 0 ? qsTr("Downloading… %1%").arg(Math.round(root.appProgress * 100))
                                                                        : qsTr("Downloading…"))
                               : failedState && AppUpdate.error !== "" ? AppUpdate.error
                               : qsTr("You have %1").arg(Qt.application.version)
                         detailColor: failedState ? Theme.notifications.dangerColor : Theme.notifications.mutedText
-                        progress: downloading ? Math.max(0, AppUpdate.progress) : -1
+                        progress: downloading ? Math.max(0, root.appProgress) : -1
                         detailWithBar: true
                         tileContent: Component {
                             DogLogo {
@@ -859,6 +866,7 @@ Popup {
                         iconPath: Icons.folder
                         title: n.title
                         detail: n.detail
+                        wrapDetail: true
                         actions: Row {
                             spacing: Theme.layout.spacingSmall / 2
 

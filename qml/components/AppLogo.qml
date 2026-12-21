@@ -19,6 +19,17 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
+    // While the bell is in the logo menu, the logo (with its badge) takes the bell's one swing.
+    BellSwing {
+        id: swing
+        started: root.bellStarted
+    }
+    transform: Rotation {
+        origin.x: root.width / 2
+        origin.y: root.height * swing.pivot
+        angle: swing.angle
+    }
+
     // The margin keeps the tile's smooth edge inside the layer.
     Item {
         anchors.fill: parent
