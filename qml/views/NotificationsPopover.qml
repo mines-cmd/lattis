@@ -687,7 +687,10 @@ Popup {
                     id: content
                     x: cell.inset
                     y: cell.gapTop
-                    width: cell.width - 2 * cell.inset - (bar.shown ? bar.reserve : 0)
+                    // Beside the bar, not SettingsScrollBar.reserve: the panel is narrow, and the bar has as much room on
+                    // its left as on its right.
+                    width: cell.width - cell.inset - (bar.shown ? bar.thickness + 2 * Theme.notifications.scrollbarInset
+                                                                : cell.inset)
                     sourceComponent: {
                         switch (cell.row.type) {
                         case "head": return headRow

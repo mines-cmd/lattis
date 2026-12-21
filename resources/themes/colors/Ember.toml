@@ -19,6 +19,9 @@ scrim = "#010409a6"
 checker_light = "#484f58"
 checker_dark = "#30363d"
 
+[notifications]
+row_hover = "#9baec42a"
+
 [rail]
 background = "#161b227a"
 hover_background = "#adbccd39"
