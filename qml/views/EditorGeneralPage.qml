@@ -85,6 +85,8 @@ ColumnLayout {
                     parent: descriptionBox
                     anchors.fill: parent
                     acceptedButtons: Qt.NoButton
+                    // It lies over the text area, whose own cursor doesn't show through it.
+                    cursorShape: Qt.IBeamCursor
                     onWheel: wheel => {
                         const end = descriptionBox.contentHeight - descriptionBox.height
                         if (end <= 0) {
