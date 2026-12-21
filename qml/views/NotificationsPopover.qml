@@ -43,10 +43,8 @@ Popup {
     // Screenshot hook: {steam, heroic, readOnly, problems} shown in place of the real waiting games, read-only notice and
     // serious problems.
     property var sample: null
-    // Screenshot hook: everything that shows on hover or focus shows (Delete, the cross, the dots, Clear).
+    // Screenshot hook: everything that shows on hover or focus shows (the cross, the dots).
     property bool revealAll: false
-    // The pointer is over the Recent section, or a row in it has the focus: Clear shows.
-    property bool recentHot: false
     // Bumped when it opens, so the times in it are worked out again.
     property int shownCount: 0
 
@@ -276,6 +274,22 @@ Popup {
         }
     }
 
+    // For the screenshot hook: the first Import row's menu.
+    function importMenuForScreenshot() {
+        for (let i = 0; i < model.count; ++i) {
+            const row = model.get(i).row
+            if (row.type !== "import")
+                continue
+            const cell = list.itemAtIndex(i)
+            if (!cell)
+                return
+            const at = cell.mapToItem(root.contentItem, 0, 0)
+            importMenu.notice = row.notice
+            importMenu.popup(root.contentItem, root.width - importMenu.width - 2 * Theme.layout.spacing * 3, at.y + cell.height)
+            return
+        }
+    }
+
     // For the screenshot hook: the Lattis card's menu.
     function appMenuForScreenshot() {
         for (let i = 0; i < model.count; ++i) {
@@ -430,9 +444,9 @@ Popup {
     }
     onClosed: {
         closedAt = Date.now()
-        recentHot = false
         rowMenu.close()
         appMenu.close()
+        importMenu.close()
     }
 
     background: PopoverBackground {}
@@ -452,18 +466,13 @@ Popup {
         id: link
         property string text
         property bool accent: false
-        // Faded out and not clickable (Clear, until the pointer is over Recent).
-        property bool revealed: true
         // The last of the heading's links pulls right by its padding, so its text ends where the rows' buttons do.
         property bool pullEnd: false
         signal clicked()
 
         implicitWidth: label.implicitWidth + 2 * Theme.layout.spacingSmall + 2
         implicitHeight: label.implicitHeight + Theme.layout.spacingSmall
-        opacity: revealed ? 1 : 0
         Layout.rightMargin: pullEnd ? -(Theme.layout.spacingSmall + 1) : 0
-
-        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
         PlainLabel {
             id: label
@@ -480,7 +489,6 @@ Popup {
         MouseArea {
             id: mouse
             anchors.fill: parent
-            enabled: link.revealed
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: link.clicked()
@@ -521,23 +529,6 @@ Popup {
             AppUpdate.update()
         else
             GameRunner.openUrl(AppUpdate.releasePage)
-    }
-
-    // The pointer enters or leaves the Recent heading or one of its rows, or focus does; a short delay bridges the
-    // step between them, so Clear doesn't flicker.
-    function recentPointer(over) {
-        if (over) {
-            recentOff.stop()
-            recentHot = true
-        } else {
-            recentOff.restart()
-        }
-    }
-
-    Timer {
-        id: recentOff
-        interval: 120
-        onTriggered: root.recentHot = false
     }
 
     ListModel {
@@ -723,11 +714,6 @@ Popup {
                         id: head
                         implicitHeight: Theme.notifications.sectionHeight
 
-                        HoverHandler {
-                            enabled: cell.row.clear === true
-                            onHoveredChanged: root.recentPointer(hovered)
-                        }
-
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.notifications.sectionPadding
@@ -762,7 +748,6 @@ Popup {
                             SectionLink {
                                 Layout.alignment: Qt.AlignBottom
                                 visible: cell.row.clear === true
-                                revealed: root.revealAll || root.recentHot
                                 pullEnd: true
                                 text: qsTr("Clear")
                                 onClicked: Notifications.clearRecent()
@@ -1012,24 +997,20 @@ Popup {
                         actions: RowLayout {
                             spacing: Theme.layout.spacingSmall / 2
 
+                            MoreButton {
+                                id: importMore
+                                shown: imported.active || importMenu.visible && importMenu.notice.index === imported.n.index
+                                onClicked: {
+                                    importMenu.notice = imported.n
+                                    importMenu.toggle(importMore, importMore.width - importMenu.width,
+                                                      importMore.height + Theme.layout.spacingSmall)
+                                }
+                            }
                             NotificationButton {
                                 rowLit: imported.active
                                 visible: imported.n.folder !== ""
                                 text: qsTr("Show")
                                 onClicked: GameRunner.openUrl(imported.n.folder)
-                            }
-                            NotificationButton {
-                                visible: imported.n.canDelete && imported.active
-                                quiet: true
-                                dangerOnHover: true
-                                text: qsTr("Delete")
-                                onClicked: deletePrompt.ask(imported.n)
-                            }
-                            RowIcon {
-                                visible: imported.active
-                                icon: Icons.close
-                                tip: qsTr("Hide this notice. The folders stay; Settings → Library still lists them.")
-                                onClicked: Backups.dismissNotice(imported.n.index)
                             }
                         }
                     }
@@ -1110,31 +1091,44 @@ Popup {
                     NotificationRow {
                         id: recent
                         readonly property var e: cell.row.entry
-                        readonly property bool hot: hovered || focusWithin
                         reveal: root.revealAll
                         titleColor: Theme.notifications.recentTitle
                         clickable: e.notes !== "" && e.notesRef !== ""
                         tip: clickable ? qsTr("Release notes for %1").arg(e.notesRef.slice(e.notesRef.lastIndexOf("|") + 1)) : ""
                         onClicked: root.notesRequested("recent", e)
-                        onHotChanged: root.recentPointer(hot)
                         tone: root.toneOf(e)
                         iconPath: root.recentIcon(e.icon)
                         title: e.title
                         detail: e.detail
-                        actions: Row {
+                        actions: Item {
+                            // 0: the time at the right. 1: it has made room there for the cross.
+                            property real shift: recent.active ? 1 : 0
+                            Behavior on shift { enabled: Motion.on; MotionNumber {} }
+
+                            implicitWidth: time.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
+                            implicitHeight: cross.implicitHeight
+
                             PlainLabel {
-                                visible: !recent.active
+                                id: time
+                                x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: recent.e.when
                                 color: Theme.notifications.timeText
-                                opacity: Theme.notifications.timeOpacity
+                                opacity: Theme.notifications.recentTimeOpacity
                                 font.pixelSize: Theme.notifications.timeSize
                             }
                             RowIcon {
-                                visible: recent.active
+                                id: cross
+                                x: parent.width - width
+                                opacity: recent.active ? 1 : 0
+                                visible: opacity > 0
+                                enabled: recent.active
+                                scale: Motion.on ? 0.8 + 0.2 * parent.shift : 1
                                 icon: Icons.close
                                 tip: qsTr("Remove")
                                 onClicked: Notifications.dismissRecent(recent.e.id)
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                             }
                         }
                     }
@@ -1197,6 +1191,27 @@ Popup {
             text: qsTr("Skip this version")
             hint: qsTr("Until a newer one is out")
             onTriggered: Installer.skipUpdate(rowMenu.row.id)
+        }
+    }
+
+    SettingsMenu {
+        id: importMenu
+        property var notice: ({})
+
+        minWidth: Theme.notifications.menuMinWidth
+        pops: true
+        popDirection: "below"
+
+        SettingsMenuItem {
+            text: qsTr("Hide this notice")
+            hint: qsTr("The folders stay")
+            onTriggered: Backups.dismissNotice(importMenu.notice.index)
+        }
+        SettingsMenuItem {
+            want: importMenu.notice.canDelete === true
+            danger: true
+            text: qsTr("Delete…")
+            onTriggered: Qt.callLater(() => deletePrompt.ask(importMenu.notice))
         }
     }
 

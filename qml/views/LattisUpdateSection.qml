@@ -26,7 +26,7 @@ Item {
     readonly property int changes: (AppUpdate.notes.match(/^\s*(?:[-*+]|\d+\.)\s+/gm) ?? []).length
     // The header's height: what the window keeps clear above the row it scrolls to.
     readonly property real pinnedHeight: band.height
-    readonly property real overlap: Theme.notifications.cardRadius
+    readonly property real overlap: Theme.settingsWindow.cardRadius
     readonly property real notesPadding: Theme.settingsWindow.rowPadding * 1.5
 
     property bool showAll: false
@@ -53,7 +53,7 @@ Item {
             y: band.height - root.overlap
             width: parent.width
             height: root.overlap + root.notesPadding * 2 + inner.implicitHeight
-            radius: Theme.notifications.cardRadius
+            radius: Theme.settingsWindow.cardRadius
             color: Theme.settingsWindow.cardBackground
             border.color: Theme.settingsWindow.cardBorder
             border.width: Theme.settingsWindow.cardBorderWidth
@@ -122,13 +122,17 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Theme.notifications.cardRadius
+                radius: Theme.settingsWindow.cardRadius
+                bottomLeftRadius: root.notesOpen ? 0 : radius
+                bottomRightRadius: bottomLeftRadius
                 color: Theme.settingsWindow.cardBackground
             }
             NotificationRow {
                 id: row
                 width: parent.width
                 card: true
+                cardRadius: Theme.settingsWindow.cardRadius
+                openBottom: root.notesOpen
                 actionsShown: !root.downloading
                 title: qsTr("Lattis %1").arg(AppUpdate.latestVersion)
                 detail: root.ready ? qsTr("Downloaded. Restart Lattis to finish.")

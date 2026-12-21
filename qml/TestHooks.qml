@@ -463,7 +463,7 @@ Item {
     }
 
     // Opens the notification center (at once, as the shortcut does); "/"-separated options: `animate` opens it as a
-    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `reveal` shows what shows on hover (the dots, Delete, the crosses, Clear).
+    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `importmenu` the first Import row's, `reveal` shows what shows on hover (the dots, the crosses).
     function notificationCenterForScreenshot(spec) {
         const options = spec.split("/")
         window.toggleNotifications(options.includes("animate"))
@@ -483,6 +483,8 @@ Item {
         }
         if (options.includes("reveal"))
             popover.revealAll = true
+        if (options.includes("importmenu"))
+            Qt.callLater(() => popover.importMenuForScreenshot())
         if (options.includes("appmenu"))
             Qt.callLater(() => popover.appMenuForScreenshot())
         if (options.includes("expand") || options.includes("menu"))

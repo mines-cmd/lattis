@@ -24,6 +24,9 @@ Item {
     property bool wrapDetail: false
     // Tinted accent, the same layout: Lattis's own update.
     property bool card: false
+    // Square bottom corners, for a card that something is attached under.
+    property bool openBottom: false
+    property int cardRadius: Theme.notifications.cardRadius
     // Whether the pointer is over the row or a button in it has the keyboard focus: what shows only then (a row's ⋯).
     readonly property bool active: hovered || focusWithin || reveal
     // Screenshot hook: shows what shows on hover.
@@ -73,7 +76,9 @@ Item {
 
     Surface {
         anchors.fill: parent
-        radius: root.card ? Theme.notifications.cardRadius : Theme.notifications.rowRadius
+        radius: root.card ? root.cardRadius : Theme.notifications.rowRadius
+        bottomLeftRadius: root.openBottom ? 0 : radius
+        bottomRightRadius: bottomLeftRadius
         fill: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardTopOpacity)
             : root.needs ? Qt.alpha(root.toneColor, root.hovered ? Theme.notifications.needsHoverOpacity
                                                                  : Theme.notifications.needsFillOpacity)
@@ -117,8 +122,11 @@ Item {
                 implicitHeight: root.tileSize
                 radius: root.kid ? Theme.notifications.kidTileRadius : Theme.notifications.tileRadius
                 color: root.tileContent || picture.visible ? "transparent"
-                     : root.tone === "" ? Theme.notifications.tileBackground
+                     : root.tone === "" ? (root.active ? Qt.lighter(Theme.notifications.tileBackground, Theme.notifications.buttonRowHoverLighten)
+                                                        : Theme.notifications.tileBackground)
                                         : Qt.alpha(root.toneColor, Theme.notifications.tileOpacity)
+
+                Behavior on color { enabled: Motion.fades; MotionColor {} }
 
                 Loader {
                     anchors.fill: parent
