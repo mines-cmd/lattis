@@ -7,7 +7,11 @@ MultiEffect {
     id: root
 
     required property Item backdrop
+    // The whole effect runs this much smaller than the window: the blur hides it.
+    readonly property int shrink: 4
 
+    width: Math.ceil(backdrop.width / shrink)
+    height: Math.ceil(backdrop.height / shrink)
     // Drawn only as a texture, for the slices.
     visible: false
     layer.enabled: true
@@ -19,12 +23,12 @@ MultiEffect {
         visible: false
         anchors.fill: parent
         sourceItem: root.backdrop
-        textureSize: Qt.size(Math.ceil(width / 2), Math.ceil(height / 2))
+        textureSize: Qt.size(root.width, root.height)
         smooth: true
     }
     autoPaddingEnabled: false
     blurEnabled: Theme.frost.blur > 0
     blur: 1
-    blurMax: Math.max(2, Theme.frost.blur)
+    blurMax: Math.max(2, Math.round(Theme.frost.blur / shrink))
     saturation: Theme.frost.saturation
 }

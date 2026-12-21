@@ -1854,7 +1854,6 @@ ApplicationWindow {
 
         Loader {
             id: frostBlur
-            anchors.fill: parent
             active: Theme.frost.enabled
             sourceComponent: FrostBlur { backdrop: backdropArea }
         }

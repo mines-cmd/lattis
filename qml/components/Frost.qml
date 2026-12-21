@@ -19,7 +19,7 @@ Loader {
     property bool largeDialog: false
     property point origin
     // Cards share the window's one blur of the backdrop; what floats above the page blurs its own.
-    readonly property Item blurred: overlay ? null : Window.window?.frostBlurred ?? null
+    readonly property FrostBlur blurred: overlay ? null : (Window.window?.frostBlurred as FrostBlur) ?? null
 
     function track() {
         origin = mapToItem(source, 0, 0)
