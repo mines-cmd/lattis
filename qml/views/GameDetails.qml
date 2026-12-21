@@ -796,10 +796,21 @@ Item {
         }
     }
 
+    // The page is cut off here when it scrolls, so nothing passes under the toolbar: that lets the toolbar
+    // frost with the cards' shared blur.
+    readonly property int scrollTop: Theme.layout.margin + Theme.layout.toolbarHeight + Theme.details.marginTop
+
+    MouseArea {
+        width: parent.width
+        height: root.scrollTop
+        onClicked: root.clicked()
+    }
+
     Flickable {
         id: flick
 
         anchors.fill: parent
+        anchors.topMargin: root.scrollTop
         visible: root.hasGame
         clip: true
         contentWidth: width
@@ -839,7 +850,6 @@ Item {
             id: content
 
             x: Theme.details.marginLeft + Theme.details.padding
-            y: Theme.layout.margin + Theme.layout.toolbarHeight + Theme.details.marginTop
             // One expression, not root.marginRight: a binding on it would see compact's old value for a
             // moment, and the hero would load its first game at that width.
             width: root.width - Theme.details.marginLeft - 2 * Theme.details.padding
@@ -1280,8 +1290,8 @@ Item {
         visible: root.hasGame && size < 1
         orientation: Qt.Vertical
         x: content.x + content.width + Theme.layout.spacing
-        y: content.y
-        height: root.height - content.y - Theme.details.marginBottom
+        y: flick.y
+        height: flick.height - Theme.details.marginBottom
         size: flick.visibleArea.heightRatio
         position: flick.visibleArea.yPosition
         onPositionChanged: if (pressed) flick.contentY = position * flick.contentHeight
@@ -1301,7 +1311,7 @@ Item {
         // any delay would let them overlap. Only widening after a jump (a game change, the panel
         // resizing) eases; with the scroll it follows too, as restarting the ease every frame
         // would hold the bar back until the scroll stops.
-        readonly property real sideBottom: content.y + body.y + side.y + side.height - flick.contentY
+        readonly property real sideBottom: flick.y + body.y + side.y + side.height - flick.contentY
         readonly property real barTop: root.height - Theme.details.marginBottom - Theme.downloadBar.height
         readonly property real ramp: Math.max(1, Theme.details.spacing)
         readonly property real avoid: root.downloading && !root.compact && side.visible
