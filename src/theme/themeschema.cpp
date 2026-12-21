@@ -815,6 +815,9 @@ constexpr Setting kSettings[] = {
     color("details", "collapse_chevron_color", "@text_muted", "The chevron, shown while its section is collapsed or the pointer is over the heading"),
     real("details", "description_line_height", "1.3", 0.5, 4, "Description line height"),
     integer("details", "description_min_lines", "3", 1, 100, "Fewest lines fit_description cuts the description to"),
+    color("details", "scrollbar_handle", "@controls.scrollbar_handle", "Scroll bar of the game page"),
+    color("details", "scrollbar_handle_hover", "@controls.scrollbar_handle_hover",
+          "The game page's scroll bar under the mouse or while dragging"),
     color("details", "link_color", "@accent", "Show more and Show less under a cut description"),
 
     heading("hero", "Banner"),

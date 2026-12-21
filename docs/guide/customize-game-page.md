@@ -9,6 +9,7 @@ The frame everything on the page sits in: margins, gaps, when it switches to a n
 ### Layout
 
 - `margin_left`: the gap between the game list and the page.
+- `scrollbar_handle`, `scrollbar_handle_hover`: the page's scroll bar, and under the mouse or while dragging. Follow `[controls]`.
 - `margin_right`, `margin_bottom`: the space at the right, and below the content when scrolled to the end.
 - `margin_top`: the space between the toolbar and the banner. 0 puts the banner level with the bottom of the toolbar.
 - `padding`: extra space on both sides of the content, inside the margins.

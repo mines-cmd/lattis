@@ -1269,6 +1269,8 @@ Item {
     SettingsScrollBar {
         id: detailsBar
         thin: true
+        handleColor: Theme.details.scrollbarHandle
+        handleHoverColor: Theme.details.scrollbarHandleHover
         trackless: true
         autoHide: true
         // Not recentScroll.running: restart() toggles it on every scroll frame, which restarts the fade.

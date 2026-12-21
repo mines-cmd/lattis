@@ -54,3 +54,7 @@ scrollbar_handle_hover = "#6e7681"
 [stat_chip]
 value_color = "#7d8590"
 label_color = "#c9d1d9"
+
+[details]
+scrollbar_handle = "#c0cede33"
+scrollbar_handle_hover = "#c0cede4f"
