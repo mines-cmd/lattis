@@ -286,7 +286,13 @@ SettingsPage {
             id: installField
             Layout.topMargin: root.dividerGap
             label: qsTr("Installs")
-            readonly property var shown: { void root.steam; return Library.installFolderFor("") }
+            property var shown: Library.installFolderFor("")
+
+            // Not a binding on root.steam: the compiled one drops a read made only to depend on it.
+            Connections {
+                target: Library
+                function onSteamChanged() { installField.shown = Library.installFolderFor("") }
+            }
 
             SettingsNote {
                 Layout.fillWidth: true

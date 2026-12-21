@@ -28,7 +28,8 @@ AppDialog {
     property string folder
     property var result: ({})
     property string error
-    readonly property var blocked: { void GameRunner.running; return DataMove.busy() }
+    // Set by hand: a compiled binding drops a read of GameRunner.running made only to depend on it.
+    property var blocked: DataMove.busy()
     readonly property bool isBlocked: blocked.lead !== undefined
     readonly property bool choosing: back || folder !== ""
     readonly property bool checking: back ? result.ok === undefined : folder !== "" && result.folder !== folder
@@ -37,7 +38,13 @@ AppDialog {
     // What the table shows: the new place and the space, once the target is known to be fit or only short of room.
     readonly property bool hasFacts: ready || noRoom
 
+    Connections {
+        target: GameRunner
+        function onRunningChanged() { root.blocked = DataMove.busy() }
+    }
+
     function askBack(startNow) {
+        blocked = DataMove.busy()
         back = true
         moved = false
         error = ""
@@ -50,6 +57,7 @@ AppDialog {
     }
 
     function ask(folderToCheck, startNow) {
+        blocked = DataMove.busy()
         back = false
         moved = false
         error = ""
