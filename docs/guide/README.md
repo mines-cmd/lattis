@@ -22,6 +22,7 @@ Lattis is a game launcher for Linux. It keeps your emulated games, Steam games, 
 
 - [Finding games](finding-games.md): search, filters, collections, sorting and grouping.
 - [Playing](playing.md): launching, play time, and what the launcher does while a game runs.
+- [The notification center](notifications.md): the bell, what needs you, updates, imports to tidy up, and what finished.
 - [Keyboard shortcuts](keyboard.md): the default keys and how to change them.
 
 ## Making it yours

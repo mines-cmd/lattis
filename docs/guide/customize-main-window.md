@@ -78,7 +78,7 @@ The row of round buttons at the top, centered on the window (List/Grid, Overview
 
 ## The notification bell (`[notifications]`)
 
-The bell shows what needs you (a number), and, when nothing does but an update is waiting or an Import set folders aside, a dot. It sits in the toolbar, the rail or the logo, as set in Settings → General → Notifications. A theme that still has the rail's `update_dot*` or `problem_dot*` keys gets a "was removed" line under the Customize page's problems button; these keys are now in `[notifications]`.
+The bell shows what needs you (a number), and, when nothing does but an update is waiting or an Import set folders aside, a dot. It sits in the toolbar, the rail or the logo, as set in Settings → General → Notifications (see [the notification center](notifications.md)). The rail's old update dot and problem dot settings are gone; a theme that still has them gets a "was removed" line under the Customize page's problems button, and these settings take their place.
 
 ### Badge
 
@@ -102,13 +102,28 @@ The bell shows what needs you (a number), and, when nothing does but an update i
 
 ### The popover
 
-Clicking the bell opens the notification center under it. These keys, in the same `[notifications]` section, shape it; sizes are in pixels, durations in milliseconds, colors take `@palette` names or hex.
+Clicking the bell opens the notification center under it. These keys, in the same `[notifications]` section, shape it; sizes are in pixels, durations in milliseconds, colors take palette names or hex.
 
-- `popover_width`, `popover_max_height`, `open_duration`, `close_duration`, `open_scale`: its size, how long it takes to open and close, and how small it starts. `gap_below_toolbar`, `gap_beside_rail`, `rail_overhang` and `gap_below_logo` place it against the bell.
-- `header_*`, `section_*`, `row_*`, `tile_*`, `button_*`: the title bar, the section headings (Updates, Problems, Recent…), the rows, their icon tiles and their small buttons. `title_size`, `detail_size` and `time_size` are the text sizes.
-- `needs_*` and `card_*`: the stacked rows for what needs you and the Lattis update card. `warning_color`, `danger_color`, `success_color` and `accent_color` tint the tiles.
-- `kid_*`, `group_duration`, `bar_height`, `percent_width`, `collapse_duration`, `finished_hold`: an update group's rows, its progress bar, and how long a finished update's row stays, in milliseconds, before it folds away. `recent_opacity` fades the Recent rows.
-- `calm_*`: the "All caught up" tile.
+- `popover_width`, `popover_max_height`, `open_duration`, `close_duration`, `open_scale`: its size, how long it takes to open and close, and how small it starts.
+- `gap_below_toolbar`, `gap_beside_rail`, `rail_overhang`, `gap_below_logo`: where it sits against the bell: the space under the toolbar's bell, beside the rail's, how far its bottom edge hangs below the rail bell's, and the space under the logo.
+- `header_top`, `header_left`, `header_right`, `header_bottom`, `list_padding`: the space around the title, and left and right of the rows.
+- `header_button_size`: the check-for-updates and settings buttons beside the title.
+- `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Recent…): its height, the space at its sides, its text size and color (also the time on a Recent row).
+- `link_size`, `link_text`: the links beside a heading (Update all, What's new, Clear): their size and color.
+- `muted_text`: the line under a row's title.
+- `row_min_height`, `row_radius`, `row_padding`, `row_side_padding`, `row_gap`, `row_hover`: a row's height, corners, the space inside it, the gap between its icon, text and buttons, and its color under the mouse.
+- `title_size`, `detail_size`, `time_size`: the text sizes of a row's title, the line under it, and the time on a Recent row.
+- `button_size`, `button_height`, `button_padding`: a row's small buttons: their text, height, and the space at the sides of the text.
+- `tile_size`, `tile_radius`, `tile_icon_size`, `tile_background`, `tile_icon`, `tile_opacity`: the square behind a row's icon: its size, corners, icon size, color, icon color, and how strongly a colored one is filled.
+- `warning_color`, `danger_color`, `success_color`, `accent_color`: the icon colors for what needs you, a failure, something that went well, and updates and progress bars.
+- `needs_fill_opacity`, `needs_hover_opacity`, `needs_border_opacity`, `needs_padding`, `needs_spacing`, `needs_buttons_indent`: a row under Needs you: its tint, its tint under the mouse, its outline, the space inside it, the gap between such rows, and how far its buttons, on a line of their own, sit from the left.
+- `card_color`, `card_top_opacity`, `card_bottom_opacity`, `card_border_opacity`, `card_radius`, `card_padding`, `card_indent`: the Lattis update card: its tint at the top and bottom, outline, corners, inner space, and how far its buttons and bar sit from the left.
+- `kid_indent`, `kid_min_height`, `kid_tile_size`, `kid_tile_radius`: the updates inside an "N updates" row.
+- `group_duration`, `collapse_duration`, `finished_hold`: how long that row takes to open and close, how long a row that was dealt with takes to fold away, and how long a finished update stays ("Updated to …") before it does.
+- `bar_height`, `percent_width`: a progress bar's thickness, and the room for its percentage.
+- `recent_opacity`: how strong Recent's rows are until the mouse is over them, in percent.
+- `calm_tile_size`, `calm_tile_radius`, `calm_icon_size`, `calm_title_size`, `calm_padding`: the "All caught up" tile: its square, corners, check, title size and the space around it.
+- `menu_min_width`: the narrowest the menu from a row's dots gets.
 
 ## Search box (`[search]`)
 
@@ -403,7 +418,7 @@ The play time, last played and other facts.
 
 ## Banners right of the toolbar (`[notice]`)
 
-Lasting notices beside the toolbar: a read-only library, Steam changes waiting, what an Import moved aside. Green ones tell you something happened; yellow ones mean something is blocked until you act; gray ones show a state you chose.
+Lasting notices beside the toolbar: a read-only library and Steam or Heroic changes waiting, the same two the [notification center](notifications.md) lists under Needs you (what an Import moved aside is in the center, not here). Green ones tell you something happened; yellow ones mean something is blocked until you act; gray ones show a state you chose.
 
 ### Look
 

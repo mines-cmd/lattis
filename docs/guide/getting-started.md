@@ -20,11 +20,11 @@ To build it yourself instead, see the project's README.
 
 ## Updating Lattis
 
-The released AppImage looks for a newer version by itself, once a day. When there is one, the notification bell shows a dot, and Settings → General and About show "Update available". Nothing pops up on its own.
+The released AppImage looks for a newer version by itself, once a day. When there is one, the [notification bell](notifications.md) shows a dot, and Settings → General and About show "Update available". Nothing pops up on its own.
 
-Open the entry to see the release notes (click a picture in them to enlarge it), then click **Update**. Lattis downloads the new AppImage, checks it, and replaces the file you started it from, keeping its name and place, so your menu entries, autostart and Steam shortcut keep working. The old file goes to the trash. Then **Restart now** starts the new version; **Later** leaves it for the next start. Restart is off while a game runs. The first start afterwards shows "Updated to <version>" with a **What's new** link to the notes.
+Open the bell and click **What's new** on the Lattis card to see the release notes (click a picture in them to enlarge it), then click **Update**. Lattis downloads the new AppImage, checks it, and replaces the file you started it from, keeping its name and place, so your menu entries, autostart and Steam shortcut keep working. The old file goes to the trash. Then **Restart now** starts the new version; **Later** leaves it for the next start. Restart is off while a game runs. The first start afterwards shows "Updated to <version>" with a **What's new** link to the notes.
 
-- **Skip this version** hides the entry and the dot until a newer one comes out; Settings → General and About still list it as "Update skipped" with an **Unskip** button that brings it back.
+- **Skip this version** hides the card and the dot until a newer one comes out; Settings → General and About still list it as "Update skipped" with an **Unskip** button that brings it back.
 - **Check now** in Settings → General looks right away.
 - The check is one request to `api.github.com` for the project's latest release, and nothing else is sent. The emulators Lattis installed as AppImages, and AppImage games with an update source, are checked the same way, once a day; one with an update also puts the dot on the bell. Turn both off with **Check for updates** in Settings → General.
 - If the AppImage's folder can't be written to, or Gear Lever or AppImageLauncher manages it, the button is **Open release page** instead; update it in that tool.

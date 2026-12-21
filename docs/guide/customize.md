@@ -48,6 +48,7 @@ Most settings follow another by default: a violet tag in Customize names the one
 | Hide the icons in the game list | `show_icons` in [Game list](customize-main-window.md#icons) |
 | Show a Play button on Grid view covers | `play_button` in [Grid view](customize-main-window.md#badges) |
 | Change the side panel's chips in Grid view | `chip_style` in [Grid view](customize-main-window.md#side-panel-chips) |
+| Change the bell's number badge, or stop its swing | `count_background`, `swing_duration` in [The notification bell](customize-main-window.md#the-notification-bell-notifications) |
 | Make the banner shorter | `max_height`, `aspect` in [Banner](customize-game-page.md#banner-hero) |
 | Make the logo on the banner readable | `scrim`, `scrim_style` in [Banner](customize-game-page.md#scrim-and-shadow) |
 | Rename the Launch button | `label` in [Launch button](customize-game-page.md#labels) |
