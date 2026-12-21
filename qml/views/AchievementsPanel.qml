@@ -34,7 +34,7 @@ Surface {
     border.width: Theme.achievements.borderWidth
     fillOpacity: frost.tint
 
-    Frost { id: frost; radius: root.radius }
+    Frost { id: frost; radius: root.radius; fill: root.fill; borderWidth: root.border.width }
 
     function reload() {
         if (wanted)

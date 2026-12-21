@@ -121,6 +121,8 @@ MotionPopup {
             overlay: true
             largeDialog: root.windowLike
             radius: Theme.gameEditor.radius
+            fill: root.carded ? Theme.gameEditor.background : Theme.gameEditor.plainBackground
+            borderWidth: Theme.gameEditor.borderWidth
         }
     }
 

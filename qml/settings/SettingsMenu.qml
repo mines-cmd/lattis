@@ -195,7 +195,13 @@ Menu {
         border.color: Theme.controls.inputBorder
         border.width: Math.max(1, Theme.controls.inputBorderWidth)
 
-        Frost { id: menuFrost; overlay: true; radius: outline.radius }
+        Frost {
+            id: menuFrost
+            overlay: true
+            radius: outline.radius
+            fill: Theme.menu.popupBackground
+            borderWidth: outline.border.width
+        }
 
         Item {
             id: growMask

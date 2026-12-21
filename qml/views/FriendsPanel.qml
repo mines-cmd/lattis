@@ -59,7 +59,7 @@ Surface {
     border.width: Theme.friends.borderWidth
     fillOpacity: frost.tint
 
-    Frost { id: frost; radius: root.radius }
+    Frost { id: frost; radius: root.radius; fill: root.fill; borderWidth: root.border.width }
 
     function reload() {
         activity = wanted ? FriendsActivity.forGame(appId) : { playing: [], recent: [], previous: [] }

@@ -28,6 +28,8 @@ Item {
         z: 0
         overlay: true
         radius: root.radius
+        fill: root.fill
+        borderWidth: root.borderWidth
     }
     Surface {
         anchors.fill: parent

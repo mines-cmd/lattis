@@ -21,7 +21,7 @@ Surface {
     border.width: Theme.infoPanel.borderWidth
     fillOpacity: frost.tint
 
-    Frost { id: frost; radius: root.radius }
+    Frost { id: frost; radius: root.radius; fill: root.fill; borderWidth: root.border.width }
 
     ColumnLayout {
         id: column

@@ -616,7 +616,7 @@ Item {
                     color: Theme.toast.shadowColor
                 }
 
-                Frost { id: toastFrost; overlay: true; radius: card.radius }
+                Frost { id: toastFrost; overlay: true; radius: card.radius; fill: card.fill; borderWidth: card.border.width }
 
                 onPlaceChanged: settle()
                 onNaturalHeightChanged: if (ready) root.measure(key, naturalHeight, naturalWidth)

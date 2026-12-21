@@ -21,10 +21,21 @@ ToolTip {
 
     background: Rectangle {
         radius: Theme.radius.tiny
-        color: Theme.tooltip.background
+        color: Qt.alpha(Theme.tooltip.background, Theme.tooltip.background.a * tipFrost.tint)
         border.color: Theme.tooltip.border
         border.width: Theme.tooltip.borderWidth
+
+        Frost {
+            id: tipFrost
+            tint: source === null ? 1 : Theme.frost.cardTint
+            overlay: true
+            radius: Theme.radius.tiny
+            fill: Theme.tooltip.background
+            borderWidth: Theme.tooltip.borderWidth
+        }
     }
+
+    readonly property color headerFill: Theme.frost.enabled ? Theme.frost.control : Theme.achievements.tipHeaderBackground
 
     contentItem: ColumnLayout {
         spacing: 0
@@ -46,13 +57,13 @@ ToolTip {
                     width: parent.width
                     height: Theme.radius.tiny * 2
                     radius: Theme.radius.tiny
-                    color: Theme.achievements.tipHeaderBackground
+                    color: root.headerFill
                 }
             }
             Rectangle {
                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom
                           topMargin: Theme.radius.tiny }
-                color: Theme.achievements.tipHeaderBackground
+                color: root.headerFill
             }
 
             RowLayout {

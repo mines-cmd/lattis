@@ -193,7 +193,7 @@ Rectangle {
 
     HoverHandler { id: hover }
 
-    Frost { id: barFrost; radius: root.radius }
+    Frost { id: barFrost; radius: root.radius; fill: Theme.toolbar.background; borderWidth: root.border.width }
 
     // Also keeps the strip's drag-to-move zone from starting under the toolbar.
     MouseArea {

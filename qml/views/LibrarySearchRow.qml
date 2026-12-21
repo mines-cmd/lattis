@@ -193,7 +193,7 @@ ColumnLayout {
 
                     fillOpacity: searchFrost.tint
 
-                    Frost { id: searchFrost; radius: parent.radius }
+                    Frost { id: searchFrost; radius: parent.radius; fill: Theme.search.background; borderWidth: parent.border.width }
 
                     Rectangle {
                         width: parent.width

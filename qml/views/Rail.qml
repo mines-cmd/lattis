@@ -523,7 +523,7 @@ Item {
         border.width: Theme.rail.container ? Theme.rail.borderWidth : 0
         fillOpacity: railFrost.tint
 
-        Frost { id: railFrost; radius: panel.radius }
+        Frost { id: railFrost; radius: panel.radius; fill: panel.fill; borderWidth: panel.border.width }
     }
 
     MouseArea {
