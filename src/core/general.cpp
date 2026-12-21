@@ -107,6 +107,20 @@ QString General::setView(const QString &view)
     return finishSave(error);
 }
 
+QString General::setNotificationsPlace(const QString &place)
+{
+    if (!notificationPlaces().contains(place))
+        return {};
+    QString error;
+    if (place == GeneralSettings{}.notificationsPlace)
+        TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("notifications_place"),
+                                     &error);
+    else
+        TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("notifications_place"),
+                                  u'"' + place + u'"', &error);
+    return finishSave(error);
+}
+
 QString General::setGridCoverWidth(int width)
 {
     width = std::clamp(width, kMinGridCoverWidth, kMaxGridCoverWidth);
@@ -667,6 +681,7 @@ void General::load()
     prevWindow.toolbarHiddenButtons = m_settings.toolbarHiddenButtons;
     prevWindow.toolbarButtonOrder = m_settings.toolbarButtonOrder;
     prevWindow.view = m_settings.view;
+    prevWindow.notificationsPlace = m_settings.notificationsPlace;
     prevWindow.gridCoverWidth = m_settings.gridCoverWidth;
     prevWindow.gridPanel = m_settings.gridPanel;
     prevWindow.gridShowTitles = m_settings.gridShowTitles;
@@ -697,6 +712,8 @@ void General::load()
         emit toolbarButtonOrderChanged();
     if (m_settings.view != prev.view)
         emit viewChanged();
+    if (m_settings.notificationsPlace != prev.notificationsPlace)
+        emit notificationsPlaceChanged();
     if (m_settings.gridCoverWidth != prev.gridCoverWidth || m_settings.gridPanel != prev.gridPanel
         || m_settings.gridShowTitles != prev.gridShowTitles)
         emit gridChanged();

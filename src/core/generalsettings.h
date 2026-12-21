@@ -26,6 +26,7 @@ struct GeneralSettings
     bool appMenuEntry = true;
     QString skippedUpdate;
     QString view = QStringLiteral("list");
+    QString notificationsPlace = QStringLiteral("auto");
     int gridCoverWidth = 220;
     bool gridPanel = true;
     bool gridShowTitles = false;
@@ -43,6 +44,9 @@ const QStringList &toolbarButtons();
 QStringList orderedToolbarButtons(const QStringList &order);
 
 const QStringList &libraryViews();
+
+// The `notifications_place` values: where the notifications bell goes ("auto" takes the first place that's on).
+const QStringList &notificationPlaces();
 
 constexpr int kMinGridCoverWidth = 80;
 constexpr int kMaxGridCoverWidth = 600;

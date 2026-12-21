@@ -71,6 +71,8 @@ public:
     int count() const;
     // Whether any problem lights the dot.
     bool serious() const;
+    // How many of count() are serious: the ones that need the user.
+    int seriousCount() const;
     // Takes a `dismissable` entry off the list: one that only failed writes say.
     Q_INVOKABLE void dismiss(const QString &message);
     void clear();

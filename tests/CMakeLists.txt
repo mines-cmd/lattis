@@ -200,6 +200,10 @@ lattis_test(general_test OFFSCREEN
             ../src/core/autostart.h ../src/core/autostart.cpp
             ../src/core/tomlpatch.h ../src/core/tomlpatch.cpp ${APPLOG_SOURCES} ${CORE_SOURCES}
     LIBS Qt6::Qml Qt6::Gui tomlplusplus::tomlplusplus)
+lattis_test(notifications_test OFFSCREEN
+    SOURCES ../src/core/notificationlogic.h ../src/core/notificationlogic.cpp
+            ../src/core/atomicwrite.h ../src/install/tomlrecords.h ${CORE_SOURCES}
+    LIBS tomlplusplus::tomlplusplus)
 lattis_test(windowstate_test OFFSCREEN
     SOURCES ../src/core/windowstate.h ../src/core/windowstate.cpp
             ../src/launch/launchcommand.h ../src/launch/launchcommand.cpp

@@ -66,7 +66,8 @@ SettingsMenu {
                 : modelData === "overview" ? qsTr("Library overview")
                 : modelData === "play_statistics" ? qsTr("Play statistics")
                 : modelData === "gallery" ? qsTr("Gallery")
-                : modelData === "toggle_view" ? qsTr("Switch view") : qsTr("Settings")
+                : modelData === "toggle_view" ? qsTr("Switch view")
+                : modelData === "notifications" ? qsTr("Notifications") : qsTr("Settings")
         }
         onObjectAdded: (index, object) => root.insertItem(root.positionOf(platformsEnd) + 1 + index, object)
         onObjectRemoved: (index, object) => root.removeItem(object)

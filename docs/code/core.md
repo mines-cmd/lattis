@@ -293,6 +293,32 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 
 ---
 
+## Notifications
+
+One bell shows whether anything needs the user, in one place. `Notifications` (`notifications.*`, a QML singleton) is made on first use, which the window does after its first frame, so nothing it reads (`AppUpdate`, `Installer`, `Backups`) is touched before then. `Services` hands it `General`, the state dir and, because `core/` can't include `library/`, a function that counts the library's items (and the library object whose waiting signals mean it changed) through `Notifications::setup()`. It keeps no list of items: what needs attention is a condition of the app's live state, and the counts are recomputed from it whenever one of those objects signals.
+
+- **Needs you** (`needsCount`): Steam waiting to close, Heroic waiting to close, a library opened read-only (each one item) and every serious problem (`Problems::seriousCount()`). `needsYouArrived` fires when the number goes up, for the bell's swing.
+- **Updates** (`updatesCount`): the Lattis update when `AppUpdate.notify` says it is worth showing, plus each entry of `Installer.updates`.
+- **Imports** (`importCount`): how many entries `Backups.notices` has.
+- **Tooltip**: `NotificationText::tooltip()`, "Notifications: 2 need you, 5 updates, 1 import to tidy up", or "Notifications: All caught up".
+
+**Where the bell goes.** `NotificationPlace::resolve()` (`notificationlogic.*`, plain functions, tested without a `General`) takes `[general] notifications_place` and says where it is: `"toolbar"`, `"rail"` or `"logo"`. The toolbar counts as on when `General.toolbar` is true and `notifications` isn't in `toolbar_hidden_buttons`; the rail when it isn't hidden and `notifications` isn't in `rail_hidden_buttons`; the logo menu is always on. `"auto"` takes the first that's on in that order. A fixed choice that's off falls back in the same order, and `placeNote` then says so ("The toolbar is off, so the bell is in the rail for now."); it is empty otherwise. `place` and `placeNote` follow `General`'s toolbar, rail and button-list signals. The bell is a button named `notifications` in `railButtons()` and `toolbarButtons()` (just before `open_settings`), and the action `notifications` (F6) opens and closes its popover.
+
+**Recent.** The things that finished stay under Recent for a while: an entry is `{id, kind, icon, title, detail, at, notesRef}` (`notesRef` is `"<item>|<version>"`, naming release notes that can be shown again). `RecentStore` keeps at most 20, newest first (`kMax`), drops those older than 24 hours when it loads (`kMaxAgeMs`), and is written to `recent-notifications.toml` in the state dir through `TomlRecords`, one table per id (ids only grow, so they also order the entries). `Notifications.addRecent()`, `dismissRecent()` and `clearRecent()` change it and save at once; `when(at)` gives the relative time ("Just now", "2 min ago", "1 h ago", "Yesterday").
+
+### Notifications (QML singleton)
+
+| Property / method | Description |
+|---|---|
+| `needsCount`, `updatesCount`, `updatesWaiting`, `importCount` | The counts above |
+| `tooltip` | The bell's tooltip |
+| `place`, `placeNote` | Where the bell is now, and why it isn't where the user chose |
+| `recent` | Recent, newest first, as `{id, kind, icon, title, detail, at, notesRef}` |
+| `addRecent(entry)` | Adds `{kind, icon, title, detail, notesRef}` (a title is required); returns its id |
+| `dismissRecent(id)`, `clearRecent()` | Removes one entry, or all |
+| `when(at)` | The relative time text for an entry's `at` |
+| `needsYouArrived()` | Signal: a new item appeared under Needs you |
+
 ## Files
 
 | File | Responsibility |
@@ -314,6 +340,8 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `qrcode.*` | `QrCode`: a QR encoder (byte mode, level M, versions 1–10); `encode()`, `toSvgPath()`, `selfCheck()` |
 | `secretstore.*` | `SecretStore`, `SecretServiceStore`, `MemorySecretStore`: one secret in the Secret Service or in memory |
 | `autostart.*` | XDG autostart entry: read, write, remove, the Exec line |
+| `notificationlogic.*` | The notification center's plain parts: where the bell goes (`NotificationPlace::resolve()`), its tooltip, and the Recent store (`RecentStore`) |
+| `notifications.*` | `Notifications` (QML singleton): the bell's counts, tooltip and place, and Recent |
 | `problems.*` | `Problems`: what went wrong with the user's files, from every class that reads or writes them |
 | `general.*` | General QML singleton: `[general]` settings, autostart state |
 | `generalsettings.*` | `[general]` struct and parser |
@@ -342,6 +370,7 @@ The tests (`secretstore_test`) run a fake Secret Service on a private session bu
 | `entries` | One `{message, text, path, line, file, sources, dismissable}` per message, failed writes first (the newest first): several readers of one broken file say the same thing. `file` is empty unless it is an existing `.toml` or `.json` file: opening another kind (an AppImage, a `.desktop` file) could run it. `dismissable` is true when only failed writes say it |
 | `count` | The number of entries |
 | `serious` | Whether any problem lights the logo's dot |
+| `seriousCount()` | C++: how many of `count` are serious (one per distinct message) |
 | `dismiss(message)` | Takes a `dismissable` entry off the list; the next failure of that write lists it again |
 | `setLoaded(source, messages, serious, dataDir, file)` | C++: what `source` found in its files, in place of what it found before; `serious` are those of `messages` that light the dot |
 | `report(source, file, message)` | C++: a write's outcome; an empty message means it worked |
@@ -435,9 +464,10 @@ Items are found in the main window and in any other visible window (Settings); t
 | `systemLocale` | Format dates and numbers in the system locale (false: English with dates as `dd/MM/yy`, applied at the next start via `QLocale::setDefault` and `DateFormat::setSystemLocale` in `Services`) |
 | `reduceMotion` | The person turned on Reduce motion (`reduce_motion`); it has its own signal, `reduceMotionChanged`, because `settingsChanged` re-shows the main window |
 | `railHidden` | The rail is hidden (`rail_hidden`; the app menu's Hide rail / Show rail, action `toggle_rail`); applied at once, with its own signal, `railHiddenChanged`, for the same reason |
-| `railHiddenButtons` | The rail's bottom buttons turned off in its menu, by action name (`steam_friends`, `add_game`, `overview`, `play_statistics`, `gallery`, `toggle_view`, `open_settings`; `rail_hidden_buttons`). `setRailButtonShown(name, shown)` writes it, removing the key when none is hidden; its own signal, `railHiddenButtonsChanged`, for the same reason |
+| `railHiddenButtons` | The rail's bottom buttons turned off in its menu, by action name (`steam_friends`, `add_game`, `overview`, `play_statistics`, `gallery`, `toggle_view`, `notifications`, `open_settings`; `rail_hidden_buttons`). `setRailButtonShown(name, shown)` writes it, removing the key when none is hidden; its own signal, `railHiddenButtonsChanged`, for the same reason |
 | `railButtonOrder` | The same buttons in the order the rail shows them (`rail_button_order`; a button the key leaves out follows the listed ones, via `orderedRailButtons()`). `setRailButtonOrder(order)` takes every name and removes the key when the order is the default; its own signal, `railButtonOrderChanged` |
 | `toolbar`, `toolbarHiddenButtons`, `toolbarButtonOrder` | The top toolbar: `[general] toolbar` (default false) shows it; `toolbar_hidden_buttons` and `toolbar_button_order` are the rail's two lists for its own buttons, with the same names, validation and warnings. `setToolbar(bool)`, `setToolbarButtonShown(name, shown)` and `setToolbarButtonOrder(order)` write them, removing a key at its default |
+| `notificationsPlace` | Where the user asked for the notifications bell: `[general] notifications_place`, `"auto"` (the default), `"toolbar"`, `"rail"` or `"logo"`; another value warns and keeps `"auto"`. `setNotificationsPlace(place)` writes it, removing the key at `"auto"`; its own signal, `notificationsPlaceChanged`. `Notifications.place` is where the bell really is |
 | `view`, `gridCoverWidth`, `gridPanel`, `gridShowTitles` | The library view and the Grid view's saved state: `[general] view` (`"list"` by default, or `"grid"`), `grid_cover_width` (target cover width, 80 to 600, default 220), `grid_panel` (the side panel shows, default true) and `grid_show_titles` (default false). `setView(view)`, `setGridCoverWidth(width)` (clamped), `setGridPanel(bool)` and `setGridShowTitles(bool)` write them, removing a key at its default. `view` has its own signal, `viewChanged`, and the other three `gridChanged`, so a switch leaves the window alone |
 | `appMenuEntry`, `isAppImage` | `[general] app_menu_entry` (default true; written only as `false`) keeps Lattis's own applications-menu entry ([install](install.md#lattiss-own-menu-entry)). `isAppImage` is true when `$APPIMAGE` is set. `setAppMenuEntry(bool)` |
 | `appIcon`, `appIconManagedBy` | `[general] app_icon`: `"theme"` (Match theme, the default; the key is then left out) or a color theme's name, whose `[rail] dog_*` colors the app icon takes ([install](install.md#applying-the-app-icon)); any other string, such as a deleted theme's name, is kept and counts as Match theme. `appIconManagedBy` names Gear Lever or AppImageLauncher when one owns the AppImage's menu entry, which the icon then leaves alone, else `""`. `setAppIcon(choice)`; its own signal, `appIconChanged`, so a change leaves the window alone |

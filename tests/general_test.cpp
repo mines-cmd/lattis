@@ -40,6 +40,7 @@ private slots:
     void railHiddenButtonsSetting();
     void railButtonOrderSetting();
     void toolbarSettings();
+    void notificationsPlaceSetting();
     void gridSettings();
     void gridGamePageLists();
     void gallerySettings();
@@ -498,14 +499,14 @@ void GeneralTest::railButtonOrderSetting()
                                               QStringLiteral("settings.toml"));
     QCOMPARE(partial.warnings.size(), 1);
     QCOMPARE(orderedRailButtons(partial.value.railButtonOrder),
-             (QStringList{"open_settings", "steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view"}));
+             (QStringList{"open_settings", "steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view", "notifications"}));
 
     QFile settings(data.filePath(QStringLiteral("settings.toml")));
     QVERIFY(settings.open(QIODevice::WriteOnly));
     settings.close();
     QSignalSpy changed(&general, &General::settingsChanged);
     QSignalSpy orderChanged(&general, &General::railButtonOrderChanged);
-    const QStringList moved{"overview", "play_statistics", "gallery", "toggle_view", "open_settings", "add_game", "steam_friends"};
+    const QStringList moved{"overview", "play_statistics", "gallery", "toggle_view", "notifications", "open_settings", "add_game", "steam_friends"};
     QCOMPARE(general.setRailButtonOrder(moved), QString());
     QCOMPARE(general.railButtonOrder(), moved);
     QCOMPARE(changed.size(), 0);
@@ -521,6 +522,49 @@ void GeneralTest::railButtonOrderSetting()
 }
 
 
+void GeneralTest::notificationsPlaceSetting()
+{
+    const auto parse = [](const char *text) {
+        return parseGeneralSettings(text, QStringLiteral("settings.toml"));
+    };
+    QCOMPARE(parse("[general]\n").value.notificationsPlace, QStringLiteral("auto"));
+    for (const QString &place : {"auto", "toolbar", "rail", "logo"}) {
+        const auto r = parse(QStringLiteral("[general]\nnotifications_place = \"%1\"\n").arg(place).toUtf8());
+        QCOMPARE(r.value.notificationsPlace, place);
+        QVERIFY(r.warnings.isEmpty());
+    }
+    for (const char *text : {"[general]\nnotifications_place = \"bar\"\n", "[general]\nnotifications_place = 3\n"}) {
+        const auto r = parse(text);
+        QCOMPARE(r.value.notificationsPlace, QStringLiteral("auto"));
+        QCOMPARE(r.warnings.size(), 1);
+        QVERIFY(r.warnings.first().contains(QLatin1String("notifications_place must be")));
+    }
+
+    QTemporaryDir data;
+    General general(data.path());
+    QCOMPARE(general.notificationsPlace(), QStringLiteral("auto"));
+    QFile settings(data.filePath(QStringLiteral("settings.toml")));
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.close();
+    QSignalSpy changed(&general, &General::notificationsPlaceChanged);
+    QSignalSpy windowChanged(&general, &General::settingsChanged);
+    QCOMPARE(general.setNotificationsPlace(QStringLiteral("rail")), QString());
+    QCOMPARE(general.notificationsPlace(), QStringLiteral("rail"));
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(windowChanged.size(), 0);
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(settings.readAll().contains("notifications_place = \"rail\""));
+    settings.close();
+
+    // Something that isn't a place is turned down; the default is not written.
+    QCOMPARE(general.setNotificationsPlace(QStringLiteral("bar")), QString());
+    QCOMPARE(general.notificationsPlace(), QStringLiteral("rail"));
+    QCOMPARE(general.setNotificationsPlace(QStringLiteral("auto")), QString());
+    QCOMPARE(general.notificationsPlace(), QStringLiteral("auto"));
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(!settings.readAll().contains("notifications_place"));
+}
+
 void GeneralTest::toolbarSettings()
 {
     QTemporaryDir data;
@@ -528,7 +572,7 @@ void GeneralTest::toolbarSettings()
     QVERIFY(!general.toolbar());
     QVERIFY(general.toolbarHiddenButtons().isEmpty());
     QCOMPARE(general.toolbarButtonOrder(), toolbarButtons());
-    QCOMPARE(toolbarButtons(), (QStringList{"steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view", "open_settings"}));
+    QCOMPARE(toolbarButtons(), (QStringList{"steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view", "notifications", "open_settings"}));
 
     const auto bad = parseGeneralSettings(
         "[general]\ntoolbar = true\ntoolbar_hidden_buttons = [\"settings\", \"gallery\"]\n"
@@ -541,7 +585,7 @@ void GeneralTest::toolbarSettings()
     QVERIFY(warnings.contains(QLatin1String("unknown toolbar button \"settings\"")));
     QVERIFY(warnings.contains(QLatin1String("\"open_settings\"")));
     QCOMPARE(orderedToolbarButtons(bad.value.toolbarButtonOrder),
-             (QStringList{"open_settings", "steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view"}));
+             (QStringList{"open_settings", "steam_friends", "add_game", "overview", "play_statistics", "gallery", "toggle_view", "notifications"}));
 
     // What a toolbar pin left behind is dropped without a warning.
     const auto left = parseGeneralSettings("[general]\ntoolbar_button_order = [\"collection:a\", \"add_game\"]\n",
@@ -573,7 +617,7 @@ void GeneralTest::toolbarSettings()
     QCOMPARE(general.setToolbarButtonShown(QStringLiteral("nope"), false), QString());
     QCOMPARE(hiddenChanged.size(), 2);
 
-    const QStringList moved{"overview", "play_statistics", "gallery", "toggle_view", "open_settings", "add_game", "steam_friends"};
+    const QStringList moved{"overview", "play_statistics", "gallery", "toggle_view", "notifications", "open_settings", "add_game", "steam_friends"};
     QCOMPARE(general.setToolbarButtonOrder(moved), QString());
     QCOMPARE(general.toolbarButtonOrder(), moved);
     QCOMPARE(orderChanged.size(), 1);

@@ -8,7 +8,8 @@ const QStringList &railButtons()
 {
     static const QStringList buttons = {QStringLiteral("steam_friends"), QStringLiteral("add_game"),
                                         QStringLiteral("overview"), QStringLiteral("play_statistics"), QStringLiteral("gallery"),
-                                        QStringLiteral("toggle_view"), QStringLiteral("open_settings")};
+                                        QStringLiteral("toggle_view"), QStringLiteral("notifications"),
+                                        QStringLiteral("open_settings")};
     return buttons;
 }
 
@@ -25,7 +26,8 @@ const QStringList &toolbarButtons()
 {
     static const QStringList buttons = {QStringLiteral("steam_friends"), QStringLiteral("add_game"),
                                         QStringLiteral("overview"), QStringLiteral("play_statistics"), QStringLiteral("gallery"),
-                                        QStringLiteral("toggle_view"), QStringLiteral("open_settings")};
+                                        QStringLiteral("toggle_view"), QStringLiteral("notifications"),
+                                        QStringLiteral("open_settings")};
     return buttons;
 }
 
@@ -42,6 +44,13 @@ const QStringList &libraryViews()
 {
     static const QStringList views = {QStringLiteral("list"), QStringLiteral("grid")};
     return views;
+}
+
+const QStringList &notificationPlaces()
+{
+    static const QStringList places = {QStringLiteral("auto"), QStringLiteral("toolbar"), QStringLiteral("rail"),
+                                       QStringLiteral("logo")};
+    return places;
 }
 
 Parsed<GeneralSettings> parseGeneralSettings(const QByteArray &bytes, const QString &displayPath)
@@ -61,9 +70,18 @@ Parsed<GeneralSettings> parseGeneralSettings(const QByteArray &bytes, const QStr
                                  QStringLiteral("toolbar_hidden_buttons"), QStringLiteral("toolbar_button_order"),
                                  QStringLiteral("view"), QStringLiteral("grid_cover_width"),
                                  QStringLiteral("grid_panel"), QStringLiteral("grid_show_titles"),
-                                 QStringLiteral("app_icon")};
+                                 QStringLiteral("app_icon"), QStringLiteral("notifications_place")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
+        if (key == known.at(19)) {
+            const auto *s = node.as_string();
+            if (s && notificationPlaces().contains(toQString(s->get())))
+                out.value.notificationsPlace = toQString(s->get());
+            else
+                out.warnings.append(QStringLiteral("%1: notifications_place must be \"auto\", \"toolbar\", \"rail\" or \"logo\"")
+                                        .arg(section.where(node)));
+            continue;
+        }
         if (key == known.at(18)) {
             const auto *s = node.as_string();
             if (s && !s->get().empty())

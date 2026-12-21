@@ -6,6 +6,7 @@
 #include "core/apppaths.h"
 #include "core/gamepagemigration.h"
 #include "core/generalsettings.h"
+#include "core/notifications.h"
 #include "core/restart.h"
 #include "core/uninstall.h"
 #include "install/appiconsync.h"
@@ -171,6 +172,12 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
         [&library](const auto &art) { return library.setArts(art); });
     QObject::connect(&library.store(), &LibraryStore::gamesAdded, &steamArtFetch, &SteamArtFetch::add);
     QObject::connect(&library.store(), &LibraryStore::gamesAdded, &scanLookup, &ScanLookup::add);
+    Notifications::setup({&general, &library,
+                          [&library] {
+                              return (library.steamWaiting().isEmpty() ? 0 : 1) + (library.heroicWaiting().isEmpty() ? 0 : 1)
+                                     + (library.readOnly() ? 1 : 0);
+                          },
+                          AppPaths::stateDir()});
     Backups::setup({dataDir, AppPaths::stateDir(), AppPaths::dataDirKey(dataDir),
                     [&library, &dataDir] {
                         const LibraryStore &store = library.store();

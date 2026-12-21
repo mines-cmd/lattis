@@ -78,6 +78,7 @@ constexpr Action kActions[] = {
     {"window", "gallery", "F8", "Gallery"},
     {"window", "look_up_missing", "Ctrl+Shift+L", "Look up missing info"},
     {"window", "app_menu", "F10", "Open the app menu (the logo's)"},
+    {"window", "notifications", "F6", "Open or close the notification center"},
     {"window", "scan_roms", "", "Scan ROM folders now"},
     {"window", "sync_steam", "", "Sync the Steam library"},
     {"window", "apply_steam_changes", "", "Close Steam and apply the waiting changes"},

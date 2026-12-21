@@ -520,6 +520,8 @@ qt_add_qml_module(lattis
         src/core/atomicwrite.h
         src/core/http.h src/core/http.cpp
         src/core/redact.h
+        src/core/notificationlogic.h src/core/notificationlogic.cpp
+        src/core/notifications.h src/core/notifications.cpp
         src/core/problems.h src/core/problems.cpp
         src/core/tomlpatch.h src/core/tomlpatch.cpp
         src/core/uidriver.h src/core/uidriver.cpp

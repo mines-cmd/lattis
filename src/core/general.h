@@ -34,6 +34,9 @@ class General : public QObject
     Q_PROPERTY(bool railHidden READ railHidden NOTIFY railHiddenChanged)
     Q_PROPERTY(bool toolbar READ toolbar NOTIFY toolbarChanged)
     Q_PROPERTY(QString view READ view NOTIFY viewChanged)
+    // "auto", "toolbar", "rail" or "logo": where the user asked for the notifications bell (Notifications.place
+    // is where it is).
+    Q_PROPERTY(QString notificationsPlace READ notificationsPlace NOTIFY notificationsPlaceChanged)
     Q_PROPERTY(int gridCoverWidth READ gridCoverWidth NOTIFY gridChanged)
     Q_PROPERTY(bool gridPanel READ gridPanel NOTIFY gridChanged)
     Q_PROPERTY(bool gridShowTitles READ gridShowTitles NOTIFY gridChanged)
@@ -105,6 +108,7 @@ public:
     bool railHidden() const { return m_settings.railHidden; }
     bool toolbar() const { return m_settings.toolbar; }
     QString view() const { return m_settings.view; }
+    QString notificationsPlace() const { return m_settings.notificationsPlace; }
     int gridCoverWidth() const { return m_settings.gridCoverWidth; }
     bool gridPanel() const { return m_settings.gridPanel; }
     bool gridShowTitles() const { return m_settings.gridShowTitles; }
@@ -166,6 +170,7 @@ public:
     Q_INVOKABLE QString setRailHidden(bool value);
     Q_INVOKABLE QString setToolbar(bool value);
     Q_INVOKABLE QString setView(const QString &view);
+    Q_INVOKABLE QString setNotificationsPlace(const QString &place);
     Q_INVOKABLE QString setGridCoverWidth(int width);
     Q_INVOKABLE QString setGridPanel(bool shown);
     Q_INVOKABLE QString setGridShowTitles(bool shown);
@@ -210,6 +215,7 @@ signals:
     void railHiddenChanged();
     void toolbarChanged();
     void viewChanged();
+    void notificationsPlaceChanged();
     void gridChanged();
     void clipVolumeChanged();
     void railHiddenButtonsChanged();

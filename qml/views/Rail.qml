@@ -198,7 +198,7 @@ Item {
         open_settings: { icon: Icons.gear, tip: Actions.tip(qsTr("Settings"), Actions.keys.open_settings),
                          run: () => root.openSettings() }
     })
-    readonly property var bottomShown: General.railButtonOrder.filter(name => (name !== "steam_friends" || steamFound)
+    readonly property var bottomShown: General.railButtonOrder.filter(name => bottomDefs[name] !== undefined && (name !== "steam_friends" || steamFound)
                                                                               && !General.railHiddenButtons.includes(name))
 
     property string bottomDragName: ""

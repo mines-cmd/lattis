@@ -1,0 +1,97 @@
+#pragma once
+
+#include "notificationlogic.h"
+
+#include <QObject>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+#include <functional>
+
+class General;
+class QJSEngine;
+class QQmlEngine;
+
+// Outside the class: a nested struct's default initializers can't be used by the class's own members.
+struct NotificationsSetup
+{
+    General *general = nullptr;
+    // core/ can't include library/: how many items the library has for Needs you (Steam or Heroic waiting,
+    // read-only), and the object whose steamWaitingChanged() and heroicWaitingChanged() say it may change.
+    QObject *libraryObject = nullptr;
+    std::function<int()> libraryNeeds;
+    QString stateDir;
+};
+
+// See docs/code/core.md.
+class Notifications : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+    // The items under Needs you: Steam or Heroic waiting to close, a read-only library, each serious problem.
+    Q_PROPERTY(int needsCount READ needsCount NOTIFY changed)
+    // Lattis's update (when it's worth showing) and each of the others waiting.
+    Q_PROPERTY(int updatesCount READ updatesCount NOTIFY changed)
+    Q_PROPERTY(bool updatesWaiting READ updatesWaiting NOTIFY changed)
+    // The Imports with a notice to show.
+    Q_PROPERTY(int importCount READ importCount NOTIFY changed)
+    Q_PROPERTY(QString tooltip READ tooltip NOTIFY changed)
+    // "toolbar", "rail" or "logo": where the bell is, whatever the user chose.
+    Q_PROPERTY(QString place READ place NOTIFY placeChanged)
+    // Why the bell isn't where the user chose, or empty.
+    Q_PROPERTY(QString placeNote READ placeNote NOTIFY placeChanged)
+    // Newest first: {id, kind, icon, title, detail, at, notesRef}.
+    Q_PROPERTY(QVariantList recent READ recent NOTIFY recentChanged)
+
+public:
+    using Setup = NotificationsSetup;
+
+    // Nothing is touched before the singleton is made, which the window does after its first frame.
+    static void setup(const Setup &setup) { s_setup = setup; }
+    static Notifications *instance();
+    static Notifications *create(QQmlEngine *, QJSEngine *) { return instance(); }
+
+    explicit Notifications(const Setup &setup, QObject *parent = nullptr);
+
+    int needsCount() const { return m_needs; }
+    int updatesCount() const { return m_updates; }
+    bool updatesWaiting() const { return m_updates > 0; }
+    int importCount() const { return m_imports; }
+    QString tooltip() const;
+    QString place() const { return m_place.place; }
+    QString placeNote() const { return m_place.note; }
+    QVariantList recent() const;
+
+    // Adds a finished event under Recent: {kind, icon, title, detail, notesRef}. Gives its id.
+    Q_INVOKABLE QString addRecent(const QVariantMap &entry);
+    Q_INVOKABLE void dismissRecent(const QString &id);
+    Q_INVOKABLE void clearRecent();
+    // "Just now", "2 min ago", "1 h ago" or "Yesterday" for a Recent entry's `at`.
+    Q_INVOKABLE QString when(qint64 atMs) const;
+
+signals:
+    void changed();
+    void placeChanged();
+    void recentChanged();
+    // A new item appeared under Needs you (the bell swings).
+    void needsYouArrived();
+
+private slots:
+    void refresh();
+
+private:
+    void refreshPlace();
+    void saveRecent();
+
+    static inline Setup s_setup;
+    Setup m_setup;
+    int m_needs = 0;
+    int m_updates = 0;
+    int m_imports = 0;
+    NotificationPlace::Result m_place;
+    RecentStore m_recent;
+};

@@ -184,6 +184,16 @@ bool Problems::serious() const
     return std::any_of(problems.cbegin(), problems.cend(), [](const Problem &problem) { return problem.serious; });
 }
 
+int Problems::seriousCount() const
+{
+    QSet<QString> messages;
+    for (const Problem &problem : all()) {
+        if (problem.serious)
+            messages.insert(problem.message);
+    }
+    return int(messages.size());
+}
+
 bool Problems::dismissable(const QString &message) const
 {
     const auto says = [&](const Problem &problem) { return problem.message == message; };
