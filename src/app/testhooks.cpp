@@ -297,8 +297,10 @@ const Hook kHooks[] = {
     {"LATTIS_STATS", {6}, "statsForScreenshot"},
     {"LATTIS_OVERVIEW", {6}, "overviewForScreenshot", Argument::IfSet},
     {"LATTIS_GALLERY", {6}, "galleryForScreenshot"},
-    // Puts these numbers on the notification bell's badge (needs, updates, imports; `open` shows it open).
+    // Puts these numbers on the notification bell's badge (needs, updates, imports; "-" keeps the real one).
     {"LATTIS_NOTIFICATIONS", {2}, "notificationsForScreenshot"},
+    // Opens the notification center, with the group expanded or a row's menu open if asked.
+    {"LATTIS_NOTIFICATION_CENTER", {6}, "notificationCenterForScreenshot", Argument::IfSet},
     // Opens the app menu, a platform button's menu, the rail's or the toolbar's.
     {"LATTIS_APP_MENU", {6}, "appMenuForScreenshot"},
     {"LATTIS_PLATFORM_MENU", {6}, "platformMenuForScreenshot"},

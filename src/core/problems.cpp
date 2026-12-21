@@ -136,6 +136,8 @@ QVariantList Problems::entries() const
     QHash<QString, qsizetype> rows;
     for (const Problem &problem : all()) {
         const auto row = rows.constFind(problem.message);
+        if (row != rows.constEnd() && problem.serious)
+            merged[*row].serious = true;
         if (row == rows.constEnd()) {
             rows.insert(problem.message, merged.size());
             merged.append(problem);
@@ -165,7 +167,8 @@ QVariantList Problems::entries() const
                                {QStringLiteral("line"), at.captured(2).toInt()},
                                {QStringLiteral("file"), text ? file : QString()},
                                {QStringLiteral("sources"), sources[i]},
-                               {QStringLiteral("dismissable"), dismissable(merged[i].message)}});
+                               {QStringLiteral("dismissable"), dismissable(merged[i].message)},
+                               {QStringLiteral("serious"), merged[i].serious}});
     }
     return out;
 }

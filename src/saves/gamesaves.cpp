@@ -639,7 +639,7 @@ void GameSaves::backUpNow(const QString &gameId)
             load(gameId);
         refreshLast();
         refreshAll();
-        emit backedUp(gameId, text, title);
+        emit backedUp(gameId, text, title, result.status == SavesBackup::Status::Written);
     });
     watcher->setFuture(QtConcurrent::run([in = std::move(*input)] { return SavesBackup::run(in); }));
 }

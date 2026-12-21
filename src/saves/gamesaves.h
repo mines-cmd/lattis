@@ -123,7 +123,8 @@ signals:
     void backedUpAll(const QString &title, bool written = false);
     // A backUpNow finished (or couldn't start): `text` says what came of it, whether or not the editor shows the game.
     // `title` is as backedUpAll()'s.
-    void backedUp(const QString &gameId, const QString &text, const QString &title);
+    // `written`: an archive was made (not "unchanged" or "nothing found"), which the notification center keeps under Recent.
+    void backedUp(const QString &gameId, const QString &text, const QString &title, bool written = false);
 
 private:
     void setMessage(const QString &text);

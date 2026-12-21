@@ -834,6 +834,9 @@ QVariantMap Backups::noticeAt(int index) const
             {QStringLiteral("folder"), QUrl()},
             {QStringLiteral("canDelete"), false},
             {QStringLiteral("places"), QString()},
+            {QStringLiteral("title"), tr("Save backups imported")},
+            {QStringLiteral("detail"), import.skipped > 0 ? tr("%n added, %1 already there", "", import.added).arg(import.skipped)
+                                                          : tr("%n added", "", import.added)},
         };
     }
     QString text;
@@ -851,6 +854,13 @@ QVariantMap Backups::noticeAt(int index) const
                     {{size}});
     else
         appendParts(parts, text, tr("Previous ones moved aside: %1%2."), {{placesText(import.paths)}, {size}});
+    // What the notification center's row says: "3 folders set aside", then the import's date, size and what it restored.
+    QString title = import.paths.isEmpty() ? tr("Nothing was replaced") : tr("%1 set aside").arg(placesText(import.paths));
+    title[0] = title[0].toUpper();
+    QStringList detail{tr("Import on %1").arg(DateFormat::shortDate(import.time.toLocalTime().date()))};
+    if (bytes >= 0 && !import.paths.isEmpty())
+        detail.append(sizeText(bytes));
+    detail.append(import.kind == Backup::kLibrary ? tr("library") : tr("saves"));
     return {
         {QStringLiteral("index"), index},
         {QStringLiteral("text"), text},
@@ -858,6 +868,9 @@ QVariantMap Backups::noticeAt(int index) const
         {QStringLiteral("folder"), import.paths.isEmpty() ? QUrl() : folderOf(import.paths.first())},
         {QStringLiteral("canDelete"), !import.paths.isEmpty()},
         {QStringLiteral("places"), import.paths.isEmpty() ? QString() : placesText(import.paths)},
+        {QStringLiteral("title"), title},
+        {QStringLiteral("detail"), detail.join(QStringLiteral(" · "))},
+        {QStringLiteral("size"), bytes >= 0 ? sizeText(bytes) : QString()},
     };
 }
 

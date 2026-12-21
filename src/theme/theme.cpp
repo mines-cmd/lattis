@@ -35,7 +35,8 @@ const QStringList kRemovedSettings{QStringLiteral("game_editor.check_mark"), QSt
                                    QStringLiteral("rail.update_dot_corner"), QStringLiteral("rail.update_dot_margin"),
                                    QStringLiteral("rail.update_dot_gap"), QStringLiteral("rail.problem_dot"),
                                    QStringLiteral("rail.problem_dot_size"), QStringLiteral("rail.problem_dot_corner"),
-                                   QStringLiteral("rail.problem_dot_margin"), QStringLiteral("rail.problem_dot_gap")};
+                                   QStringLiteral("rail.problem_dot_margin"), QStringLiteral("rail.problem_dot_gap"),
+                                   QStringLiteral("notice.close_icon_size")};
 
 QString fullKey(const Setting &s)
 {

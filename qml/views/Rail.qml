@@ -299,6 +299,21 @@ Item {
         onTriggered: root.resetBottomDrag()
     }
 
+    // The bell's button (in the rail's place) and the logo in `target`'s coordinates, as they are at rest (not
+    // dipped or dragged), or null.
+    function bellRect(target) {
+        const button = bottomRepeater.itemAt(bottomShown.indexOf("notifications"))
+        if (!button)
+            return null
+        const at = button.parent.mapToItem(target, button.x, button.y)
+        return Qt.rect(at.x, at.y, button.width, button.height)
+    }
+
+    function logoRect(target) {
+        const at = logo.parent.mapToItem(target, logo.x, logo.y)
+        return Qt.rect(at.x, at.y, logo.width, logo.height)
+    }
+
     function openMenu() {
         appMenu.active = true
         const menu = appMenu.item

@@ -225,7 +225,12 @@ qt_add_qml_module(lattis
         # Parts of the main window
         qml/views/Backdrop.qml
         qml/views/GameDetails.qml
-        qml/views/ImportNotice.qml
+        qml/views/ImportDeletePrompt.qml
+        qml/views/WaitingGamesMenu.qml
+        qml/views/NotificationsPopover.qml
+        qml/views/NotificationRow.qml
+        qml/views/NotificationButton.qml
+        qml/views/NotificationFeed.qml
         qml/views/DeckSlot.qml
         qml/views/TopNotices.qml
         qml/views/DownloadBar.qml

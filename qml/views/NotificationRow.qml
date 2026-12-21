@@ -1,0 +1,193 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+// One row of the notification center: an icon in a square, a title, a line of detail (or a progress bar) and buttons
+// at the right, or under the text for a row that needs you and for Lattis's own update. See docs/code/qml.md.
+Item {
+    id: root
+
+    // "", "warning", "danger", "success" or "accent": the color of the icon's square.
+    property string tone: ""
+    property string iconPath
+    // A number in the square in place of an icon.
+    property string tileText
+    property string title
+    property string detail
+    property color detailColor: Theme.notifications.mutedText
+    // Tinted warning, with its buttons on a line of their own.
+    property bool needs: false
+    // Tinted accent, the same layout: Lattis's own update.
+    property bool card: false
+    // Inside the "N updates" group: smaller, indented.
+    property bool kid: false
+    property bool clickable: false
+    property string tip
+    // 0 to 1 shows a bar (in place of the detail, or under it with `detailWithBar`), and `percent` at the right.
+    property real progress: -1
+    property bool detailWithBar: false
+    property string percent
+    // The buttons: a Component, made where the row wants them.
+    property Component actions
+    property bool actionsShown: true
+    // Something in the square in place of the icon (the dog).
+    property Component tileContent
+
+    readonly property bool stacked: needs || card
+    readonly property bool hovered: hover.hovered
+    readonly property real tileSize: kid ? Theme.notifications.kidTileSize : Theme.notifications.tileSize
+    readonly property real padding: card ? Theme.notifications.cardPadding : needs ? Theme.notifications.needsPadding
+                                                                                   : Theme.notifications.rowPadding
+    readonly property color toneColor: tone === "warning" ? Theme.notifications.warningColor
+                                     : tone === "danger" ? Theme.notifications.dangerColor
+                                     : tone === "success" ? Theme.notifications.successColor
+                                     : tone === "accent" ? Theme.notifications.accentColor
+                                     : Theme.notifications.tileIcon
+
+    signal clicked()
+
+    implicitHeight: Math.max(kid ? Theme.notifications.kidMinHeight : stacked ? 0 : Theme.notifications.rowMinHeight,
+                             column.implicitHeight + 2 * padding)
+
+    HoverHandler { id: hover; cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor }
+
+    Surface {
+        anchors.fill: parent
+        radius: root.card ? Theme.notifications.cardRadius : Theme.notifications.rowRadius
+        fill: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardTopOpacity)
+            : root.needs ? Qt.alpha(Theme.notifications.warningColor, root.hovered ? Theme.notifications.needsHoverOpacity
+                                                                                   : Theme.notifications.needsFillOpacity)
+            : root.hovered ? Theme.notifications.rowHover : "transparent"
+        fillEnd: root.card ? Qt.alpha(Theme.notifications.cardColor, Theme.notifications.cardBottomOpacity) : fill
+        direction: "down"
+        border.width: root.stacked ? Theme.layout.hairlineWidth : 0
+        border.color: Qt.alpha(root.card ? Theme.notifications.cardColor : Theme.notifications.warningColor,
+                               root.card ? Theme.notifications.cardBorderOpacity : Theme.notifications.needsBorderOpacity)
+
+        Behavior on fill { enabled: Motion.fades; MotionColor {} }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.clickable
+        onClicked: root.clicked()
+    }
+
+    ToolTip.visible: root.tip !== "" && hover.hovered
+    ToolTip.delay: Theme.tooltip.delay
+    ToolTip.text: root.tip
+
+    ColumnLayout {
+        id: column
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: root.stacked ? root.padding : root.kid ? Theme.notifications.kidIndent : Theme.notifications.rowSidePadding
+        anchors.rightMargin: root.stacked ? root.padding : Theme.notifications.rowSidePadding
+        spacing: Theme.layout.spacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.notifications.rowGap
+
+            Rectangle {
+                Layout.alignment: root.stacked ? Qt.AlignTop : Qt.AlignVCenter
+                implicitWidth: root.tileSize
+                implicitHeight: root.tileSize
+                radius: root.kid ? Theme.notifications.kidTileRadius : Theme.notifications.tileRadius
+                color: root.tileContent ? "transparent"
+                     : root.tone === "" ? Theme.notifications.tileBackground
+                                        : Qt.alpha(root.toneColor, Theme.notifications.tileOpacity)
+
+                Loader {
+                    anchors.fill: parent
+                    active: root.tileContent !== null
+                    sourceComponent: root.tileContent
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: root.iconPath !== "" && root.tileText === ""
+                    path: root.iconPath
+                    size: root.kid ? Theme.notifications.tileIconSize - 2 : Theme.notifications.tileIconSize
+                    color: root.toneColor
+                }
+                Label {
+                    anchors.centerIn: parent
+                    visible: root.tileText !== ""
+                    text: root.tileText
+                    textFormat: Text.PlainText
+                    color: root.toneColor
+                    font.pixelSize: Theme.notifications.buttonSize
+                    font.weight: Theme.font.strongWeight
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: root.stacked ? Qt.AlignTop : Qt.AlignVCenter
+                spacing: 1
+
+                PlainLabel {
+                    Layout.fillWidth: true
+                    text: root.title
+                    color: Theme.palette.text
+                    elide: Text.ElideRight
+                    font.pixelSize: Theme.notifications.titleSize
+                    font.weight: Theme.font.emphasisWeight
+                }
+                PlainLabel {
+                    Layout.fillWidth: true
+                    visible: (root.progress < 0 || root.detailWithBar) && root.detail !== ""
+                    text: root.detail
+                    color: root.detailColor
+                    elide: root.needs ? Text.ElideNone : Text.ElideRight
+                    wrapMode: root.needs ? Text.WordWrap : Text.NoWrap
+                    font.pixelSize: Theme.notifications.detailSize
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.layout.spacingSmall
+                    visible: root.progress >= 0
+                    implicitHeight: Theme.notifications.barHeight
+                    radius: Theme.radius.pill
+                    color: Theme.palette.border
+
+                    Rectangle {
+                        width: parent.width * Math.max(0, Math.min(1, root.progress))
+                        height: parent.height
+                        radius: parent.radius
+                        color: Theme.notifications.accentColor
+
+                        Behavior on width { enabled: Motion.on; NumberAnimation { duration: Theme.motion.fast; easing.type: Easing.Linear } }
+                    }
+                }
+            }
+
+            Label {
+                visible: root.progress >= 0 && root.percent !== ""
+                Layout.preferredWidth: Theme.notifications.percentWidth
+                horizontalAlignment: Text.AlignRight
+                text: root.percent
+                textFormat: Text.PlainText
+                color: Theme.notifications.mutedText
+                font.pixelSize: Theme.notifications.detailSize
+                font.features: { "tnum": 1 }
+            }
+
+            Loader {
+                Layout.alignment: Qt.AlignVCenter
+                active: !root.stacked && root.actionsShown
+                sourceComponent: root.actions
+            }
+        }
+
+        Loader {
+            Layout.fillWidth: true
+            Layout.leftMargin: root.card ? Theme.notifications.cardIndent : Theme.notifications.needsButtonsIndent
+            visible: active
+            active: root.stacked && root.actionsShown && root.actions !== null
+            sourceComponent: root.actions
+        }
+    }
+}

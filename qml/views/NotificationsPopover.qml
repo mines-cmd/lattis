@@ -1,0 +1,1035 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+// The notification center: what needs the user, what is waiting to update and what finished lately, in a panel that
+// opens under the bell. Its rows are live conditions, rebuilt from the state they read; only Recent is stored. See
+// docs/code/qml.md.
+Popup {
+    id: root
+
+    // The bell's button, in the overlay's coordinates and without any press dip, and the place the bell is in
+    // ("toolbar", "rail" or "logo"): where the panel opens and which corner it grows from.
+    property rect anchorRect: Qt.rect(0, 0, 0, 0)
+    property string place: "toolbar"
+    // Opened or closed with the shortcut: no animation.
+    property bool instant: false
+    // A check for updates is running (the window's).
+    property bool checking: false
+
+    signal failed(string title, string error)
+    // A game to go to (Show on a waiting row).
+    signal gameRequested(string id)
+    // Go to an update's emulator, game or mod manager.
+    signal goToRequested(var update)
+    // Release notes: "app" for Lattis's, "one" for an update row (`update`), "all" for the Updates header's, "recent"
+    // for a Recent row (`entry`).
+    signal notesRequested(string kind, var item)
+    signal problemsRequested()
+    signal settingsRequested()
+    signal checkRequested()
+
+    // Updates being done one at a time, as the Updates dialog does them.
+    property var queue: []
+    property bool pumping: false
+    // Updates that just finished, by id, for the moment their row says "Updated to ..." before it folds away.
+    property var finishing: ({})
+    // Updates seen running, by id, so one that leaves the list unskipped counts as finished.
+    property var running: ({})
+    property bool expanded: false
+    // Bumped when it opens, so the times in it are worked out again.
+    property int shownCount: 0
+
+    readonly property var updates: Installer.updates
+    readonly property bool canReplaceApp: AppUpdate.canReplace && !AppUpdate.noChecksum
+    readonly property string checkedText: { void checking; void shownCount; return Notifications.checkedText() }
+
+    // The row built from the state each time it changes (see build()); the list's model follows it.
+    readonly property var built: build()
+    onBuiltChanged: sync(built)
+    Component.onCompleted: sync(built)
+
+    function infoOf(u) {
+        return u.kind === "emulator" ? Installer.emulators[u.id] : Installer.games[u.gameId]
+    }
+
+    function stateOf(u) {
+        if (root.finishing[u.id] !== undefined)
+            return "done"
+        const info = infoOf(u)
+        if (info && info.state !== "idle" && info.state !== "failed")
+            return "running"
+        if (root.queue.includes(u.id))
+            return "queued"
+        return info && info.state === "failed" ? "failed" : "idle"
+    }
+
+    function kindName(u) {
+        return u.kind === "emulator" ? qsTr("Emulator") : u.kind === "manager" ? qsTr("Mod manager") : qsTr("Game")
+    }
+
+    function kindIcon(u) {
+        return u.kind === "emulator" ? Icons.cpu : u.kind === "manager" ? Icons.puzzle : Icons.gamepadLine
+    }
+
+    function snippet(u) {
+        return { id: u.id, kind: u.kind, gameId: u.gameId, name: u.name, version: u.version, from: u.from,
+                 hasNotes: (u.notes ?? "").trim() !== "" }
+    }
+
+    // The updates shown: those Installer lists, and those that just finished while their row folds away.
+    function updateRows() {
+        const list = root.updates.map(snippet)
+        const ids = list.map(u => u.id)
+        for (const id of Object.keys(root.finishing)) {
+            if (!ids.includes(id))
+                list.push(root.finishing[id])
+        }
+        return list
+    }
+
+    readonly property bool appShown: AppUpdate.available && (AppUpdate.notify || AppUpdate.state === "downloading" || AppUpdate.state === "ready")
+
+    function problemEntries(serious) {
+        return Problems.entries.filter(p => p.serious === serious)
+    }
+
+    function waitingRow(launcher, games) {
+        return { key: "waiting:" + launcher, type: "waiting", launcher,
+                 games: games.map(g => ({ id: g.id, title: g.title, changes: g.changes ?? "", launcher })) }
+    }
+
+    function build() {
+        void root.shownCount
+        const out = []
+        const needs = []
+        if (Library.steamWaiting.length > 0)
+            needs.push(waitingRow("Steam", Library.steamWaiting))
+        if (Library.heroicWaiting.length > 0)
+            needs.push(waitingRow("Heroic", Library.heroicWaiting))
+        if (Library.readOnly)
+            needs.push({ key: "readonly", type: "readonly", detail: Library.readOnlyNotice })
+        for (const p of problemEntries(true))
+            needs.push({ key: "problem:" + p.message, type: "problem", path: p.path, line: p.line, text: p.text, file: p.file })
+        if (needs.length > 0)
+            out.push({ key: "head:needs", type: "head", title: qsTr("Needs you") }, ...needs)
+
+        const ups = updateRows()
+        const idle = ups.filter(u => stateOf(u) === "idle")
+        const appIdle = appShown && AppUpdate.state !== "downloading" && AppUpdate.state !== "ready"
+        if (appShown || ups.length > 0) {
+            out.push({ key: "head:updates", type: "head", title: qsTr("Updates"), several: idle.length >= 2,
+                       all: idle.length + (appIdle ? 1 : 0) >= 2 })
+            if (appShown)
+                out.push({ key: "app", type: "app" })
+            if (ups.length === 1) {
+                out.push({ key: "up:" + ups[0].id, type: "update", update: ups[0] })
+            } else if (ups.length > 1) {
+                const running = ups.filter(u => stateOf(u) !== "idle").length
+                out.push({ key: "group", type: "group", count: ups.length, running,
+                           names: ups.map(u => u.name).join(", ") })
+                for (const u of ups)
+                    out.push({ key: "kid:" + u.id, type: "kid", update: u })
+            }
+        }
+
+        const notices = Backups.notices
+        if (notices.length > 0) {
+            out.push({ key: "head:imports", type: "head", title: qsTr("Set aside by imports") })
+            for (const n of notices) {
+                out.push({ key: "import:" + n.index, type: "import", notice: { index: n.index, title: n.title, detail: n.detail,
+                                                                                places: n.places, size: n.size ?? "",
+                                                                                folder: n.folder.toString(), canDelete: n.canDelete } })
+            }
+        }
+
+        if (needs.length === 0 && !appShown && ups.length === 0 && notices.length === 0)
+            out.push({ key: "calm", type: "calm" })
+
+        const quiet = problemEntries(false)
+        if (quiet.length > 0) {
+            out.push({ key: "head:problems", type: "head", title: qsTr("Problems") })
+            out.push({ key: "problems", type: "problems", count: quiet.length })
+        }
+
+        const recent = Notifications.recent
+        if (recent.length > 0) {
+            out.push({ key: "head:recent", type: "head", title: qsTr("Recent"), clear: true })
+            for (const r of recent) {
+                out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, title: r.title,
+                                                                           detail: r.detail, notesRef: r.notesRef,
+                                                                           when: Notifications.when(r.at) } })
+            }
+        }
+        return out
+    }
+
+    // Brings the model to `rows` with the fewest changes: a row that went is removed (its delegate folds away), one
+    // that changed is set again, and a new one is inserted.
+    function sync(rows) {
+        const keep = new Set(rows.map(r => r.key))
+        for (let i = model.count - 1; i >= 0; --i) {
+            if (!keep.has(model.get(i).key))
+                model.remove(i)
+        }
+        for (let i = 0; i < rows.length; ++i) {
+            const row = rows[i]
+            const sig = JSON.stringify(row)
+            let at = -1
+            for (let k = i; k < model.count; ++k) {
+                if (model.get(k).key === row.key) {
+                    at = k
+                    break
+                }
+            }
+            if (at < 0) {
+                model.insert(i, { key: row.key, sig, row })
+            } else {
+                if (at !== i)
+                    model.move(at, i, 1)
+                if (model.get(i).sig !== sig)
+                    model.set(i, { key: row.key, sig, row })
+            }
+        }
+    }
+
+    // What leaves the list without being skipped, having run, is done: its row says so a moment, then folds away.
+    function trackFinished() {
+        const now = {}
+        const skipped = new Set(Installer.skippedUpdates.map(u => u.id))
+        const seen = Object.assign({}, root.running)
+        for (const u of root.updates) {
+            const info = infoOf(u)
+            if (info && info.state !== "idle" && info.state !== "failed")
+                seen[u.id] = snippet(u)
+            else if (seen[u.id] !== undefined)
+                seen[u.id] = snippet(u)
+            now[u.id] = true
+        }
+        let done = null
+        for (const id of Object.keys(seen)) {
+            if (now[id] === true)
+                continue
+            if (!skipped.has(id)) {
+                done = done ?? Object.assign({}, root.finishing)
+                done[id] = Object.assign({ until: Date.now() + Theme.notifications.finishedHold }, seen[id])
+            }
+            delete seen[id]
+        }
+        root.running = seen
+        if (done)
+            root.finishing = done
+    }
+    onUpdatesChanged: trackFinished()
+
+    Timer {
+        interval: 100
+        repeat: true
+        running: Object.keys(root.finishing).length > 0
+        onTriggered: {
+            const left = {}
+            for (const id of Object.keys(root.finishing)) {
+                if (root.finishing[id].until > Date.now())
+                    left[id] = root.finishing[id]
+            }
+            if (Object.keys(left).length !== Object.keys(root.finishing).length)
+                root.finishing = left
+        }
+    }
+
+    // For the screenshot hook: the first update's menu, under that row's right end.
+    property bool menuAsked: false
+    Timer {
+        running: root.menuAsked
+        interval: 300
+        repeat: true
+        onTriggered: root.menuForScreenshot()
+    }
+
+    function menuForScreenshot() {
+        menuAsked = true
+        for (let i = 0; i < model.count; ++i) {
+            const row = model.get(i).row
+            if (row.type !== "update" && row.type !== "kid")
+                continue
+            const cell = list.itemAtIndex(i)
+            if (!cell)
+                return
+            menuAsked = false
+            const at = cell.mapToItem(root.contentItem, 0, 0)
+            rowMenu.row = row.update
+            rowMenu.popup(root.contentItem, root.width - rowMenu.width - 2 * Theme.layout.spacing * 3, at.y + cell.height)
+            return
+        }
+    }
+
+    function enqueue(ids) {
+        root.queue = root.queue.concat(ids.filter(id => !root.queue.includes(id)))
+        pump()
+    }
+
+    // Installer.update() answers through emulatorsChanged, which lands back here.
+    function pump() {
+        if (pumping)
+            return
+        pumping = true
+        while (root.queue.length > 0 && !root.updates.some(u => stateOf(u) === "running")) {
+            const id = root.queue[0]
+            root.queue = root.queue.slice(1)
+            if (infoOf(root.updates.find(u => u.id === id) ?? { id })?.unchecked)
+                Installer.installAnyway(id)
+            else
+                Installer.update(id)
+        }
+        pumping = false
+    }
+
+    Connections {
+        target: Installer
+        function onEmulatorsChanged() { root.pump() }
+    }
+
+    function updateAll() {
+        root.expanded = true
+        if (root.appShown && AppUpdate.state !== "downloading" && AppUpdate.state !== "ready" && root.canReplaceApp)
+            AppUpdate.update()
+        enqueue(root.updates.filter(u => ["idle", "failed"].includes(stateOf(u))).map(u => u.id))
+    }
+
+    function closeSteam() {
+        const e = GameRunner.closeSteamAndApply()
+        if (e !== "")
+            root.failed(qsTr("Couldn't apply the Steam changes"), e)
+    }
+
+    function closeHeroic() {
+        const e = GameRunner.closeHeroicAndApply()
+        if (e !== "")
+            root.failed(qsTr("Couldn't apply the Heroic changes"), e)
+    }
+
+    function openFile(file) {
+        const bad = GameRunner.openFile(file)
+        if (bad !== "")
+            root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(bad))
+    }
+
+    function restart() {
+        AppUpdate.restart()
+        if (AppUpdate.error !== "")
+            root.failed(qsTr("Couldn't restart Lattis"), AppUpdate.error)
+    }
+
+    function toneOf(entry) {
+        return entry.kind === "failed" ? "danger" : ["steam", "heroic", "backup"].includes(entry.kind) ? "success" : ""
+    }
+
+    function recentIcon(name) {
+        return { check: Icons.check, save: Icons.save2Line, chip: Icons.cpu, warning: Icons.alertTriangleLine,
+                 folder: Icons.folder, game: Icons.gamepadLine, manager: Icons.puzzle }[name] ?? Icons.check
+    }
+
+    // Where it opens. The press that closes it on a click outside lands before the click on the bell, which would
+    // open it again: closedAt lets the window tell that click from a real one.
+    property double closedAt: 0
+    readonly property real edge: Theme.layout.margin
+    readonly property int listMax: Theme.notifications.popoverMaxHeight - header.implicitHeight
+
+    parent: Overlay.overlay
+    width: Theme.notifications.popoverWidth
+    padding: 0
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    x: {
+        const a = anchorRect
+        const wanted = place === "rail" ? a.x + a.width + Theme.notifications.gapBesideRail
+                     : place === "logo" ? a.x : a.x + (a.width - width) / 2
+        return Math.max(edge, Math.min(wanted, (parent?.width ?? width) - width - edge))
+    }
+    y: {
+        const a = anchorRect
+        const wanted = place === "rail" ? a.y + a.height + Theme.notifications.railOverhang - height
+                     : a.y + a.height + (place === "logo" ? Theme.notifications.gapBelowLogo : Theme.notifications.gapBelowToolbar)
+        return Math.max(edge, Math.min(wanted, (parent?.height ?? height) - height - edge))
+    }
+    transformOrigin: place === "rail" ? Popup.BottomLeft : place === "logo" ? Popup.TopLeft : Popup.Top
+
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"; from: 0; to: 1
+            duration: root.instant ? 0 : Motion.fadeDuration(Theme.notifications.openDuration)
+            easing.type: Motion.easingType; easing.bezierCurve: Motion.easingCurve
+        }
+        NumberAnimation {
+            property: "scale"; from: Theme.notifications.openScale; to: 1
+            duration: root.instant ? 0 : Motion.duration(Theme.notifications.openDuration)
+            easing.type: Motion.easingType; easing.bezierCurve: Motion.easingCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"; to: 0
+            duration: root.instant ? 0 : Motion.fadeDuration(Theme.notifications.closeDuration)
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            property: "scale"; to: Theme.notifications.openScale
+            duration: root.instant ? 0 : Motion.duration(Theme.notifications.closeDuration)
+            easing.type: Easing.InOutQuad
+        }
+    }
+
+    onAboutToShow: {
+        root.shownCount += 1
+        list.positionViewAtBeginning()
+    }
+    onOpened: root.forceActiveFocus(Qt.PopupFocusReason)
+    onClosed: {
+        closedAt = Date.now()
+        rowMenu.close()
+    }
+
+    background: PopoverBackground {}
+
+    // A text link beside a section's heading.
+    component SectionLink: Item {
+        id: link
+        property string text
+        property bool accent: false
+        signal clicked()
+
+        implicitWidth: label.implicitWidth + 2 * Theme.layout.spacingSmall + 2
+        implicitHeight: label.implicitHeight + Theme.layout.spacingSmall
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius.small
+            color: link.accent ? Qt.alpha(Theme.notifications.linkText, 0.12) : Theme.controls.buttonBackground
+            opacity: mouse.containsMouse ? 1 : 0
+            Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+        }
+        PlainLabel {
+            id: label
+            anchors.centerIn: parent
+            text: link.text
+            color: link.accent ? Theme.notifications.linkText : mouse.containsMouse ? Theme.palette.text : Theme.notifications.mutedText
+            font.pixelSize: Theme.notifications.linkSize
+            font.weight: link.accent ? Theme.font.emphasisWeight : Font.Normal
+        }
+        MouseArea {
+            id: mouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: link.clicked()
+        }
+    }
+
+    ListModel {
+        id: model
+        dynamicRoles: true
+    }
+
+    contentItem: ColumnLayout {
+        spacing: 0
+
+        RowLayout {
+            id: header
+            Layout.fillWidth: true
+            Layout.topMargin: Theme.notifications.headerTop
+            Layout.leftMargin: Theme.notifications.headerLeft
+            Layout.rightMargin: Theme.notifications.headerRight
+            Layout.bottomMargin: Theme.notifications.headerBottom
+            spacing: Theme.layout.spacingSmall
+
+            PlainLabel {
+                Layout.fillWidth: true
+                text: qsTr("Notifications")
+                color: Theme.palette.text
+                font.pixelSize: Theme.font.headingSize
+                font.weight: Theme.font.emphasisWeight
+            }
+            IconButton {
+                plain: true
+                implicitWidth: Theme.notifications.headerButtonSize
+                implicitHeight: Theme.notifications.headerButtonSize
+                hoverTint: Theme.controls.buttonHoverBackground
+                tip: qsTr("Check for updates now")
+                onClicked: root.checkRequested()
+
+                Icon {
+                    id: checkIcon
+                    anchors.centerIn: parent
+                    path: Icons.refresh
+                    size: Theme.notifications.tileIconSize
+                    color: Theme.notifications.mutedText
+
+                    RotationAnimator on rotation {
+                        running: root.checking && root.visible
+                        from: 0
+                        to: 360
+                        duration: 700
+                        loops: Animation.Infinite
+                        onRunningChanged: if (!running) checkIcon.rotation = 0
+                    }
+                }
+            }
+            IconButton {
+                plain: true
+                implicitWidth: Theme.notifications.headerButtonSize
+                implicitHeight: Theme.notifications.headerButtonSize
+                hoverTint: Theme.controls.buttonHoverBackground
+                icon: Icons.gear
+                iconSize: Theme.notifications.tileIconSize
+                iconColor: Theme.notifications.mutedText
+                tip: qsTr("Notification settings")
+                onClicked: root.settingsRequested()
+            }
+        }
+
+        ListView {
+            id: list
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight + bottomMargin, root.listMax)
+            clip: true
+            model: model
+            cacheBuffer: 100000
+            bottomMargin: Theme.layout.spacing
+            boundsBehavior: Flickable.StopAtBounds
+            reuseItems: false
+
+            ScrollBar.vertical: SettingsScrollBar {
+                id: bar
+                thin: true
+                onList: true
+            }
+
+            displaced: Transition {
+                NumberAnimation {
+                    property: "y"
+                    duration: Motion.duration(Theme.notifications.collapseDuration)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.77, 0, 0.175, 1, 1, 1]
+                }
+            }
+
+            delegate: Item {
+                id: cell
+                required property int index
+                required property string key
+                required property var row
+
+                readonly property real gapTop: row.type === "app" ? Theme.layout.spacingSmall / 2 : 0
+                readonly property real gapBottom: row.type === "app" ? Theme.layout.spacingSmall
+                                                : row.type === "waiting" || row.type === "readonly" || row.type === "problem"
+                                                  ? Theme.notifications.needsSpacing : 0
+                readonly property real inset: Theme.notifications.listPadding
+
+                width: ListView.view.width
+                height: row.type === "kid" && !root.expanded ? 0
+                        : content.item ? content.item.implicitHeight + gapTop + gapBottom : 0
+                clip: true
+
+                Behavior on height {
+                    enabled: cell.row.type === "kid" && Motion.on
+                    NumberAnimation {
+                        duration: Motion.duration(Theme.notifications.groupDuration)
+                        easing.type: Motion.easingType
+                        easing.bezierCurve: Motion.easingCurve
+                    }
+                }
+
+                ListView.onRemove: SequentialAnimation {
+                    PropertyAction { target: cell; property: "ListView.delayRemove"; value: true }
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: cell; property: "height"; to: 0
+                            duration: Motion.duration(Theme.notifications.collapseDuration)
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: [0.77, 0, 0.175, 1, 1, 1]
+                        }
+                        NumberAnimation {
+                            target: cell; property: "opacity"; to: 0
+                            duration: Motion.fadeDuration(Theme.notifications.collapseDuration * 0.75)
+                        }
+                    }
+                    PropertyAction { target: cell; property: "ListView.delayRemove"; value: false }
+                }
+
+                Loader {
+                    id: content
+                    x: cell.inset
+                    y: cell.gapTop
+                    width: cell.width - 2 * cell.inset - (bar.shown ? bar.reserve : 0)
+                    sourceComponent: {
+                        switch (cell.row.type) {
+                        case "head": return headRow
+                        case "waiting": return waitingRow
+                        case "readonly": return readOnlyRow
+                        case "problem": return problemRow
+                        case "app": return appRow
+                        case "update": return updateRow
+                        case "group": return groupRow
+                        case "kid": return updateRow
+                        case "import": return importRow
+                        case "calm": return calmRow
+                        case "problems": return problemsRow
+                        case "recent": return recentRow
+                        }
+                        return null
+                    }
+                }
+
+                Component {
+                    id: headRow
+
+                    Item {
+                        implicitHeight: Theme.notifications.sectionHeight
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.notifications.sectionPadding
+                            anchors.rightMargin: Theme.notifications.sectionPadding
+                            anchors.bottomMargin: Theme.layout.spacingSmall
+                            spacing: Theme.layout.spacingSmall
+
+                            PlainLabel {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignBottom
+                                text: Theme.font.labelUppercase ? cell.row.title.toUpperCase() : cell.row.title
+                                color: Theme.notifications.sectionText
+                                font.pixelSize: Theme.notifications.sectionSize
+                                font.weight: Theme.font.emphasisWeight
+                                font.letterSpacing: Theme.font.labelLetterSpacing
+                            }
+                            SectionLink {
+                                Layout.alignment: Qt.AlignBottom
+                                visible: cell.row.several === true
+                                text: qsTr("What's new")
+                                onClicked: root.notesRequested("all", null)
+                            }
+                            SectionLink {
+                                Layout.alignment: Qt.AlignBottom
+                                visible: cell.row.all === true
+                                accent: true
+                                text: qsTr("Update all")
+                                onClicked: root.updateAll()
+                            }
+                            SectionLink {
+                                Layout.alignment: Qt.AlignBottom
+                                visible: cell.row.clear === true
+                                text: qsTr("Clear")
+                                onClicked: Notifications.clearRecent()
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: waitingRow
+
+                    NotificationRow {
+                        id: wait
+                        readonly property bool steam: cell.row.launcher === "Steam"
+                        readonly property bool closing: steam ? GameRunner.closingSteam : GameRunner.closingHeroic
+                        needs: true
+                        tone: "warning"
+                        iconPath: Icons.shutDownLine
+                        title: qsTr("%1 needs to close").arg(cell.row.launcher)
+                        detail: qsTr("Edits to %n game(s) wait: %1", "", cell.row.games.length)
+                                .arg(cell.row.games.map(g => g.title).join(", "))
+                        actions: Row {
+                            spacing: Theme.layout.spacingSmall
+
+                            NotificationButton {
+                                warning: true
+                                text: wait.closing ? (wait.steam ? qsTr("Closing Steam…") : qsTr("Closing Heroic…"))
+                                                   : (wait.steam ? qsTr("Close Steam") : qsTr("Close Heroic"))
+                                enabled: !wait.closing
+                                tip: wait.steam ? qsTr("Closes Steam, writes these changes to it, and starts Steam again")
+                                                : qsTr("Closes Heroic and writes these changes to it. Not while an Epic game runs.")
+                                onClicked: wait.steam ? root.closeSteam() : root.closeHeroic()
+                            }
+                            NotificationButton {
+                                id: show
+                                quiet: true
+                                text: qsTr("Show")
+                                tip: cell.row.games.length === 1 ? qsTr("Go to the game") : qsTr("Pick a game to go to, with what changed")
+                                onClicked: {
+                                    if (cell.row.games.length === 1) {
+                                        root.gameRequested(cell.row.games[0].id)
+                                    } else {
+                                        waitingMenu.games = cell.row.games
+                                        waitingMenu.toggle(show, 0, show.height)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: readOnlyRow
+
+                    NotificationRow {
+                        needs: true
+                        tone: "warning"
+                        iconPath: Icons.lock
+                        title: qsTr("Library opened read-only")
+                        detail: cell.row.detail
+                    }
+                }
+
+                Component {
+                    id: problemRow
+
+                    NotificationRow {
+                        needs: true
+                        tone: "danger"
+                        iconPath: Icons.fileAlert
+                        title: cell.row.path !== "" ? qsTr("%1 can't be read").arg(cell.row.path) : qsTr("Something is wrong with your files")
+                        detail: cell.row.path !== "" && cell.row.line > 0 ? qsTr("Line %1: %2").arg(cell.row.line).arg(cell.row.text)
+                                                                          : cell.row.text
+                        actions: Row {
+                            spacing: Theme.layout.spacingSmall
+
+                            NotificationButton {
+                                visible: cell.row.file !== ""
+                                text: qsTr("Open file")
+                                onClicked: root.openFile(cell.row.file)
+                            }
+                            NotificationButton {
+                                visible: cell.row.file === ""
+                                quiet: true
+                                text: qsTr("Show")
+                                onClicked: root.problemsRequested()
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: appRow
+
+                    NotificationRow {
+                        id: app
+                        readonly property bool downloading: AppUpdate.state === "downloading"
+                        readonly property bool ready: AppUpdate.state === "ready"
+                        readonly property bool failedState: AppUpdate.state === "failed"
+                        card: true
+                        actionsShown: !downloading
+                        title: qsTr("Lattis %1").arg(AppUpdate.latestVersion)
+                        detail: ready ? qsTr("Downloaded. Restart Lattis to finish.")
+                              : downloading ? (AppUpdate.progress >= 0 ? qsTr("Downloading… %1%").arg(Math.round(AppUpdate.progress * 100))
+                                                                       : qsTr("Downloading…"))
+                              : failedState && AppUpdate.error !== "" ? AppUpdate.error
+                              : qsTr("You have %1").arg(Qt.application.version)
+                        detailColor: failedState ? Theme.notifications.dangerColor : Theme.notifications.mutedText
+                        progress: downloading ? Math.max(0, AppUpdate.progress) : -1
+                        detailWithBar: true
+                        tileContent: Component {
+                            DogLogo {
+                                radius: Theme.notifications.tileRadius
+                            }
+                        }
+                        actions: RowLayout {
+                            width: parent ? parent.width : implicitWidth
+                            spacing: Theme.layout.spacingSmall
+
+                            NotificationButton {
+                                quiet: true
+                                text: qsTr("What's new")
+                                onClicked: root.notesRequested("app", null)
+                            }
+                            Item { Layout.fillWidth: true }
+                            NotificationButton {
+                                quiet: true
+                                visible: !app.ready
+                                text: qsTr("Skip this version")
+                                onClicked: AppUpdate.skip()
+                            }
+                            NotificationButton {
+                                visible: !app.ready
+                                primary: true
+                                text: !root.canReplaceApp ? qsTr("Open release page") : app.failedState ? qsTr("Try again") : qsTr("Update")
+                                onClicked: root.canReplaceApp ? AppUpdate.update() : GameRunner.openUrl(AppUpdate.releasePage)
+                            }
+                            NotificationButton {
+                                visible: app.ready
+                                primary: true
+                                text: qsTr("Restart now")
+                                enabled: AppUpdate.runningGame === ""
+                                tip: AppUpdate.runningGame !== "" ? qsTr("Close %1 first.").arg(AppUpdate.runningGame) : ""
+                                onClicked: root.restart()
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: updateRow
+
+                    NotificationRow {
+                        id: line
+                        readonly property var u: cell.row.update
+                        readonly property bool kidRow: cell.row.type === "kid"
+                        readonly property string status: root.stateOf(u)
+                        readonly property var info: root.infoOf(u)
+                        readonly property bool openable: status === "idle" && u.hasNotes
+                        kid: kidRow
+                        iconPath: root.kindIcon(u)
+                        title: u.name
+                        detail: status === "done" ? qsTr("Updated to %1").arg(u.version)
+                              : status === "queued" ? qsTr("Waiting")
+                              : status === "failed" ? (info?.error ?? qsTr("The update failed"))
+                              : (kidRow ? "" : root.kindName(u) + " · ") + (u.from !== "" ? u.from + " → " : "") + u.version
+                        detailColor: status === "done" ? Theme.notifications.successColor
+                                   : status === "failed" ? Theme.notifications.dangerColor : Theme.notifications.mutedText
+                        progress: status === "running" ? Math.max(0, info?.progress ?? 0) : -1
+                        percent: status === "running" ? Math.round(Math.max(0, info?.progress ?? 0) * 100) + "%" : ""
+                        clickable: openable
+                        tip: openable ? qsTr("What's new in %1").arg(u.version) : ""
+                        onClicked: root.notesRequested("one", u)
+                        actions: Row {
+                            spacing: Theme.layout.spacingSmall / 2
+
+                            IconButton {
+                                id: more
+                                visible: line.status === "idle" || line.status === "failed"
+                                plain: true
+                                implicitWidth: Theme.notifications.headerButtonSize - Theme.layout.spacingSmall
+                                implicitHeight: implicitWidth
+                                hoverTint: Theme.controls.buttonHoverBackground
+                                icon: Icons.more
+                                iconSize: Theme.notifications.tileIconSize - 2
+                                iconColor: Theme.notifications.mutedText
+                                opacity: line.hovered || rowMenu.visible && rowMenu.row === line.u ? 1 : 0
+                                tip: qsTr("More")
+                                onClicked: {
+                                    rowMenu.row = line.u
+                                    rowMenu.toggle(more, more.width - rowMenu.width, more.height + Theme.layout.spacingSmall)
+                                }
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                            }
+                            NotificationButton {
+                                visible: line.status === "idle" || line.status === "failed"
+                                text: line.status === "failed" ? qsTr("Try again") : qsTr("Update")
+                                onClicked: root.enqueue([line.u.id])
+                            }
+                            Icon {
+                                visible: line.status === "done"
+                                path: Icons.check
+                                size: Theme.notifications.tileIconSize
+                                color: Theme.notifications.successColor
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: groupRow
+
+                    NotificationRow {
+                        id: group
+                        tone: "accent"
+                        tileText: String(cell.row.count)
+                        title: qsTr("%n update(s)", "", cell.row.count)
+                        detail: cell.row.running > 0 ? qsTr("Updating %1 of %2…").arg(cell.row.running).arg(cell.row.count) : cell.row.names
+                        clickable: true
+                        onClicked: root.expanded = !root.expanded
+                        actions: Icon {
+                            path: Icons.chevronDown
+                            size: Theme.notifications.tileIconSize
+                            color: Theme.notifications.mutedText
+                            rotation: root.expanded ? 180 : 0
+
+                            Behavior on rotation { enabled: Motion.on; NumberAnimation { duration: Motion.duration(Theme.notifications.groupDuration); easing.type: Motion.easingType; easing.bezierCurve: Motion.easingCurve } }
+                        }
+                    }
+                }
+
+                Component {
+                    id: importRow
+
+                    NotificationRow {
+                        id: imported
+                        readonly property var n: cell.row.notice
+                        iconPath: Icons.folder
+                        title: n.title
+                        detail: n.detail
+                        actions: Row {
+                            spacing: Theme.layout.spacingSmall / 2
+
+                            NotificationButton {
+                                visible: imported.n.folder !== ""
+                                quiet: true
+                                text: qsTr("Show")
+                                onClicked: GameRunner.openUrl(imported.n.folder)
+                            }
+                            NotificationButton {
+                                visible: imported.n.canDelete
+                                text: qsTr("Delete")
+                                onClicked: deletePrompt.ask(imported.n)
+                            }
+                            IconButton {
+                                plain: true
+                                implicitWidth: Theme.notifications.headerButtonSize - Theme.layout.spacingSmall
+                                implicitHeight: implicitWidth
+                                hoverTint: Theme.controls.buttonHoverBackground
+                                icon: Icons.close
+                                iconSize: Theme.notifications.tileIconSize - 2
+                                iconColor: Theme.notifications.mutedText
+                                tip: qsTr("Hide this notice. The folders stay; Settings → Library still lists them.")
+                                onClicked: Backups.dismissNotice(imported.n.index)
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: calmRow
+
+                    ColumnLayout {
+                        spacing: Theme.layout.spacingSmall
+
+                        Item { Layout.preferredHeight: Theme.notifications.calmPadding + Theme.layout.spacingSmall }
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.bottomMargin: Theme.layout.spacingSmall
+                            implicitWidth: Theme.notifications.calmTileSize
+                            implicitHeight: Theme.notifications.calmTileSize
+                            radius: Theme.notifications.calmTileRadius
+                            color: Qt.alpha(Theme.notifications.successColor, Theme.notifications.tileOpacity)
+
+                            Icon {
+                                anchors.centerIn: parent
+                                path: Icons.bellCheck
+                                size: Theme.notifications.calmIconSize
+                                color: Theme.notifications.successColor
+                            }
+                        }
+                        PlainLabel {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("All caught up")
+                            color: Theme.palette.text
+                            font.pixelSize: Theme.notifications.calmTitleSize
+                            font.weight: Theme.font.emphasisWeight
+                        }
+                        PlainLabel {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.bottomMargin: Theme.layout.spacingSmall
+                            text: root.checking ? qsTr("Checking for updates…")
+                                : root.checkedText !== "" ? qsTr("Checked for updates %1").arg(root.checkedText)
+                                : qsTr("Not checked for updates yet")
+                            color: Theme.notifications.mutedText
+                            font.pixelSize: Theme.notifications.detailSize
+                        }
+                        NotificationButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.bottomMargin: Theme.notifications.calmPadding - Theme.layout.spacingSmall
+                            iconPath: Icons.refresh
+                            iconSize: Theme.notifications.tileIconSize - 2
+                            text: qsTr("Check for updates")
+                            enabled: !root.checking
+                            onClicked: root.checkRequested()
+                        }
+                    }
+                }
+
+                Component {
+                    id: problemsRow
+
+                    NotificationRow {
+                        iconPath: Icons.alertTriangleLine
+                        title: qsTr("%n problem(s)", "", cell.row.count)
+                        detail: qsTr("Ignored lines and skipped entries. None stop anything.")
+                        actions: NotificationButton {
+                            quiet: true
+                            text: qsTr("Show")
+                            onClicked: root.problemsRequested()
+                        }
+                    }
+                }
+
+                Component {
+                    id: recentRow
+
+                    NotificationRow {
+                        id: recent
+                        readonly property var e: cell.row.entry
+                        opacity: hovered ? 1 : Theme.notifications.recentOpacity / 100
+                        tone: root.toneOf(e)
+                        iconPath: root.recentIcon(e.icon)
+                        title: e.title
+                        detail: e.detail
+                        actions: Row {
+                            PlainLabel {
+                                visible: !recent.hovered
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: recent.e.when
+                                color: Theme.notifications.sectionText
+                                font.pixelSize: Theme.notifications.timeSize
+                            }
+                            IconButton {
+                                visible: recent.hovered
+                                plain: true
+                                implicitWidth: Theme.notifications.headerButtonSize - Theme.layout.spacingSmall
+                                implicitHeight: implicitWidth
+                                hoverTint: Theme.controls.buttonHoverBackground
+                                icon: Icons.close
+                                iconSize: Theme.notifications.tileIconSize - 2
+                                iconColor: Theme.notifications.mutedText
+                                tip: qsTr("Remove")
+                                onClicked: Notifications.dismissRecent(recent.e.id)
+                            }
+                        }
+
+                        Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                    }
+                }
+            }
+        }
+    }
+
+    WaitingGamesMenu {
+        id: waitingMenu
+        onGameRequested: id => root.gameRequested(id)
+    }
+
+    SettingsMenu {
+        id: rowMenu
+        property var row: ({})
+
+        minWidth: Theme.notifications.menuMinWidth
+        pops: true
+        popDirection: "below"
+
+        SettingsMenuItem {
+            want: rowMenu.row.hasNotes === true
+            text: qsTr("What's new in %1").arg(rowMenu.row.version ?? "")
+            onTriggered: Qt.callLater(() => root.notesRequested("one", rowMenu.row))
+        }
+        SettingsMenuItem {
+            text: qsTr("Go to %1").arg(rowMenu.row.name ?? "")
+            onTriggered: Qt.callLater(() => root.goToRequested(rowMenu.row))
+        }
+        SettingsMenuItem {
+            text: qsTr("Hide until a newer version")
+            hint: qsTr("Comes back when there's a version newer than %1.").arg(rowMenu.row.version ?? "")
+            onTriggered: Installer.skipUpdate(rowMenu.row.id)
+        }
+    }
+
+    ImportDeletePrompt {
+        id: deletePrompt
+        onFailed: (title, error) => root.failed(title, error)
+        onDeleted: notice => Notifications.addRecent({
+            kind: "imports",
+            icon: "folder",
+            title: qsTr("Moved %1 set aside by an import to the trash").arg(notice.places),
+            detail: notice.size !== "" ? qsTr("%1 freed").arg(notice.size) : ""
+        })
+    }
+}

@@ -66,7 +66,8 @@ public:
     // all() with one entry per message ({message, text, path, line, file, sources, dismissable}): several readers
     // of one broken file say the same thing. `file` is empty unless it is an existing .toml or .json file, the kinds
     // safe to open. A message that starts "file.toml:3: " is split into `path`, `line` and the `text` after them;
-    // any other is all `text`.
+    // any other is all `text`. `serious` marks the ones seriousCount() counts, which the notification center lists
+    // under Needs you.
     QVariantList entries() const;
     int count() const;
     // Whether any problem lights the dot.

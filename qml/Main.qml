@@ -224,7 +224,7 @@ ApplicationWindow {
     property bool statsOpen: false
     property bool overviewOpen: false
     // The notification center's popover is open: its bell (toolbar or rail) shows it.
-    property bool notificationsOpen: false
+    readonly property bool notificationsOpen: notificationsLoader.item?.visible ?? false
     // The views under the page stay drawn while it fades in and out.
     readonly property bool statsCovering: statsOpen && statsPage.opacity === 1
     readonly property bool overviewCovering: overviewOpen && overviewPage.opacity === 1
@@ -584,6 +584,8 @@ ApplicationWindow {
         AppUpdate.dismissWhatsNew()
         updatedVersion = version
         updatedNotes = notes
+        Notifications.addRecent({ kind: "updated", icon: "chip", title: qsTr("Updated Lattis to %1").arg(version),
+                                  detail: qsTr("Restarted"), notesRef: notes.trim() !== "" ? "Lattis|" + version : "" })
         toast.show(qsTr("Updated to %1").arg(version), {
             text: qsTr("What's new"),
             run: () => openWhatsNew()
@@ -606,6 +608,8 @@ ApplicationWindow {
     property var emulatorReleases: []
 
     function emulatorUpdated(name, version, notes) {
+        Notifications.addRecent({ kind: "updated", icon: "chip", title: qsTr("Updated %1 to %2").arg(name).arg(version),
+                                  notesRef: notes.trim() !== "" ? name + "|" + version : "" })
         // The open updates dialog shows the notes and the result itself.
         if (updatesDialog.item?.opened)
             return
@@ -1126,7 +1130,7 @@ ApplicationWindow {
                 browser.openMenu(Library.rowOfGame(browser.currentGame.id))
             break
         case "app_menu": rail.openMenu(); break
-        case "notifications": toggleNotifications(); break
+        case "notifications": toggleNotifications(false); break
         case "undo": toast.undo(); break
         case "overview": setOverviewOpen(!overviewOpen); break
         case "play_statistics": setStatsOpen(!statsOpen); break
@@ -1433,10 +1437,99 @@ ApplicationWindow {
         function onUpdateRequested() { window.openUpdate() }
     }
 
-    // PLACEHOLDER: the bell, F6 and the logo menu's Notifications entry all end here, and the popover replaces the
-    // body (it opens under the bell Notifications picks and sets notificationsOpen while it is shown).
-    function toggleNotifications() {
-        toast.show(qsTr("The notification center isn't ready yet."))
+    // The bell, F6 and the logo menu's Notifications entry all end here. `pointer`: from a click, which animates; the
+    // shortcut doesn't. It opens under the bell Notifications picks.
+    function toggleNotifications(pointer) {
+        const popover = notificationsLoader.item
+        if (popover?.visible) {
+            popover.instant = !pointer
+            popover.close()
+            return
+        }
+        // The press that closed it (a press outside closes it, then reaches the bell) doesn't open it again.
+        if (popover && Date.now() - popover.closedAt < 200)
+            return
+        notificationsLoader.active = true
+        const place = General.bellPlace
+        const target = Overlay.overlay
+        const rect = place === "toolbar" ? toolbar.bellRect(target) : place === "rail" ? rail.bellRect(target) : rail.logoRect(target)
+        const shown = notificationsLoader.item
+        shown.instant = !pointer
+        shown.place = place
+        shown.anchorRect = rect ?? Qt.rect(window.width / 2, 0, 0, Theme.layout.margin)
+        shown.open()
+    }
+
+    Loader {
+        id: notificationsLoader
+        active: false
+        source: "views/NotificationsPopover.qml"
+    }
+    // For the screenshot hooks.
+    function notificationsPopover() { return notificationsLoader.item }
+    Binding {
+        target: notificationsLoader.item
+        property: "checking"
+        value: window.updateCheckAsked
+    }
+    Connections {
+        target: notificationsLoader.item
+        function onFailed(title, error) { toast.fail(title, error) }
+        function onGameRequested(id) {
+            notificationsLoader.item.close()
+            window.revealWaitingGame(id)
+        }
+        function onGoToRequested(update) {
+            notificationsLoader.item.close()
+            window.goToUpdate(update)
+        }
+        function onNotesRequested(kind, item) {
+            notificationsLoader.item.close()
+            window.showReleaseNotes(kind, item)
+        }
+        function onProblemsRequested() {
+            notificationsLoader.item.close()
+            window.openProblems()
+        }
+        function onSettingsRequested() {
+            notificationsLoader.item.close()
+            window.openSettingsAt("general", "notifications")
+        }
+        function onCheckRequested() { window.checkForUpdates() }
+    }
+
+    Loader {
+        active: window.startedUp
+        source: "views/NotificationFeed.qml"
+    }
+
+    // A game that waits for Steam or Heroic (the banner's and the notification center's Show).
+    function revealWaitingGame(id) {
+        if (id.startsWith("mod-manager:"))
+            openSettingsAt("mod_managers")
+        else if (id.startsWith("removed:") || id.startsWith("unprefix:"))
+            askSteamUndo()
+        else
+            browser.revealGame(id)
+    }
+
+    function goToUpdate(update) {
+        if (update.kind === "emulator")
+            openSettingsAt("emulators", update.id)
+        else if (update.kind === "manager")
+            openSettingsAt("mod_managers")
+        else
+            browser.revealGame(update.gameId)
+    }
+
+    // The release notes of an item in the notification center, in the dialog that reads them.
+    function showReleaseNotes(kind, item) {
+        if (kind === "app")
+            openUpdate()
+        else if (kind === "one")
+            openUpdates(item.gameId)
+        else if (kind === "all")
+            openUpdates("")
     }
 
     function openProblems() {
@@ -1753,7 +1846,7 @@ ApplicationWindow {
                 Layout.preferredWidth: Theme.rail.width
                 onAddGame: window.addGame()
                 onOpenSettings: window.openSettings()
-                onAction: name => window.run(name)
+                onAction: name => name === "notifications" ? window.toggleNotifications(true) : window.run(name)
                 onEditTheme: window.openSettingsAt("appearance")
                 onFailed: (title, error) => toast.fail(title, error)
                 onUndoable: (text, link) => toast.show(text, link)
@@ -2140,7 +2233,7 @@ ApplicationWindow {
         started: window.startedUp
         bellOpen: window.notificationsOpen
         checkedButton: window.statsOpen ? "play_statistics" : window.galleryOpen ? "gallery" : window.overviewOpen ? "overview" : ""
-        onTriggered: name => window.run(name)
+        onTriggered: name => name === "notifications" ? window.toggleNotifications(true) : window.run(name)
         onFailed: (title, error) => toast.fail(title, error)
     }
 
@@ -2156,9 +2249,7 @@ ApplicationWindow {
         startedUp: window.startedUp
         onFailed: (title, error) => toast.fail(title, error)
         onUndoRequested: window.askSteamUndo()
-        onGameRequested: id => id.startsWith("mod-manager:") ? window.openSettingsAt("mod_managers")
-                                 : id.startsWith("removed:") || id.startsWith("unprefix:") ? window.askSteamUndo()
-                                 : browser.revealGame(id)
+        onGameRequested: id => window.revealWaitingGame(id)
     }
 
     Loader {

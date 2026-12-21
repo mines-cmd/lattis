@@ -455,11 +455,23 @@ Item {
             rail.openRailMenu(rail.height / 2)
     }
 
-    // "<needs>,<updates>,<imports>[,open]": the bell's badge as if that many waited, and with `open` its open look.
+    // "<needs>,<updates>,<imports>": the bell's badge as if that many waited; "-" keeps the real number.
     function notificationsForScreenshot(spec) {
         const parts = spec.split(",")
-        Notifications.setSample(Number(parts[0] ?? 0), Number(parts[1] ?? 0), Number(parts[2] ?? 0))
-        window.notificationsOpen = parts.includes("open")
+        const count = text => text === undefined || text === "-" ? -1 : Number(text)
+        Notifications.setSample(count(parts[0]), count(parts[1]), count(parts[2]))
+    }
+
+    // Opens the notification center (at once, as the shortcut does); "/"-separated options: `animate` opens it as a
+    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu.
+    function notificationCenterForScreenshot(spec) {
+        const options = spec.split("/")
+        window.toggleNotifications(options.includes("animate"))
+        const popover = window.notificationsPopover()
+        if (options.includes("expand") || options.includes("menu"))
+            popover.expanded = true
+        if (options.includes("menu"))
+            Qt.callLater(() => popover.menuForScreenshot())
     }
 
     function toolbarMenuForScreenshot() {

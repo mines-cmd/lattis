@@ -9,11 +9,12 @@ SettingsPage {
 
     readonly property string description: qsTr("How the launcher starts and behaves while a game runs, your data folder, and About.")
 
-    // For screenshots (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder,
-    // general/troubleshooting, general/updates).
+    // general/notifications is where the notification center's settings button goes; the others are for screenshots
+    // (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder, general/troubleshooting, general/updates).
     function reveal(item) {
         const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField
-                     : item === "troubleshooting" ? troubleshootingCard : item === "updates" ? updateRow : null
+                     : item === "troubleshooting" ? troubleshootingCard : item === "updates" ? updateRow
+                     : item === "notifications" ? notificationsRow : null
         if (target === null)
             return
         const flick = root.flickable
@@ -129,6 +130,7 @@ SettingsPage {
             }
         }
         SettingsLabeledRow {
+            id: notificationsRow
             label: qsTr("Notifications")
             note: qsTr("Where the bell shows. Only one place at a time.")
             SegmentedToggle {

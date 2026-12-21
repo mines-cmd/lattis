@@ -100,6 +100,16 @@ The bell shows what needs you (a number), and, when nothing does but an update i
 - `swing_duration`: how long the bell's swing lasts when something new needs you, in milliseconds; 0 for none. Reduce motion turns it off.
 - `swing_angle`: how far it swings to the first side, in degrees; each swing after it is smaller.
 
+### The popover
+
+Clicking the bell opens the notification center under it. These keys, in the same `[notifications]` section, shape it; sizes are in pixels, durations in milliseconds, colors take `@palette` names or hex.
+
+- `popover_width`, `popover_max_height`, `open_duration`, `close_duration`, `open_scale`: its size, how long it takes to open and close, and how small it starts. `gap_below_toolbar`, `gap_beside_rail`, `rail_overhang` and `gap_below_logo` place it against the bell.
+- `header_*`, `section_*`, `row_*`, `tile_*`, `button_*`: the title bar, the section headings (Updates, Problems, Recent…), the rows, their icon tiles and their small buttons. `title_size`, `detail_size` and `time_size` are the text sizes.
+- `needs_*` and `card_*`: the stacked rows for what needs you and the Lattis update card. `warning_color`, `danger_color`, `success_color` and `accent_color` tint the tiles.
+- `kid_*`, `group_duration`, `bar_height`, `percent_width`, `collapse_duration`, `finished_hold`: an update group's rows, its progress bar, and how long a finished update's row stays, in milliseconds, before it folds away. `recent_opacity` fades the Recent rows.
+- `calm_*`: the "All caught up" tile.
+
 ## Search box (`[search]`)
 
 The search box above the game list, and how its neighbours sit.
@@ -404,7 +414,7 @@ Lasting notices beside the toolbar: a read-only library, Steam changes waiting, 
 - `neutral_tint`, `neutral_border`, `neutral_text`, `neutral_icon`, `neutral_action_text`, `neutral_chip`: the same for a gray (neutral) notice, which shows a state you chose, like a skipped update (Unskip). Its border, icon and chip follow the tint.
 - `danger_text`: a button that removes something (Delete), in any kind.
 - `border_width`, `radius`, `padding`: the outline's thickness, roundness and inner space.
-- `icon_size`, `close_icon_size`: the notice's icon, and the × that hides it.
+- `icon_size`: the notice's icon.
 - `button_height`: the height of its buttons.
 - `chip`, `chip_opacity`, `chip_text`, `chip_padding`: the pill behind a file name in a message.
 

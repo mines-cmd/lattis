@@ -20,18 +20,10 @@ Item {
             list.push("steam")
         if (Library.readOnly)
             list.push("readOnly")
-        for (let i = 0; i < importCount; ++i)
-            list.push("import" + i)
         return list
     }
-    // Backups is made on first use, so it isn't read before the first frame.
-    readonly property int importCount: startedUp ? Backups.notices.length : 0
-    // Slots only grow, so a dismissed notice's slot is still there to fade out.
-    property int importSlots: 0
-    onImportCountChanged: importSlots = Math.max(importSlots, importCount)
-    property int menusOpen: 0
     readonly property int total: ranked.length
-    readonly property bool menuOpen: waitingMenu.visible || menusOpen > 0
+    readonly property bool menuOpen: waitingMenu.visible
     readonly property bool keepOpen: stackHover.hovered && total >= 2 || menuOpen
     // Set from the hover, closed a moment after it ends; a menu opened from a notice holds it.
     property bool open: false
@@ -87,30 +79,6 @@ Item {
                 count: root.fanned ? 1 : root.total
                 peeking: !root.fanned && readOnlySlot.depth > 0
                 text: Library.readOnlyNotice
-            }
-        }
-
-        // One slot per Import that still has its notice, newest in front.
-        Repeater {
-            model: root.importSlots
-
-            DeckSlot {
-                id: importSlot
-                required property int index
-                depth: index < root.importCount ? root.depthOf("import" + index) : -1
-                fanned: root.fanned
-                animated: root.startedUp
-                width: root.width
-                height: Theme.layout.toolbarHeight
-
-                ImportNotice {
-                    anchors.fill: parent
-                    position: importSlot.index
-                    count: root.fanned ? 1 : root.total
-                    peeking: !root.fanned && importSlot.depth > 0
-                    onFailed: (title, error) => root.failed(title, error)
-                    onMenuOpenChanged: root.menusOpen += menuOpen ? 1 : -1
-                }
             }
         }
 
@@ -213,19 +181,9 @@ Item {
         }
     }
 
-    SettingsMenu {
+    WaitingGamesMenu {
         id: waitingMenu
-
-        Instantiator {
-            model: root.waitingGames
-            delegate: SettingsMenuItem {
-                required property var modelData
-                text: modelData.changes !== "" ? qsTr("%1: %2 (%3)").arg(modelData.title).arg(modelData.changes).arg(modelData.launcher)
-                                               : qsTr("%1 (%2)").arg(modelData.title).arg(modelData.launcher)
-                onTriggered: root.gameRequested(modelData.id)
-            }
-            onObjectAdded: (index, object) => waitingMenu.insertItem(index, object)
-            onObjectRemoved: (index, object) => waitingMenu.removeItem(object)
-        }
+        games: root.waitingGames
+        onGameRequested: id => root.gameRequested(id)
     }
 }

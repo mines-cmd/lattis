@@ -6,8 +6,12 @@
 #include "backups.h"
 #include "installer.h"
 
+#include "tomlsection.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QJSEngine>
 #include <QLoggingCategory>
 
@@ -141,6 +145,30 @@ void Notifications::clearRecent()
 QString Notifications::when(qint64 atMs) const
 {
     return NotificationTime::relative(atMs, QDateTime::currentMSecsSinceEpoch());
+}
+
+QString Notifications::checkedText() const
+{
+    qint64 newest = 0;
+    for (const QString &name : {QStringLiteral("update-check.toml"), QStringLiteral("app-update.toml")}) {
+        QFile file(QDir(m_setup.stateDir).filePath(name));
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        QStringList warnings;
+        toml::table table;
+        if (!parseToml(file.readAll(), name, &table, &warnings))
+            continue;
+        if (const auto *text = table["last_check"].as_string()) {
+            const QDateTime last = QDateTime::fromString(toQString(text->get()), Qt::ISODate);
+            if (last.isValid())
+                newest = std::max(newest, last.toMSecsSinceEpoch());
+        }
+    }
+    if (newest == 0)
+        return {};
+    QString text = NotificationTime::relative(newest, QDateTime::currentMSecsSinceEpoch());
+    text[0] = text[0].toLower();
+    return text;
 }
 
 void Notifications::saveRecent()

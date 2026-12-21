@@ -36,6 +36,15 @@ Rectangle {
         ? General.toolbarButtonOrder.filter(b => known[b] !== undefined && !General.toolbarHiddenButtons.includes(b)
                                                  && (b !== "notifications" || General.bellPlace === "toolbar")) : []
 
+    // The bell's button in `target`'s coordinates, as it is at rest (not dipped or dragged), or null.
+    function bellRect(target) {
+        const button = repeater.itemAt(buttons.indexOf("notifications"))
+        if (!button)
+            return null
+        const at = button.parent.mapToItem(target, button.x, button.y)
+        return Qt.rect(at.x, at.y, button.width, button.height)
+    }
+
     property string dragName: ""
     property int dragFrom: -1
     property int dragTo: -1

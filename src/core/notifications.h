@@ -76,6 +76,9 @@ public:
     Q_INVOKABLE void clearRecent();
     // "Just now", "2 min ago", "1 h ago" or "Yesterday" for a Recent entry's `at`.
     Q_INVOKABLE QString when(qint64 atMs) const;
+    // When updates were last checked, for "Checked for updates <this>": "just now", "5 min ago"...; empty when never.
+    // Reads the two small files the checks leave, so call it when the answer is shown, not on every change.
+    Q_INVOKABLE QString checkedText() const;
 
 signals:
     void changed();
