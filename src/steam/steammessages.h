@@ -97,8 +97,6 @@ public:
 signals:
     // The list changed (also when only a name, an avatar or a text did).
     void changed();
-    // A message the user hasn't been told about: once per message, whatever the polls after it say.
-    void arrived(const SteamMessages::Message &message);
     // A poll ended, well or not.
     void polled();
 
@@ -114,7 +112,7 @@ private:
     void finishPoll(bool failed);
     void apply(const SteamWebApi::MessageSessions &sessions, qint64 since);
     void fetchTexts(QStringList ids);
-    // Ends a poll: looks up the senders nobody knows (their toasts wait for it), then publishes.
+    // Ends a poll: looks up the senders nobody knows, then publishes.
     void settle(bool failed);
     QStringList sendersToLookUp() const;
     QStringList sendersWithoutPicture() const;
@@ -150,10 +148,7 @@ private:
     QString m_contactsFor;
     // Senders whose picture was tried this run (a failed download is not retried until the next run).
     QSet<QString> m_pictureTried;
-    // Being looked up by the poll in progress with no entry yet: their toasts wait for the answer.
-    QSet<QString> m_lookingUp;
     QHash<QString, qint64> m_dismissed;
-    QHash<QString, qint64> m_told;
 
     static Setup &pending();
     static inline SteamMessages *s_instance = nullptr;

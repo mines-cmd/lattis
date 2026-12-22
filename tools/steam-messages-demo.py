@@ -2,7 +2,6 @@
 """Fills a scratch data dir so Lattis shows Steam friends with unread messages (for tools/screenshot.sh).
 
     python3 -I tools/steam-messages-demo.py <data dir> [--one] [--text-off] [--unlisted] [--no-friends]
-                                                       [--position=<same|bottom_center|bottom_left|bottom_right|top_left|top_right>]
 
 Run it after the demo library is in the data dir (`tools/screenshot.sh --demo` would copy it too late, so copy it first:
 `cp -r tools/demo-data/. <data dir>/`). It writes a folder of Steam Web API answers next to the data dir
@@ -14,7 +13,6 @@ Run it after the demo library is in the data dir (`tools/screenshot.sh --demo` w
 - --unlisted: a fourth sender who is not on the friends list and whose name lookup fails ("Steam user", a mail icon);
 - --no-friends: no Web API key and no friends list, as for a QR sign-in without a key: every sender is named (and has a
   picture) from the access-token lookup, `ISteamUserOAuth-GetUserSummaries-v1.json`;
-- --position=<place>: `[toast] messages_position` in a Soft.toml that layers on the built-in style.
 
 Messages are polled 10 s after the first frame, so give the screenshot a delay of 14000 or more. The run prints the
 variables to pass.
@@ -80,11 +78,5 @@ extra = "\nmessage_text = false" if "--text-off" in flags else ""
 text = text.replace('path = "steam"', 'path = "steam"' + extra, 1)
 with open(path, "w") as f:
     f.write(text)
-
-if flags.get("--position"):
-    styles = os.path.join(data, "themes", "styles")
-    os.makedirs(styles, exist_ok=True)
-    with open(os.path.join(styles, "Soft.toml"), "w") as f:
-        f.write(f'[toast]\nmessages_position = "{flags["--position"]}"\n')
 
 print(f"LATTIS_STEAM_WEB_FIXTURES={web}")

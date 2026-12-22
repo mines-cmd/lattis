@@ -86,10 +86,8 @@ public:
     // Reads the two small files the checks leave, so call it when the answer is shown, not on every change.
     Q_INVOKABLE QString checkedText() const;
 
-    // core/ can't include steam/: the Steam messages' list is handed in whenever it changes, and a new message as it
-    // arrives. Rows are {steamId, name, avatar, text, count, at (ms)}.
+    // core/ can't include steam/: the Steam messages' list is handed in whenever it changes. Rows are {steamId, name, avatar, text, count, at (ms)}.
     void setMessages(const QVariantList &rows);
-    void arriveMessage(const QVariantMap &message) { emit messageArrived(message); }
     // Hides a friend's row until they write again; the Steam side does it (messageDismissed).
     Q_INVOKABLE void dismissMessage(const QString &steamId) { emit messageDismissed(steamId); }
     // Asks the Steam side to poll now, which a changed Friend messages or Show message text switch needs.
@@ -98,8 +96,6 @@ public:
 signals:
     void changed();
     void messagesChanged();
-    // A friend wrote something the user wasn't told about (the toast): {steamId, name, avatar, text, count}.
-    void messageArrived(const QVariantMap &message);
     // The user hid a friend's row until they write again.
     void messageDismissed(const QString &steamId);
     void messagesPollRequested();

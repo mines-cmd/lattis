@@ -32,15 +32,6 @@ SettingsPage {
             Notifications.pollMessages()
     }
 
-    readonly property var messagePositions: [
-        { id: "same", text: qsTr("Same as other messages") },
-        { id: "bottom_center", text: qsTr("Bottom center") },
-        { id: "bottom_left", text: qsTr("Bottom left") },
-        { id: "bottom_right", text: qsTr("Bottom right") },
-        { id: "top_left", text: qsTr("Top left") },
-        { id: "top_right", text: qsTr("Top right") }
-    ]
-
     function reveal(item) {
         if (item === "shortcuts")
             openPicker()
@@ -196,7 +187,7 @@ SettingsPage {
     SettingsNote {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.layout.spacing
-        text: qsTr("A notice in the notification center and a message when a friend writes to you. It needs the sign-in "
+        text: qsTr("A notice in the notification center when a friend writes to you. It needs the sign-in "
                    + "above, only reads, and never replies or marks anything read.")
     }
     SettingsCard {
@@ -221,24 +212,6 @@ SettingsPage {
             SettingsSwitch {
                 checked: root.steam.messageText
                 onToggled: root.setMessages("message_text", checked)
-            }
-        }
-        SettingsDivider {
-            outset: true
-            visible: Theme.settingsWindow.rowDividers
-            Layout.topMargin: root.dividerGap
-        }
-        SettingsLabeledRow {
-            Layout.topMargin: root.dividerGap
-            enabled: root.steam.friendMessages
-            label: qsTr("Message position")
-            note: qsTr("Apart from other messages")
-            SettingsComboBox {
-                Layout.preferredWidth: 200
-                textRole: "text"
-                model: root.messagePositions
-                currentIndex: Math.max(0, root.messagePositions.findIndex(p => p.id === Theme.toast.messagesPosition))
-                onActivated: index => Theme.setValue("toast", "messages_position", root.messagePositions[index].id)
             }
         }
     }

@@ -483,8 +483,6 @@ void Services::startAfterFirstFrame()
         QObject::connect(messages, &SteamMessages::changed, notifications, publish);
         // A name or a picture that arrives after the message does.
         QObject::connect(SteamFriends::instance(), &SteamFriends::changed, notifications, publish);
-        QObject::connect(messages, &SteamMessages::arrived, notifications,
-                         [notifications, row](const SteamMessages::Message &m) { notifications->arriveMessage(row(m)); });
         QObject::connect(notifications, &Notifications::messageDismissed, messages, &SteamMessages::dismiss);
         QObject::connect(notifications, &Notifications::messagesPollRequested, messages, &SteamMessages::pollNow);
         publish();

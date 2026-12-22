@@ -80,7 +80,6 @@ void SteamMessages::clearAll()
     m_unread.clear();
     m_texts.clear();
     m_dismissed.clear();
-    m_told.clear();
     m_timestamp = 0;
     m_published.clear();
     if (had)
@@ -232,17 +231,11 @@ void SteamMessages::fetchTexts(QStringList ids)
 void SteamMessages::settle(bool failed)
 {
     const QStringList ask = sendersToLookUp();
-    // The rows show at once ("Steam user" for a sender with no entry yet); the toasts wait for the lookup so they can
-    // carry the name. A stale entry keeps its old name meanwhile and is refreshed in the same request.
-    m_lookingUp.clear();
-    for (const QString &id : ask) {
-        if (!m_contacts.contacts.contains(id))
-            m_lookingUp.insert(id);
-    }
+    // The rows show at once ("Steam user" for a sender with no entry yet). A stale entry keeps its old name meanwhile and
+    // is refreshed in the same request.
     publish();
     lookUpSenders(ask, [this, failed] {
         fetchSenderPictures(sendersWithoutPicture(), [this, failed] {
-            m_lookingUp.clear();
             publish();
             finishPoll(failed);
         });
@@ -458,11 +451,5 @@ void SteamMessages::publish()
     if (now != m_published) {
         m_published = now;
         emit changed();
-    }
-    for (const Message &m : now) {
-        if (m_told.value(m.steamId) >= m.lastMessage || m_lookingUp.contains(m.steamId))
-            continue;
-        m_told.insert(m.steamId, m.lastMessage);
-        emit arrived(m);
     }
 }

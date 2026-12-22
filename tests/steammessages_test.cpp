@@ -399,29 +399,24 @@ private slots:
         QCOMPARE(m_server->requests.size(), 0);
     }
 
-    void aMessageArrivesOnceAndADismissedRowStaysHidden()
+    void aDismissedRowStaysHiddenUntilTheFriendWritesAgain()
     {
         writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
         answer(sessions({session(5, 300, 1)}, 500));
-        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
         poll();
         poll();
-        QCOMPARE(arrived.count(), 1);
+        QCOMPARE(m_messages->messages().size(), 1);
 
         m_messages->dismiss(friendId(5));
         QVERIFY(m_messages->messages().isEmpty());
         poll();
         QVERIFY(m_messages->messages().isEmpty());
-        QCOMPARE(arrived.count(), 1);
 
-        // They write again: back, and told once more.
+        // They write again: back.
         answer(sessions({session(5, 340, 2)}, 600));
         poll();
         QCOMPARE(m_messages->messages().size(), 1);
-        QCOMPARE(arrived.count(), 2);
-        QCOMPARE(arrived.at(1).at(0).value<SteamMessages::Message>().count, 2);
-        poll();
-        QCOMPARE(arrived.count(), 2);
+        QCOMPARE(m_messages->messages().at(0).count, 2);
     }
 
     void aDismissedFriendWhoReadsAndWritesAgainIsBack()
@@ -433,10 +428,8 @@ private slots:
         answer(sessions({session(5, 300, 0, 320)}, 600));
         poll();
         answer(sessions({session(5, 400, 1, 320)}, 700));
-        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
         poll();
         QCOMPARE(m_messages->messages().size(), 1);
-        QCOMPARE(arrived.count(), 1);
     }
 
     void anUnknownSenderIsNamedByTheAccessTokenOncePerRun()
@@ -471,14 +464,10 @@ private slots:
     {
         answer(sessions({session(7, 400, 1)}, 500));
         m_server->on(kUsers, failure(401, 0));
-        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
         poll();
         QCOMPARE(m_messages->failures(), 0);
         QCOMPARE(m_clock.ms, 60000);
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Steam user"));
-        // The toast was held for the lookup and went out when it failed, with the name it had.
-        QCOMPARE(arrived.count(), 1);
-        QCOMPARE(arrived.at(0).at(0).value<SteamMessages::Message>().name, QStringLiteral("Steam user"));
 
         QSignalSpy changed(m_messages, &SteamMessages::changed);
         m_server->clear(kUsers);
@@ -487,8 +476,6 @@ private slots:
         QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
         QVERIFY(changed.count() >= 1);
-        // A toast already shown is not shown again for the name.
-        QCOMPARE(arrived.count(), 1);
     }
 
     void anOddOrDeniedLookupAnswerNamesNobody()
@@ -505,16 +492,6 @@ private slots:
         // Each poll asked again; none of them failed.
         QCOMPARE(m_server->requestsTo(kUsers).size(), 4);
         QCOMPARE(m_messages->failures(), 0);
-    }
-
-    void theToastWaitsForTheNameOfAFirstSeenSender()
-    {
-        answer(sessions({session(7, 400, 1)}, 500));
-        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"))}));
-        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
-        poll();
-        QCOMPARE(arrived.count(), 1);
-        QCOMPARE(arrived.at(0).at(0).value<SteamMessages::Message>().name, QStringLiteral("Zed"));
     }
 
     void aSendersPictureIsKeptApartFromTheFriendsPictures()
@@ -586,16 +563,14 @@ private slots:
 
         answer(sessions({session(7, 400, 1), session(8, 300, 1)}, 500));
         m_server->on(kUsers, failure(500, 0));
-        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
         poll();
-        // Only the stale one is asked about, the old name stays and its toast isn't held for the lookup.
+        // Only the stale one is asked about and the old name stays.
         const auto asked = m_server->requestsTo(kUsers);
         QCOMPARE(asked.size(), 1);
         QVERIFY(asked.first().target.contains(friendId(7).toUtf8()));
         QVERIFY(!asked.first().target.contains(friendId(8).toUtf8()));
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Old"));
         QCOMPARE(m_messages->messages().at(1).name, QStringLiteral("Fresh"));
-        QCOMPARE(arrived.count(), 2);
 
         m_server->clear(kUsers);
         m_server->on(kUsers, users({player(7, QStringLiteral("Renamed"))}));
