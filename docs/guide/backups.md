@@ -1,6 +1,6 @@
 # Backups
 
-Lattis makes three kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, one of your **saves**, and one of your **save backups**. One **Import** restores any of them. The first two are on Settings → Library (each row there says when it was last made and how big it was) and in the app menu; the third is a button on the Save backups card (its **Import a backup…** button opens the same Import) of the [Library overview](playing.md#library-overview). Lattis can also back up a game's saves by itself when the game closes: see [Automatic save backups](#automatic-save-backups).
+Lattis makes three kinds of backup by hand, each a single `.tar.zst` file: one of your **library**, one of your **saves**, and one of your **save backups**. One **Import** restores any of them. The first two are on Settings → Library (each row there says when it was last made and how big it was) and in the app menu; the third is a button on the Save backups card (its **Import a backup…** button opens the same Import) of the [Library overview](playing.md#library-overview). Lattis can also make the first two by itself on a schedule while it is open (see [Scheduled backups](#scheduled-backups)), and back up a game's saves when the game closes (see [Automatic save backups](#automatic-save-backups)).
 
 ## Back up library
 
@@ -68,6 +68,14 @@ A backup can't be made while a game you launched from Lattis is running, since i
 ## Scheduled backups
 
 In Settings → Library → Backup, **Scheduled backups** lets Lattis make the library and saves backups by itself while it is open. Each has its own interval (Off, every day, 3 days, week, 2 weeks, month, or **Custom…** for any number of days from 1 to 365), so a small library backup can run often and a big saves backup rarely. Once one is on, **Folder** (default `~/.local/share/lattis-backups`; it can't be inside your data folder or the automatic save backups' folder) and **Backups kept** (per kind, default 5) appear. The Library and Saves rows say when the next one is ("3 days ago · 412 MB · next in 4 days"), or why the last one failed.
+
+Scheduled backups only run while Lattis is open: it has no tray and doesn't run when closed, so with "Start at login" on it is open nearly always. Lattis checks two minutes after it starts, then every hour and whenever a game closes. A backup that came due while Lattis was closed is made once at the next check, not once per missed day. A backup you make by hand counts too, so a weekly schedule won't make a second one the day after yours.
+
+A due backup waits while a game launched from Lattis runs, while another backup or an Import is running, while the setup guide is open, and while its folder doesn't exist (an unplugged drive; Lattis only creates the default folder). If both are due, the library goes first and the saves follow. It runs at low priority, so a game you start meanwhile isn't slowed; quitting Lattis stops it, and it runs again at the next start.
+
+Each file is named as by hand, and a second one of the same kind on the same day replaces the first. Past **Backups kept**, Lattis moves its oldest scheduled files to the trash; it never touches a file it didn't make, such as one you put in the folder or backed up by hand into it. A big saves backup can fill the trash, so empty it now and then.
+
+Success is silent: only the status line changes. A failure (no room on the drive, a write error) appears in the notification bell under **Needs you** with **Try again** and **Open settings**, and goes away after the next success. A folder that has been missing for 3 days gets one item too.
 
 ## Automatic save backups
 
