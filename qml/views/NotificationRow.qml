@@ -16,6 +16,9 @@ Item {
     property string tileText
     property string title
     property string detail
+    // When it happened ("4 min ago"), faint, after the title.
+    property string stamp
+    property real stampOpacity: Theme.notifications.recentTimeOpacity
     property color detailColor: Theme.notifications.mutedText
     property color titleColor: Theme.palette.text
     // A box tinted with the row's tone (its color, not always the warning's), the detail wrapping.
@@ -188,13 +191,29 @@ Item {
                 Layout.alignment: root.stacked ? Qt.AlignTop : Qt.AlignVCenter
                 spacing: 1
 
-                PlainLabel {
+                RowLayout {
+                    id: titleLine
                     Layout.fillWidth: true
-                    text: root.title
-                    color: root.titleColor
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.notifications.titleSize
-                    font.weight: Theme.font.emphasisWeight
+                    spacing: Theme.layout.spacingSmall
+
+                    // Its own width, so the stamp sits right after it; the title is the one that gives way.
+                    PlainLabel {
+                        Layout.maximumWidth: Math.max(0, titleLine.width - (stampLabel.visible ? stampLabel.implicitWidth + titleLine.spacing : 0))
+                        text: root.title
+                        color: root.titleColor
+                        elide: Text.ElideRight
+                        font.pixelSize: Theme.notifications.titleSize
+                        font.weight: Theme.font.emphasisWeight
+                    }
+                    PlainLabel {
+                        id: stampLabel
+                        visible: root.stamp !== ""
+                        text: qsTr("· %1").arg(root.stamp)
+                        color: Theme.notifications.timeText
+                        opacity: root.stampOpacity
+                        font.pixelSize: Theme.notifications.timeSize
+                    }
+                    Item { Layout.fillWidth: true }
                 }
                 PlainLabel {
                     Layout.fillWidth: true

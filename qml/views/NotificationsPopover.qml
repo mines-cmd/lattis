@@ -581,7 +581,8 @@ Popup {
                 text: root.checking ? qsTr("Checking…")
                     : root.checkedText !== "" ? qsTr("Checked %1").arg(root.checkedText)
                     : qsTr("Not checked yet")
-                color: Theme.notifications.mutedText
+                color: Theme.notifications.timeText
+                opacity: Theme.notifications.timeOpacity
                 font.pixelSize: Theme.notifications.detailSize
             }
             IconButton {
@@ -959,34 +960,23 @@ Popup {
                         tileContent: m.avatar !== "" ? avatarFace : null
                         title: m.name
                         detail: hasText ? m.text : qsTr("%n new message(s)", "", m.count)
+                        stamp: m.when
                         actions: Item {
                             // 0: the time or the count at the right. 1: it has made room there for the cross.
                             property real shift: message.active ? 1 : 0
                             Behavior on shift { enabled: Motion.on; MotionNumber {} }
 
-                            implicitWidth: stamp.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
-                            implicitHeight: Math.max(stamp.implicitHeight, cross.implicitHeight)
+                            implicitWidth: (message.pilled ? count.implicitWidth + Theme.layout.spacingSmall : 0) + cross.implicitWidth
+                            implicitHeight: cross.implicitHeight
 
-                            Column {
-                                id: stamp
+                            PlainLabel {
+                                id: count
                                 x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
-
-                                PlainLabel {
-                                    id: time
-                                    anchors.right: parent.right
-                                    text: message.m.when
-                                    color: Theme.notifications.timeText
-                                    opacity: Theme.notifications.timeOpacity
-                                    font.pixelSize: Theme.notifications.timeSize
-                                }
-                                PlainLabel {
-                                    anchors.right: parent.right
-                                    visible: message.pilled
-                                    text: qsTr("%n new", "", message.m.count)
-                                    color: Theme.notifications.messageNewText
-                                    font.pixelSize: Theme.notifications.timeSize
-                                }
+                                visible: message.pilled
+                                text: qsTr("%n new", "", message.m.count)
+                                color: Theme.notifications.messageNewText
+                                font.pixelSize: Theme.notifications.timeSize
                             }
                             RowIcon {
                                 id: cross
@@ -1204,30 +1194,18 @@ Popup {
                         tileImage: e.image
                         title: e.title
                         detail: e.detail
+                        stamp: e.when
                         actions: Item {
-                            // 0: the time at the right. 1: it has made room there for the cross.
-                            property real shift: recent.active ? 1 : 0
-                            Behavior on shift { enabled: Motion.on; MotionNumber {} }
-
-                            implicitWidth: time.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
+                            implicitWidth: cross.implicitWidth
                             implicitHeight: cross.implicitHeight
 
-                            PlainLabel {
-                                id: time
-                                x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: recent.e.when
-                                color: Theme.notifications.timeText
-                                opacity: Theme.notifications.recentTimeOpacity
-                                font.pixelSize: Theme.notifications.timeSize
-                            }
                             RowIcon {
                                 id: cross
                                 x: parent.width - width
                                 opacity: recent.active ? 1 : 0
                                 visible: opacity > 0
                                 enabled: recent.active
-                                scale: Motion.on ? 0.8 + 0.2 * parent.shift : 1
+                                scale: Motion.on ? 0.8 + 0.2 * opacity : 1
                                 icon: Icons.close
                                 tip: qsTr("Remove")
                                 onClicked: Notifications.dismissRecent(recent.e.id)
