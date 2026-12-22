@@ -88,6 +88,7 @@ const TomlRecords<RecentEntry> &file()
          {"icon", &RecentEntry::icon},
          {"image", &RecentEntry::image},
          {"title", &RecentEntry::title},
+         {"strong", &RecentEntry::strong},
          {"detail", &RecentEntry::detail},
          {"at", &RecentEntry::at},
          {"notes", &RecentEntry::notesRef},

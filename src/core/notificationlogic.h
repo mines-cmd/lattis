@@ -53,6 +53,8 @@ struct RecentEntry
     // The updated item's own picture (an image URL), shown in place of `icon`; empty: none.
     QString image;
     QString title;
+    // The part of `title` drawn bold when the rest is lighter (the name of what was updated); empty: all of it.
+    QString strong;
     QString detail;
     qint64 at = 0; // ms since the epoch
     // The item and version whose release notes can be shown again, as "<item>|<version>"; empty: none.

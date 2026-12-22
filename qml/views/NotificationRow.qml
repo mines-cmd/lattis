@@ -15,6 +15,9 @@ Item {
     // A number in the square in place of an icon.
     property string tileText
     property string title
+    // The part of title kept bold while the rest is lighter; empty: all of it is bold.
+    property string strong
+    property int titleWeight: Theme.font.emphasisWeight
     property string detail
     // When it happened ("4 min ago"), faint, after the title.
     property string stamp
@@ -193,14 +196,22 @@ Item {
                     implicitHeight: titleLabel.implicitHeight
 
                     // Its own width, so the stamp sits right after it; the title is the one that gives way.
-                    PlainLabel {
+                    Label {
                         id: titleLabel
+                        readonly property int at: root.strong === "" ? -1 : root.title.indexOf(root.strong)
+                        function escaped(s) {
+                            return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                        }
                         width: Math.min(implicitWidth, Math.max(0, titleLine.width - (stampLabel.visible ? stampLabel.implicitWidth + Theme.layout.spacingSmall : 0)))
-                        text: root.title
+                        textFormat: at < 0 ? Text.PlainText : Text.RichText
+                        text: at < 0 ? root.title
+                            : escaped(root.title.slice(0, at))
+                              + "<span style=\"font-weight:" + Theme.font.emphasisWeight + "\">" + escaped(root.strong) + "</span>"
+                              + escaped(root.title.slice(at + root.strong.length))
                         color: root.titleColor
                         elide: Text.ElideRight
                         font.pixelSize: Theme.notifications.titleSize
-                        font.weight: Theme.font.emphasisWeight
+                        font.weight: root.titleWeight
                     }
                     PlainLabel {
                         id: stampLabel

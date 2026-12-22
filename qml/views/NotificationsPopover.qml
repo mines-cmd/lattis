@@ -178,7 +178,7 @@ Popup {
         if (recent.length > 0) {
             out.push({ key: "head:recent", type: "head", title: qsTr("Recent"), clear: true })
             for (const r of recent) {
-                out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, image: r.image, title: r.title,
+                out.push({ key: "recent:" + r.id, type: "recent", entry: { id: r.id, kind: r.kind, icon: r.icon, image: r.image, title: r.title, strong: r.strong,
                                                                            detail: r.detail, notesRef: r.notesRef,
                                                                            notes: r.notes, notesUrl: r.notesUrl,
                                                                            when: Notifications.when(r.at) } })
@@ -581,7 +581,7 @@ Popup {
             }
             PlainLabel {
                 text: root.checking ? qsTr("Checking…")
-                    : root.checkedText !== "" ? qsTr("Checked %1").arg(root.checkedText)
+                    : root.checkedText !== "" ? root.checkedText
                     : qsTr("Not checked yet")
                 color: Theme.notifications.timeText
                 opacity: Theme.notifications.recentTimeOpacity
@@ -626,6 +626,15 @@ Popup {
             bottomMargin: Theme.layout.spacing
             boundsBehavior: Flickable.StopAtBounds
             reuseItems: false
+
+            // A removed row's collapse leaves contentHeight and the view's height one layout apart, so the bar
+            // stays until the next scroll relayouts the view.
+            onContentHeightChanged: settle.restart()
+            Timer {
+                id: settle
+                interval: Motion.duration(Theme.notifications.collapseDuration) + 50
+                onTriggered: list.forceLayout()
+            }
 
             ScrollBar.vertical: SettingsScrollBar {
                 id: bar
@@ -1190,6 +1199,7 @@ Popup {
                         readonly property var e: cell.row.entry
                         reveal: root.revealAll
                         titleColor: Theme.notifications.recentTitle
+                        titleWeight: Theme.notifications.recentTextWeight
                         clickable: e.notes !== "" && e.notesRef !== ""
                         tip: clickable ? qsTr("Release notes for %1").arg(e.notesRef.slice(e.notesRef.lastIndexOf("|") + 1)) : ""
                         onClicked: root.notesRequested("recent", e)
@@ -1197,6 +1207,7 @@ Popup {
                         iconPath: root.recentIcon(e.icon)
                         tileImage: e.image
                         title: e.title
+                        strong: e.strong
                         detail: e.detail
                         stamp: e.when
                         actions: Item {

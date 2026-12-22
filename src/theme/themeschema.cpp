@@ -1558,6 +1558,7 @@ constexpr Setting kSettings[] = {
     integer("notifications", "collapse_duration", "200", 0, 2000, "How long a row that was dealt with takes to fade and close up, in milliseconds"),
     integer("notifications", "finished_hold", "1300", 0, 10000, "How long an update that finished stays, saying \"Updated to...\", before it folds away into Recent, in milliseconds"),
     color("notifications", "recent_title", "@notifications.muted_text", "The title of a Recent row"),
+    integer("notifications", "recent_text_weight", "400", 100, 900, "Weight of a Recent row's title; a name in it stays in the regular bold"),
     heading("notifications", "Steam friends' messages"),
     color("notifications", "message_badge_background", "#1a9fff", "Steam's blue: the \"7 new\" on a friend's row and the bell's message badge, which follow it"),
     color("notifications", "message_badge_icon", "#06182b", "The number on the bell's blue"),

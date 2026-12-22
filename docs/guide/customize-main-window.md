@@ -113,7 +113,7 @@ Clicking the bell opens the notification center under it. These keys, in the sam
 - `scrollbar_inset`, `scrollbar_end_inset`: the space between the scroll bar and the panel's right edge, and above and below it (so its ends stay inside the rounded corners).
 - `header_button_size`: the check-for-updates and settings buttons beside the title.
 - `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Also, Recent…): its height, the space at its sides, its text size and color.
-- `time_text`, `time_opacity`, `recent_time_opacity`: the color of the time beside the title of a Recent or Messages row, of "Checked …" in the header and of the arrow on a row that opens something (Lines skipped). `recent_time_opacity` and `time_opacity` set how strongly the time (and "Checked …") and the arrow are drawn (they are information, so dimmer than the text).
+- `time_text`, `time_opacity`, `recent_time_opacity`: the color of the time beside the title of a Recent or Messages row, of "Checked …" in the header and of the arrow on a row that opens something (Lines skipped). `recent_time_opacity` and `time_opacity` set how strongly the time (and the last-checked time) and the arrow are drawn (they are information, so dimmer than the text).
 - `link_size`, `link_text`, `link_hover_lighten`: the links beside a heading (Open Steam chat, Release notes, Update all, Clear): their size and color (the heading's own, so they sit level with it; set another to make them stand out), and how much lighter they get under the mouse. The links have no background.
 - `message_playing_color`, `message_online_color`, `message_offline_color`, `message_status_size`, `message_status_overhang`: the dot on a Messages row's picture for a friend who is playing, online or offline (the Friends panel's colors unless you set them), its size, and how far it sticks out past the picture's corner (0 keeps it fully inside). Someone missing from the friends list Lattis has gets it from the Steam sign-in instead, and no dot when Steam doesn't say.
 - `message_badge_background`, `message_badge_icon`, `message_new_text`: Steam's blue that the bell's message number and the "7 new" on a row follow, the text on that blue, and the "7 new" itself.
@@ -129,6 +129,7 @@ Clicking the bell opens the notification center under it. These keys, in the sam
 - `group_duration`, `collapse_duration`, `finished_hold`: how long that row takes to open and close, how long a row that was dealt with takes to fold away, and how long a finished update stays ("Updated to …") before it does.
 - `bar_height`, `percent_width`: a progress bar's thickness, and the room for its percentage.
 - `recent_title`: the color of a Recent row's title (the row itself is drawn in full).
+- `recent_text_weight`: the weight of a Recent row's title; a name in it (the game or emulator that was updated) stays bold.
 - `calm_tile_size`, `calm_tile_radius`, `calm_icon_size`, `calm_title_size`, `calm_padding`: the "All caught up" tile: its square, corners, check, title size and the space around it.
 - `menu_min_width`: the narrowest the menu from a row's dots gets.
 

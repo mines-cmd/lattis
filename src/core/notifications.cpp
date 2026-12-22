@@ -115,6 +115,7 @@ QVariantList Notifications::recent() const
                                {QStringLiteral("icon"), entry.icon},
                                {QStringLiteral("image"), entry.image},
                                {QStringLiteral("title"), entry.title},
+                               {QStringLiteral("strong"), entry.strong},
                                {QStringLiteral("detail"), entry.detail},
                                {QStringLiteral("at"), entry.at},
                                {QStringLiteral("notesRef"), entry.notesRef},
@@ -131,6 +132,7 @@ QString Notifications::addRecent(const QVariantMap &entry)
     e.icon = entry.value(QStringLiteral("icon")).toString();
     e.image = entry.value(QStringLiteral("image")).toString();
     e.title = entry.value(QStringLiteral("title")).toString();
+    e.strong = entry.value(QStringLiteral("strong")).toString();
     e.detail = entry.value(QStringLiteral("detail")).toString();
     e.notesRef = entry.value(QStringLiteral("notesRef")).toString();
     e.notes = entry.value(QStringLiteral("notes")).toString();

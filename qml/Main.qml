@@ -627,7 +627,7 @@ ApplicationWindow {
                     : gameId === "" ? Library.emulatorIcon(id)
                     : UpdateInfo.icon({ kind: gameId.startsWith("mod-manager:") ? "manager" : "game", gameId })
         Notifications.addRecent({ kind: "updated", icon: "chip", image: image,
-                                  title: qsTr("Updated %1 to %2").arg(name).arg(version),
+                                  title: qsTr("Updated %1 to %2").arg(name).arg(version), strong: name,
                                   notesRef: notes.trim() !== "" ? name + "|" + version : "", notes: notes,
                                   notesUrl: update?.url ?? "" })
         // The open updates dialog shows the notes and the result itself.
