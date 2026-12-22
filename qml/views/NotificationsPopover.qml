@@ -964,38 +964,28 @@ Popup {
                             property real shift: message.active ? 1 : 0
                             Behavior on shift { enabled: Motion.on; MotionNumber {} }
 
-                            // The pill, when there is one, sits at the far right with the time before it.
-                            readonly property real pillSpace: message.pilled ? pill.width + Theme.layout.spacingSmall : 0
+                            implicitWidth: stamp.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
+                            implicitHeight: Math.max(stamp.implicitHeight, cross.implicitHeight)
 
-                            implicitWidth: pillSpace + time.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
-                            implicitHeight: cross.implicitHeight
-
-                            PlainLabel {
-                                id: time
-                                x: parent.width - width - parent.pillSpace - parent.shift * (cross.width + Theme.layout.spacingSmall)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: message.m.when
-                                color: Theme.notifications.timeText
-                                opacity: Theme.notifications.timeOpacity
-                                font.pixelSize: Theme.notifications.timeSize
-                            }
-                            Rectangle {
-                                id: pill
+                            Column {
+                                id: stamp
                                 x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: message.pilled
-                                width: Math.max(height, pillText.implicitWidth + 2 * Theme.layout.spacingSmall + 2)
-                                height: Theme.notifications.countSize + Theme.layout.spacingSmall
-                                radius: height / 2
-                                color: Theme.notifications.messagePillBackground
 
                                 PlainLabel {
-                                    id: pillText
-                                    anchors.centerIn: parent
-                                    text: message.m.count
-                                    color: Theme.notifications.messagePillText
-                                    font.pixelSize: Theme.notifications.countFontSize
-                                    font.weight: Theme.font.strongWeight
+                                    id: time
+                                    anchors.right: parent.right
+                                    text: message.m.when
+                                    color: Theme.notifications.timeText
+                                    opacity: Theme.notifications.timeOpacity
+                                    font.pixelSize: Theme.notifications.timeSize
+                                }
+                                PlainLabel {
+                                    anchors.right: parent.right
+                                    visible: message.pilled
+                                    text: qsTr("%n new", "", message.m.count)
+                                    color: Theme.notifications.messageNewText
+                                    font.pixelSize: Theme.notifications.timeSize
                                 }
                             }
                             RowIcon {
