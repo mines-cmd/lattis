@@ -6,6 +6,7 @@
 #include "core/pluralfallback.h"
 #include "core/restart.h"
 #include "core/singleinstance.h"
+#include "core/uitrace.h"
 #include "install/appiconimage.h"
 #include "install/exeiconimage.h"
 #include "launch/launchcommand.h"
@@ -92,6 +93,7 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
 
     Services services(dataDir, arguments);
     ThumbnailCache thumbnails(AppPaths::cacheDir());
+    UiTrace::install(app);
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&thumbnails);
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconImageProvider);

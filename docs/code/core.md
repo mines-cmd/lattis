@@ -329,6 +329,7 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 | File | Responsibility |
 |---|---|
 | `applog.*` | `AppLog`: the log file of each start |
+| `uitrace.*` | `UiTrace`: what the user did, one log line each, for a crash report |
 | `datamove.*` | `DataMove` (QML singleton): the Data folder card's and dialog's side of a move: what blocks it, the target check, running it with progress, the restart |
 | `datamover.*` | `DataMover`: moving the data dir to another folder behind a symlink: checks, rename or copy, verify, switch |
 | `flatpakid.h` | `Flatpak::validAppId()`: Flatpak's naming rules, checked before an app id reaches a command line or a path; `Flatpak::appDir()`: the app's `~/.var/app/<id>` |
@@ -436,6 +437,10 @@ Items are found in the main window and in any other visible window (Settings); t
 | `prune()` | Deletes the log files older than the 10 newest, never the current one; other files and folders are left |
 | `dir()` | The logs folder, `<stateDir>/logs` |
 | `currentFile()` | This run's file; empty when none could be made |
+
+### UiTrace
+
+`UiTrace::install(app)` logs, in category `lattis.ui` at info level, the keyboard focus moving, a click, and the command keys (Enter, Escape, Tab, Delete, F-keys, and outside text boxes anything with Ctrl or Alt), each with the item it reached: its type, QML id and QML file, and for an item without an id the nearest ancestor that has one. A click is logged on release and names the control that took the press (its grabber, or a pointer handler's item), falling back to the topmost visible item under it. It never logs what an item shows or what is typed: labels hold friends' names, messages and paths, and logs are attached to public issues. Ctrl+Alt is never logged, as it is AltGr on many layouts. A crash report then shows what was pressed in which control just before the crash.
 
 ### AppPaths
 
