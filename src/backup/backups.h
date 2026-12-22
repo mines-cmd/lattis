@@ -27,6 +27,7 @@ class Backups : public QObject
 
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(QString kind READ kind NOTIFY runningChanged)
+    Q_PROPERTY(bool scheduledRun READ scheduledRun NOTIFY runningChanged)
     Q_PROPERTY(int exportCount READ exportCount NOTIFY runningChanged)
     Q_PROPERTY(qint64 bytes READ bytes NOTIFY progressChanged)
     Q_PROPERTY(qint64 total READ total NOTIFY runningChanged)
@@ -74,6 +75,8 @@ public:
 
     bool running() const { return m_job.running(); }
     QString kind() const { return m_job.kind(); }
+    // The running backup was made by the schedule, not from a dialog.
+    bool scheduledRun() const { return m_job.scheduled(); }
     // How many backups the save backups export last started holds.
     int exportCount() const { return m_exportCount; }
     qint64 bytes() const { return m_job.bytes(); }

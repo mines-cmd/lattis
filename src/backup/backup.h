@@ -79,6 +79,7 @@ public:
 
     bool running() const { return m_watcher.isRunning(); }
     QString kind() const { return m_kind; }
+    bool scheduled() const { return m_scheduled; }
     qint64 bytes() const { return m_bytes; }
     qint64 total() const { return m_total; }
     QString part() const { return m_part; }

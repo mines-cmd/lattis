@@ -463,6 +463,9 @@ void Services::startScheduledBackups()
     setup.runningGames = [&runner] { return runner.running(); };
     setup.onboarding = [&library] { return library.setupPending(); };
     setup.host = [] { return ScheduledBackups::backupsHost(Backups::instance()); };
+    // A screenshot run cannot wait two minutes for the first check.
+    if (const int first = qEnvironmentVariableIntValue("LATTIS_SCHEDULED_BACKUP_MS"); first > 0)
+        setup.firstCheckMs = first;
     ScheduledBackups &scheduled = m_scheduled.emplace(setup);
     QObject::connect(&runner, &GameRunner::runningChanged, &scheduled, &ScheduledBackups::gamesChanged);
     // The notifications are made after the first frame; the failures are handed to them when they change.

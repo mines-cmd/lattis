@@ -872,12 +872,38 @@ ApplicationWindow {
     Connections {
         target: Backups
         function onProgressChanged() {
-            if (!Backups.running || Backups.kind !== "save-backups")
+            if (!Backups.running)
                 return
             const percent = Backups.total > 0 ? Math.min(99, Math.floor(100 * Backups.bytes / Backups.total)) : 0
-            toast.push({ id: "save-backups-export", kind: "loading", text: qsTr("Exporting save backups · %1%").arg(percent) })
+            if (Backups.kind === "save-backups")
+                toast.push({ id: "save-backups-export", kind: "loading", text: qsTr("Exporting save backups · %1%").arg(percent) })
+            // A scheduled one has no dialog to show it; one made from a dialog shows its own progress there.
+            else if (Backups.scheduledRun)
+                toast.push({ id: "scheduled-backup-" + Backups.kind, kind: "loading",
+                             text: (Backups.kind === "library" ? qsTr("Backing up the library · %1%") : qsTr("Backing up saves · %1%")).arg(percent) })
         }
-        function onFinished(kind, path, error) {
+        function onFinished(kind, path, error, scheduled) {
+            if (scheduled) {
+                const id = "scheduled-backup-" + kind
+                const library = kind === "library"
+                if (error === "") {
+                    const folder = path.slice(0, path.lastIndexOf("/"))
+                    toast.push({
+                        id: id,
+                        kind: "success",
+                        text: library ? qsTr("Library backed up") : qsTr("Saves backed up"),
+                        action: { text: qsTr("Show"), run: () => {
+                            const failure = GameRunner.openPath(folder)
+                            if (failure !== "")
+                                toast.fail(qsTr("Couldn't open the folder"), failure)
+                        } }
+                    })
+                } else {
+                    // The Needs you list already holds a failure, with its reason.
+                    toast.dismissLoading(id)
+                }
+                return
+            }
             if (kind !== "save-backups")
                 return
             if (error === "") {

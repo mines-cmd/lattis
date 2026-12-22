@@ -69,6 +69,20 @@ Item {
         }
     }
 
+    // A library or saves backup that was made, by hand or by the schedule. A failed scheduled one is under Needs you.
+    Connections {
+        target: Backups
+        function onFinished(kind, path, error, scheduled) {
+            if (error !== "" || (kind !== "library" && kind !== "saves"))
+                return
+            const what = kind === "library" ? qsTr("Backed up the library") : qsTr("Backed up saves")
+            const size = Backups.last[kind]?.size ?? ""
+            Notifications.addRecent({ kind: "backup", icon: "save",
+                                      title: scheduled ? qsTr("%1 on schedule").arg(what) : what,
+                                      detail: size })
+        }
+    }
+
     Connections {
         target: GameSaves
         function onBackedUp(gameId, text, title, written) {

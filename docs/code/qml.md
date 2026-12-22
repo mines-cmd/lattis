@@ -557,7 +557,7 @@ The `friends_playing` field in `GameFields` is the chip and info row: `FriendsAc
 | `views/WaitingGamesMenu.qml` | The list of games waiting on Steam or Heroic (deck and notification center) |
 | `views/NotificationsPopover.qml` | The notification center popover; lazy |
 | `views/NotificationRow.qml`, `views/NotificationButton.qml` | Its row and compact button |
-| `views/NotificationFeed.qml` | Feeds Recent from failed updates, Steam/Heroic writes and save backups; lazy |
+| `views/NotificationFeed.qml` | Feeds Recent from failed updates, Steam/Heroic writes, save backups and library or saves backups made (by hand or by the schedule); lazy |
 | `views/DeckSlot.qml` | One place in that deck: its notice's position, size and fade for its depth, folded or fanned out |
 | `views/DownloadBar.qml` | The bar along the bottom of a game's page while Steam downloads; lazy |
 | `views/DownloadPill.qml` | The pill left in the corner while the bar is hidden; lazy |

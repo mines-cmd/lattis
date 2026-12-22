@@ -378,6 +378,7 @@ QVariantMap Backups::last() const
         const QFileInfo file(it->path);
         out.insert(it.key(), QVariantMap{
             {QStringLiteral("path"), path},
+            {QStringLiteral("size"), file.isFile() ? sizeText(file.size()) : QString()},
             {QStringLiteral("folder"), QUrl::fromLocalFile(QFileInfo(it->path).absolutePath())},
             {QStringLiteral("text"), file.isFile() ? tr("%1 · %2").arg(when, sizeText(file.size())) : when},
         });
