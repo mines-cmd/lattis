@@ -15,6 +15,8 @@ Surface {
     // The icon's color when set; attention wins over it.
     property var iconTint: undefined
     property bool clickable: false
+    // For a chip drawn as a translucent card on a page; blurs the backdrop under its fill.
+    property bool frosted: false
     property real contentInset: Theme.statChip.padding
     property bool valueFirst: false
     property bool showIcon: Theme.statChip.showIcons
@@ -66,6 +68,13 @@ Surface {
         ToolTip.visible: root.tip !== "" && containsMouse && !used
         ToolTip.delay: Theme.tooltip.delay
         ToolTip.text: root.tip
+    }
+
+    Frost {
+        active: root.frosted && source !== null
+        radius: root.radius
+        fill: root.fill
+        borderWidth: root.border.width
     }
 
     HoverHandler { id: hover }
