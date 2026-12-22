@@ -96,10 +96,12 @@ void NotificationsTest::fallbackNote()
 void NotificationsTest::tooltip()
 {
     using NotificationText::tooltip;
-    QCOMPARE(tooltip(0, 0, 0), QStringLiteral("Notifications: All caught up"));
-    QCOMPARE(tooltip(2, 5, 1), QStringLiteral("Notifications: 2 need you, 5 updates, 1 import to tidy up"));
-    QCOMPARE(tooltip(1, 1, 2), QStringLiteral("Notifications: 1 needs you, 1 update, 2 imports to tidy up"));
-    QCOMPARE(tooltip(0, 3, 0), QStringLiteral("Notifications: 3 updates"));
+    QCOMPARE(tooltip(0, 0, 0, 0), QStringLiteral("Notifications: All caught up"));
+    QCOMPARE(tooltip(2, 0, 5, 1), QStringLiteral("Notifications: 2 need you, 5 updates, 1 import to tidy up"));
+    QCOMPARE(tooltip(1, 0, 1, 2), QStringLiteral("Notifications: 1 needs you, 1 update, 2 imports to tidy up"));
+    QCOMPARE(tooltip(0, 0, 3, 0), QStringLiteral("Notifications: 3 updates"));
+    QCOMPARE(tooltip(0, 2, 1, 0), QStringLiteral("Notifications: 2 friends wrote, 1 update"));
+    QCOMPARE(tooltip(1, 1, 0, 0), QStringLiteral("Notifications: 1 needs you, 1 friend wrote"));
 }
 
 namespace {

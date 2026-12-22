@@ -76,6 +76,8 @@ QtObject {
     readonly property string bookmarks: "stroke:M15 10v11l-5 -3l-5 3v-11a3 3 0 0 1 3 -3h4a3 3 0 0 1 3 3z M11 3h5a3 3 0 0 1 3 3v11" // bookmarks
     readonly property string filter:"stroke:M4 4 L20 4 L20 6.172 C20 6.702 19.789 7.211 19.414 7.586 L15 12 L15 19 L9 21 L9 12.5 L4.52 7.572 C4.185 7.204 4 6.724 4 6.227 L4 4 Z" // filter
     readonly property string users: "stroke:M5 7 C5 4.791 6.791 3 9 3 C11.209 3 13 4.791 13 7 C13 9.209 11.209 11 9 11 C6.791 11 5 9.209 5 7 Z M3 21 L3 19 C3 16.791 4.791 15 7 15 L11 15 C13.209 15 15 16.791 15 19 L15 21 M16 3.13 C17.72 3.57 19 5.14 19 7 C19 8.86 17.72 10.43 16 10.88 M21 21 L21 19 C21 17.3 19.8 15.9 18 15.15" // users
+    readonly property string chatBubble: "stroke:M4 5 L20 5 L20 16 L9 16 L4 20 Z" // a speech bubble: the chat badge on a friend with unread messages
+    readonly property string mail: "stroke:M5 5 L19 5 A2 2 0 0 1 21 7 L21 17 A2 2 0 0 1 19 19 L5 19 A2 2 0 0 1 3 17 L3 7 A2 2 0 0 1 5 5 Z M3 7 L12 13 L21 7" // an envelope: a message from someone who is not on the friends list
     readonly property string image: "stroke:M15 8 L15.01 8 M3 6 C3 4.343 4.343 3 6 3 L18 3 C19.657 3 21 4.343 21 6 L21 18 C21 19.657 19.657 21 18 21 L6 21 C4.343 21 3 19.657 3 18 L3 6 Z M3 16 L8 11 C8.928 10.107 10.072 10.107 11 11 L16 16 M14 14 L15 13 C15.928 12.107 17.072 12.107 18 13 L21 16" // photo
     readonly property string chevronRight: "stroke:M9 6 L15 12 L9 18" // chevron-right
     readonly property string chevronDown: "stroke:M6 9 L12 15 L18 9" // chevron-down

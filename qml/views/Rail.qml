@@ -575,7 +575,7 @@ Item {
             ToolTip.delay: Theme.tooltip.delay
             // In the logo menu place the badge is on the logo, so the tip says what it means.
             readonly property bool marked: root.startedUp && root.bellInLogo
-                                           && (Notifications.needsCount > 0 || Notifications.updatesCount > 0 || Notifications.importCount > 0)
+                                           && (Notifications.needsCount > 0 || Notifications.messagesCount > 0 || Notifications.updatesCount > 0 || Notifications.importCount > 0)
             ToolTip.text: marked ? qsTr("Menu · %1").arg(Notifications.tooltip) : Actions.tip(qsTr("Menu"), Actions.keys.app_menu)
         }
 

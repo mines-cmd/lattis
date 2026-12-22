@@ -299,8 +299,13 @@ void SteamStatusTest::urls()
     QCOMPARE(status.setStatus(u"online"_s), QString());
     QCOMPARE(status.openFriends(), QString());
     QVERIFY(!status.setStatus(u"busy"_s).isEmpty());
+    QCOMPARE(status.openChat(u"76561198000001000"_s), QString());
+    // Only a steamid64 goes into the URL.
+    QVERIFY(!status.openChat(u"76561198000001000/../x"_s).isEmpty());
+    QVERIFY(!status.openChat(QString()).isEmpty());
     QCOMPARE(m_opened, (QStringList{u"steam://friends/status/away"_s, u"steam://friends/status/invisible"_s,
-                                    u"steam://friends/status/online"_s, u"steam://open/friends"_s}));
+                                    u"steam://friends/status/online"_s, u"steam://open/friends"_s,
+                                    u"steam://friends/message/76561198000001000"_s}));
     // What Steam says decides the status, not what was asked for.
     QCOMPARE(status.status(), u"online"_s);
 }

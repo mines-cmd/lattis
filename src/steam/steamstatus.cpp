@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <sys/stat.h>
@@ -165,6 +166,14 @@ QString SteamStatus::setStatus(const QString &status)
     if (!known.contains(status))
         return tr("Unknown status");
     return m_source.open ? m_source.open(QStringLiteral("steam://friends/status/") + status) : QString();
+}
+
+QString SteamStatus::openChat(const QString &steamId)
+{
+    static const QRegularExpression digits(QStringLiteral("^[0-9]{1,20}$"));
+    if (!digits.match(steamId).hasMatch())
+        return tr("Not a Steam account");
+    return m_source.open ? m_source.open(QStringLiteral("steam://friends/message/") + steamId) : QString();
 }
 
 QString SteamStatus::openFriends()

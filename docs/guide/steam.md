@@ -105,6 +105,16 @@ The rail and the toolbar each show a Steam friends button (the toolbar is off by
 - **While Steam is closed** there's no dot, as Steam keeps the last status in its files, and the three statuses are greyed out. **Open friends list** starts Steam. The tooltip says "Steam friends" and, while Steam runs, your status ("Steam friends: Away").
 - **Looks:** the picture's size and hover ring are the `status_avatar_*` settings of `[rail]` and `[toolbar]`, one pair for each button. The dot's size, its ring and its colors are the other `status_*` settings of `[toolbar]` (Customize → Toolbar), and both buttons use them.
 
+## Friend messages
+
+When a Steam friend writes to you and you haven't read it, the [notification center](notifications.md) lists them under **Messages**, the bell counts them, and a toast says who wrote. Click either to open that chat in Steam. Lattis only reads: it can't reply, doesn't mark anything read and never sends a message.
+
+- **It needs the sign-in** (Settings → Steam → Owned and Family games → **Sign in with Steam**). A Web API key alone isn't enough, and without a sign-in nothing is asked and nothing is shown.
+- **What's contacted, and when:** `api.steampowered.com`, with the sign-in's token, once a minute while Lattis runs (the first time 10 seconds after the window appears), one request each; a friend's newest message is read once more for the text. After a failure it waits longer (a minute, two, then five). It uses an unofficial Steam endpoint that Steam can change.
+- **The text** shows only on your screen, is never logged and is never written to a file. Turn off **Show message text** and rows and toasts only say how many new messages there are.
+- **Turning it off:** Settings → Steam → **Friend messages** (`friend_messages = false` in the `[steam]` section of `settings.toml`) stops the polling and empties the list; **Show message text** is `message_text`.
+- **Where the toast shows:** **Message position** in the same card puts message toasts along the bottom (centre, left or right) or at the top (left or right, under the toolbar) apart from other messages, or leaves them in the stack with the rest (**Same as other messages**, the default). It is the style's `toast.messages_position`, so it is also in Customize.
+
 ## Launching and play time
 
 **Launch** starts the game through Steam, without opening Steam's window. **Open in Steam** shows the game's page in Steam.

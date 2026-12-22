@@ -953,6 +953,8 @@ QVariantMap Library::buildSteam() const
                            [](const Game *g) { return g->steamOwnership == u"owned"; }))},
         {QStringLiteral("wholeLibrary"), m_steamSettings.wholeLibrary},
         {QStringLiteral("friendsActivity"), m_steamSettings.friendsActivity},
+        {QStringLiteral("friendMessages"), m_steamSettings.friendMessages},
+        {QStringLiteral("messageText"), m_steamSettings.messageText},
         {QStringLiteral("queue"), queue},
         {QStringLiteral("status"), status},
         {QStringLiteral("problem"), m_steamSettings.enabled && state.enabled
@@ -1272,7 +1274,7 @@ QString Library::setSteamValue(const QString &key, const QVariant &value)
     } else if (key == u"whole_library") {
         if (!value.toBool())
             formatted = QStringLiteral("false");
-    } else if (key == u"friends_activity") {
+    } else if (key == u"friends_activity" || key == u"friend_messages" || key == u"message_text") {
         if (!value.toBool())
             formatted = QStringLiteral("false");
     } else if (key == u"default_proton") {

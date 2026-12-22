@@ -47,6 +47,8 @@ Item {
     // A picture in place of the square (an emulator's or a game's icon); until it loads, or without one, the square
     // with `iconPath` stays.
     property string tileImage
+    // A small chat badge on the square's corner (a friend with unread messages).
+    property bool chatBadge: false
 
     readonly property bool stacked: needs || card
     readonly property bool hovered: hover.hovered
@@ -158,6 +160,26 @@ Item {
                     color: root.toneColor
                     font.pixelSize: Theme.notifications.buttonSize
                     font.weight: Theme.font.strongWeight
+                }
+                Rectangle {
+                    visible: root.chatBadge
+                    x: parent.width - width + Theme.layout.spacingSmall
+                    y: parent.height - height + Theme.layout.spacingSmall
+                    width: Theme.notifications.messageBadgeSize
+                    height: width
+                    radius: width / 2
+                    color: Theme.notifications.messageBadgeBackground
+                    // The panel's own color around it, so it reads on the picture.
+                    border.color: Theme.popover.background
+                    border.width: Theme.layout.ringWidth
+
+                    Icon {
+                        anchors.centerIn: parent
+                        path: Icons.chatBubble
+                        size: Theme.notifications.messageBadgeIconSize
+                        strokeWidth: 3
+                        color: Theme.notifications.messageBadgeIcon
+                    }
                 }
             }
 

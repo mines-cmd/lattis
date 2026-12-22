@@ -130,6 +130,16 @@ Popup {
         if (needs.length > 0)
             out.push({ key: "head:needs", type: "head", title: qsTr("Needs you") }, ...needs)
 
+        const messages = Notifications.messages
+        if (messages.length > 0) {
+            out.push({ key: "head:messages", type: "head", title: qsTr("Messages"), chat: true })
+            for (const m of messages) {
+                out.push({ key: "message:" + m.steamId, type: "message",
+                           message: { steamId: m.steamId, name: m.name, avatar: m.avatar, text: m.text, count: m.count,
+                                      when: Notifications.when(m.at) } })
+            }
+        }
+
         const ups = updateRows()
         const idle = ups.filter(u => stateOf(u) === "idle")
         const appIdle = appShown && root.appState !== "downloading" && root.appState !== "ready"
@@ -151,7 +161,7 @@ Popup {
 
         const notices = Backups.notices
         const quiet = problemEntries(false)
-        if (needs.length === 0 && !appShown && ups.length === 0 && notices.length === 0)
+        if (needs.length === 0 && messages.length === 0 && !appShown && ups.length === 0 && notices.length === 0)
             out.push({ key: "calm", type: "calm" })
 
         if (notices.length > 0 || quiet.length > 0)
@@ -365,6 +375,13 @@ Popup {
         const bad = GameRunner.openFile(file)
         if (bad !== "")
             root.failed(qsTr("Couldn't open the file"), qsTr("Could not open — path: %1").arg(bad))
+    }
+
+    // A friend's chat (a Messages row, or the whole list with no id) in Steam, which starts if it is closed.
+    function openChat(steamId = "") {
+        const e = steamId === "" ? SteamStatus.openFriends() : SteamStatus.openChat(steamId)
+        if (e !== "")
+            root.failed(qsTr("Couldn't open Steam"), e)
     }
 
     function restart() {
@@ -701,6 +718,7 @@ Popup {
                         case "readonly": return readOnlyRow
                         case "problem": return problemRow
                         case "app": return appRow
+                        case "message": return messageRow
                         case "update": return updateRow
                         case "group": return groupRow
                         case "kid": return updateRow
@@ -735,6 +753,13 @@ Popup {
                                 font.pixelSize: Theme.notifications.sectionSize
                                 font.weight: Theme.font.emphasisWeight
                                 font.letterSpacing: Theme.font.labelLetterSpacing
+                            }
+                            SectionLink {
+                                Layout.alignment: Qt.AlignBottom
+                                visible: cell.row.chat === true
+                                pullEnd: true
+                                text: qsTr("Open Steam chat")
+                                onClicked: root.openChat()
                             }
                             SectionLink {
                                 Layout.alignment: Qt.AlignBottom
@@ -917,6 +942,91 @@ Popup {
                                 onClicked: root.restart()
                             }
                         }
+                    }
+                }
+
+                Component {
+                    id: messageRow
+
+                    NotificationRow {
+                        id: message
+                        readonly property var m: cell.row.message
+                        // The text can be off or still on its way: then the line says how many.
+                        readonly property bool hasText: m.text !== ""
+                        readonly property bool pilled: hasText && m.count > 1
+                        reveal: root.revealAll
+                        clickable: true
+                        tip: qsTr("Open the chat in Steam")
+                        onClicked: root.openChat(m.steamId)
+                        iconPath: m.avatar === "" ? Icons.mail : ""
+                        chatBadge: m.avatar !== ""
+                        tileContent: m.avatar !== "" ? avatarFace : null
+                        title: m.name
+                        detail: hasText ? m.text : qsTr("%n new message(s)", "", m.count)
+                        actions: Item {
+                            // The time or the count at the right; the pointer on the row swaps it for the cross.
+                            implicitWidth: Math.max(time.implicitWidth, pill.width, cross.implicitWidth)
+                            implicitHeight: cross.implicitHeight
+
+                            PlainLabel {
+                                id: time
+                                x: parent.width - width
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !message.pilled
+                                text: message.m.when
+                                color: Theme.notifications.timeText
+                                opacity: message.active ? 0 : Theme.notifications.timeOpacity
+                                font.pixelSize: Theme.notifications.timeSize
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                            }
+                            Rectangle {
+                                id: pill
+                                x: parent.width - width
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: message.pilled
+                                width: Math.max(height, pillText.implicitWidth + 2 * Theme.layout.spacingSmall + 2)
+                                height: Theme.notifications.countSize + Theme.layout.spacingSmall
+                                radius: height / 2
+                                color: Theme.notifications.messagePillBackground
+                                opacity: message.active ? 0 : 1
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+
+                                PlainLabel {
+                                    id: pillText
+                                    anchors.centerIn: parent
+                                    text: message.m.count
+                                    color: Theme.notifications.messagePillText
+                                    font.pixelSize: Theme.notifications.countFontSize
+                                    font.weight: Theme.font.strongWeight
+                                }
+                            }
+                            RowIcon {
+                                id: cross
+                                x: parent.width - width
+                                opacity: message.active ? 1 : 0
+                                visible: opacity > 0
+                                enabled: message.active
+                                icon: Icons.close
+                                tip: qsTr("Hide until they write again")
+                                onClicked: Notifications.dismissMessage(message.m.steamId)
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: avatarFace
+
+                    ArtThumb {
+                        aspect: 1
+                        cornerRadius: Theme.notifications.tileRadius
+                        color: Theme.notifications.tileBackground
+                        source: cell.row.message?.avatar ?? ""
+                        iconWhenEmpty: false
                     }
                 }
 

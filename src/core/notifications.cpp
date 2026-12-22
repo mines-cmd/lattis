@@ -92,7 +92,18 @@ void Notifications::setSample(int needs, int updates, int imports)
 
 QString Notifications::tooltip() const
 {
-    return NotificationText::tooltip(m_needs, m_updates, m_imports);
+    return NotificationText::tooltip(m_needs, messagesCount(), m_updates, m_imports);
+}
+
+void Notifications::setMessages(const QVariantList &rows)
+{
+    if (rows == m_messages)
+        return;
+    const bool count = rows.size() != m_messages.size();
+    m_messages = rows;
+    emit messagesChanged();
+    if (count)
+        emit changed();
 }
 
 QVariantList Notifications::recent() const

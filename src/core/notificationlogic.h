@@ -39,8 +39,8 @@ Result resolve(const Input &input);
 }
 
 namespace NotificationText {
-// "Notifications: 2 need you, 5 updates, 1 import to tidy up", or "Notifications: All caught up".
-QString tooltip(int needsYou, int updates, int imports);
+// "Notifications: 2 need you, 3 friends wrote, 5 updates, 1 import to tidy up", or "Notifications: All caught up".
+QString tooltip(int needsYou, int friends, int updates, int imports);
 }
 
 // One finished event kept under Recent.

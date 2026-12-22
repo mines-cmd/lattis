@@ -49,6 +49,8 @@ public:
     void start();
     Q_INVOKABLE QString setStatus(const QString &status);
     Q_INVOKABLE QString openFriends();
+    // Opens that friend's chat in Steam (starting it if it is closed); only a steamid64 is passed on.
+    Q_INVOKABLE QString openChat(const QString &steamId);
 
     // The status name in a localconfig.vdf's text for this account, or empty.
     static QString parse(const QByteArray &vdf, const QString &accountId);

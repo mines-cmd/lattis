@@ -45,7 +45,7 @@ missing-property qml/settings/SettingsMenu.qml 6
 missing-property qml/settings/SettingsMenuItem.qml 10
 missing-property qml/settings/SettingsMenuSlider.qml 4
 missing-property qml/settings/SettingsWindow.qml 9
-missing-property qml/settings/SteamPage.qml 2
+missing-property qml/settings/SteamPage.qml 3
 missing-property qml/settings/TextContextMenu.qml 15
 missing-property qml/settings/ThemePickColumn.qml 11
 missing-property qml/settings/ThemeSettingsList.qml 2

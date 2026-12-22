@@ -39,6 +39,7 @@
 #include <QLocale>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QUrl>
 #include <QTimer>
 #include <QtConcurrent>
 
@@ -460,5 +461,31 @@ void Services::startAfterFirstFrame()
     QTimer::singleShot(0, [&library] { SavesSettings::startDailyCheck([&library] { return SavesBackup::anyOn(library); }); });
     QTimer::singleShot(0, [] { SteamLibrarySync::instance()->startDaily(); });
     QTimer::singleShot(0, [] { SteamFriends::instance()->startDaily(); });
-    QTimer::singleShot(0, [] { SteamMessages::instance()->start(); });
+    QTimer::singleShot(0, [] {
+        SteamMessages *messages = SteamMessages::instance();
+        Notifications *notifications = Notifications::instance();
+        const auto row = [](const SteamMessages::Message &m) {
+            return QVariantMap{{QStringLiteral("steamId"), m.steamId},
+                               {QStringLiteral("name"), m.name},
+                               {QStringLiteral("avatar"), m.avatar.isEmpty() ? QString() : QUrl::fromLocalFile(m.avatar).toString()},
+                               {QStringLiteral("text"), m.text},
+                               {QStringLiteral("count"), m.count},
+                               {QStringLiteral("at"), m.at.toMSecsSinceEpoch()}};
+        };
+        const auto publish = [messages, notifications, row] {
+            QVariantList rows;
+            for (const SteamMessages::Message &m : messages->messages())
+                rows.append(row(m));
+            notifications->setMessages(rows);
+        };
+        QObject::connect(messages, &SteamMessages::changed, notifications, publish);
+        // A name or a picture that arrives after the message does.
+        QObject::connect(SteamFriends::instance(), &SteamFriends::changed, notifications, publish);
+        QObject::connect(messages, &SteamMessages::arrived, notifications,
+                         [notifications, row](const SteamMessages::Message &m) { notifications->arriveMessage(row(m)); });
+        QObject::connect(notifications, &Notifications::messageDismissed, messages, &SteamMessages::dismiss);
+        QObject::connect(notifications, &Notifications::messagesPollRequested, messages, &SteamMessages::pollNow);
+        publish();
+        messages->start();
+    });
 }

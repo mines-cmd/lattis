@@ -57,12 +57,15 @@ Result resolve(const Input &input)
 }
 
 namespace NotificationText {
-QString tooltip(int needsYou, int updates, int imports)
+QString tooltip(int needsYou, int friends, int updates, int imports)
 {
     QStringList parts;
     if (needsYou > 0)
         parts.append(needsYou == 1 ? QCoreApplication::translate("Notifications", "1 needs you")
                                    : QCoreApplication::translate("Notifications", "%1 need you").arg(needsYou));
+    if (friends > 0)
+        parts.append(friends == 1 ? QCoreApplication::translate("Notifications", "1 friend wrote")
+                                  : QCoreApplication::translate("Notifications", "%1 friends wrote").arg(friends));
     if (updates > 0)
         parts.append(updates == 1 ? QCoreApplication::translate("Notifications", "1 update")
                                   : QCoreApplication::translate("Notifications", "%1 updates").arg(updates));

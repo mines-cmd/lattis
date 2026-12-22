@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
-// The bell's badge: the number of things that need you, in the warning color, or else a dot while an update waits or
-// an Import set folders aside. See docs/code/qml.md.
+// The bell's badge: the number of things that need you and of friends who wrote, in the warning color, or else a dot
+// while an update waits or an Import set folders aside. See docs/code/qml.md.
 Item {
     id: root
 
@@ -15,7 +15,7 @@ Item {
     // A ring in the bar's color around the badge; the logo cuts the badge out of itself instead.
     property bool ring: true
 
-    readonly property int count: started ? Notifications.needsCount : 0
+    readonly property int count: started ? Notifications.needsCount + Notifications.messagesCount : 0
     readonly property bool dot: started && count === 0 && (Notifications.updatesWaiting || Notifications.importCount > 0)
     readonly property bool shown: count > 0 || dot
     readonly property bool counting: count > 0

@@ -69,6 +69,32 @@ def broken_steam(**options):
     return run
 
 
+def with_messages(base, extra=""):
+    """A scenario's setup plus a sign-in and unread messages from Mira (two) and Ben (one)."""
+    def run(dirs):
+        base(dirs)
+        folder = dirs.env["LATTIS_STEAM_WEB_FIXTURES"]
+        offset = 76561197960265728
+        write_json(os.path.join(folder, "signin.json"), {"account_name": "Demo"})
+        write_json(os.path.join(folder, "IFriendMessagesService-GetActiveMessageSessions-v1.json"),
+                   {"response": {"message_sessions": [
+                       {"accountid_friend": int(IDS[0]) - offset, "last_message": 1800000100, "last_view": 1,
+                        "unread_message_count": 2},
+                       {"accountid_friend": int(IDS[1]) - offset, "last_message": 1800000200, "last_view": 1,
+                        "unread_message_count": 1}], "timestamp": 1800000300}})
+        for i, text in ((IDS[0], "are you around?"), (IDS[1], "gg")):
+            write_json(os.path.join(folder, f"IFriendMessagesService-GetRecentMessages-v1-{i}.json"),
+                       {"response": {"messages": [{"accountid": int(i) - offset, "timestamp": 1800000100,
+                                                   "message": text}], "more_available": False}})
+        if extra:
+            path = os.path.join(dirs.data, "settings.toml")
+            with open(path) as f:
+                text = f.read()
+            with open(path, "w") as f:
+                f.write(text.replace('path = "steam"', 'path = "steam"' + extra))
+    return run
+
+
 NO_STEAM = "wait 300\nexpect-has Couldn't open Steam\n"
 GRID = ('\n[general]\nview = "grid"\ngrid_show_titles = true\ngrid_cover_width = 100\n'
         '\n[game_page]\ngrid_panels = ["info", "friends"]\n')
@@ -138,6 +164,17 @@ SCENARIOS = [
     Scenario("the grid's panel says it too",
              [("click Hades\n" + FETCHED + "expect View all\nclick Ben\n" + NO_STEAM, None)],
              broken_steam(game_page=GRID)),
+    Scenario("unread messages: a Messages section (newest first, with the text and a count), the bell's number and a click on a row",
+             [(FETCHED + "key F6\nwait 500\nexpect Messages\nexpect Open Steam chat\nexpect Ben\nexpect gg\nexpect Mira\n"
+               "expect are you around?\nclick Ben\n" + NO_STEAM, None)],
+             with_messages(broken_steam())),
+    Scenario("with Show message text off the rows only count the messages",
+             [(FETCHED + "key F6\nwait 500\nexpect Messages\nexpect 2 new messages\nexpect 1 new message\n"
+               "expect-not are you around?\nexpect-not gg\n", None)],
+             with_messages(setup(), "\nmessage_text = false")),
+    Scenario("with Friend messages off there is no section",
+             [(FETCHED + "key F6\nwait 500\nexpect All caught up\nexpect-not Messages\nexpect-not Mira\n", None)],
+             with_messages(setup(), "\nfriend_messages = false")),
 ]
 
 sys.exit(run_scenarios(SCENARIOS))

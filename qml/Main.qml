@@ -2374,6 +2374,46 @@ ApplicationWindow {
         anchors.bottomMargin: edge
     }
 
+    // Friends' messages in a place of their own, when the style says so (toast.messages_position). Made only then; with
+    // "same" they go into the stack above.
+    Loader {
+        id: messageToasts
+        anchors.fill: parent
+        active: Theme.toast.messagesPosition !== "same"
+        sourceComponent: ToastStack {
+            channel: "messages"
+            position: Theme.toast.messagesPosition
+            leftInset: General.railHidden ? 0 : Theme.rail.width
+            // The top places start under the toolbar and the window's buttons.
+            anchors.top: atTop ? parent.top : undefined
+            anchors.topMargin: Math.max(toolbar.y + toolbar.height, windowControls.y + windowControls.height) + edge
+            anchors.bottom: atTop ? undefined : parent.bottom
+            anchors.bottomMargin: edge
+        }
+    }
+
+    // The window's own place for what a friend wrote: the stack that takes it, and what a click on it does.
+    function showFriendMessage(message) {
+        const stack = Theme.toast.messagesPosition === "same" ? toast : messageToasts.item
+        stack?.push({
+            channel: "messages",
+            title: message.name,
+            text: message.text !== "" ? message.text : qsTr("%n new message(s)", "", message.count),
+            image: message.avatar,
+            open: () => {
+                const error = SteamStatus.openChat(message.steamId)
+                if (error !== "")
+                    toast.fail(qsTr("Couldn't open Steam"), error)
+            }
+        })
+    }
+
+    Connections {
+        // Not before the first frame: it is made when asked for.
+        target: window.startedUp ? Notifications : null
+        function onMessageArrived(message) { window.showFriendMessage(message) }
+    }
+
     WindowControls {
         id: windowControls
         panel: true

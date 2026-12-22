@@ -39,6 +39,10 @@ class Notifications : public QObject
     Q_PROPERTY(bool updatesWaiting READ updatesWaiting NOTIFY changed)
     // The Imports with a notice to show.
     Q_PROPERTY(int importCount READ importCount NOTIFY changed)
+    // The Steam friends with messages not read yet (Messages section).
+    Q_PROPERTY(int messagesCount READ messagesCount NOTIFY changed)
+    // Newest first: {steamId, name, avatar (a URL), text, count, when}.
+    Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
     Q_PROPERTY(QString tooltip READ tooltip NOTIFY changed)
     // "toolbar", "rail" or "logo": where the bell is, whatever the user chose (General's bellPlace).
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
@@ -61,6 +65,8 @@ public:
     int updatesCount() const { return m_updates; }
     bool updatesWaiting() const { return m_updates > 0; }
     int importCount() const { return m_imports; }
+    int messagesCount() const { return int(m_messages.size()); }
+    QVariantList messages() const { return m_messages; }
     QString tooltip() const;
     QString place() const;
     QString placeNote() const;
@@ -80,8 +86,23 @@ public:
     // Reads the two small files the checks leave, so call it when the answer is shown, not on every change.
     Q_INVOKABLE QString checkedText() const;
 
+    // core/ can't include steam/: the Steam messages' list is handed in whenever it changes, and a new message as it
+    // arrives. Rows are {steamId, name, avatar, text, count, at (ms)}.
+    void setMessages(const QVariantList &rows);
+    void arriveMessage(const QVariantMap &message) { emit messageArrived(message); }
+    // Hides a friend's row until they write again; the Steam side does it (messageDismissed).
+    Q_INVOKABLE void dismissMessage(const QString &steamId) { emit messageDismissed(steamId); }
+    // Asks the Steam side to poll now, which a changed Friend messages or Show message text switch needs.
+    Q_INVOKABLE void pollMessages() { emit messagesPollRequested(); }
+
 signals:
     void changed();
+    void messagesChanged();
+    // A friend wrote something the user wasn't told about (the toast): {steamId, name, avatar, text, count}.
+    void messageArrived(const QVariantMap &message);
+    // The user hid a friend's row until they write again.
+    void messageDismissed(const QString &steamId);
+    void messagesPollRequested();
     void placeChanged();
     void recentChanged();
     // A new item appeared under Needs you (the bell swings).
@@ -98,6 +119,7 @@ private:
     int m_needs = 0;
     int m_updates = 0;
     int m_imports = 0;
+    QVariantList m_messages;
     int m_sampleNeeds = -1;
     int m_sampleUpdates = -1;
     int m_sampleImports = -1;

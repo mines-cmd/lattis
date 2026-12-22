@@ -35,8 +35,14 @@ Item {
 
     // From the window's side to a toast at the bottom left or right.
     readonly property real edge: 3 * Theme.layout.spacing
-    readonly property bool atLeft: Theme.toast.position === "bottom_left"
-    readonly property bool atRight: Theme.toast.position === "bottom_right"
+    // "bottom_center", "bottom_left", "bottom_right", "top_left" or "top_right": where the stack stands in its parent. A
+    // second stack for the messages of friends (`channel`) takes its own from the theme.
+    property string position: Theme.toast.position
+    // "" takes every toast that is pushed to it; another name only those pushed with that `channel`.
+    property string channel: ""
+    readonly property bool atTop: position.startsWith("top_")
+    readonly property bool atLeft: position.endsWith("_left")
+    readonly property bool atRight: position.endsWith("_right")
     readonly property real available: parent ? parent.width - (atLeft ? leftInset : 0) - 2 * edge : Infinity
     // The widest a toast gets: the theme's width, or less where the window is narrower.
     readonly property real toastWidth: Math.max(0, Math.min(Theme.toast.width, available))
@@ -77,7 +83,8 @@ Item {
             }
         }
         // Fanned past the window: the column stops `3 × spacing` below the window's top.
-        const cap = Math.max(parent ? parent.height - edge - anchors.bottomMargin - headerRoom : Infinity,
+        const cap = Math.max(parent ? parent.height - edge - (atTop ? anchors.topMargin : anchors.bottomMargin) - headerRoom
+                                    : Infinity,
                              front.length > 0 ? heights[front[0].key] : 0)
         return { at, height: fanned ? Math.min(height, cap) : height, full: height, width, backKey,
                  hiddenCount: Math.max(0, front.length - count) }
@@ -125,12 +132,19 @@ Item {
     }
 
     function push(options: var): string {
+        if (channel !== "" && (options.channel ?? "") !== channel)
+            return ""
         const fields = {
             text: options.text ?? "",
             details: options.details ?? "",
             kind: options.kind ?? "",
             action: options.action ?? null,
-            duration: options.duration ?? 0
+            duration: options.duration ?? 0,
+            // A toast with a title is a friend's message: a picture, the name above the words, and a click anywhere
+            // on it runs `open`.
+            title: options.title ?? "",
+            image: options.image ?? "",
+            open: options.open ?? null
         }
         // Two changes can word their toasts alike; each keeps its own Undo unless it says it replaces one.
         const undo = fields.action?.isUndo === true
@@ -138,6 +152,7 @@ Item {
         const named = (options.id ?? "") !== ""
         const old = named ? live.find(t => t.id === options.id)
                           : live.find(t => t.text === fields.text && t.details === fields.details && t.kind === fields.kind
+                                          && t.title === fields.title
                                           && (undo ? merge !== undefined && t.action?.merge === merge
                                                    : t.action?.isUndo !== true))
         if (old) {
@@ -220,6 +235,7 @@ Item {
             if (left === 0)
                 continue
             list.push({ text: entry.text, details: entry.details, kind: entry.kind, action: entry.action,
+                        title: entry.title, image: entry.image, open: entry.open, channel,
                         duration: left, id: entry.named ? entry.id : "" })
         }
         return list
@@ -260,7 +276,7 @@ Item {
             return -1
         if (entry.duration !== 0)
             return Math.max(-1, entry.duration)
-        return linked ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
+        return linked || entry.open ? Math.max(Theme.toast.duration, actionDuration) : Theme.toast.duration
     }
 
     function show(text: string, link, minimum = 0) {
@@ -444,12 +460,14 @@ Item {
                 anchors.fill: parent
                 gradient: Gradient {
                     orientation: Gradient.Vertical
-                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 1 - column.fade) } // ui-lint: allow mask alpha, not a color
+                    // The end older toasts wait beyond fades out: the top of a stack at the bottom, the bottom of one at the top.
+                    GradientStop { position: 0; color: root.atTop ? "white" : Qt.rgba(1, 1, 1, 1 - column.fade) } // ui-lint: allow mask alpha, not a color
                     GradientStop {
-                        position: Math.min(1, (root.overhang + column.fadeHeight) / Math.max(1, column.height))
+                        position: root.atTop ? Math.max(0, 1 - column.fadeHeight / Math.max(1, column.height))
+                                           : Math.min(1, (root.overhang + column.fadeHeight) / Math.max(1, column.height))
                         color: "white"
                     }
-                    GradientStop { position: 1; color: "white" }
+                    GradientStop { position: 1; color: root.atTop ? Qt.rgba(1, 1, 1, 1 - column.fade) : "white" } // ui-lint: allow mask alpha, not a color
                 }
             }
         }
@@ -457,13 +475,14 @@ Item {
         WheelHandler {
             enabled: root.overflowing
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => root.scroll = Math.max(0, Math.min(root.maxScroll, root.scroll + event.angleDelta.y / 2))
+            onWheel: event => root.scroll = Math.max(0, Math.min(root.maxScroll,
+                                                                 root.scroll + (root.atTop ? -event.angleDelta.y : event.angleDelta.y) / 2))
         }
 
-    // The stack's bottom center, which stays put while the stack's size changes.
+    // The stack's bottom center (its top center at the top of the window), which stays put while the stack's size changes.
     Item {
         x: Math.round(root.width / 2) + root.overhang
-        y: root.height + root.overhang
+        y: root.atTop ? root.overhang : root.height + root.overhang
 
         Repeater {
             id: cards
@@ -486,16 +505,21 @@ Item {
                 readonly property bool shortened: tooLong(entry)
                 readonly property string shownText: (shortened ? entry.text : entry.details || entry.text) ?? ""
                 readonly property string linkText: shortened ? qsTr("Show") : action?.text ?? ""
+                // A friend's message: their picture, then their name over the words, which stay on one line.
+                readonly property bool rich: (entry.title ?? "") !== ""
+                readonly property real iconSize: rich ? Theme.notifications.tileSize : kindIcon.size
                 // What the icon and the link take beside the words.
-                readonly property real beside: kindIcon.size + row.spacing
+                readonly property real beside: iconSize + row.spacing
                                              + (linkText !== "" ? row.spacing + link.implicitWidth : 0)
                 // The words on one line, or the most the card leaves them, where they wrap.
                 readonly property real labelWidth: Math.max(0, Math.min(root.room - beside,
-                    metrics.height > 0 ? Math.ceil(metrics.advanceWidth(shownText)) + 1 : root.room - beside))
+                    metrics.height > 0 ? Math.ceil(Math.max(metrics.advanceWidth(shownText),
+                                                            rich ? titleMetrics.advanceWidth(entry.title) : 0)) + 1
+                                       : root.room - beside))
                 // Its own width: the padding, the icon, the words and the link.
                 readonly property real naturalWidth: 40 + beside + labelWidth
                 readonly property real naturalHeight: Math.max(44, Math.ceil(Math.max(
-                    label.implicitHeight, linkText !== "" ? link.implicitHeight : 0, kindIcon.size)) + 24)
+                    words.implicitHeight, linkText !== "" ? link.implicitHeight : 0, iconSize)) + 24)
 
                 // Measured from the entry itself: the text and link shown follow from the answer, and the
                 // clock asks before the bindings have caught up with a new entry.
@@ -593,10 +617,11 @@ Item {
                 readonly property real edgeX: root.atLeft ? -root.width / 2
                     : root.atRight ? root.width / 2 - width : -width / 2
                 x: Math.round(side + pullX + edgeX)
-                y: Math.round(rise + pullY - lift - height + root.scroll)
+                // `rise` and `pullY` run toward the window's edge the stack stands at, `lift` and `scroll` away from it.
+                y: Math.round(root.atTop ? lift - rise - pullY - root.scroll : rise + pullY - lift - height + root.scroll)
                 // A dragged one passes over the others, until it's back in its place.
                 z: pullX !== 0 || pullY !== 0 || thrown !== "" ? 1 : -depth
-                transformOrigin: Item.Bottom
+                transformOrigin: root.atTop ? Item.Top : Item.Bottom
                 opacity: appear * shade
                 radius: Theme.toast.radius
                 fill: Theme.toast.background
@@ -644,7 +669,8 @@ Item {
                     // It starts below the window's bottom edge; with motion off it only fades in.
                     if (Motion.on) {
                         appear = 1
-                        rise = (root.parent ? root.parent.height - root.y - root.height : 0) + height
+                        rise = root.atTop ? root.y + height
+                                        : (root.parent ? root.parent.height - root.y - root.height : 0) + height
                     }
                     ready = true
                     appear = 1
@@ -700,6 +726,10 @@ Item {
                 FontMetrics {
                     id: metrics
                     font: label.font
+                }
+                FontMetrics {
+                    id: titleMetrics
+                    font: titleLabel.font
                 }
                 Timer {
                     id: life
@@ -765,7 +795,7 @@ Item {
                             enabled: !card.leaving && !card.hidden
                             hoverEnabled: true
                             acceptedButtons: Qt.AllButtons
-                            cursorShape: Qt.ArrowCursor
+                            cursorShape: card.entry.open && card.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
                             preventStealing: true
 
                             onPressed: mouse => {
@@ -786,10 +816,18 @@ Item {
                                     root.swiping = card.key
                                 }
                                 card.pullX = axis === "x" ? x : 0
-                                card.pullY = axis === "y" ? Math.max(0, y) : 0
+                                card.pullY = axis === "y" ? Math.max(0, root.atTop ? -y : y) : 0
                             }
                             onReleased: release(true)
                             onCanceled: release(false)
+                            // A friend's message opens its chat when it is clicked, not when it is dragged.
+                            onClicked: mouse => {
+                                if (mouse.button !== Qt.LeftButton || axis !== "" || !card.reachable || !card.entry.open)
+                                    return
+                                const open = card.entry.open
+                                root.dismiss(card.entry.id)
+                                open()
+                            }
                         }
 
                         // Cuts the message off while the toast is still growing to its own height.
@@ -807,6 +845,7 @@ Item {
 
                                 BusyIcon {
                                     id: kindIcon
+                                    visible: !card.rich
                                     anchors.verticalCenter: parent.verticalCenter
                                     busy: card.kind === "loading"
                                     idlePath: card.kind === "success" ? Icons.check : card.kind === "error" ? Icons.alertLine : Icons.informationLine
@@ -814,14 +853,80 @@ Item {
                                     color: card.kindColor
                                 }
 
-                                PlainLabel {
-                                    id: label
+                                // The friend's picture with the chat badge, as in the notification center; the envelope
+                                // for someone who isn't a friend.
+                                Item {
+                                    visible: card.rich
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: card.labelWidth
-                                    text: card.shownText
-                                    // A path has no spaces to break at.
-                                    wrapMode: Text.Wrap
-                                    color: Theme.toast.text
+                                    width: Theme.notifications.tileSize
+                                    height: width
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: Theme.notifications.tileRadius
+                                        color: Theme.notifications.tileBackground
+                                        visible: (card.entry.image ?? "") === ""
+
+                                        Icon {
+                                            anchors.centerIn: parent
+                                            path: Icons.mail
+                                            size: Theme.notifications.tileIconSize
+                                            color: Theme.notifications.tileIcon
+                                        }
+                                    }
+                                    ArtThumb {
+                                        anchors.fill: parent
+                                        visible: (card.entry.image ?? "") !== ""
+                                        aspect: 1
+                                        cornerRadius: Theme.notifications.tileRadius
+                                        color: Theme.notifications.tileBackground
+                                        source: card.entry.image ?? ""
+                                    }
+                                    Rectangle {
+                                        visible: (card.entry.image ?? "") !== ""
+                                        x: parent.width - width + Theme.layout.spacingSmall
+                                        y: parent.height - height + Theme.layout.spacingSmall
+                                        width: Theme.notifications.messageBadgeSize
+                                        height: width
+                                        radius: width / 2
+                                        color: Theme.notifications.messageBadgeBackground
+                                        border.color: Theme.toast.background
+                                        border.width: Theme.layout.ringWidth
+
+                                        Icon {
+                                            anchors.centerIn: parent
+                                            path: Icons.chatBubble
+                                            size: Theme.notifications.messageBadgeIconSize
+                                            strokeWidth: 3
+                                            color: Theme.notifications.messageBadgeIcon
+                                        }
+                                    }
+                                }
+
+                                Column {
+                                    id: words
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 1
+
+                                    PlainLabel {
+                                        id: titleLabel
+                                        visible: card.rich
+                                        width: card.labelWidth
+                                        text: card.entry.title ?? ""
+                                        elide: Text.ElideRight
+                                        color: Theme.toast.text
+                                        font.weight: Theme.font.emphasisWeight
+                                    }
+                                    PlainLabel {
+                                        id: label
+                                        width: card.labelWidth
+                                        text: card.shownText
+                                        // A path has no spaces to break at; a message from a friend is cut instead.
+                                        wrapMode: card.rich ? Text.NoWrap : Text.Wrap
+                                        elide: card.rich ? Text.ElideRight : Text.ElideNone
+                                        color: card.rich ? Theme.notifications.mutedText : Theme.toast.text
+                                        font.pixelSize: card.rich ? Theme.notifications.detailSize : Theme.font.size
+                                    }
                                 }
                             }
 
@@ -897,7 +1002,8 @@ Item {
             width: Math.max(height, moreLabel.implicitWidth + 2 * Theme.layout.spacing + 2)
             height: Math.ceil(moreLabel.implicitHeight) + Theme.layout.spacingSmall + 2
             x: Math.round((back ? back.x + back.width / 2 : 0) - width / 2)
-            y: Math.round(-(back ? back.lift + back.height * back.scale : 0) - height / 2)
+            y: Math.round(root.atTop ? (back ? back.lift + back.height * back.scale : 0) - height / 2
+                                   : -(back ? back.lift + back.height * back.scale : 0) - height / 2)
             z: 2
             radius: Theme.toast.moreRadius
             color: Theme.toast.moreBackground
@@ -937,8 +1043,11 @@ Item {
         }
         Component.onCompleted: shown = root.live.length
 
+        // Past the end the fanned column grows toward: above a stack at the bottom, under one at the top.
+        readonly property real below: root.atTop ? Theme.toast.gap : 0
+
         x: 0
-        y: -(root.headerHeight + Theme.toast.gap)
+        y: root.atTop ? root.height : -(root.headerHeight + Theme.toast.gap)
         width: root.width
         height: root.headerHeight + Theme.toast.gap
         opacity: wanted ? 1 : 0
@@ -959,7 +1068,7 @@ Item {
 
         PlainLabel {
             x: Theme.layout.spacing / 2
-            y: Math.round((root.headerHeight - height) / 2)
+            y: Math.round(header.below + (root.headerHeight - height) / 2)
             text: qsTr("%n message(s)", "", header.shown)
             color: Theme.toast.headerText
             font.pixelSize: Theme.font.smallSize
@@ -967,7 +1076,7 @@ Item {
 
         TextLink {
             x: parent.width - width - Theme.layout.spacing / 2
-            y: Math.round((root.headerHeight - height) / 2)
+            y: Math.round(header.below + (root.headerHeight - height) / 2)
             enabled: header.wanted
             text: qsTr("Clear all")
             padding: 0
@@ -1001,7 +1110,7 @@ Item {
         width: Math.max(height, olderLabel.implicitWidth + 2 * Theme.layout.spacing + 2)
         height: Math.ceil(olderLabel.implicitHeight) + Theme.layout.spacingSmall + 2
         x: Math.round((root.width - width) / 2)
-        y: Math.round(-height / 2)
+        y: Math.round(root.atTop ? root.height - height / 2 : -height / 2)
         z: 3
         radius: Theme.toast.moreRadius
         color: Theme.toast.moreBackground

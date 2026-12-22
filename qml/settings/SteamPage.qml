@@ -25,6 +25,22 @@ SettingsPage {
         root.errorText = Library.setSteamValue(key, value)
     }
 
+    // Both switches change what the next poll shows, so it runs now.
+    function setMessages(key, value) {
+        root.errorText = Library.setSteamValue(key, value)
+        if (root.errorText === "")
+            Notifications.pollMessages()
+    }
+
+    readonly property var messagePositions: [
+        { id: "same", text: qsTr("Same as other messages") },
+        { id: "bottom_center", text: qsTr("Bottom center") },
+        { id: "bottom_left", text: qsTr("Bottom left") },
+        { id: "bottom_right", text: qsTr("Bottom right") },
+        { id: "top_left", text: qsTr("Top left") },
+        { id: "top_right", text: qsTr("Top right") }
+    ]
+
     function reveal(item) {
         if (item === "shortcuts")
             openPicker()
@@ -32,6 +48,9 @@ SettingsPage {
             Qt.callLater(openSignIn)
         else if (item === "whole")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(wholeHeader.y,
+                                   root.flickable.contentHeight - root.flickable.height)))
+        else if (item === "messages")
+            Qt.callLater(() => root.flickable.contentY = Math.max(0, Math.min(messagesHeader.y,
                                    root.flickable.contentHeight - root.flickable.height)))
         else if (item === "presets")
             Qt.callLater(() => root.flickable.contentY = Math.max(0, root.flickable.contentHeight - root.flickable.height))
@@ -168,6 +187,60 @@ SettingsPage {
         onFailed: text => root.errorText = text
         onMessage: (text, link) => root.message(text, link)
         onSignInRequested: root.openSignIn()
+    }
+
+    SettingsSectionHeader {
+        id: messagesHeader
+        text: qsTr("Friend messages")
+    }
+    SettingsNote {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("A notice in the notification center and a message when a friend writes to you. It needs the sign-in "
+                   + "above, only reads, and never replies or marks anything read.")
+    }
+    SettingsCard {
+        SettingsLabeledRow {
+            label: qsTr("Friend messages")
+            note: qsTr("Tell me when a friend has written to me")
+            SettingsSwitch {
+                checked: root.steam.friendMessages
+                onToggled: root.setMessages("friend_messages", checked)
+            }
+        }
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: root.dividerGap
+        }
+        SettingsLabeledRow {
+            Layout.topMargin: root.dividerGap
+            enabled: root.steam.friendMessages
+            label: qsTr("Show message text")
+            note: qsTr("Off: only how many new messages")
+            SettingsSwitch {
+                checked: root.steam.messageText
+                onToggled: root.setMessages("message_text", checked)
+            }
+        }
+        SettingsDivider {
+            outset: true
+            visible: Theme.settingsWindow.rowDividers
+            Layout.topMargin: root.dividerGap
+        }
+        SettingsLabeledRow {
+            Layout.topMargin: root.dividerGap
+            enabled: root.steam.friendMessages
+            label: qsTr("Message position")
+            note: qsTr("Apart from other messages")
+            SettingsComboBox {
+                Layout.preferredWidth: 200
+                textRole: "text"
+                model: root.messagePositions
+                currentIndex: Math.max(0, root.messagePositions.findIndex(p => p.id === Theme.toast.messagesPosition))
+                onActivated: index => Theme.setValue("toast", "messages_position", root.messagePositions[index].id)
+            }
+        }
     }
 
     SettingsSectionHeader { visible: FfmpegTool.ownCopy; text: qsTr("ffmpeg") }
