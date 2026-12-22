@@ -119,7 +119,7 @@ public:
         std::function<void()> changed; // the rows, soon: progress comes often
         std::function<void(const QString &id, bool failed)> checkEnded;
         std::function<void(const QString &text)> message;
-        std::function<void(const QString &name, const QString &version, const QString &notes)> updated;
+        std::function<void(const QString &name, const QString &version, const QString &notes, const QString &id)> updated;
     };
 
     // `owner` parents what a job starts, and its going ends their signals.

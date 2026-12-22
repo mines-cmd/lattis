@@ -197,7 +197,7 @@ void EmulatorInstaller::installed(const QString &id, const InstallJobs::Job &job
     if (m_jobs.setup.redetect)
         m_jobs.setup.redetect();
     if (updated)
-        m_jobs.events.updated(job.emulatorName, job.release.tag, job.release.notes);
+        m_jobs.events.updated(job.emulatorName, job.release.tag, job.release.notes, id);
 }
 
 void EmulatorInstaller::removeAppImage(const EmulatorDef &emulator, const InstallRecord &record)

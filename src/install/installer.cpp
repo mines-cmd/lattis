@@ -93,9 +93,8 @@ Installer::Installer(const Setup &setup, QObject *parent)
                      .changed = [this] { changed(); },
                      .checkEnded = [this](const QString &id, bool failed) { m_lookup.ended(id, failed); },
                      .message = [this](const QString &text) { emit message(text); },
-                     .updated = [this](const QString &name, const QString &version, const QString &notes) {
-                         emit emulatorUpdated(name, version, notes);
-                     }};
+                     .updated = [this](const QString &name, const QString &version, const QString &notes,
+                                       const QString &id) { emit emulatorUpdated(name, version, notes, id); }};
     m_lookup.events = {.check =
                            [this](const InstallJobs::Target &target) {
                                if (target.game)

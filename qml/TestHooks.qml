@@ -156,9 +156,9 @@ Item {
 
     function emulatorNotesForScreenshot(mode) {
         const notes = qsTr("## Highlights\n\n- Faster shader compilation\n- Fixed crash on startup with some controllers\n- New **Vulkan** renderer option\n\nSee the [full changelog](https://example.com).")
-        window.emulatorUpdated("Eden", "v0.2.1", notes)
+        window.emulatorUpdated("Eden", "v0.2.1", notes, "eden")
         if (mode === "many")
-            window.emulatorUpdated("DuckStation", "0.1-9000", "")
+            window.emulatorUpdated("DuckStation", "0.1-9000", "", "duckstation")
         if (mode !== "toast")
             window.openEmulatorNotes()
     }

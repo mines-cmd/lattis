@@ -112,7 +112,7 @@ signals:
     // Every look checkUpdatesAsked() started is over; failed of them couldn't reach the release.
     void updatesChecked(int checked, int failed);
     // An AppImage update (an emulator's or a game's, by its name) finished; notes is the release's, possibly empty.
-    void emulatorUpdated(const QString &name, const QString &version, const QString &notes);
+    void emulatorUpdated(const QString &name, const QString &version, const QString &notes, const QString &id);
     // Something to tell the user that no card shows (the old build the trash refused, and where it is).
     void message(const QString &text);
 

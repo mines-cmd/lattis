@@ -245,5 +245,5 @@ void GameUpdater::installed(const QString &key, const InstallJobs::Job &job, con
     m_jobs.events.rebuild();
     if (m_jobs.setup.redetect)
         m_jobs.setup.redetect();
-    m_jobs.events.updated(job.emulatorName, job.release.tag, job.release.notes);
+    m_jobs.events.updated(job.emulatorName, job.release.tag, job.release.notes, key);
 }

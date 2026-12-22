@@ -617,11 +617,16 @@ ApplicationWindow {
     // Emulators and games updated since the toast last went away; one update at a time or "Update all".
     property var emulatorReleases: []
 
-    function emulatorUpdated(name, version, notes) {
-        // Still listed while this signal is handled; the entry keeps what it needs for good, as the update will
-        // be gone from Installer.updates.
+    // `id` is the install job's key: an emulator's id, or "game:<id>" (mod managers included).
+    function emulatorUpdated(name, version, notes, id) {
+        // The update is already gone from Installer.updates when this is emitted, so the icon comes from the
+        // thing updated; the entry keeps what it needs for good.
         const update = Installer.updates.find(u => u.name === name && u.version === version)
-        Notifications.addRecent({ kind: "updated", icon: "chip", image: update ? UpdateInfo.icon(update) : "",
+        const gameId = id.startsWith("game:") ? id.slice(5) : ""
+        const image = update ? UpdateInfo.icon(update)
+                    : gameId === "" ? Library.emulatorIcon(id)
+                    : UpdateInfo.icon({ kind: gameId.startsWith("mod-manager:") ? "manager" : "game", gameId })
+        Notifications.addRecent({ kind: "updated", icon: "chip", image: image,
                                   title: qsTr("Updated %1 to %2").arg(name).arg(version),
                                   notesRef: notes.trim() !== "" ? name + "|" + version : "", notes: notes,
                                   notesUrl: update?.url ?? "" })
@@ -724,7 +729,7 @@ ApplicationWindow {
     }
     Connections {
         target: Installer
-        function onEmulatorUpdated(name, version, notes) { window.emulatorUpdated(name, version, notes) }
+        function onEmulatorUpdated(name, version, notes, id) { window.emulatorUpdated(name, version, notes, id) }
         // Only ever an old version that couldn't go to the trash.
         function onMessage(text) { toast.fail(qsTr("Couldn't remove an old version"), text) }
         function onReviewRequested(gameId) { window.openUpdates(gameId) }
