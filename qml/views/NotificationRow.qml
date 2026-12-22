@@ -191,14 +191,17 @@ Item {
                 Layout.alignment: root.stacked ? Qt.AlignTop : Qt.AlignVCenter
                 spacing: 1
 
-                RowLayout {
+                // Not a layout: the title's width comes from the line's, and a layout that sizes a child from its own
+                // width rearranges itself forever.
+                Item {
                     id: titleLine
                     Layout.fillWidth: true
-                    spacing: Theme.layout.spacingSmall
+                    implicitHeight: titleLabel.implicitHeight
 
                     // Its own width, so the stamp sits right after it; the title is the one that gives way.
                     PlainLabel {
-                        Layout.maximumWidth: Math.max(0, titleLine.width - (stampLabel.visible ? stampLabel.implicitWidth + titleLine.spacing : 0))
+                        id: titleLabel
+                        width: Math.min(implicitWidth, Math.max(0, titleLine.width - (stampLabel.visible ? stampLabel.implicitWidth + Theme.layout.spacingSmall : 0)))
                         text: root.title
                         color: root.titleColor
                         elide: Text.ElideRight
@@ -207,13 +210,14 @@ Item {
                     }
                     PlainLabel {
                         id: stampLabel
+                        x: titleLabel.width + Theme.layout.spacingSmall
+                        anchors.baseline: titleLabel.baseline
                         visible: root.stamp !== ""
                         text: qsTr("· %1").arg(root.stamp)
                         color: Theme.notifications.timeText
                         opacity: root.stampOpacity
                         font.pixelSize: Theme.notifications.timeSize
                     }
-                    Item { Layout.fillWidth: true }
                 }
                 PlainLabel {
                     Layout.fillWidth: true

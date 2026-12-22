@@ -23,7 +23,8 @@ SettingsButton {
 
     flat: quiet
     fillOverride: tint !== "" ? Qt.alpha(tintColor, Theme.notifications.buttonTintOpacity)
-                : rowLit && !quiet && !primary ? Qt.lighter(lit ? Theme.controls.buttonHoverBackground : Theme.controls.buttonBackground,
+                : rowLit && !quiet && !primary ? Qt.lighter(Frosting.on(root) ? frostFill
+                                                            : lit ? Theme.controls.buttonHoverBackground : Theme.controls.buttonBackground,
                                                             Theme.notifications.buttonRowHoverLighten)
                 : "transparent"
     implicitHeight: Theme.notifications.buttonHeight

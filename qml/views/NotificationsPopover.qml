@@ -582,7 +582,7 @@ Popup {
                     : root.checkedText !== "" ? qsTr("Checked %1").arg(root.checkedText)
                     : qsTr("Not checked yet")
                 color: Theme.notifications.timeText
-                opacity: Theme.notifications.timeOpacity
+                opacity: Theme.notifications.recentTimeOpacity
                 font.pixelSize: Theme.notifications.detailSize
             }
             IconButton {
