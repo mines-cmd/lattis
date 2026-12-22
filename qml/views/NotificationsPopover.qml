@@ -656,6 +656,7 @@ Popup {
             }
 
             displaced: Transition {
+                enabled: root.opened
                 NumberAnimation {
                     property: "y"
                     duration: Motion.duration(Theme.notifications.collapseDuration)
@@ -701,7 +702,11 @@ Popup {
                     }
                 }
 
-                ListView.onRemove: removal.start()
+                // A closed panel keeps its model changes until it opens: they land at once rather than play then.
+                ListView.onRemove: {
+                    if (root.opened)
+                        removal.start()
+                }
 
                 SequentialAnimation {
                     id: removal
