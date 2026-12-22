@@ -85,7 +85,7 @@ The bell shows what needs you (a number), and, when nothing does but an update i
 ### Badge
 
 - `count_background`, `count_text`: the number's badge and its text.
-- `message_count_background`, `message_count_text`: the same, when the number counts only friends who wrote and nothing needs you (blue, like the chat badge on their picture, unless you change them). One thing that needs you brings back `count_background`.
+- `message_count_background`, `message_count_text`: the same, when the number counts only friends who wrote and nothing needs you (Steam's blue, `#1a9fff`, like the chat badge on their picture and the number pill on a Messages row, which follow `message_badge_background` and `message_badge_icon` unless you set `message_pill_background`, `message_pill_text` or these yourself). One thing that needs you brings back `count_background`.
 - `count_size`, `count_padding`, `count_font_size`: the badge's height (it is never narrower), the space left and right of the number, and its size.
 - `dot_color`, `dot_size`: the dot.
 - `ring_color`, `ring_width`: the ring around the badge so it reads on the button under it; 0 for none.
