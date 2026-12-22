@@ -1333,7 +1333,7 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
         if (const QString busy = prefixBusy(gameId); !busy.isEmpty())
             return busy;
         // The shortcut can't change while it runs, and a launch in between would make a new prefix.
-        return steamRunning() ? tr("Steam is running; close it first") : QString();
+        return m_library->prefixNeedsSteam(gameId) && steamRunning() ? tr("Steam is running; close it first") : QString();
     });
     m_library->setPrefixUse([this](const QString &gameId) {
         if (const auto [name, what] = prefixRunner(gameId); !name.isEmpty()) {
@@ -1341,7 +1341,7 @@ GameRunner::GameRunner(Library *library, const QString &dataDir, const QString &
                  : what == InPrefix::Program    ? Library::PrefixUse::Program
                                                 : Library::PrefixUse::Game;
         }
-        return steamRunning() ? Library::PrefixUse::Steam : Library::PrefixUse::Free;
+        return m_library->prefixNeedsSteam(gameId) && steamRunning() ? Library::PrefixUse::Steam : Library::PrefixUse::Free;
     });
     connect(&m_legendaryJobs, &LegendaryJobs::finished, this, &GameRunner::onLegendaryFinished);
     connect(&m_legendaryJobs, &LegendaryJobs::infoReady, this, &GameRunner::onInfoReady);

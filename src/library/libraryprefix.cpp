@@ -592,6 +592,11 @@ QVariantMap Library::prefixQuestion(const QString &id, const QString &folder, bo
             {QStringLiteral("managers"), managers}};
 }
 
+bool Library::prefixNeedsSteam(const QString &id) const
+{
+    return m_store.snapshot().content.games.value(id).runWith != QLatin1String("umu");
+}
+
 QString Library::movePrefix(const QString &id, const QString &folder, const QString &launchOptions)
 {
     if (m_store.readOnly())
@@ -814,6 +819,7 @@ QVariantList Library::prefixMoveCandidates() const
                                {QStringLiteral("why"), item.why},
                                {QStringLiteral("madeHere"), item.madeHere},
                                {QStringLiteral("fromSteam"), item.fromSteam},
+                               {QStringLiteral("needsSteam"), prefixNeedsSteam(item.id)},
                                {QStringLiteral("otherDrive"), item.otherDrive}});
     }
     return out;

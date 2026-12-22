@@ -52,7 +52,7 @@ Item {
     }
 
     function lookAtSteam() {
-        steamRunning = GameRunner.steamRunning()
+        steamRunning = !plan.adding && Library.prefixNeedsSteam(plan.id) && GameRunner.steamRunning()
         steamGame = steamRunning ? GameRunner.steamGameRunning() : ""
     }
 

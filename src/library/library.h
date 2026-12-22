@@ -661,6 +661,8 @@ public:
     bool movingPrefixes() const { return m_prefixMove.running() || m_prefixBatch.running(); }
     // What runs in a game's prefix, or could write to it.
     enum class PrefixUse { Free, Game, ModManager, Program, Steam };
+    // A prefix move closes Steam only for a game that has a shortcut there; umu-launcher games have none.
+    Q_INVOKABLE bool prefixNeedsSteam(const QString &id) const;
     void setPrefixUse(std::function<PrefixUse(const QString &id)> use) { m_prefixUse = std::move(use); }
     // A path as the last prefix move left it; unchanged when it wasn't in the moved folder.
     Q_INVOKABLE QString movedPath(const QString &path) const;

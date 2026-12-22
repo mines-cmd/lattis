@@ -126,7 +126,7 @@ AppDialog {
     }
 
     function lookAtSteam() {
-        const running = GameRunner.steamRunning()
+        const running = ticked.some(id => byId[id]?.needsSteam ?? true) && GameRunner.steamRunning()
         const game = running ? GameRunner.steamGameRunning() : ""
         const changed = running !== steamRunning || game !== steamGame
         steamRunning = running
