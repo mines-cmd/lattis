@@ -49,7 +49,15 @@ public:
         std::function<void(int ms, std::function<void()> go)> after;
         // LATTIS_STEAM_WEB_FIXTURES: a folder of canned answers.
         QString fixturesDir;
+        // Between polls while the application is not active.
         int pollIntervalMs = 60000;
+        // Between polls while it is (a Lattis window has focus).
+        int activeIntervalMs = 30000;
+        // Becoming active polls at once, but never sooner than this after the last poll started.
+        int minGapMs = 10000;
+        std::function<bool()> active;
+        // Tests: a clock in ms; the default is steady.
+        std::function<qint64()> nowMs;
         // After a failed poll, by how many failures in a row (the last one repeats).
         QList<int> backoffMs = {60000, 120000, 300000};
     };
@@ -83,6 +91,9 @@ public:
     void start(int delayMs = 10000);
     // Polls now. Does nothing during a poll.
     void pollNow();
+    // Call when the application became active or inactive. Active polls at once, or when minGapMs has passed since the
+    // last poll started; not before the first poll, during one, after a failure, without a sign-in or with the switch off.
+    void activeChanged();
     // The delay the next poll was scheduled with; tests read it.
     int nextDelayMs() const { return m_nextDelayMs; }
     // Failed polls in a row.
@@ -108,6 +119,8 @@ private:
     };
 
     void tick();
+    qint64 now() const;
+    bool isActive() const { return m_setup.active && m_setup.active(); }
     void schedule(int ms);
     void finishPoll(bool failed);
     void apply(const SteamWebApi::MessageSessions &sessions, qint64 since);
@@ -133,6 +146,7 @@ private:
     int m_generation = 0;
     int m_nextDelayMs = 0;
     int m_failures = 0;
+    qint64 m_lastStart = -1;
     bool m_busy = false;
     // Steam's clock at the last good answer.
     qint64 m_timestamp = 0;

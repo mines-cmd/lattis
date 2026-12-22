@@ -93,6 +93,8 @@ class SteamMessagesTest : public QObject
     QString m_token;
     QString m_account;
     QHash<QString, SteamMessages::Contact> m_contacts;
+    bool m_active = false;
+    qint64 m_now = 1000000;
 
     QString data() const { return m_dir.filePath(QStringLiteral("data")); }
     QString cache() const { return m_dir.filePath(QStringLiteral("cache")); }
@@ -108,6 +110,8 @@ class SteamMessagesTest : public QObject
         setup.http = [this] { return m_http; };
         setup.accessToken = [this](QObject *, std::function<void(const QString &)> done) { done(m_token); };
         setup.contact = [this](const QString &id) { return m_contacts.value(id); };
+        setup.active = [this] { return m_active; };
+        setup.nowMs = [this] { return m_now; };
         setup.after = [this](int ms, std::function<void()> go) {
             m_clock.ms = ms;
             m_clock.go = std::move(go);
@@ -143,6 +147,8 @@ private slots:
         m_account = kMe;
         m_contacts.clear();
         m_clock = {};
+        m_active = false;
+        m_now = 1000000;
         make();
     }
 
@@ -171,6 +177,123 @@ private slots:
         const QByteArray target = m_server->requestsTo(kSessions).first().target;
         QVERIFY(target.contains("access_token=TOKEN"));
         QVERIFY(target.contains("lastmessage_since=0"));
+    }
+
+    void anActiveApplicationPollsEveryHalfMinute()
+    {
+        answer(sessions({}, 10));
+        m_active = true;
+        poll();
+        QCOMPARE(m_clock.ms, 30000);
+        m_active = false;
+        poll();
+        QCOMPARE(m_clock.ms, 60000);
+    }
+
+    void becomingActivePollsAtOnce()
+    {
+        answer(sessions({}, 10));
+        poll();
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+
+        m_now += 25000;
+        m_active = true;
+        QSignalSpy spy(m_messages, &SteamMessages::polled);
+        m_messages->activeChanged();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 10000);
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 2);
+        QCOMPARE(m_clock.ms, 30000);
+    }
+
+    void becomingInactiveDoesNotPoll()
+    {
+        answer(sessions({}, 10));
+        m_active = true;
+        poll();
+        m_now += 25000;
+        m_active = false;
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+    }
+
+    void theMinimumGapDefersRatherThanSkips()
+    {
+        answer(sessions({}, 10));
+        poll();
+        m_now += 4000;
+        m_active = true;
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+        QCOMPARE(m_clock.ms, 6000);
+
+        QSignalSpy spy(m_messages, &SteamMessages::polled);
+        m_now += 6000;
+        m_clock.run();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 10000);
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 2);
+    }
+
+    void noSecondPollWhileOneRuns()
+    {
+        answer(sessions({}, 10));
+        QSignalSpy spy(m_messages, &SteamMessages::polled);
+        m_messages->pollNow();
+        QVERIFY(m_messages->busy());
+        m_now += 20000;
+        m_active = true;
+        m_messages->activeChanged();
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 10000);
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+    }
+
+    void backoffWinsOverActive()
+    {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n");
+        answer(failure(500, 0));
+        m_active = true;
+        poll();
+        QCOMPARE(m_messages->failures(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+
+        m_now += 25000;
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 1);
+        QCOMPARE(m_clock.ms, 60000);
+
+        answer(failure(500, 0));
+        poll();
+        QCOMPARE(m_clock.ms, 120000);
+    }
+
+    void nothingBeforeTheFirstPoll()
+    {
+        answer(sessions({}, 10));
+        m_messages->start(10000);
+        m_active = true;
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 0);
+        QCOMPARE(m_clock.ms, 10000);
+    }
+
+    void becomingActiveWithoutASignInOrWithTheSwitchOffSendsNothing()
+    {
+        answer(sessions({}, 10));
+        m_account.clear();
+        poll();
+        m_now += 25000;
+        m_active = true;
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+
+        m_account = kMe;
+        writeFile(data() + "/settings.toml", "[steam]\nfriend_messages = false\n");
+        m_messages->activeChanged();
+        QVERIFY(!m_messages->busy());
+        QCOMPARE(m_server->requestsTo(kSessions).size(), 0);
     }
 
     void aPollNowMakesTheScheduledOneStale()

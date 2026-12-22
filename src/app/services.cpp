@@ -147,6 +147,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
         messages.held = web.held;
         messages.http = web.http;
         messages.fixturesDir = web.fixturesDir;
+        messages.active = [] { return QGuiApplication::applicationState() == Qt::ApplicationActive; };
         // Only an account that is signed in: the keyring is never asked here.
         messages.accessToken = [](QObject *context, std::function<void(const QString &)> done) {
             SteamLibrarySync *sync = SteamLibrarySync::instance();
@@ -485,6 +486,7 @@ void Services::startAfterFirstFrame()
         QObject::connect(SteamFriends::instance(), &SteamFriends::changed, notifications, publish);
         QObject::connect(notifications, &Notifications::messageDismissed, messages, &SteamMessages::dismiss);
         QObject::connect(notifications, &Notifications::messagesPollRequested, messages, &SteamMessages::pollNow);
+        QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, messages, [messages] { messages->activeChanged(); });
         publish();
         messages->start();
     });

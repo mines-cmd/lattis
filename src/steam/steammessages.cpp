@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <chrono>
 
 Q_LOGGING_CATEGORY(lcSteamMessages, "lattis.steam.messages")
 
@@ -60,6 +61,26 @@ void SteamMessages::pollNow()
     tick();
 }
 
+qint64 SteamMessages::now() const
+{
+    if (m_setup.nowMs)
+        return m_setup.nowMs();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void SteamMessages::activeChanged()
+{
+    if (!isActive() || m_busy || m_failures > 0 || m_lastStart < 0)
+        return;
+    if (isHeld() || !m_setup.steamId || m_setup.steamId().isEmpty() || !settings().friendMessages)
+        return;
+    const qint64 wait = m_setup.minGapMs - (now() - m_lastStart);
+    if (wait <= 0)
+        tick();
+    else
+        schedule(int(wait));
+}
+
 void SteamMessages::schedule(int ms)
 {
     m_nextDelayMs = ms;
@@ -90,7 +111,7 @@ void SteamMessages::finishPoll(bool failed)
 {
     m_busy = false;
     m_pollToken.clear();
-    int delay = m_setup.pollIntervalMs;
+    int delay = isActive() ? m_setup.activeIntervalMs : m_setup.pollIntervalMs;
     if (failed) {
         ++m_failures;
         if (!m_setup.backoffMs.isEmpty())
@@ -107,6 +128,7 @@ void SteamMessages::tick()
     if (m_busy)
         return;
     m_busy = true;
+    m_lastStart = now();
     m_timer.stop();
     // A tick that came from pollNow() makes the scheduled one stale.
     ++m_generation;
