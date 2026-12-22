@@ -3,9 +3,10 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// One kind's interval in Scheduled backups: a list of presets, and a days field beside it for Custom.
-SettingsLabeledRow {
+// One kind's interval on the Backup card: a list of presets, and a days field beside it for Custom.
+RowLayout {
     id: root
+    spacing: Theme.layout.spacing
 
     // "library" or "saves".
     required property string kind

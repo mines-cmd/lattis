@@ -459,7 +459,7 @@ qt_add_qml_module(lattis
         qml/settings/SettingsRadioButton.qml
         qml/settings/SettingsRadioMark.qml
         qml/settings/PathField.qml
-        qml/settings/ScheduleRow.qml
+        qml/settings/ScheduleControl.qml
         qml/settings/PlatformsPage.qml
         qml/settings/PlatformRow.qml
         qml/settings/CommandField.qml

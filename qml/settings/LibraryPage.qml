@@ -71,7 +71,7 @@ SettingsPage {
     onVisibleChanged: if (visible && dataShown) DataMove.measure()
     readonly property bool backupShown: matches(qsTr("Backup"), qsTr("Back up library"), qsTr("Back up saves"),
                                                 qsTr("Import"), qsTr("Moved aside"), qsTr("Scheduled backups"),
-                                                qsTr("Backups kept"), qsTr("Every day"), qsTr("Every week"),
+                                                qsTr("Every day"), qsTr("Every week"),
                                                 qsTr("Every month"), qsTr("Custom…"), qsTr("Folder"))
     // Backups is made on first use: not before this page is shown.
     readonly property var lastBackups: visible ? Backups.last : ({})
@@ -182,7 +182,7 @@ SettingsPage {
             sidePicked = item
             gamesOpen = false
         }
-        const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, scheduled: scheduledHeading, saves: gameSavesHeader, problems: problemsHeader }[item]
+        const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, scheduled: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined) {
             revealHeader = header
             revealDone.restart()
@@ -400,12 +400,11 @@ SettingsPage {
     SettingsSectionHeader { id: backupHeader; visible: root.backupShown; text: qsTr("Backup") }
     SettingsCard {
         visible: root.backupShown
-
         Repeater {
             model: [
-                { kind: "library", name: qsTr("Library"), button: qsTr("Back up library"),
+                { kind: "library", name: qsTr("Library"), button: qsTr("Back up"),
                   what: qsTr("Games, art, themes, settings and API keys. Never ROMs.") },
-                { kind: "saves", name: qsTr("Saves"), button: qsTr("Back up saves"),
+                { kind: "saves", name: qsTr("Saves"), button: qsTr("Back up"),
                   what: qsTr("Emulator saves, keys and firmware, plus Linux, Steam and Proton games.") },
             ]
 
@@ -417,11 +416,16 @@ SettingsPage {
 
                 SettingsLabeledRow {
                     label: backupRow.modelData.name
-                    note: backupRow.modelData.what
-                    status: root.statusOf(backupRow.modelData.kind)
-                    statusColor: (root.schedule.problem?.[backupRow.modelData.kind] ?? "") !== ""
-                                 ? Theme.gameEditor.errorColor : Theme.controls.descriptionColor
+                    help: backupRow.modelData.what
+                    note: root.statusOf(backupRow.modelData.kind)
+                    noteColor: (root.schedule.problem?.[backupRow.modelData.kind] ?? "") !== ""
+                               ? Theme.gameEditor.errorColor : Theme.controls.descriptionColor
 
+                    ScheduleControl {
+                        kind: backupRow.modelData.kind
+                        days: root.schedule[backupRow.modelData.kind] ?? 0
+                        onFailed: error => root.errorText = error
+                    }
                     SettingsButton {
                         text: backupRow.modelData.button
                         iconPath: Icons.download
@@ -432,39 +436,34 @@ SettingsPage {
             }
         }
 
-        SettingsGroupHeading {
-            id: scheduledHeading
-            Layout.topMargin: Theme.layout.spacing
-            text: qsTr("Scheduled backups")
-        }
-        SettingsNote {
-            Layout.fillWidth: true
-            text: qsTr("Made while Lattis is open, when a backup is due. A backup made by hand counts.")
-        }
-        Repeater {
-            model: [
-                { kind: "library", name: qsTr("Library backup") },
-                { kind: "saves", name: qsTr("Saves backup") },
-            ]
-
-            ScheduleRow {
-                id: scheduleRow
-                required property var modelData
-                label: modelData.name
-                kind: modelData.kind
-                days: root.schedule[modelData.kind] ?? 0
-                onFailed: error => root.errorText = error
-            }
-        }
         ColumnLayout {
-            visible: root.schedule.any ?? false
             Layout.fillWidth: true
             spacing: Theme.layout.spacing
+            // Kept in place while both schedules are off, so turning one on moves nothing.
+            enabled: root.schedule.any ?? false
+            opacity: enabled ? 1 : Theme.controls.skippedOpacity
 
-            SettingsDivider { outset: true }
             SettingsLabeledRow {
                 label: qsTr("Folder")
                 note: qsTr("Older scheduled backups go to the trash. Other files in it are never touched.")
+
+                PlainLabel {
+                    text: qsTr("Keep")
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                }
+                SettingsTextField {
+                    Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
+                    implicitHeight: Theme.controls.inputHeight
+                    horizontalAlignment: TextInput.AlignHCenter
+                    validator: IntValidator { bottom: 1; top: 1000 }
+                    text: root.schedule.keep ?? 5
+                    onEditingFinished: {
+                        if (parseInt(text) !== root.schedule.keep)
+                            root.errorText = Backups.setScheduleKeep(parseInt(text))
+                        text = Qt.binding(() => root.schedule.keep ?? 5)
+                    }
+                }
             }
             PathField {
                 id: scheduleFolder
@@ -483,24 +482,6 @@ SettingsPage {
                     flat: true
                     text: qsTr("Reset")
                     onClicked: scheduleFolder.error = Backups.setScheduleFolder("")
-                }
-            }
-            SettingsDivider { outset: true }
-            SettingsLabeledRow {
-                label: qsTr("Backups kept")
-                note: qsTr("Of each kind. Older ones go to the trash.")
-
-                SettingsTextField {
-                    Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
-                    implicitHeight: Theme.controls.inputHeight
-                    horizontalAlignment: TextInput.AlignHCenter
-                    validator: IntValidator { bottom: 1; top: 1000 }
-                    text: root.schedule.keep ?? 5
-                    onEditingFinished: {
-                        if (parseInt(text) !== root.schedule.keep)
-                            root.errorText = Backups.setScheduleKeep(parseInt(text))
-                        text = Qt.binding(() => root.schedule.keep ?? 5)
-                    }
                 }
             }
         }
