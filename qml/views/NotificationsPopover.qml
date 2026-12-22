@@ -796,7 +796,7 @@ Popup {
                         readonly property bool closing: steam ? GameRunner.closingSteam : GameRunner.closingHeroic
                         needs: true
                         tone: "warning"
-                        iconPath: Icons.shutDownLine
+                        iconPath: steam ? Icons.steam : Icons.heroic
                         title: steam ? qsTr("Close Steam to apply changes") : qsTr("Close Heroic to apply changes")
                         detail: cell.row.games.map(g => g.title).join(", ")
                         actions: RowLayout {
