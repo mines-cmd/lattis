@@ -261,7 +261,7 @@ The merge is described in [library.md](library.md#the-whole-steam-library).
 
 ### Friends' messages
 
-`SteamWebApi` has the requests and parsers for `IFriendMessagesService`, which Steam doesn't document. They are read with the QR sign-in's access token (`SteamAuth::accessToken()`, as `access_token=`), never the Web API key.
+`SteamWebApi` has the requests and parsers for `IFriendMessagesService`, which Steam doesn't document: it is an unofficial endpoint that Steam can change, so a parser accepts only the shape the spike saw and treats anything else as a failed poll, never as "nobody wrote". They are read with the QR sign-in's access token (`SteamAuth::accessToken()`, as `access_token=`), never the Web API key.
 
 - **`activeMessageSessionsRequest(since, token)`** (`GetActiveMessageSessions/v1`, `lastmessage_since`) and `parseMessageSessions()`: `MessageSessions{ok, items, timestamp}`, each `MessageSession{accountId, lastMessage, lastView, unread}` (`steamId()` adds `kAccountIdBase`). `timestamp` is Steam's clock, the next call's `since`. A session with no account id is skipped. A friend has unread messages when `unread` is above 0.
 - **`recentMessagesRequest(self, friend, count, token)`** (`GetRecentMessages/v1`: `steamid1`, `steamid2`, `count`, `most_recent_conversation=1`, `bbcode_format=0`) and `parseRecentMessages()`: `RecentMessages{ok, items, moreAvailable}`, each `ChatMessage{accountId, timestamp, text}`.
