@@ -117,6 +117,8 @@ void SteamMessages::tick()
         clearAll();
         m_account = id;
     }
+    if (!id.isEmpty())
+        loadContacts();
     MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
     if (isHeld() || id.isEmpty() || !http || !m_setup.accessToken) {
         finishPoll(false);
@@ -229,51 +231,99 @@ void SteamMessages::fetchTexts(QStringList ids)
 
 void SteamMessages::settle(bool failed)
 {
-    const QStringList unknown = unknownSenders();
-    if (unknown.isEmpty()) {
-        publish();
-        finishPoll(failed);
-        return;
+    const QStringList ask = sendersToLookUp();
+    // The rows show at once ("Steam user" for a sender with no entry yet); the toasts wait for the lookup so they can
+    // carry the name. A stale entry keeps its old name meanwhile and is refreshed in the same request.
+    m_lookingUp.clear();
+    for (const QString &id : ask) {
+        if (!m_contacts.contacts.contains(id))
+            m_lookingUp.insert(id);
     }
-    // The rows show at once as "Steam user"; the toasts wait for the lookup so they can carry the name.
-    m_lookingUp = QSet<QString>(unknown.cbegin(), unknown.cend());
     publish();
-    lookUpSenders(unknown, [this, failed] {
-        m_lookingUp.clear();
-        publish();
-        finishPoll(failed);
+    lookUpSenders(ask, [this, failed] {
+        fetchSenderPictures(sendersWithoutPicture(), [this, failed] {
+            m_lookingUp.clear();
+            publish();
+            finishPoll(failed);
+        });
     });
 }
 
-// Senders the friends cache doesn't know and no earlier lookup of this run answered.
-QStringList SteamMessages::unknownSenders() const
+bool SteamMessages::contactIsKnown(const QString &id) const
 {
+    const Contact contact = m_setup.contact ? m_setup.contact(id) : Contact();
+    return contact.known && !contact.name.isEmpty();
+}
+
+// The senders that are in neither the friends cache nor the contacts cache, or whose entry is a week old.
+QStringList SteamMessages::sendersToLookUp() const
+{
+    const QDateTime now = QDateTime::currentDateTimeUtc();
     QStringList ids;
     for (const SteamWebApi::MessageSession &session : m_unread) {
         const QString id = session.steamId();
-        if (m_senders.contains(id))
-            continue;
         const auto dismissed = m_dismissed.constFind(id);
         if (dismissed != m_dismissed.cend() && session.lastMessage <= dismissed.value())
             continue;
-        const Contact contact = m_setup.contact ? m_setup.contact(id) : Contact();
-        if (!contact.known || contact.name.isEmpty())
+        if (contactIsKnown(id))
+            continue;
+        const auto entry = m_contacts.contacts.constFind(id);
+        if (entry == m_contacts.contacts.cend() || !entry->fetched.isValid()
+            || entry->fetched.secsTo(now) > SteamWebApi::kContactMaxAgeSeconds)
             ids.append(id);
     }
     ids.sort();
     return ids.mid(0, SteamWebApi::kUserSummariesBatch);
 }
 
+// Cached senders whose picture isn't on disk yet and wasn't tried this run.
+QStringList SteamMessages::sendersWithoutPicture() const
+{
+    QStringList ids;
+    for (const SteamWebApi::MessageSession &session : m_unread) {
+        const QString id = session.steamId();
+        const auto entry = m_contacts.contacts.constFind(id);
+        if (entry == m_contacts.contacts.cend() || contactIsKnown(id) || m_pictureTried.contains(id))
+            continue;
+        if (const QString file = avatarFile(entry->avatarUrl); !file.isEmpty() && !QFile::exists(file))
+            ids.append(id);
+    }
+    return ids;
+}
+
+QString SteamMessages::contactsPath() const
+{
+    return m_setup.cacheDir.isEmpty() || m_setup.cacheKey.isEmpty()
+        ? QString()
+        : SteamWebApi::contactsCachePath(m_setup.cacheDir, m_setup.cacheKey);
+}
+
+// The cache of another account is ignored (and replaced at the next save).
+void SteamMessages::loadContacts()
+{
+    if (m_contactsFor == m_account)
+        return;
+    m_contactsFor = m_account;
+    m_contacts = {};
+    m_pictureTried.clear();
+    SteamWebApi::ContactsCache loaded;
+    if (const QString path = contactsPath(); !path.isEmpty() && SteamWebApi::loadContactsCache(path, &loaded)
+        && loaded.steamId == m_account)
+        m_contacts = loaded;
+    m_contacts.steamId = m_account;
+}
+
 void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> done)
 {
     MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
-    if (!http || m_pollToken.isEmpty()) {
+    if (ids.isEmpty() || !http || m_pollToken.isEmpty()) {
         done();
         return;
     }
     const SteamWebApi::Request request = SteamWebApi::userSummariesRequest(ids, m_pollToken);
-    http->steamWeb(request.path, request.query, this, [this, ids, done = std::move(done)](const MetadataReply &reply) mutable {
-        // A failed lookup is not a failed poll: the rows stay "Steam user" and the next poll asks again.
+    http->steamWeb(request.path, request.query, this, [this, ids, done = std::move(done)](const MetadataReply &reply) {
+        // A failed lookup is not a failed poll: a new sender stays "Steam user", an old entry stays as it was, and the
+        // next poll asks again.
         if (!reply.ok() || (reply.eresult != 0 && reply.eresult != SteamWebApi::kEresultOk)) {
             qCInfo(lcSteamMessages) << "the senders' names could not be fetched:" << reply.status << reply.eresult;
             done();
@@ -285,53 +335,52 @@ void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> 
             done();
             return;
         }
-        QStringList withPicture;
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        bool any = false;
         for (const SteamWebApi::UserSummary &s : summaries.items) {
             // Only what was asked for: an answer never names someone else.
             if (!ids.contains(s.steamId))
                 continue;
-            m_senders.insert(s.steamId, {s.name, s.avatarUrl, {}});
-            if (!SteamWebApi::pictureName(s.avatarUrl).isEmpty())
-                withPicture.append(s.steamId);
+            m_contacts.contacts.insert(s.steamId, {s.name, s.avatarUrl, now});
+            m_pictureTried.remove(s.steamId);
+            any = true;
         }
-        fetchSenderPictures(withPicture, std::move(done));
+        if (any && !contactsPath().isEmpty() && !SteamWebApi::saveContactsCache(contactsPath(), m_contacts))
+            qCWarning(lcSteamMessages) << "could not save the contacts cache";
+        done();
     });
 }
 
-QString SteamMessages::senderPicturesDir() const
+QString SteamMessages::avatarFile(const QString &url) const
 {
-    return m_setup.cacheDir.isEmpty() ? QString() : QDir(m_setup.cacheDir).filePath(QStringLiteral("steam-avatars/senders"));
+    const QString name = SteamWebApi::pictureName(url);
+    return name.isEmpty() || m_setup.cacheDir.isEmpty()
+        ? QString()
+        : QDir(m_setup.cacheDir).filePath(QStringLiteral("steam-avatars/") + name);
 }
 
-// The pictures of people who aren't friends live in their own folder, which SteamFriends' pruning never looks into, and
-// are removed at the first lookup of each run: they are as short-lived as the names.
+// The pictures share SteamFriends' folder; its cleanup keeps what a steam-contacts-*.json names.
 void SteamMessages::fetchSenderPictures(QStringList ids, std::function<void()> done)
 {
-    const QString dir = senderPicturesDir();
-    if (ids.isEmpty() || dir.isEmpty()) {
+    if (ids.isEmpty()) {
         done();
         return;
     }
-    if (!m_picturesCleared) {
-        m_picturesCleared = true;
-        QDir(dir).removeRecursively();
-    }
-    QDir().mkpath(dir);
     const QString id = ids.takeFirst();
-    const QString url = m_senders.value(id).avatarUrl;
-    const QString name = SteamWebApi::pictureName(url);
-    const QString path = QDir(dir).filePath(name);
+    m_pictureTried.insert(id);
+    const QString url = m_contacts.contacts.value(id).avatarUrl;
+    const QString path = avatarFile(url);
+    QDir().mkpath(QFileInfo(path).absolutePath());
     MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
     auto next = [this, ids, done = std::move(done)]() mutable { fetchSenderPictures(ids, std::move(done)); };
 
     if (!m_setup.fixturesDir.isEmpty()) {
-        const QString given = QDir(m_setup.fixturesDir).filePath(QStringLiteral("avatars/") + name);
+        const QString given = QDir(m_setup.fixturesDir).filePath(QStringLiteral("avatars/") + SteamWebApi::pictureName(url));
         if (!QFile::exists(given) || !QFile::copy(given, path)) {
             QImage image(64, 64, QImage::Format_RGB32);
             image.fill(QColor::fromHsv(int(qHash(url) % 360), 120, 200));
             image.save(path, "PNG");
         }
-        m_senders[id].avatarPath = path;
         next();
         return;
     }
@@ -339,12 +388,12 @@ void SteamMessages::fetchSenderPictures(QStringList ids, std::function<void()> d
         next();
         return;
     }
-    http->download(QUrl(url), name, this,
-                   [this, id, path, next = std::move(next)](const QString &file, const QString &error, int) mutable {
+    http->download(QUrl(url), SteamWebApi::pictureName(url), this,
+                   [path, next = std::move(next)](const QString &file, const QString &error, int) mutable {
                        if (error.isEmpty() && !file.isEmpty()) {
                            QFile::remove(path);
-                           if (QFile::rename(file, path) || QFile::copy(file, path))
-                               m_senders[id].avatarPath = path;
+                           if (!QFile::rename(file, path))
+                               QFile::copy(file, path);
                            QFile::remove(file);
                        }
                        next();
@@ -359,9 +408,10 @@ SteamMessages::Message SteamMessages::messageOf(const SteamWebApi::MessageSessio
     if (contact.known && !contact.name.isEmpty()) {
         m.name = contact.name;
         m.avatar = contact.avatarPath;
-    } else if (const auto sender = m_senders.constFind(m.steamId); sender != m_senders.cend()) {
-        m.name = sender->name;
-        m.avatar = sender->avatarPath;
+    } else if (const auto entry = m_contacts.contacts.constFind(m.steamId); entry != m_contacts.contacts.cend()) {
+        m.name = entry->name;
+        if (const QString file = avatarFile(entry->avatarUrl); !file.isEmpty() && QFile::exists(file))
+            m.avatar = file;
     } else {
         m.name = tr("Steam user");
         m.avatar = contact.known ? contact.avatarPath : QString();

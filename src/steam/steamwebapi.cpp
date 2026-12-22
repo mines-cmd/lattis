@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QTimeZone>
 #include <QUrl>
 
 namespace SteamWebApi {
@@ -605,6 +606,58 @@ Parsed<UserSummary> parseUserSummaries(const QJsonDocument &json)
         out.items.append(s);
     }
     return out;
+}
+
+QString contactsCachePath(const QString &cacheDir, const QString &libraryKey)
+{
+    return QDir(cacheDir).filePath(QStringLiteral("steam-contacts-%1.json").arg(libraryKey));
+}
+
+QByteArray formatContactsCache(const ContactsCache &cache)
+{
+    QJsonArray contacts;
+    for (auto it = cache.contacts.cbegin(); it != cache.contacts.cend(); ++it) {
+        contacts.append(QJsonObject{{"id", it.key()},
+                                    {"n", it.value().name},
+                                    {"a", it.value().avatarUrl},
+                                    {"t", it.value().fetched.isValid() ? it.value().fetched.toUTC().toSecsSinceEpoch() : 0}});
+    }
+    return QJsonDocument(QJsonObject{{"version", 1}, {"steamid", cache.steamId}, {"contacts", contacts}})
+        .toJson(QJsonDocument::Compact);
+}
+
+bool parseContactsCache(const QByteArray &bytes, ContactsCache *out)
+{
+    QJsonParseError error;
+    const QJsonObject root = QJsonDocument::fromJson(bytes, &error).object();
+    if (error.error != QJsonParseError::NoError || root.value(QLatin1String("version")).toInt() != 1)
+        return false;
+    ContactsCache cache;
+    cache.steamId = root.value(QLatin1String("steamid")).toString();
+    for (const QJsonValue &v : root.value(QLatin1String("contacts")).toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString id = o.value("id").toString();
+        const QString name = o.value("n").toString();
+        if (id.isEmpty() || name.isEmpty())
+            continue;
+        const qint64 at = asInteger(o.value("t"));
+        cache.contacts.insert(id, {name, o.value("a").toString(),
+                                   at > 0 ? QDateTime::fromSecsSinceEpoch(at, QTimeZone::UTC) : QDateTime()});
+    }
+    *out = std::move(cache);
+    return true;
+}
+
+bool loadContactsCache(const QString &path, ContactsCache *out)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) && parseContactsCache(file.readAll(), out);
+}
+
+bool saveContactsCache(const QString &path, const ContactsCache &cache)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    return writeAtomically(path, formatContactsCache(cache)).isEmpty();
 }
 
 QString pictureName(const QString &url)

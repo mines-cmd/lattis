@@ -34,8 +34,9 @@ public:
     struct Setup
     {
         QString dataDir;
-        // Where the pictures of looked-up senders go: <cacheDir>/steam-avatars/senders.
+        // The contacts cache (<cacheDir>/steam-contacts-<cacheKey>.json) and the pictures in <cacheDir>/steam-avatars.
         QString cacheDir;
+        QString cacheKey;
         std::function<QString()> steamId;
         // The setup guide is still open: nothing is asked.
         std::function<bool()> held;
@@ -115,10 +116,14 @@ private:
     void fetchTexts(QStringList ids);
     // Ends a poll: looks up the senders nobody knows (their toasts wait for it), then publishes.
     void settle(bool failed);
-    QStringList unknownSenders() const;
+    QStringList sendersToLookUp() const;
+    QStringList sendersWithoutPicture() const;
+    bool contactIsKnown(const QString &id) const;
     void lookUpSenders(const QStringList &ids, std::function<void()> done);
     void fetchSenderPictures(QStringList ids, std::function<void()> done);
-    QString senderPicturesDir() const;
+    QString avatarFile(const QString &url) const;
+    QString contactsPath() const;
+    void loadContacts();
     void publish();
     void clearAll();
     SteamSettings settings() const;
@@ -140,17 +145,13 @@ private:
     QList<Message> m_published;
     QHash<QString, SteamWebApi::MessageSession> m_unread;
     QHash<QString, Text> m_texts;
-    // Names and pictures looked up for senders the friends cache doesn't know: memory only, once per sender per run.
-    struct Sender
-    {
-        QString name;
-        QString avatarUrl;
-        QString avatarPath;
-    };
-    QHash<QString, Sender> m_senders;
-    // Looked up by the poll in progress: their toasts wait for the answer.
+    // Who the senders are that the friends cache doesn't know: the contacts cache, loaded for m_contactsFor.
+    SteamWebApi::ContactsCache m_contacts;
+    QString m_contactsFor;
+    // Senders whose picture was tried this run (a failed download is not retried until the next run).
+    QSet<QString> m_pictureTried;
+    // Being looked up by the poll in progress with no entry yet: their toasts wait for the answer.
     QSet<QString> m_lookingUp;
-    bool m_picturesCleared = false;
     QHash<QString, qint64> m_dismissed;
     QHash<QString, qint64> m_told;
 

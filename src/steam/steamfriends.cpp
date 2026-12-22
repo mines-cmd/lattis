@@ -374,6 +374,14 @@ void SteamFriends::pruneAvatars()
                 used.insert(pictureName(f.avatarUrl));
         }
     }
+    // The pictures of senders who aren't friends (SteamMessages' lookups) are in the same folder.
+    for (const QString &name : cacheDir.entryList({QStringLiteral("steam-contacts-*.json")}, QDir::Files)) {
+        SteamWebApi::ContactsCache other;
+        if (SteamWebApi::loadContactsCache(cacheDir.filePath(name), &other)) {
+            for (const SteamWebApi::ContactEntry &c : std::as_const(other.contacts))
+                used.insert(pictureName(c.avatarUrl));
+        }
+    }
     for (const SteamWebApi::Friend &f : std::as_const(m_cache.friends))
         used.insert(pictureName(f.avatarUrl));
     used.remove(QString());

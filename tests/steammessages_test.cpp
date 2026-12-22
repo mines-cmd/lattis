@@ -102,6 +102,7 @@ class SteamMessagesTest : public QObject
         SteamMessages::Setup setup;
         setup.dataDir = data();
         setup.cacheDir = cache();
+        setup.cacheKey = QStringLiteral("key");
         setup.steamId = [this] { return m_account; };
         setup.held = [] { return false; };
         setup.http = [this] { return m_http; };
@@ -530,10 +531,106 @@ private slots:
         m_server->on(kUsers, users({player(7, QStringLiteral("Zed"), m_server->url(QStringLiteral("/hash7_medium.jpg")).toString())}));
         poll();
 
-        const QString expected = cache() + "/steam-avatars/senders/hash7_medium.jpg";
+        const QString expected = cache() + "/steam-avatars/hash7_medium.jpg";
         QCOMPARE(m_messages->messages().at(0).avatar, expected);
         QVERIFY(QFile::exists(expected));
         QVERIFY(!QImage(expected).isNull());
+    }
+
+    void contactsAreKeptOnDiskAndNotAskedForAgainInTheNextRun()
+    {
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"))}));
+        m_server->on(kRecent, recent(QStringLiteral("secret words"), 7));
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+
+        const QString path = SteamWebApi::contactsCachePath(cache(), QStringLiteral("key"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray bytes = file.readAll();
+        QVERIFY(bytes.contains("Zed"));
+        QVERIFY(!bytes.contains("secret words"));
+        QVERIFY(!bytes.contains("TOKEN"));
+
+        delete m_messages;
+        make();
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
+    }
+
+    void anotherAccountsContactsAreIgnored()
+    {
+        SteamWebApi::ContactsCache other;
+        other.steamId = QStringLiteral("76561198000000099");
+        other.contacts.insert(friendId(7), {QStringLiteral("Old"), {}, QDateTime::currentDateTimeUtc()});
+        QVERIFY(SteamWebApi::saveContactsCache(SteamWebApi::contactsCachePath(cache(), QStringLiteral("key")), other));
+
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"))}));
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
+    }
+
+    void aStaleEntryIsRefreshedWithoutHidingTheOldName()
+    {
+        SteamWebApi::ContactsCache old;
+        old.steamId = kMe;
+        old.contacts.insert(friendId(7), {QStringLiteral("Old"), {}, QDateTime::currentDateTimeUtc().addDays(-8)});
+        old.contacts.insert(friendId(8), {QStringLiteral("Fresh"), {}, QDateTime::currentDateTimeUtc().addDays(-1)});
+        QVERIFY(SteamWebApi::saveContactsCache(SteamWebApi::contactsCachePath(cache(), QStringLiteral("key")), old));
+        delete m_messages;
+        make();
+
+        answer(sessions({session(7, 400, 1), session(8, 300, 1)}, 500));
+        m_server->on(kUsers, failure(500, 0));
+        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
+        poll();
+        // Only the stale one is asked about, the old name stays and its toast isn't held for the lookup.
+        const auto asked = m_server->requestsTo(kUsers);
+        QCOMPARE(asked.size(), 1);
+        QVERIFY(asked.first().target.contains(friendId(7).toUtf8()));
+        QVERIFY(!asked.first().target.contains(friendId(8).toUtf8()));
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Old"));
+        QCOMPARE(m_messages->messages().at(1).name, QStringLiteral("Fresh"));
+        QCOMPARE(arrived.count(), 2);
+
+        m_server->clear(kUsers);
+        m_server->on(kUsers, users({player(7, QStringLiteral("Renamed"))}));
+        poll();
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Renamed"));
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
+    }
+
+    void theFriendsCacheWinsOverTheContactsCache()
+    {
+        SteamWebApi::ContactsCache cached;
+        cached.steamId = kMe;
+        cached.contacts.insert(friendId(7), {QStringLiteral("Contact"), {}, QDateTime::currentDateTimeUtc().addDays(-30)});
+        QVERIFY(SteamWebApi::saveContactsCache(SteamWebApi::contactsCachePath(cache(), QStringLiteral("key")), cached));
+        delete m_messages;
+        make();
+        m_contacts.insert(friendId(7), {true, QStringLiteral("Friend"), {}});
+        answer(sessions({session(7, 400, 1)}, 500));
+        poll();
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Friend"));
+        QVERIFY(m_server->requestsTo(kUsers).isEmpty());
+    }
+
+    void contactsCacheRoundTrips()
+    {
+        SteamWebApi::ContactsCache cache;
+        cache.steamId = kMe;
+        cache.contacts.insert(friendId(7), {QStringLiteral("Zed"), QStringLiteral("https://a.example/h_medium.jpg"),
+                                            QDateTime::fromSecsSinceEpoch(1766300000, QTimeZone::UTC)});
+        SteamWebApi::ContactsCache back;
+        QVERIFY(SteamWebApi::parseContactsCache(SteamWebApi::formatContactsCache(cache), &back));
+        QCOMPARE(back, cache);
+        QVERIFY(!SteamWebApi::parseContactsCache("{\"version\":2}", &back));
+        QVERIFY(!SteamWebApi::parseContactsCache("nope", &back));
     }
 
     void anotherAccountStartsFromNothing()

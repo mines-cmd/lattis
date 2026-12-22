@@ -256,6 +256,34 @@ struct UserSummary
 // not ok; a player without an id or a name is left out, so a lookup never yields a wrong name.
 Parsed<UserSummary> parseUserSummaries(const QJsonDocument &json);
 
+// <cache dir>/steam-contacts-<data dir key>.json: who the senders the friends cache doesn't know are, looked up by the
+// sign-in. Names and picture URLs only (the picture is named by pictureName()), never message text; never in a backup.
+struct ContactEntry
+{
+    QString name;
+    QString avatarUrl;
+    QDateTime fetched;
+
+    bool operator==(const ContactEntry &) const = default;
+};
+
+struct ContactsCache
+{
+    QString steamId; // the signed-in account the lookups were made for; another account's cache is ignored
+    QHash<QString, ContactEntry> contacts;
+
+    bool operator==(const ContactsCache &) const = default;
+};
+
+// An entry older than this is looked up again (people rename themselves).
+constexpr qint64 kContactMaxAgeSeconds = 7 * 86400;
+
+QString contactsCachePath(const QString &cacheDir, const QString &libraryKey);
+QByteArray formatContactsCache(const ContactsCache &cache);
+bool parseContactsCache(const QByteArray &bytes, ContactsCache *out);
+bool loadContactsCache(const QString &path, ContactsCache *out);
+bool saveContactsCache(const QString &path, const ContactsCache &cache);
+
 // The file name of a picture URL (http or https, a plain .jpg/.jpeg/.png name), or empty: a name must stay a plain
 // name inside a pictures folder.
 QString pictureName(const QString &url);
