@@ -964,14 +964,16 @@ Popup {
                             property real shift: message.active ? 1 : 0
                             Behavior on shift { enabled: Motion.on; MotionNumber {} }
 
-                            implicitWidth: (message.pilled ? pill.width : time.implicitWidth) + Theme.layout.spacingSmall + cross.implicitWidth
+                            // The pill, when there is one, sits at the far right with the time before it.
+                            readonly property real pillSpace: message.pilled ? pill.width + Theme.layout.spacingSmall : 0
+
+                            implicitWidth: pillSpace + time.implicitWidth + Theme.layout.spacingSmall + cross.implicitWidth
                             implicitHeight: cross.implicitHeight
 
                             PlainLabel {
                                 id: time
-                                x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
+                                x: parent.width - width - parent.pillSpace - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: !message.pilled
                                 text: message.m.when
                                 color: Theme.notifications.timeText
                                 opacity: Theme.notifications.timeOpacity
