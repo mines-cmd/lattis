@@ -141,6 +141,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
 
         SteamMessages::Setup messages;
         messages.dataDir = dataDir;
+        messages.cacheDir = AppPaths::cacheDir();
         messages.steamId = web.steamId;
         messages.held = web.held;
         messages.http = web.http;

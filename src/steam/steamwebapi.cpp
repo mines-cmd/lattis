@@ -7,6 +7,8 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
+#include <QUrl>
 
 namespace SteamWebApi {
 
@@ -583,5 +585,36 @@ RecentMessages parseRecentMessages(const QJsonDocument &json)
         out.items.append(m);
     }
     return out;
+}
+
+Parsed<UserSummary> parseUserSummaries(const QJsonDocument &json)
+{
+    Parsed<UserSummary> out;
+    const QJsonObject root = unwrapped(json, QStringLiteral("players"));
+    out.ok = root.value(QLatin1String("players")).isArray();
+    if (!out.ok)
+        return out;
+    for (const QJsonValue &v : root.value(QLatin1String("players")).toArray()) {
+        const QJsonObject player = v.toObject();
+        UserSummary s;
+        s.steamId = asText(player.value(QLatin1String("steamid")));
+        s.name = player.value(QLatin1String("personaname")).toString().trimmed();
+        if (s.steamId.isEmpty() || s.name.isEmpty())
+            continue;
+        s.avatarUrl = player.value(QLatin1String("avatarmedium")).toString();
+        out.items.append(s);
+    }
+    return out;
+}
+
+QString pictureName(const QString &url)
+{
+    static const QRegularExpression plain(QStringLiteral("^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.(jpg|jpeg|png)$"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    const QUrl parsed(url);
+    if (parsed.scheme() != u"https" && parsed.scheme() != u"http")
+        return {};
+    const QString name = parsed.fileName();
+    return plain.match(name).hasMatch() ? name : QString();
 }
 }

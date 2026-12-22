@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -21,7 +22,8 @@ class SteamMessages : public QObject
     Q_OBJECT
 
 public:
-    // Who an account is, for the row: SteamFriends' list. Not known means "Steam user" with no avatar.
+    // Who an account is, for the row: SteamFriends' list, which wins. Not known is looked up with the access token and
+    // is "Steam user" with no avatar until the lookup answers (or when it fails).
     struct Contact
     {
         bool known = false;
@@ -32,6 +34,8 @@ public:
     struct Setup
     {
         QString dataDir;
+        // Where the pictures of looked-up senders go: <cacheDir>/steam-avatars/senders.
+        QString cacheDir;
         std::function<QString()> steamId;
         // The setup guide is still open: nothing is asked.
         std::function<bool()> held;
@@ -109,6 +113,12 @@ private:
     void finishPoll(bool failed);
     void apply(const SteamWebApi::MessageSessions &sessions, qint64 since);
     void fetchTexts(QStringList ids);
+    // Ends a poll: looks up the senders nobody knows (their toasts wait for it), then publishes.
+    void settle(bool failed);
+    QStringList unknownSenders() const;
+    void lookUpSenders(const QStringList &ids, std::function<void()> done);
+    void fetchSenderPictures(QStringList ids, std::function<void()> done);
+    QString senderPicturesDir() const;
     void publish();
     void clearAll();
     SteamSettings settings() const;
@@ -130,6 +140,17 @@ private:
     QList<Message> m_published;
     QHash<QString, SteamWebApi::MessageSession> m_unread;
     QHash<QString, Text> m_texts;
+    // Names and pictures looked up for senders the friends cache doesn't know: memory only, once per sender per run.
+    struct Sender
+    {
+        QString name;
+        QString avatarUrl;
+        QString avatarPath;
+    };
+    QHash<QString, Sender> m_senders;
+    // Looked up by the poll in progress: their toasts wait for the answer.
+    QSet<QString> m_lookingUp;
+    bool m_picturesCleared = false;
     QHash<QString, qint64> m_dismissed;
     QHash<QString, qint64> m_told;
 

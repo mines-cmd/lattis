@@ -3,7 +3,9 @@
 #include "steammessages.h"
 #include "testfiles.h"
 
+#include <QBuffer>
 #include <QDir>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -40,6 +42,21 @@ FakeHttpServer::Response recent(const QString &text, qint64 account = 5, qint64 
     const QJsonObject message{{"accountid", account}, {"timestamp", at}, {"message", text}};
     return {200, QJsonDocument(QJsonObject{{"response", QJsonObject{{"messages", QJsonArray{message}}}}}).toJson(QJsonDocument::Compact),
             0, "x-eresult: 1\r\n"};
+}
+
+const QByteArray kUsers = "/ISteamUserOAuth/GetUserSummaries/v1/";
+
+QJsonObject player(qint64 account, const QString &name, const QString &avatar = {})
+{
+    QJsonObject o{{"steamid", friendId(account)}, {"personaname", name}};
+    if (!avatar.isEmpty())
+        o.insert("avatarmedium", avatar);
+    return o;
+}
+
+FakeHttpServer::Response users(const QJsonArray &list)
+{
+    return {200, QJsonDocument(QJsonObject{{"players", list}}).toJson(QJsonDocument::Compact), 0, "x-eresult: 1\r\n"};
 }
 
 FakeHttpServer::Response failure(int status, int eresult)
@@ -84,6 +101,7 @@ class SteamMessagesTest : public QObject
     {
         SteamMessages::Setup setup;
         setup.dataDir = data();
+        setup.cacheDir = cache();
         setup.steamId = [this] { return m_account; };
         setup.held = [] { return false; };
         setup.http = [this] { return m_http; };
@@ -418,6 +436,104 @@ private slots:
         poll();
         QCOMPARE(m_messages->messages().size(), 1);
         QCOMPARE(arrived.count(), 1);
+    }
+
+    void anUnknownSenderIsNamedByTheAccessTokenOncePerRun()
+    {
+        m_contacts.insert(friendId(5), {true, QStringLiteral("Ann"), {}});
+        answer(sessions({session(5, 300, 1), session(7, 400, 1), session(8, 350, 1)}, 500));
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed")), player(8, QStringLiteral("Yan"))}));
+        poll();
+
+        // One request, for the two nobody knows, with the token and never a key.
+        const auto asked = m_server->requestsTo(kUsers);
+        QCOMPARE(asked.size(), 1);
+        QVERIFY(asked.first().target.contains("access_token=TOKEN"));
+        QVERIFY(asked.first().target.contains(friendId(7).toUtf8()));
+        QVERIFY(asked.first().target.contains(friendId(8).toUtf8()));
+        QVERIFY(!asked.first().target.contains(friendId(5).toUtf8()));
+        QVERIFY(!asked.first().target.contains("key="));
+
+        const auto list = m_messages->messages();
+        QCOMPARE(list.size(), 3);
+        QCOMPARE(list.at(0).name, QStringLiteral("Zed"));
+        QCOMPARE(list.at(1).name, QStringLiteral("Yan"));
+        // The friends cache wins and is not asked about.
+        QCOMPARE(list.at(2).name, QStringLiteral("Ann"));
+
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
+    }
+
+    void aFailedLookupKeepsSteamUserAndIsRetriedWithoutFailingThePoll()
+    {
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, failure(401, 0));
+        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
+        poll();
+        QCOMPARE(m_messages->failures(), 0);
+        QCOMPARE(m_clock.ms, 60000);
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Steam user"));
+        // The toast was held for the lookup and went out when it failed, with the name it had.
+        QCOMPARE(arrived.count(), 1);
+        QCOMPARE(arrived.at(0).at(0).value<SteamMessages::Message>().name, QStringLiteral("Steam user"));
+
+        QSignalSpy changed(m_messages, &SteamMessages::changed);
+        m_server->clear(kUsers);
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"))}));
+        poll();
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
+        QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
+        QVERIFY(changed.count() >= 1);
+        // A toast already shown is not shown again for the name.
+        QCOMPARE(arrived.count(), 1);
+    }
+
+    void anOddOrDeniedLookupAnswerNamesNobody()
+    {
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, {200, R"({"players":[{"steamid":"1","personaname":"Wrong"}]})", 0, "x-eresult: 1\r\n"});
+        m_server->on(kUsers, {200, R"({"players":[]})", 0, "x-eresult: 1\r\n"});
+        m_server->on(kUsers, {200, R"({})", 0, "x-eresult: 15\r\n"});
+        m_server->on(kUsers, {200, R"({"nothing":1})", 0, "x-eresult: 1\r\n"});
+        for (int i = 0; i < 4; ++i) {
+            poll();
+            QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Steam user"));
+        }
+        // Each poll asked again; none of them failed.
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 4);
+        QCOMPARE(m_messages->failures(), 0);
+    }
+
+    void theToastWaitsForTheNameOfAFirstSeenSender()
+    {
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"))}));
+        QSignalSpy arrived(m_messages, &SteamMessages::arrived);
+        poll();
+        QCOMPARE(arrived.count(), 1);
+        QCOMPARE(arrived.at(0).at(0).value<SteamMessages::Message>().name, QStringLiteral("Zed"));
+    }
+
+    void aSendersPictureIsKeptApartFromTheFriendsPictures()
+    {
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+        m_server->on("/hash7_medium.jpg", {200, png});
+
+        answer(sessions({session(7, 400, 1)}, 500));
+        m_server->on(kUsers, users({player(7, QStringLiteral("Zed"), m_server->url(QStringLiteral("/hash7_medium.jpg")).toString())}));
+        poll();
+
+        const QString expected = cache() + "/steam-avatars/senders/hash7_medium.jpg";
+        QCOMPARE(m_messages->messages().at(0).avatar, expected);
+        QVERIFY(QFile::exists(expected));
+        QVERIFY(!QImage(expected).isNull());
     }
 
     void anotherAccountStartsFromNothing()

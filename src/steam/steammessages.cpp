@@ -1,11 +1,14 @@
 #include "steammessages.h"
 #include "metadatahttp.h"
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QLoggingCategory>
 #include <QTimeZone>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -193,8 +196,7 @@ void SteamMessages::apply(const SteamWebApi::MessageSessions &sessions, qint64 s
 void SteamMessages::fetchTexts(QStringList ids)
 {
     if (ids.isEmpty()) {
-        publish();
-        finishPoll(false);
+        settle(false);
         return;
     }
     const QString friendId = ids.takeFirst();
@@ -211,14 +213,12 @@ void SteamMessages::fetchTexts(QStringList ids)
         if (!reply.ok() || (reply.eresult != 0 && reply.eresult != SteamWebApi::kEresultOk)) {
             qCInfo(lcSteamMessages) << "a message's text could not be fetched:" << reply.status << reply.eresult;
             // The rest would meet the same answer; the next poll tries again.
-            publish();
-            finishPoll(true);
+            settle(true);
             return;
         }
         const SteamWebApi::RecentMessages recent = SteamWebApi::parseRecentMessages(reply.json);
         if (!recent.ok) {
-            publish();
-            finishPoll(true);
+            settle(true);
             return;
         }
         if (!recent.items.isEmpty())
@@ -227,13 +227,145 @@ void SteamMessages::fetchTexts(QStringList ids)
     });
 }
 
+void SteamMessages::settle(bool failed)
+{
+    const QStringList unknown = unknownSenders();
+    if (unknown.isEmpty()) {
+        publish();
+        finishPoll(failed);
+        return;
+    }
+    // The rows show at once as "Steam user"; the toasts wait for the lookup so they can carry the name.
+    m_lookingUp = QSet<QString>(unknown.cbegin(), unknown.cend());
+    publish();
+    lookUpSenders(unknown, [this, failed] {
+        m_lookingUp.clear();
+        publish();
+        finishPoll(failed);
+    });
+}
+
+// Senders the friends cache doesn't know and no earlier lookup of this run answered.
+QStringList SteamMessages::unknownSenders() const
+{
+    QStringList ids;
+    for (const SteamWebApi::MessageSession &session : m_unread) {
+        const QString id = session.steamId();
+        if (m_senders.contains(id))
+            continue;
+        const auto dismissed = m_dismissed.constFind(id);
+        if (dismissed != m_dismissed.cend() && session.lastMessage <= dismissed.value())
+            continue;
+        const Contact contact = m_setup.contact ? m_setup.contact(id) : Contact();
+        if (!contact.known || contact.name.isEmpty())
+            ids.append(id);
+    }
+    ids.sort();
+    return ids.mid(0, SteamWebApi::kUserSummariesBatch);
+}
+
+void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> done)
+{
+    MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
+    if (!http || m_pollToken.isEmpty()) {
+        done();
+        return;
+    }
+    const SteamWebApi::Request request = SteamWebApi::userSummariesRequest(ids, m_pollToken);
+    http->steamWeb(request.path, request.query, this, [this, ids, done = std::move(done)](const MetadataReply &reply) mutable {
+        // A failed lookup is not a failed poll: the rows stay "Steam user" and the next poll asks again.
+        if (!reply.ok() || (reply.eresult != 0 && reply.eresult != SteamWebApi::kEresultOk)) {
+            qCInfo(lcSteamMessages) << "the senders' names could not be fetched:" << reply.status << reply.eresult;
+            done();
+            return;
+        }
+        const SteamWebApi::Parsed<SteamWebApi::UserSummary> summaries = SteamWebApi::parseUserSummaries(reply.json);
+        if (!summaries.ok) {
+            qCInfo(lcSteamMessages) << "the senders' names answer was not readable";
+            done();
+            return;
+        }
+        QStringList withPicture;
+        for (const SteamWebApi::UserSummary &s : summaries.items) {
+            // Only what was asked for: an answer never names someone else.
+            if (!ids.contains(s.steamId))
+                continue;
+            m_senders.insert(s.steamId, {s.name, s.avatarUrl, {}});
+            if (!SteamWebApi::pictureName(s.avatarUrl).isEmpty())
+                withPicture.append(s.steamId);
+        }
+        fetchSenderPictures(withPicture, std::move(done));
+    });
+}
+
+QString SteamMessages::senderPicturesDir() const
+{
+    return m_setup.cacheDir.isEmpty() ? QString() : QDir(m_setup.cacheDir).filePath(QStringLiteral("steam-avatars/senders"));
+}
+
+// The pictures of people who aren't friends live in their own folder, which SteamFriends' pruning never looks into, and
+// are removed at the first lookup of each run: they are as short-lived as the names.
+void SteamMessages::fetchSenderPictures(QStringList ids, std::function<void()> done)
+{
+    const QString dir = senderPicturesDir();
+    if (ids.isEmpty() || dir.isEmpty()) {
+        done();
+        return;
+    }
+    if (!m_picturesCleared) {
+        m_picturesCleared = true;
+        QDir(dir).removeRecursively();
+    }
+    QDir().mkpath(dir);
+    const QString id = ids.takeFirst();
+    const QString url = m_senders.value(id).avatarUrl;
+    const QString name = SteamWebApi::pictureName(url);
+    const QString path = QDir(dir).filePath(name);
+    MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
+    auto next = [this, ids, done = std::move(done)]() mutable { fetchSenderPictures(ids, std::move(done)); };
+
+    if (!m_setup.fixturesDir.isEmpty()) {
+        const QString given = QDir(m_setup.fixturesDir).filePath(QStringLiteral("avatars/") + name);
+        if (!QFile::exists(given) || !QFile::copy(given, path)) {
+            QImage image(64, 64, QImage::Format_RGB32);
+            image.fill(QColor::fromHsv(int(qHash(url) % 360), 120, 200));
+            image.save(path, "PNG");
+        }
+        m_senders[id].avatarPath = path;
+        next();
+        return;
+    }
+    if (!http) {
+        next();
+        return;
+    }
+    http->download(QUrl(url), name, this,
+                   [this, id, path, next = std::move(next)](const QString &file, const QString &error, int) mutable {
+                       if (error.isEmpty() && !file.isEmpty()) {
+                           QFile::remove(path);
+                           if (QFile::rename(file, path) || QFile::copy(file, path))
+                               m_senders[id].avatarPath = path;
+                           QFile::remove(file);
+                       }
+                       next();
+                   }, QStringLiteral("senders"));
+}
+
 SteamMessages::Message SteamMessages::messageOf(const SteamWebApi::MessageSession &session) const
 {
     Message m;
     m.steamId = session.steamId();
     const Contact contact = m_setup.contact ? m_setup.contact(m.steamId) : Contact();
-    m.name = contact.known && !contact.name.isEmpty() ? contact.name : tr("Steam user");
-    m.avatar = contact.known ? contact.avatarPath : QString();
+    if (contact.known && !contact.name.isEmpty()) {
+        m.name = contact.name;
+        m.avatar = contact.avatarPath;
+    } else if (const auto sender = m_senders.constFind(m.steamId); sender != m_senders.cend()) {
+        m.name = sender->name;
+        m.avatar = sender->avatarPath;
+    } else {
+        m.name = tr("Steam user");
+        m.avatar = contact.known ? contact.avatarPath : QString();
+    }
     if (const auto text = m_texts.constFind(m.steamId); text != m_texts.cend() && text->lastMessage == session.lastMessage)
         m.text = text->text;
     m.count = session.unread;
@@ -278,7 +410,7 @@ void SteamMessages::publish()
         emit changed();
     }
     for (const Message &m : now) {
-        if (m_told.value(m.steamId) >= m.lastMessage)
+        if (m_told.value(m.steamId) >= m.lastMessage || m_lookingUp.contains(m.steamId))
             continue;
         m_told.insert(m.steamId, m.lastMessage);
         emit arrived(m);

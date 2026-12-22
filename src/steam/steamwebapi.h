@@ -238,4 +238,25 @@ Request recentMessagesRequest(const QString &selfSteamId, const QString &steamId
 // ok with no items.
 MessageSessions parseMessageSessions(const QJsonDocument &json);
 RecentMessages parseRecentMessages(const QJsonDocument &json);
+
+// Who an account is, by the sign-in's access token alone (ISteamUserOAuth, unofficial like the messages): any account,
+// a friend or not. At most kUserSummariesBatch ids go in one request.
+constexpr int kUserSummariesBatch = 100;
+
+struct UserSummary
+{
+    QString steamId;
+    QString name;
+    QString avatarUrl; // the medium picture; empty when the answer has none
+
+    bool operator==(const UserSummary &) const = default;
+};
+
+// The request is the one family sharing uses. Read bare or wrapped in `response`. An answer without a players array is
+// not ok; a player without an id or a name is left out, so a lookup never yields a wrong name.
+Parsed<UserSummary> parseUserSummaries(const QJsonDocument &json);
+
+// The file name of a picture URL (http or https, a plain .jpg/.jpeg/.png name), or empty: a name must stay a plain
+// name inside a pictures folder.
+QString pictureName(const QString &url);
 }

@@ -22,16 +22,9 @@ Q_LOGGING_CATEGORY(lcSteamFriends, "lattis.steam.friends")
 namespace {
 constexpr qint64 kDaySeconds = 86400;
 
-// The file name of a picture, which must stay a plain name inside the pictures folder.
 QString pictureName(const QString &url)
 {
-    static const QRegularExpression plain(QStringLiteral("^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.(jpg|jpeg|png)$"),
-                                          QRegularExpression::CaseInsensitiveOption);
-    const QUrl parsed(url);
-    if (parsed.scheme() != u"https" && parsed.scheme() != u"http")
-        return {};
-    const QString name = parsed.fileName();
-    return plain.match(name).hasMatch() ? name : QString();
+    return SteamWebApi::pictureName(url);
 }
 
 bool byName(const SteamFriends::Person &a, const SteamFriends::Person &b)

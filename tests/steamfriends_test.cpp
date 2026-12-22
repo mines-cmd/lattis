@@ -718,6 +718,71 @@ private slots:
         QVERIFY(!SteamWebApi::parseRecentMessages(QJsonDocument::fromJson(R"({"messages":"x"})")).ok);
     }
 
+    void parsesUserSummaries()
+    {
+        const auto users = SteamWebApi::parseUserSummaries(QJsonDocument::fromJson(
+            R"({"players":[{"steamid":"76561198000001003","personaname":" Ana ","avatarmedium":"https://a.example/x_medium.jpg"},)"
+            R"({"steamid":76561198000001004,"personaname":"Bo"},{"personaname":"no id"},{"steamid":"1","personaname":""}]})"));
+        QVERIFY(users.ok);
+        QCOMPARE(users.items.size(), 2);
+        QCOMPARE(users.items.at(0), (SteamWebApi::UserSummary{QStringLiteral("76561198000001003"), QStringLiteral("Ana"),
+                                                              QStringLiteral("https://a.example/x_medium.jpg")}));
+        QCOMPARE(users.items.at(1).steamId, QStringLiteral("76561198000001004"));
+        QVERIFY(users.items.at(1).avatarUrl.isEmpty());
+
+        const auto wrapped = SteamWebApi::parseUserSummaries(
+            QJsonDocument::fromJson(R"({"response":{"players":[{"steamid":"5","personaname":"E"}]}})"));
+        QVERIFY(wrapped.ok);
+        QCOMPARE(wrapped.items.size(), 1);
+    }
+
+    void emptyAndOddUserSummariesAnswers()
+    {
+        // Asked for people, got none: ok with nothing, so a missing player is the caller's to notice.
+        const auto none = SteamWebApi::parseUserSummaries(QJsonDocument::fromJson(R"({"players":[]})"));
+        QVERIFY(none.ok);
+        QVERIFY(none.items.isEmpty());
+        QVERIFY(!SteamWebApi::parseUserSummaries(QJsonDocument::fromJson("{}")).ok);
+        QVERIFY(!SteamWebApi::parseUserSummaries(QJsonDocument::fromJson(R"({"response":{}})")).ok);
+        QVERIFY(!SteamWebApi::parseUserSummaries(QJsonDocument::fromJson(R"({"players":{}})")).ok);
+        QVERIFY(!SteamWebApi::parseUserSummaries(QJsonDocument()).ok);
+        QVERIFY(!SteamWebApi::parseUserSummaries(QJsonDocument::fromJson("[]")).ok);
+    }
+
+    void userSummariesRequestCarriesTheTokenAndNoKey()
+    {
+        const auto request = SteamWebApi::userSummariesRequest({QStringLiteral("1"), QStringLiteral("2")}, QStringLiteral("tok"));
+        QCOMPARE(request.path, QStringLiteral("/ISteamUserOAuth/GetUserSummaries/v1/"));
+        QCOMPARE(request.query.queryItemValue(QStringLiteral("access_token")), QStringLiteral("tok"));
+        QCOMPARE(request.query.queryItemValue(QStringLiteral("steamids")), QStringLiteral("1,2"));
+        QVERIFY(!request.query.hasQueryItem(QStringLiteral("key")));
+    }
+
+    void aRefusedTokenOnUserSummariesIsAnErrorAndAnotherEresultHasNoPlayers()
+    {
+        const auto request = SteamWebApi::userSummariesRequest({QStringLiteral("1")}, QStringLiteral("old"));
+        const QByteArray path = request.path.toUtf8();
+        m_server->on(path, {401, "Unauthorized", 0, {}});
+        m_server->on(path, {200, R"({})", 0, "x-eresult: 15\r\n"});
+        const auto ask = [&] {
+            MetadataReply got;
+            bool done = false;
+            m_http->steamWeb(request.path, request.query, this, [&](const MetadataReply &reply) {
+                got = reply;
+                done = true;
+            });
+            [&] { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return got;
+        };
+        const MetadataReply refused = ask();
+        QVERIFY(!refused.ok());
+        QCOMPARE(refused.status, 401);
+        QVERIFY(!SteamWebApi::parseUserSummaries(refused.json).ok);
+        const MetadataReply denied = ask();
+        QCOMPARE(denied.eresult, 15);
+        QVERIFY(!SteamWebApi::parseUserSummaries(denied.json).ok);
+    }
+
     void messageRequestsCarryTheTokenAndTheirArguments()
     {
         const auto sessions = SteamWebApi::activeMessageSessionsRequest(1766300000, QStringLiteral("tok"));
