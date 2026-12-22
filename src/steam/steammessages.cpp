@@ -253,10 +253,16 @@ void SteamMessages::fetchTexts(QStringList ids)
 void SteamMessages::settle(bool failed)
 {
     const QStringList ask = sendersToLookUp();
+    QStringList watch = ask;
+    for (const QString &id : sendersToWatch()) {
+        if (!watch.contains(id))
+            watch.append(id);
+    }
+    watch = watch.mid(0, SteamWebApi::kUserSummariesBatch);
     // The rows show at once ("Steam user" for a sender with no entry yet). A stale entry keeps its old name meanwhile and
     // is refreshed in the same request.
     publish();
-    lookUpSenders(ask, [this, failed] {
+    lookUpSenders(watch, ask, [this, failed] {
         fetchSenderPictures(sendersWithoutPicture(), [this, failed] {
             publish();
             finishPoll(failed);
@@ -291,6 +297,22 @@ QStringList SteamMessages::sendersToLookUp() const
     return ids.mid(0, SteamWebApi::kUserSummariesBatch);
 }
 
+QStringList SteamMessages::sendersToWatch() const
+{
+    QStringList ids;
+    for (const SteamWebApi::MessageSession &session : m_unread) {
+        const QString id = session.steamId();
+        const auto dismissed = m_dismissed.constFind(id);
+        if (dismissed != m_dismissed.cend() && session.lastMessage <= dismissed.value())
+            continue;
+        if (contactIsKnown(id))
+            continue;
+        ids.append(id);
+    }
+    ids.sort();
+    return ids;
+}
+
 // Cached senders whose picture isn't on disk yet and wasn't tried this run.
 QStringList SteamMessages::sendersWithoutPicture() const
 {
@@ -321,6 +343,7 @@ void SteamMessages::loadContacts()
     m_contactsFor = m_account;
     m_contacts = {};
     m_pictureTried.clear();
+    m_presence.clear();
     SteamWebApi::ContactsCache loaded;
     if (const QString path = contactsPath(); !path.isEmpty() && SteamWebApi::loadContactsCache(path, &loaded)
         && loaded.steamId == m_account)
@@ -328,7 +351,7 @@ void SteamMessages::loadContacts()
     m_contacts.steamId = m_account;
 }
 
-void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> done)
+void SteamMessages::lookUpSenders(const QStringList &ids, const QStringList &named, std::function<void()> done)
 {
     MetadataHttp *http = m_setup.http ? m_setup.http() : nullptr;
     if (ids.isEmpty() || !http || m_pollToken.isEmpty()) {
@@ -336,7 +359,7 @@ void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> 
         return;
     }
     const SteamWebApi::Request request = SteamWebApi::userSummariesRequest(ids, m_pollToken);
-    http->steamWeb(request.path, request.query, this, [this, ids, done = std::move(done)](const MetadataReply &reply) {
+    http->steamWeb(request.path, request.query, this, [this, ids, named, done = std::move(done)](const MetadataReply &reply) {
         // A failed lookup is not a failed poll: a new sender stays "Steam user", an old entry stays as it was, and the
         // next poll asks again.
         if (!reply.ok() || (reply.eresult != 0 && reply.eresult != SteamWebApi::kEresultOk)) {
@@ -355,6 +378,11 @@ void SteamMessages::lookUpSenders(const QStringList &ids, std::function<void()> 
         for (const SteamWebApi::UserSummary &s : summaries.items) {
             // Only what was asked for: an answer never names someone else.
             if (!ids.contains(s.steamId))
+                continue;
+            if (s.personaState >= 0)
+                m_presence.insert(s.steamId, s.gameId > 0 ? QStringLiteral("playing")
+                                  : s.personaState > 0 ? QStringLiteral("online") : QStringLiteral("offline"));
+            if (!named.contains(s.steamId))
                 continue;
             m_contacts.contacts.insert(s.steamId, {s.name, s.avatarUrl, now});
             m_pictureTried.remove(s.steamId);
@@ -423,6 +451,7 @@ SteamMessages::Message SteamMessages::messageOf(const SteamWebApi::MessageSessio
     if (contact.known && !contact.name.isEmpty()) {
         m.name = contact.name;
         m.avatar = contact.avatarPath;
+        m.presence = contact.presence;
     } else if (const auto entry = m_contacts.contacts.constFind(m.steamId); entry != m_contacts.contacts.cend()) {
         m.name = entry->name;
         if (const QString file = avatarFile(entry->avatarUrl); !file.isEmpty() && QFile::exists(file))
@@ -431,6 +460,8 @@ SteamMessages::Message SteamMessages::messageOf(const SteamWebApi::MessageSessio
         m.name = tr("Steam user");
         m.avatar = contact.known ? contact.avatarPath : QString();
     }
+    if (m.presence.isEmpty())
+        m.presence = m_presence.value(m.steamId);
     if (const auto text = m_texts.constFind(m.steamId); text != m_texts.cend() && text->lastMessage == session.lastMessage)
         m.text = text->text;
     m.count = session.unread;

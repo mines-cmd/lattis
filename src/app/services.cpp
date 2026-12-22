@@ -168,6 +168,8 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                 contact.known = true;
                 contact.name = person->name;
                 contact.avatarPath = person->avatarPath;
+                contact.presence = person->gameId > 0 ? QStringLiteral("playing")
+                                 : person->online ? QStringLiteral("online") : QStringLiteral("offline");
             }
             return contact;
         };
@@ -471,6 +473,7 @@ void Services::startAfterFirstFrame()
             return QVariantMap{{QStringLiteral("steamId"), m.steamId},
                                {QStringLiteral("name"), m.name},
                                {QStringLiteral("avatar"), m.avatar.isEmpty() ? QString() : QUrl::fromLocalFile(m.avatar).toString()},
+                               {QStringLiteral("presence"), m.presence},
                                {QStringLiteral("text"), m.text},
                                {QStringLiteral("count"), m.count},
                                {QStringLiteral("at"), m.at.toMSecsSinceEpoch()}};

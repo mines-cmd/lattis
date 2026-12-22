@@ -579,7 +579,8 @@ private slots:
         QCOMPARE(list.at(2).name, QStringLiteral("Ann"));
 
         poll();
-        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+        // Asked again for their presence, never for a name that is already known.
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
     }
 
@@ -656,7 +657,8 @@ private slots:
         delete m_messages;
         make();
         poll();
-        QCOMPARE(m_server->requestsTo(kUsers).size(), 1);
+        // The next run asks only about presence: the name comes from the cache.
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Zed"));
     }
 
@@ -687,11 +689,11 @@ private slots:
         answer(sessions({session(7, 400, 1), session(8, 300, 1)}, 500));
         m_server->on(kUsers, failure(500, 0));
         poll();
-        // Only the stale one is asked about and the old name stays.
+        // Both are asked about, for the presence of both and the name of the stale one; the old name stays.
         const auto asked = m_server->requestsTo(kUsers);
         QCOMPARE(asked.size(), 1);
         QVERIFY(asked.first().target.contains(friendId(7).toUtf8()));
-        QVERIFY(!asked.first().target.contains(friendId(8).toUtf8()));
+        QVERIFY(asked.first().target.contains(friendId(8).toUtf8()));
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Old"));
         QCOMPARE(m_messages->messages().at(1).name, QStringLiteral("Fresh"));
 
@@ -700,7 +702,7 @@ private slots:
         poll();
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Renamed"));
         poll();
-        QCOMPARE(m_server->requestsTo(kUsers).size(), 2);
+        QCOMPARE(m_server->requestsTo(kUsers).size(), 3);
     }
 
     void theFriendsCacheWinsOverTheContactsCache()
@@ -716,6 +718,34 @@ private slots:
         poll();
         QCOMPARE(m_messages->messages().at(0).name, QStringLiteral("Friend"));
         QVERIFY(m_server->requestsTo(kUsers).isEmpty());
+    }
+
+    void aSendersPresenceComesFromTheAccessTokenLookupAtEveryPoll()
+    {
+        QJsonObject playing = player(7, QStringLiteral("Zed"));
+        playing.insert("personastate", 1);
+        playing.insert("gameid", "620");
+        QJsonObject online = player(8, QStringLiteral("Yan"));
+        online.insert("personastate", 1);
+        QJsonObject offline = player(9, QStringLiteral("Xia"));
+        offline.insert("personastate", 0);
+        answer(sessions({session(7, 400, 1), session(8, 350, 1), session(9, 300, 1), session(10, 200, 1)}, 500));
+        m_server->on(kUsers, users({playing, online, offline, player(10, QStringLiteral("Wim"))}));
+        poll();
+
+        auto list = m_messages->messages();
+        QCOMPARE(list.size(), 4);
+        QCOMPARE(list.at(0).presence, QStringLiteral("playing"));
+        QCOMPARE(list.at(1).presence, QStringLiteral("online"));
+        QCOMPARE(list.at(2).presence, QStringLiteral("offline"));
+        // An answer that says nothing about it says nothing.
+        QCOMPARE(list.at(3).presence, QString());
+
+        offline.insert("personastate", 1);
+        m_server->clear(kUsers);
+        m_server->on(kUsers, users({playing, online, offline, player(10, QStringLiteral("Wim"))}));
+        poll();
+        QCOMPARE(m_messages->messages().at(2).presence, QStringLiteral("online"));
     }
 
     void contactsCacheRoundTrips()

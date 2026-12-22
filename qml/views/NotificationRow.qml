@@ -50,8 +50,8 @@ Item {
     // A picture in place of the square (an emulator's or a game's icon); until it loads, or without one, the square
     // with `iconPath` stays.
     property string tileImage
-    // A small chat badge on the square's corner (a friend with unread messages).
-    property bool chatBadge: false
+    // A dot on the square's corner for a friend's presence: "playing", "online" or "offline"; "" for none.
+    property string presence
 
     readonly property bool stacked: needs || card
     readonly property bool hovered: hover.hovered
@@ -165,24 +165,18 @@ Item {
                     font.weight: Theme.font.strongWeight
                 }
                 Rectangle {
-                    visible: root.chatBadge
-                    x: parent.width - width + Theme.layout.spacingSmall
-                    y: parent.height - height + Theme.layout.spacingSmall
-                    width: Theme.notifications.messageBadgeSize
+                    visible: root.presence !== ""
+                    x: parent.width - width + Theme.notifications.messageStatusOverhang
+                    y: parent.height - height + Theme.notifications.messageStatusOverhang
+                    width: Theme.notifications.messageStatusSize
                     height: width
                     radius: width / 2
-                    color: Theme.notifications.messageBadgeBackground
+                    color: root.presence === "playing" ? Theme.notifications.messagePlayingColor
+                         : root.presence === "online" ? Theme.notifications.messageOnlineColor
+                         : Theme.notifications.messageOfflineColor
                     // The panel's own color around it, so it reads on the picture.
                     border.color: Theme.popover.background
                     border.width: Theme.layout.ringWidth
-
-                    Icon {
-                        anchors.centerIn: parent
-                        path: Icons.chatBubble
-                        size: Theme.notifications.messageBadgeIconSize
-                        strokeWidth: 3
-                        color: Theme.notifications.messageBadgeIcon
-                    }
                 }
             }
 

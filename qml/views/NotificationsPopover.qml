@@ -135,7 +135,7 @@ Popup {
             out.push({ key: "head:messages", type: "head", title: qsTr("Messages"), chat: true })
             for (const m of messages) {
                 out.push({ key: "message:" + m.steamId, type: "message",
-                           message: { steamId: m.steamId, name: m.name, avatar: m.avatar, text: m.text, count: m.count,
+                           message: { steamId: m.steamId, name: m.name, avatar: m.avatar, presence: m.presence, text: m.text, count: m.count,
                                       when: Notifications.when(m.at) } })
             }
         }
@@ -462,6 +462,8 @@ Popup {
         root.shownCount += 1
         root.checkedText = Notifications.checkedText()
         list.positionViewAtBeginning()
+        // Who is online is only as fresh as the last look; it looks at most once a minute.
+        FriendsActivity.refreshPlaying()
     }
     onOpened: {
         root.forceActiveFocus(Qt.PopupFocusReason)
@@ -598,7 +600,8 @@ Popup {
                     anchors.centerIn: parent
                     path: Icons.refresh
                     size: Theme.notifications.tileIconSize
-                    color: Theme.notifications.mutedText
+                    color: Theme.notifications.timeText
+                    opacity: parent.hovered ? 1 : Theme.notifications.recentTimeOpacity
 
                     // One turn at a time, so the icon finishes the turn it is in when the check ends.
                     RotationAnimator {
@@ -956,7 +959,7 @@ Popup {
                         tip: qsTr("Open the chat in Steam")
                         onClicked: root.openChat(m.steamId)
                         iconPath: m.avatar === "" ? Icons.mail : ""
-                        chatBadge: m.avatar !== ""
+                        presence: m.presence
                         tileContent: m.avatar !== "" ? avatarFace : null
                         title: m.name
                         detail: hasText ? m.text : qsTr("%n new message(s)", "", m.count)

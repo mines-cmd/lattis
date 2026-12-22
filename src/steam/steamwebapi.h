@@ -248,6 +248,10 @@ struct UserSummary
     QString steamId;
     QString name;
     QString avatarUrl; // the medium picture; empty when the answer has none
+    // Steam's persona state (0 offline, 1 online, ...); -1 when the answer has none.
+    int personaState = -1;
+    // What they play now; 0 for nothing.
+    qint64 gameId = 0;
 
     bool operator==(const UserSummary &) const = default;
 };

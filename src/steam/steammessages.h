@@ -29,6 +29,8 @@ public:
         bool known = false;
         QString name;
         QString avatarPath;
+        // "playing", "online" or "offline" for a friend; empty for someone whose presence Steam did not tell us.
+        QString presence;
     };
 
     struct Setup
@@ -68,6 +70,8 @@ public:
         QString steamId;
         QString name;
         QString avatar;
+        // The contact's presence, as in Contact.
+        QString presence;
         QString text;
         int count = 0;
         QDateTime at;
@@ -128,9 +132,12 @@ private:
     // Ends a poll: looks up the senders nobody knows, then publishes.
     void settle(bool failed);
     QStringList sendersToLookUp() const;
+    // Everyone with unread messages who is not in the friends cache: their presence is asked at every poll.
+    QStringList sendersToWatch() const;
     QStringList sendersWithoutPicture() const;
     bool contactIsKnown(const QString &id) const;
-    void lookUpSenders(const QStringList &ids, std::function<void()> done);
+    // Asks about `ids`; only `named` get a name and a picture from the answer, all get their presence.
+    void lookUpSenders(const QStringList &ids, const QStringList &named, std::function<void()> done);
     void fetchSenderPictures(QStringList ids, std::function<void()> done);
     QString avatarFile(const QString &url) const;
     QString contactsPath() const;
@@ -162,6 +169,8 @@ private:
     QString m_contactsFor;
     // Senders whose picture was tried this run (a failed download is not retried until the next run).
     QSet<QString> m_pictureTried;
+    // "playing", "online" or "offline" by account, as the last lookup said; not kept between runs.
+    QHash<QString, QString> m_presence;
     QHash<QString, qint64> m_dismissed;
 
     static Setup &pending();

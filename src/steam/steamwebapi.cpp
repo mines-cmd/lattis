@@ -603,6 +603,9 @@ Parsed<UserSummary> parseUserSummaries(const QJsonDocument &json)
         if (s.steamId.isEmpty() || s.name.isEmpty())
             continue;
         s.avatarUrl = player.value(QLatin1String("avatarmedium")).toString();
+        if (player.contains(QLatin1String("personastate")))
+            s.personaState = int(asInteger(player.value(QLatin1String("personastate"))));
+        s.gameId = asInteger(player.value(QLatin1String("gameid")));
         out.items.append(s);
     }
     return out;

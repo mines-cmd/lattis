@@ -33,6 +33,8 @@ BASE = 76561197960265728
 MARCO = (76561198000001001, "Marco", "did you see the new patch notes? also check what they did to the shop", 3, 20, True)
 ALICE = (76561198000001000, "Alice", "want to play some co-op tonight?", 1, 4 * 60, True)
 JORGE = (76561198000001002, "jorge_77", "gg", 1, 62 * 60, True)
+# What the friends are doing: Marco plays, Alice is online, jorge_77 is offline.
+PRESENCE = {"Marco": {"personastate": 1, "gameid": "620", "gameextrainfo": "Portal 2"}, "Alice": {"personastate": 1}}
 STRANGER = (76561198000001003, "Someone else", "hi, is this still for sale?", 2, 65 * 60, False)
 PEOPLE = [ALICE[:4] + (5,) + ALICE[5:]] if "--one" in flags else [MARCO, ALICE, JORGE]
 if "--unlisted" in flags:
@@ -51,11 +53,12 @@ write("ISteamUser-GetFriendList-v1.json",
       {"friendslist": {"friends": [{"steamid": str(p[0]), "relationship": "friend"} for p in listed]}})
 write("ISteamUser-GetPlayerSummaries-v2.json",
       {"response": {"players": [{"steamid": str(p[0]), "personaname": p[1],
-                                 "avatarmedium": f"https://avatars.example/{p[1].lower()}_medium.jpg"} for p in listed]}})
+                                 "avatarmedium": f"https://avatars.example/{p[1].lower()}_medium.jpg",
+                                 **PRESENCE.get(p[1], {})} for p in listed]}})
 # The sign-in's own lookup knows everyone but the --unlisted stranger (a failed lookup).
 write("ISteamUserOAuth-GetUserSummaries-v1.json",
       {"players": [{"steamid": str(p[0]), "personaname": p[1],
-                    "avatarmedium": f"https://avatars.example/{p[1].lower()}_medium.jpg"}
+                    "avatarmedium": f"https://avatars.example/{p[1].lower()}_medium.jpg", **PRESENCE.get(p[1], {"personastate": 0})}
                    for p in PEOPLE if p is not STRANGER]})
 write("signin.json", {"account_name": "Demo"})
 write("IFriendMessagesService-GetActiveMessageSessions-v1.json",
