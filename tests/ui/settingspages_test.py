@@ -1,3 +1,5 @@
+import datetime
+import hashlib
 import os
 import re
 import sys
@@ -118,6 +120,33 @@ DEMO_PLATFORMS = ["switch", "3ds", "steam", "proton", "linux"]
 
 
 STEAM = OPEN + "click-first Steam\nwait 800\nexpect Import installed games\n"
+
+
+SCHEDULE = "scroll-to Scheduled backups\nwait 300\n"
+
+
+def weekly_library(dirs):
+    dirs.use_demo()
+    with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
+        f.write("\n[backup]\nschedule_library = 7\n")
+
+
+def backed_up(dirs, failed=False):
+    """Library every week, last backed up 2 days ago by hand; with `failed`, its last scheduled try failed."""
+    weekly_library(dirs)
+    key = hashlib.sha1(os.path.abspath(dirs.data).encode()).hexdigest()[:12]
+    state = os.path.join(dirs.root, "state", "lattis")
+    os.makedirs(state)
+    when = (datetime.datetime.now().astimezone() - datetime.timedelta(days=2)).isoformat(timespec="seconds")
+    with open(os.path.join(state, f"backups-{key}.toml"), "w") as f:
+        f.write(f'[library]\npath = "{dirs.home}/lattis-library.tar.zst"\ntime = {when}\n')
+    if failed:
+        with open(os.path.join(state, f"scheduled-attempts-{key}.toml"), "w") as f:
+            f.write(f'[library]\ntime = {when}\nerror = "Not enough room on Backup drive: needs 1.2 GB"\n')
+
+
+def backup_failed(dirs):
+    backed_up(dirs, failed=True)
 
 
 def quiet_tooltips(dirs):
@@ -353,6 +382,27 @@ SCENARIOS = [
     Scenario("Proton: a typed prefixes folder that isn't there yet is made and kept",
              [(OPEN_NO_STEAM + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
                + "expect Use Steam's folder\n", has("settings.toml", 'prefix_folder = "~/prefixes"'))], no_steam),
+    Scenario("Library: choosing a schedule shows the folder and the number kept, and writes settings.toml",
+             [(LIBRARY + SCHEDULE + "expect-not Backups kept\nclick-first Off\nwait 300\nclick Every week\nwait 600\n"
+               + "expect Backups kept\nexpect-has Older scheduled backups go to\n",
+               has("settings.toml", "schedule_library = 7")),
+              (LIBRARY + SCHEDULE + "expect Every week\nexpect Backups kept\n", None)], demo),
+    Scenario("Library: Custom shows a days field, 10 comes back as Custom and 7 as Every week",
+             [(LIBRARY + SCHEDULE + "click-first Off\nwait 300\nclick Custom…\nwait 600\nexpect days\n"
+               + "click 7\nkey Ctrl+A\ntype 10\nkey Return\nwait 600\n",
+               has("settings.toml", "schedule_library = 10")),
+              (LIBRARY + SCHEDULE + "expect Custom…\nexpect days\nclick 10\nkey Ctrl+A\ntype 7\nkey Return\nwait 600\n",
+               has("settings.toml", "schedule_library = 7")),
+              (LIBRARY + SCHEDULE + "expect Every week\nexpect-not days\n", None)], demo),
+    Scenario("Library: a scheduled backup folder inside the data folder is refused with the reason",
+             [(LIBRARY + SCHEDULE + "click ~/.local/share/lattis-backups\nkey Ctrl+A\ntype ~/../data/backups\nkey Return\n"
+               + "wait 600\nexpect-has This folder is inside the data folder\n",
+               has("settings.toml", "schedule_library = 7", absent=("schedule_folder",)))], weekly_library),
+    Scenario("Library: the Backup card says when the next scheduled backup is",
+             [(LIBRARY + "expect-has next in 5 days\n", None)], backed_up),
+    Scenario("Library: a failed scheduled backup is shown in its row, kept across starts",
+             [(LIBRARY + "expect-has Scheduled backup failed: Not enough room\n", None),
+              (LIBRARY + "expect-has Scheduled backup failed: Not enough room\n", None)], backup_failed),
     Scenario("Platforms: platforms.toml that can't be opened says so",
              [(PLATFORMS + "click Open platforms.toml\nexpect Couldn't open the file\nclick Show\nwait 400\nexpect-has Could not open\n", None)], no_xdg_open),
 ]

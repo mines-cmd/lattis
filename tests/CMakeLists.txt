@@ -795,6 +795,8 @@ lattis_test(restore_test
     SOURCES ../src/backup/restore.h ../src/backup/restore.cpp
             ../src/backup/movedaside.h ../src/backup/movedaside.cpp
             ../src/backup/backups.h ../src/backup/backups.cpp
+            ../src/backup/schedule.h ../src/backup/schedule.cpp
+            ../src/backup/scheduledbackups.h ../src/backup/scheduledbackups.cpp
             ../src/core/dateformat.h ../src/core/dateformat.cpp
             ../src/backup/backup.h ../src/backup/backup.cpp
             ${BACKUP_SOURCES}

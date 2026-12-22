@@ -11,6 +11,7 @@ RowLayout {
     property alias labelFormat: name.textFormat
     // A muted line at the right, before the controls ("Updated 2 days ago").
     property alias status: statusLabel.text
+    property alias statusColor: statusLabel.color
     signal linkActivated(string link)
 
     Layout.fillWidth: true
@@ -39,6 +40,9 @@ RowLayout {
         visible: text !== ""
         textFormat: Text.PlainText
         Layout.alignment: Qt.AlignVCenter
+        // A long state (a failure's reason) wraps instead of pushing the label and controls aside.
+        Layout.maximumWidth: row.width * 0.4
+        wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignRight
         color: Theme.controls.descriptionColor
         font.pixelSize: Theme.controls.descriptionFontSize

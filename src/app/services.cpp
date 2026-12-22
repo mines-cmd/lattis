@@ -260,7 +260,8 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                                 return SavesBackupIndex::read(folder, owners, &SavesBackup::archiveTitle);
                             });
                     },
-                    [] { GameSaves::instance()->refreshAll(); }});
+                    [] { GameSaves::instance()->refreshAll(); },
+                    [&library, &dataDir] { return SavesBackup::autoFolder(library, dataDir); }});
     DataMove::setup({dataDir, QDir::homePath(),
                      [&library, &runner]() -> DataMove::Busy {
                          DataMove::Busy busy;

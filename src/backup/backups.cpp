@@ -1,6 +1,7 @@
 #include "backups.h"
 #include "dateformat.h"
 #include "paths.h"
+#include "scheduledbackups.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -97,6 +98,9 @@ Backups::Backups(const Setup &setup, QObject *parent)
         }
     });
     loadImports();
+    connect(this, &Backups::lastChanged, this, &Backups::scheduleChanged);
+    if (ScheduledBackups *scheduled = ScheduledBackups::instance())
+        connect(scheduled, &ScheduledBackups::changed, this, &Backups::scheduleChanged);
     connect(&m_job, &BackupJob::runningChanged, this, &Backups::runningChanged);
     connect(&m_job, &BackupJob::progressChanged, this, &Backups::progressChanged);
     connect(&m_job, &BackupJob::finished,
@@ -379,6 +383,75 @@ QVariantMap Backups::last() const
         });
     }
     return out;
+}
+
+QVariantMap Backups::schedule() const
+{
+    const Schedule::Settings settings = readSettings().schedule;
+    const QString defaultFolder = Schedule::defaultFolder(QDir::homePath());
+    QVariantMap next;
+    QVariantMap problem;
+    if (ScheduledBackups *scheduled = ScheduledBackups::instance()) {
+        for (const QString &kind : {Backup::kLibrary, Backup::kSaves}) {
+            next.insert(kind, scheduled->nextText(kind));
+            problem.insert(kind, scheduled->problem(kind));
+        }
+    }
+    return {{QStringLiteral("library"), settings.libraryDays},
+            {QStringLiteral("saves"), settings.savesDays},
+            {QStringLiteral("any"), settings.any()},
+            {QStringLiteral("folder"), settings.folder.isEmpty() ? defaultFolder : settings.folder},
+            {QStringLiteral("defaultFolder"), defaultFolder},
+            {QStringLiteral("keep"), settings.keep},
+            {QStringLiteral("next"), next},
+            {QStringLiteral("problem"), problem}};
+}
+
+QString Backups::setScheduleDays(const QString &kind, int days)
+{
+    if (kind != Backup::kLibrary && kind != Backup::kSaves)
+        return tr("Unknown backup: %1").arg(kind);
+    if (days < 0 || days > Schedule::kMaxDays)
+        return tr("Use a number of days from 1 to %1").arg(Schedule::kMaxDays);
+    QString error;
+    if (!BackupPlan::saveScheduleDays(m_setup.dataDir + QStringLiteral("/settings.toml"), kind, days, &error))
+        return tr("Couldn't save settings.toml: %1").arg(error);
+    emit scheduleChanged();
+    return {};
+}
+
+QString Backups::scheduleFolderProblem(const QString &folder) const
+{
+    const QString trimmed = folder.trimmed();
+    if (trimmed.isEmpty())
+        return {};
+    return Schedule::folderProblem(trimmed, m_setup.dataDir,
+                                   m_setup.autoFolder ? m_setup.autoFolder() : QString());
+}
+
+QString Backups::setScheduleFolder(const QString &folder)
+{
+    if (const QString problem = scheduleFolderProblem(folder); !problem.isEmpty())
+        return problem;
+    QString error;
+    const QString file = m_setup.dataDir + QStringLiteral("/settings.toml");
+    const QString trimmed = folder.trimmed();
+    const bool isDefault = QDir::cleanPath(trimmed) == Schedule::defaultFolder(QDir::homePath());
+    if (!BackupPlan::saveScheduleFolder(file, isDefault ? QString() : trimmed, &error))
+        return tr("Couldn't save settings.toml: %1").arg(error);
+    emit scheduleChanged();
+    return {};
+}
+
+QString Backups::setScheduleKeep(int keep)
+{
+    if (keep < 1 || keep > 1000)
+        return tr("Keep between 1 and 1000 backups");
+    QString error;
+    if (!BackupPlan::saveScheduleKeep(m_setup.dataDir + QStringLiteral("/settings.toml"), keep, &error))
+        return tr("Couldn't save settings.toml: %1").arg(error);
+    emit scheduleChanged();
+    return {};
 }
 
 QUrl Backups::defaultFile(const QString &kind) const

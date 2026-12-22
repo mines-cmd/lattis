@@ -36,6 +36,7 @@ class Backups : public QObject
     Q_PROPERTY(QVariantMap saveBackupsPlan READ saveBackupsPlan NOTIFY saveBackupsPlanChanged)
     Q_PROPERTY(QVariantMap choices READ choices NOTIFY choicesChanged)
     Q_PROPERTY(QVariantMap last READ last NOTIFY lastChanged)
+    Q_PROPERTY(QVariantMap schedule READ schedule NOTIFY scheduleChanged)
     Q_PROPERTY(QVariantList notices READ notices NOTIFY importsChanged)
     Q_PROPERTY(QVariantList movedAside READ movedAside NOTIFY importsChanged)
     Q_PROPERTY(QVariantMap importPlan READ importPlan NOTIFY importPlanChanged)
@@ -60,6 +61,8 @@ public:
         std::function<std::function<SavesBackupIndex::Listing()>()> saveBackupsReader;
         // An Import added archives to the backup folder.
         std::function<void()> saveBackupsAdded;
+        // The automatic save backups' folder, resolved: scheduled backups may not go inside it.
+        std::function<QString()> autoFolder;
     };
     // Called once at startup; nothing is made until QML uses it.
     static void setup(const Setup &setup) { s_setup = setup; }
@@ -81,6 +84,17 @@ public:
     QVariantMap saveBackupsPlan() const { return m_saveBackupsMap; }
     QVariantMap choices() const;
     QVariantMap last() const;
+    // Scheduled backups for the Backup card: {library, saves (days, 0 off), folder (shown), defaultFolder, keep,
+    // any, next (per kind: what the status line adds), problem (per kind: "Scheduled backup failed: ...")}.
+    QVariantMap schedule() const;
+    // `kind` is "library" or "saves"; 0 days is Off. Gives why it wasn't saved, or empty.
+    Q_INVOKABLE QString setScheduleDays(const QString &kind, int days);
+    // An empty folder is the default. Refused (nothing saved) for one inside the data folder or the automatic save
+    // backups' folder: the reason is returned.
+    Q_INVOKABLE QString setScheduleFolder(const QString &folder);
+    // The same check without saving, for the field under its box while typing.
+    Q_INVOKABLE QString scheduleFolderProblem(const QString &folder) const;
+    Q_INVOKABLE QString setScheduleKeep(int keep);
     QVariantMap notice() const;
     QVariantList notices() const;
     QVariantList movedAside() const;
@@ -135,6 +149,7 @@ signals:
     void saveBackupsPlanChanged();
     void choicesChanged();
     void lastChanged();
+    void scheduleChanged();
     void importsChanged();
     void importPlanChanged();
     void importingChanged();

@@ -65,6 +65,10 @@ Import recognises the file and offers one part, **Save backups**, with how many 
 
 A backup can't be made while a game you launched from Lattis is running, since it may be writing its saves.
 
+## Scheduled backups
+
+In Settings → Library → Backup, **Scheduled backups** lets Lattis make the library and saves backups by itself while it is open. Each has its own interval (Off, every day, 3 days, week, 2 weeks, month, or **Custom…** for any number of days from 1 to 365), so a small library backup can run often and a big saves backup rarely. Once one is on, **Folder** (default `~/.local/share/lattis-backups`; it can't be inside your data folder or the automatic save backups' folder) and **Backups kept** (per kind, default 5) appear. The Library and Saves rows say when the next one is ("3 days ago · 412 MB · next in 4 days"), or why the last one failed.
+
 ## Automatic save backups
 
 Games keep their saves in their own places, so Lattis finds them from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest), a list of where thousands of games keep their saves (its data comes from PCGamingWiki). With a game's backup on, closing the game makes a backup of its saves: a small `.tar.zst` in a folder you pick, the last few kept.

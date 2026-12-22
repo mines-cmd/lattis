@@ -232,6 +232,7 @@ A failed or cancelled extract removes the folders it created.
 | `savesPlan` | The saves plan for the dialog (see shape below) |
 | `saveBackupsPlan` | The backup folder as the export dialog needs it: `{measured, folder, every, newest, ownEvery, ownNewest, strangers}`, each a `{backups, games, named, bytes}` (`every` and `newest`: with the games not in the library; `own…`: without; `strangers`: those games) |
 | `choices` | `{credentials, keys, proton}` — `[backup]` in `settings.toml` |
+| `schedule` | Scheduled backups for the Backup card: `{library, saves (days, 0 is Off), any, folder (shown: the default when none is set), defaultFolder, keep, next, problem}`; `next` and `problem` are `{library, saves}` strings from `ScheduledBackups::nextText()` and `problem()` (empty before it exists). Changes with the settings, a backup and the schedule |
 | `last` | `{library, saves}` — each `{path, folder, text}`, or empty. `text` is the row's status: the day ("Today", "Yesterday", "2 days ago", else the short date) and the file's size ("2 days ago · 48 MB"; the day alone when the file is gone) |
 | `notice` | After an Import, until dismissed: `{text, folder, canDelete, places}`, or empty |
 | `movedAside` | What past Imports moved aside, newest first (Settings → Library): `{index, title, text, archive, paths, more, places, folder}`. `title` is "Moved aside by the import on <date>", `text` the "7 folders · 1.2 GB" line (the size once it is measured), `paths` the first three, `more` how many are left |
@@ -247,6 +248,10 @@ A failed or cancelled extract removes the folders it created.
 | `planSaves()` | Builds the saves plan and measures it in the background |
 | `planSaveBackups()` | Lists the backup folder on a worker thread into `saveBackupsPlan` |
 | `setChoice(key, value)` | Saves `credentials`, `keys` or `proton` to `[backup]` |
+| `setScheduleDays(kind, days)` | Saves `schedule_library` or `schedule_saves` (0 is Off, 1 to 365) |
+| `setScheduleFolder(folder)` | Saves `schedule_folder` (the default folder is the key's absence); refused, with the reason and nothing saved, when `Schedule::folderProblem()` says so |
+| `scheduleFolderProblem(folder)` | The same check without saving |
+| `setScheduleKeep(keep)` | Saves `schedule_keep` (1 to 1000) |
 | `setTaken(rows, taken)` | Checks or unchecks saves-backup rows by id (`saves:<id>`, `keys:<id>`, `proton:<id>`, `game:<id>`) and saves `ignored` |
 | `defaultFile(kind)` | The save dialog's starting URL: last backup's folder + default name (`lattis-save-backups-<date>.tar.zst` for `"save-backups"`), else home |
 | `start(kind, file, options)` | Writes the plan of `kind` to `file`; refused if already running or (for saves) a game runs. `options` is the export's `{newestOnly, strangers}` |
