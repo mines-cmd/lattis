@@ -167,8 +167,30 @@ Surface {
             implicitHeight: rows > 0 ? (rows - 1) * (Theme.achievements.iconSize + Theme.achievements.iconGap)
                                        + Theme.achievements.iconSize : 0
 
+            // Counted afresh from the tiles each time: adding and subtracting as they settled and were reset
+            // drifted below zero when games were switched quickly, and the tiles past the third never started.
+            Timer {
+                id: settleTimer
+                interval: 0
+                onTriggered: {
+                    let n = 0
+                    for (let i = 0; i < tiles.count; i++) {
+                        if (tiles.itemAt(i)?.settled)
+                            n++
+                    }
+                    root.settledCount = n
+                    for (let i = 0; i < tiles.count; i++) {
+                        const t = tiles.itemAt(i)
+                        if (t && t.due && !t.started)
+                            t.started = true
+                    }
+                }
+            }
+
             Repeater {
+                id: tiles
                 model: root.shownCount
+                onCountChanged: settleTimer.running = true
 
                 ArtThumb {
                     id: tile
@@ -186,7 +208,6 @@ Surface {
                     // Steam's CDN answers 503 to a burst of requests, so icons start a few at a time and a
                     // failed one is tried again.
                     property int tries: 0
-                    property bool counted: false
                     readonly property bool concealed: (modelData?.hidden ?? false) && !modelData.unlocked
                     readonly property bool settled: concealed || status === Image.Ready || (status === Image.Error && tries >= 5)
                     // Latched: a source that follows settledCount would loop through its own status.
@@ -209,21 +230,18 @@ Surface {
                     // nests one tile's source binding inside another's and Qt drops it as a binding loop.
                     onDueChanged: if (due && !started) Qt.callLater(() => { tile.started = true })
                     Component.onCompleted: if (due) Qt.callLater(() => { tile.started = true })
-                    onSettledChanged: {
-                        if (settled === counted)
-                            return
-                        counted = settled
-                        root.settledCount += settled ? 1 : -1
-                    }
-                    Component.onDestruction: {
-                        if (counted)
-                            root.settledCount--
-                    }
+                    onSettledChanged: settleTimer.running = true
                     // Another game's icon starts over: the tries a previous game used up say nothing about it.
                     readonly property string iconKey: modelData?.icon ?? ""
+                    // It also goes back through the start-a-few-at-a-time queue: a reused tile that kept
+                    // `started` sent every icon of the new game at once, and Steam's CDN answered that burst
+                    // with 503s that used up the tries. The start is deferred until every tile has let go of
+                    // its old icon, so the count it goes by is what the queue really holds.
                     onIconKeyChanged: {
                         retry.stop()
                         tries = 0
+                        started = false
+                        settleTimer.running = true
                     }
                     onStatusChanged: {
                         if (status === Image.Error && tries < 5)

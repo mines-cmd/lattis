@@ -32,6 +32,11 @@ public:
         // Steam's own art and achievement icons sit under /apps/<appid>/ on its CDN hosts.
         if (!url.host().endsWith(QLatin1String("steamstatic.com")))
             return false;
+        // Achievement icons are a few kilobytes each: kept for every game, since the big art in the
+        // other cache evicts them once it is full and refetching a game's icons at once draws 503s.
+        if (url.path().contains(QLatin1String("/community_assets/images/apps/"))
+            || url.path().contains(QLatin1String("/steamcommunity/public/images/apps/")))
+            return true;
         static const QRegularExpression app(QStringLiteral("/apps/(\\d+)/"));
         const QRegularExpressionMatch m = app.match(url.path());
         return m.hasMatch() && appSet().contains(m.captured(1).toLongLong());
