@@ -8,6 +8,9 @@ Surface {
     id: root
 
     property var game: ({})
+    // The game about to be shown: its list is fetched ahead so it is there when the panel arrives.
+    property var incoming: ({})
+    property var cache: ({})
     property var items: []
     property bool active: true
     // The panels list of the page or view that shows it.
@@ -37,10 +40,18 @@ Surface {
     Frost { id: frost; radius: root.radius; fill: root.fill; borderWidth: root.border.width }
 
     function reload() {
-        if (wanted)
+        if (wanted) {
+            items = cache[game.id] ?? []
             Library.achievements(game.id)
-        else
+        } else {
             items = []
+        }
+    }
+
+    onIncomingChanged: {
+        const id = incoming.id ?? ""
+        if (active && panels.includes("achievements") && incoming.platform === "steam" && id !== "" && id !== game.id)
+            Library.achievements(id)
     }
 
     // The tile under the pointer; the tooltip keeps the last one's content while it fades out.
@@ -83,6 +94,9 @@ Surface {
     Connections {
         target: Library
         function onAchievementsReady(id, list) {
+            const next = Object.assign({}, root.cache)
+            next[id] = list
+            root.cache = next
             if (id === root.game.id)
                 root.items = root.wanted ? list : []
         }

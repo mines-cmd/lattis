@@ -712,6 +712,15 @@ Item {
         updateAction: launchButton.updateAction
     }
 
+    // The side panels follow textGame, so they leave and arrive with the text instead of switching
+    // the moment the game does.
+    GameFields {
+        id: sideFields
+        game: root.textGame
+        live: root.startedUp
+        updateAction: launchButton.updateAction
+    }
+
     readonly property var shownChips: General.gamePageChips.filter(name => gameFields.shownChips([name]).length > 0)
 
     // Another game's chips replace these at once: the switch has its own motion. A chip turned on or off,
@@ -1159,13 +1168,15 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     readonly property bool infoShown: info.rows.length > 0 && General.gamePagePanels.includes("info")
                     visible: infoShown || friends.shown || achievements.shown
+                    opacity: Theme.details.animateDescription ? textColumn.flowOpacity : 1
+                    transform: Translate { y: Theme.details.animateDescription ? textColumn.flowShift : 0 }
 
                     InfoPanel {
                         id: info
                         visible: side.infoShown
                         Layout.row: side.rowOf("info")
                         Layout.fillWidth: true
-                        fields: gameFields
+                        fields: sideFields
                         onHistoryRequested: root.historyRequested()
 
                         TapHandler {
@@ -1177,7 +1188,7 @@ Item {
                         id: friends
                         Layout.row: side.rowOf("friends")
                         Layout.fillWidth: true
-                        game: root.game
+                        game: root.textGame
                         onMenuRequested: point => root.openPageMenu("friends", friends, point)
                         onFailed: (title, error) => root.failed(title, error)
                     }
@@ -1185,7 +1196,8 @@ Item {
                         id: achievements
                         Layout.row: side.rowOf("achievements")
                         Layout.fillWidth: true
-                        game: root.game
+                        game: root.textGame
+                        incoming: root.game
                     }
                 }
             }
