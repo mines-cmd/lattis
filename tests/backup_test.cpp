@@ -464,7 +464,7 @@ void BackupTest::job()
     QCOMPARE(job.total(), 6);
     QCOMPARE(job.start(plan, archive), QStringLiteral("A backup is being made already."));
     QVERIFY(finished.wait());
-    QCOMPARE(finished.first(), QVariantList({Backup::kLibrary, archive, QString()}));
+    QCOMPARE(finished.first(), QVariantList({Backup::kLibrary, archive, QString(), false}));
     QVERIFY(!job.running());
     QCOMPARE(job.bytes(), 6);
     QVERIFY(QFile::exists(archive));
@@ -659,7 +659,7 @@ void BackupTest::exportJobKeepsLast()
     QCOMPARE(job.kind(), Backup::kSaveBackups);
     QCOMPARE(job.total(), plan.bytes());
     QVERIFY(finished.wait());
-    QCOMPARE(finished.first(), QVariantList({Backup::kSaveBackups, archive, QString()}));
+    QCOMPARE(finished.first(), QVariantList({Backup::kSaveBackups, archive, QString(), false}));
     QCOMPARE(job.last(Backup::kSaveBackups).path, archive);
     QCOMPARE(BackupPlan::fileName(Backup::kSaveBackups, QDate(2026, 12, 14)),
              QStringLiteral("lattis-save-backups-2026-12-14.tar.zst"));
