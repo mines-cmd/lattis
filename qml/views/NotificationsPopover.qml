@@ -490,7 +490,6 @@ Popup {
     component SectionLink: Item {
         id: link
         property string text
-        property bool accent: false
         // The last of the heading's links pulls right by its padding, so its text ends where the rows' buttons do.
         property bool pullEnd: false
         signal clicked()
@@ -503,13 +502,11 @@ Popup {
             id: label
             anchors.centerIn: parent
             text: link.text
-            color: link.accent ? (mouse.containsMouse ? Qt.lighter(Theme.notifications.linkText, Theme.notifications.linkHoverLighten)
-                                                      : Theme.notifications.linkText)
-                 : mouse.containsMouse ? Theme.palette.text : Theme.notifications.mutedText
+            color: mouse.containsMouse ? Qt.lighter(Theme.notifications.linkText, Theme.notifications.linkHoverLighten)
+                                       : Theme.notifications.linkText
 
             Behavior on color { enabled: Motion.fades; MotionColor {} }
             font.pixelSize: Theme.notifications.linkSize
-            font.weight: link.accent ? Theme.font.emphasisWeight : Font.Normal
         }
         MouseArea {
             id: mouse
@@ -771,7 +768,6 @@ Popup {
                             SectionLink {
                                 Layout.alignment: Qt.AlignBottom
                                 visible: cell.row.all === true
-                                accent: true
                                 pullEnd: true
                                 text: qsTr("Update all")
                                 onClicked: root.updateAll()
@@ -964,34 +960,32 @@ Popup {
                         title: m.name
                         detail: hasText ? m.text : qsTr("%n new message(s)", "", m.count)
                         actions: Item {
-                            // The time or the count at the right; the pointer on the row swaps it for the cross.
-                            implicitWidth: Math.max(time.implicitWidth, pill.width, cross.implicitWidth)
+                            // 0: the time or the count at the right. 1: it has made room there for the cross.
+                            property real shift: message.active ? 1 : 0
+                            Behavior on shift { enabled: Motion.on; MotionNumber {} }
+
+                            implicitWidth: (message.pilled ? pill.width : time.implicitWidth) + Theme.layout.spacingSmall + cross.implicitWidth
                             implicitHeight: cross.implicitHeight
 
                             PlainLabel {
                                 id: time
-                                x: parent.width - width
+                                x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: !message.pilled
                                 text: message.m.when
                                 color: Theme.notifications.timeText
-                                opacity: message.active ? 0 : Theme.notifications.timeOpacity
+                                opacity: Theme.notifications.timeOpacity
                                 font.pixelSize: Theme.notifications.timeSize
-
-                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                             }
                             Rectangle {
                                 id: pill
-                                x: parent.width - width
+                                x: parent.width - width - parent.shift * (cross.width + Theme.layout.spacingSmall)
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: message.pilled
                                 width: Math.max(height, pillText.implicitWidth + 2 * Theme.layout.spacingSmall + 2)
                                 height: Theme.notifications.countSize + Theme.layout.spacingSmall
                                 radius: height / 2
                                 color: Theme.notifications.messagePillBackground
-                                opacity: message.active ? 0 : 1
-
-                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
                                 PlainLabel {
                                     id: pillText
@@ -1008,6 +1002,7 @@ Popup {
                                 opacity: message.active ? 1 : 0
                                 visible: opacity > 0
                                 enabled: message.active
+                                scale: Motion.on ? 0.8 + 0.2 * parent.shift : 1
                                 icon: Icons.close
                                 tip: qsTr("Hide until they write again")
                                 onClicked: Notifications.dismissMessage(message.m.steamId)

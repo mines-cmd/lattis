@@ -2,7 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
-// The bell's badge: the number of things that need you and of friends who wrote, in the warning color, or else a dot
+// The bell's badge: the number of things that need you and of friends who wrote, in the warning color (blue when it
+// counts only friends who wrote), or else a dot
 // while an update waits or an Import set folders aside. See docs/code/qml.md.
 Item {
     id: root
@@ -16,6 +17,8 @@ Item {
     property bool ring: true
 
     readonly property int count: started ? Notifications.needsCount + Notifications.messagesCount : 0
+    // Blue, not the warning color, when nothing needs you and the number is only friends who wrote.
+    readonly property bool messagesOnly: started && Notifications.needsCount === 0 && Notifications.messagesCount > 0
     readonly property bool dot: started && count === 0 && (Notifications.updatesWaiting || Notifications.importCount > 0)
     readonly property bool shown: count > 0 || dot
     readonly property bool counting: count > 0
@@ -51,7 +54,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Math.min(width, height) / 2
-        color: root.counting ? Theme.notifications.countBackground : Theme.notifications.dotColor
+        color: root.counting ? (root.messagesOnly ? Theme.notifications.messageCountBackground : Theme.notifications.countBackground)
+                             : Theme.notifications.dotColor
     }
     Label {
         id: label
@@ -59,7 +63,7 @@ Item {
         visible: root.counting
         text: root.count > 99 ? qsTr("99+") : String(root.count)
         textFormat: Text.PlainText
-        color: Theme.notifications.countText
+        color: root.messagesOnly ? Theme.notifications.messageCountText : Theme.notifications.countText
         font.pixelSize: Theme.notifications.countFontSize
         font.weight: Theme.font.strongWeight
     }

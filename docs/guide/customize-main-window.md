@@ -85,6 +85,7 @@ The bell shows what needs you (a number), and, when nothing does but an update i
 ### Badge
 
 - `count_background`, `count_text`: the number's badge and its text.
+- `message_count_background`, `message_count_text`: the same, when the number counts only friends who wrote and nothing needs you (blue, like the chat badge on their picture, unless you change them). One thing that needs you brings back `count_background`.
 - `count_size`, `count_padding`, `count_font_size`: the badge's height (it is never narrower), the space left and right of the number, and its size.
 - `dot_color`, `dot_size`: the dot.
 - `ring_color`, `ring_width`: the ring around the badge so it reads on the button under it; 0 for none.
@@ -113,7 +114,7 @@ Clicking the bell opens the notification center under it. These keys, in the sam
 - `header_button_size`: the check-for-updates and settings buttons beside the title.
 - `section_height`, `section_padding`, `section_size`, `section_text`: a section's heading (Needs you, Updates, Also, Recent…): its height, the space at its sides, its text size and color.
 - `time_text`: the color of the time on a Recent row and of the arrow on a row that opens something (Lines skipped). `recent_time_opacity` and `time_opacity` set how strongly the time and the arrow are drawn (they are information, so dimmer than the text).
-- `link_size`, `link_text`, `link_hover_lighten`: the links beside a heading (Release notes, Update all, Clear): their size and color, and how much lighter Update all gets under the mouse. The links have no background; the others turn to the text color under the mouse.
+- `link_size`, `link_text`, `link_hover_lighten`: the links beside a heading (Open Steam chat, Release notes, Update all, Clear): their size and color (the accent, so they read as actions while the times and "Checked …" stay gray), and how much lighter they get under the mouse. The links have no background.
 - `muted_text`: the line under a row's title.
 - `row_min_height`, `row_radius`, `row_padding`, `row_side_padding`, `row_gap`, `row_hover`, `row_hover_strength`: a row's height, corners, the space inside it, the gap between its icon, text and buttons, its color under the mouse, and how much of that color is drawn (half by default, so the buttons on a hovered row stay lighter than it).
 - `title_size`, `detail_size`, `time_size`: the text sizes of a row's title, the line under it, and the time on a Recent row.
