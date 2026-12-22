@@ -623,7 +623,10 @@ Popup {
         ListView {
             id: list
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight + bottomMargin, root.listMax)
+            // Where the rows are drawn, not contentHeight: that one drops only once a removed row has finished
+            // collapsing, so the panel would hold its height and then jump.
+            Layout.preferredHeight: Math.min(contentItem.childrenRect.y + contentItem.childrenRect.height + bottomMargin,
+                                             root.listMax)
             clip: true
             model: model
             cacheBuffer: 100000
