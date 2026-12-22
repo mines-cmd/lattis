@@ -446,6 +446,35 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                        [] { return programEnvironment(QProcessEnvironment::systemEnvironment().toStringList()); }});
 }
 
+// The schedule's timer starts here, at the first frame: its first check is 2 minutes later, so nothing of it is on the
+// startup path but reading the settings.
+void Services::startScheduledBackups()
+{
+    Library &library = *m_library;
+    GameRunner &runner = *m_runner;
+    ScheduledBackups::Setup setup;
+    setup.stateDir = AppPaths::stateDir();
+    setup.dataDirKey = AppPaths::dataDirKey(m_dataDir);
+    setup.dataDir = m_dataDir;
+    setup.home = QDir::homePath();
+    setup.settings = [dir = m_dataDir] { return ScheduledBackups::settingsIn(dir); };
+    setup.autoFolder = [&library, dir = m_dataDir] { return SavesBackup::autoFolder(library, dir); };
+    setup.runningGames = [&runner] { return runner.running(); };
+    setup.onboarding = [&library] { return library.setupPending(); };
+    setup.host = [] { return ScheduledBackups::backupsHost(Backups::instance()); };
+    ScheduledBackups &scheduled = m_scheduled.emplace(setup);
+    QObject::connect(&runner, &GameRunner::runningChanged, &scheduled, &ScheduledBackups::gamesChanged);
+    // The notifications are made after the first frame; the failures are handed to them when they change.
+    QTimer::singleShot(0, &scheduled, [&scheduled] {
+        Notifications *notifications = Notifications::instance();
+        const auto publish = [&scheduled, notifications] { notifications->setBackupFailures(scheduled.failures()); };
+        QObject::connect(&scheduled, &ScheduledBackups::failuresChanged, notifications, publish);
+        QObject::connect(notifications, &Notifications::backupRetryRequested, &scheduled, &ScheduledBackups::retry);
+        publish();
+    });
+    scheduled.start();
+}
+
 void Services::startAfterFirstFrame()
 {
     Library &library = *m_library;
@@ -465,6 +494,7 @@ void Services::startAfterFirstFrame()
     });
     QTimer::singleShot(0, [&library] { SavesSettings::startDailyCheck([&library] { return SavesBackup::anyOn(library); }); });
     QTimer::singleShot(0, [] { SteamLibrarySync::instance()->startDaily(); });
+    startScheduledBackups();
     QTimer::singleShot(0, [] { SteamFriends::instance()->startDaily(); });
     QTimer::singleShot(0, [] {
         SteamMessages *messages = SteamMessages::instance();

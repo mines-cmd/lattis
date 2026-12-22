@@ -693,6 +693,8 @@ qt_add_qml_module(lattis
         src/backup/restore.h src/backup/restore.cpp
         src/backup/movedaside.h src/backup/movedaside.cpp
         src/backup/schedule.h src/backup/schedule.cpp
+        src/backup/scheduledbackups.h src/backup/scheduledbackups.cpp
+        src/backup/scheduledbackupshost.cpp
     RESOURCES
         resources/themes/Catppuccin.toml
         resources/themes/Ember.toml

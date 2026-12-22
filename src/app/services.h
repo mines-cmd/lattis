@@ -1,5 +1,6 @@
 #pragma once
 
+#include "backup/scheduledbackups.h"
 #include "core/general.h"
 #include "core/windowstate.h"
 #include "input/actions.h"
@@ -31,6 +32,8 @@ public:
     ScanLookup &scanLookup() { return *m_scanLookup; }
 
 private:
+    void startScheduledBackups();
+
     // Destroyed from the last to the first: a member may use only the ones above it.
     const QString m_dataDir;
     std::optional<Theme> m_theme;
@@ -43,4 +46,5 @@ private:
     std::optional<SteamArtFetch> m_steamArtFetch;
     std::optional<SavesBackup::Service> m_savesBackup;
     std::unique_ptr<AppIconUpdater> m_appIcon;
+    std::optional<ScheduledBackups> m_scheduled;
 };

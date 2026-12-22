@@ -50,7 +50,7 @@ Notifications::Notifications(const Setup &setup, QObject *parent)
 
 void Notifications::refresh()
 {
-    int needs = Problems::instance()->seriousCount();
+    int needs = Problems::instance()->seriousCount() + int(m_backupFailures.size());
     if (m_setup.libraryNeeds)
         needs += m_setup.libraryNeeds();
     int updates = (AppUpdate::instance()->notify() ? 1 : 0) + int(Installer::instance()->updates().size());
@@ -93,6 +93,15 @@ void Notifications::setSample(int needs, int updates, int imports)
 QString Notifications::tooltip() const
 {
     return NotificationText::tooltip(m_needs, messagesCount(), m_updates, m_imports);
+}
+
+void Notifications::setBackupFailures(const QVariantList &rows)
+{
+    if (rows == m_backupFailures)
+        return;
+    m_backupFailures = rows;
+    emit backupFailuresChanged();
+    refresh();
 }
 
 void Notifications::setMessages(const QVariantList &rows)

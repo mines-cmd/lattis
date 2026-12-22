@@ -3,6 +3,7 @@
 #include "movedaside.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QList>
 #include <QString>
 
@@ -55,6 +56,20 @@ QString listFile(const QString &stateDir, const QString &dataDirKey);
 QList<Entry> readList(const QString &file);
 bool writeList(const QString &file, const QList<Entry> &entries, QString *error = nullptr);
 bool record(const QString &file, const Entry &entry, QString *error = nullptr);
+
+// What the scheduler's last try of each kind came to: an empty `error` is a success. Kept so the status line still says
+// why a backup failed after a restart.
+struct Attempt
+{
+    QDateTime time;
+    QString error;
+
+    bool operator==(const Attempt &) const = default;
+};
+
+QString attemptsFile(const QString &stateDir, const QString &dataDirKey);
+QHash<QString, Attempt> readAttempts(const QString &file);
+bool writeAttempt(const QString &file, const QString &kind, const Attempt &attempt, QString *error = nullptr);
 
 // Sends the files of `kind` beyond the newest `keep` to the trash, oldest first, and drops them from the list,
 // as well as the entries of files that are gone. Returns what couldn't be trashed (those stay listed), or empty.

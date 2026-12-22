@@ -89,8 +89,8 @@ AppDialog {
 
     Connections {
         target: Backups
-        function onFinished(kind, path, message) {
-            if (kind !== root.kind)
+        function onFinished(kind, path, message, scheduled) {
+            if (scheduled || kind !== root.kind)
                 return
             if (message === "")
                 root.done = Backups.last[kind]

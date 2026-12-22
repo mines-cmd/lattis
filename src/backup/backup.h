@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
 
 #include <atomic>
 #include <functional>
@@ -33,6 +34,19 @@ QString write(BackupPlan::SaveBackupsPlan plan, const QString &path, const QDate
               const QString &appVersion, const Control &control = {});
 
 QString gamesRunning(const QStringList &titles);
+
+// What a scheduled run is told apart by: it works at idle I/O priority and lowered CPU priority, on a thread of its own
+// that goes away after it, and its end carries `scheduled` so the dialog stays quiet.
+struct Options
+{
+    bool idle = false;
+    bool scheduled = false;
+};
+
+// Puts the calling thread at idle I/O priority and nice 10.
+void lowerThreadPriority();
+// The one-thread pool idle work runs on (so no pool thread of the shared one stays niced).
+QThreadPool *idlePool();
 
 QString placeName(const QString &emulatorId, const QString &table, int n);
 
@@ -69,8 +83,8 @@ public:
     qint64 total() const { return m_total; }
     QString part() const { return m_part; }
 
-    QString start(const BackupPlan::LibraryPlan &plan, const QString &path);
-    QString start(const BackupPlan::SavesPlan &plan, const QString &path);
+    QString start(const BackupPlan::LibraryPlan &plan, const QString &path, const Backup::Options &options = {});
+    QString start(const BackupPlan::SavesPlan &plan, const QString &path, const Backup::Options &options = {});
     QString start(const BackupPlan::SaveBackupsPlan &plan, const QString &path);
     void cancel();
 
@@ -83,10 +97,11 @@ public:
 signals:
     void runningChanged();
     void progressChanged();
-    void finished(const QString &kind, const QString &path, const QString &error);
+    // `scheduled`: made by the schedule, not from a dialog.
+    void finished(const QString &kind, const QString &path, const QString &error, bool scheduled);
 
 private:
-    QString begin(const QString &kind, const QString &path, qint64 total,
+    QString begin(const QString &kind, const QString &path, qint64 total, const Backup::Options &options,
                   const std::function<QString(const Backup::Control &)> &run);
     void onFinished();
 
@@ -101,4 +116,5 @@ private:
     qint64 m_bytes = 0;
     qint64 m_total = 0;
     QString m_part;
+    bool m_scheduled = false;
 };

@@ -14,6 +14,10 @@
 
 #include <toml++/toml.hpp>
 
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <cerrno>
 #include <cstdio>
@@ -293,6 +297,29 @@ bool writeLast(const QString &file, const QString &kind, const Last &last, QStri
 }
 }
 
+namespace Backup {
+void lowerThreadPriority()
+{
+    // Neither has a libc wrapper for a thread: both take the thread's id as the process (0 is the caller).
+    constexpr int kWhoProcess = 1;
+    constexpr int kClassIdle = 3;
+    constexpr int kClassShift = 13;
+    syscall(SYS_ioprio_set, kWhoProcess, 0, kClassIdle << kClassShift);
+    setpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid)), 10);
+}
+
+QThreadPool *idlePool()
+{
+    static QThreadPool *pool = [] {
+        auto *p = new QThreadPool;
+        p->setMaxThreadCount(1);
+        p->setExpiryTimeout(1000);
+        return p;
+    }();
+    return pool;
+}
+}
+
 BackupJob::BackupJob(const QString &lastFile, std::function<QStringList()> runningGames, QObject *parent)
     : QObject(parent)
     , m_lastFile(lastFile)
@@ -313,36 +340,37 @@ QString BackupJob::gamesRunning() const
     return Backup::gamesRunning(m_runningGames ? m_runningGames() : QStringList());
 }
 
-QString BackupJob::start(const BackupPlan::LibraryPlan &plan, const QString &path)
+QString BackupJob::start(const BackupPlan::LibraryPlan &plan, const QString &path, const Backup::Options &options)
 {
-    return begin(Backup::kLibrary, path, plan.bytes(), [=, this](const Backup::Control &control) {
+    return begin(Backup::kLibrary, path, plan.bytes(), options, [=, this](const Backup::Control &control) {
         return Backup::write(plan, path, m_created, m_appVersion, control);
     });
 }
 
-QString BackupJob::start(const BackupPlan::SavesPlan &plan, const QString &path)
+QString BackupJob::start(const BackupPlan::SavesPlan &plan, const QString &path, const Backup::Options &options)
 {
     if (const QString why = gamesRunning(); !why.isEmpty())
         return why;
-    return begin(Backup::kSaves, path, plan.bytes(), [=, this](const Backup::Control &control) {
+    return begin(Backup::kSaves, path, plan.bytes(), options, [=, this](const Backup::Control &control) {
         return Backup::write(plan, path, m_created, m_appVersion, control);
     });
 }
 
 QString BackupJob::start(const BackupPlan::SaveBackupsPlan &plan, const QString &path)
 {
-    return begin(Backup::kSaveBackups, path, plan.bytes(), [=, this](const Backup::Control &control) {
+    return begin(Backup::kSaveBackups, path, plan.bytes(), {}, [=, this](const Backup::Control &control) {
         return Backup::write(plan, path, m_created, m_appVersion, control);
     });
 }
 
-QString BackupJob::begin(const QString &kind, const QString &path, qint64 total,
+QString BackupJob::begin(const QString &kind, const QString &path, qint64 total, const Backup::Options &options,
                          const std::function<QString(const Backup::Control &)> &run)
 {
     if (running())
         return tr("A backup is being made already.");
     m_cancel = false;
     m_kind = kind;
+    m_scheduled = options.scheduled;
     m_path = path;
     m_created = QDateTime::currentDateTime();
     m_bytes = 0;
@@ -363,7 +391,14 @@ QString BackupJob::begin(const QString &kind, const QString &path, qint64 total,
             emit progressChanged();
         }, Qt::QueuedConnection);
     };
-    m_watcher.setFuture(QtConcurrent::run([run, control] { return run(control); }));
+    if (options.idle) {
+        m_watcher.setFuture(QtConcurrent::run(Backup::idlePool(), [run, control] {
+            Backup::lowerThreadPriority();
+            return run(control);
+        }));
+    } else {
+        m_watcher.setFuture(QtConcurrent::run([run, control] { return run(control); }));
+    }
     emit runningChanged();
     emit progressChanged();
     return {};
@@ -389,7 +424,7 @@ void BackupJob::onFinished()
     const QString kind = m_kind;
     emit runningChanged();
     emit progressChanged();
-    emit finished(kind, m_path, error);
+    emit finished(kind, m_path, error, m_scheduled);
 }
 
 Backup::Last BackupJob::last(const QString &kind) const

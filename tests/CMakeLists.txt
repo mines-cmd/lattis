@@ -773,6 +773,16 @@ lattis_test(schedule_test
             ${BACKUP_SOURCES}
     LIBS Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp
     DEFINES ${STEAM_DATA} ${SAVES_FIXTURE})
+lattis_test(scheduledbackups_test
+    SOURCES ../src/backup/scheduledbackups.h ../src/backup/scheduledbackups.cpp
+            ../src/backup/schedule.h ../src/backup/schedule.cpp
+            ../src/core/pluralfallback.h ../src/core/pluralfallback.cpp
+            ../src/backup/backup.h ../src/backup/backup.cpp
+            ../src/backup/movedaside.h ../src/backup/movedaside.cpp
+            ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
+            ${BACKUP_SOURCES}
+    LIBS Qt6::Concurrent Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp
+    DEFINES ${STEAM_DATA} ${SAVES_FIXTURE})
 lattis_test(backupplan_test
     SOURCES ${BACKUP_SOURCES}
     LIBS Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp

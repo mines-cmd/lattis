@@ -43,6 +43,8 @@ class Notifications : public QObject
     Q_PROPERTY(int messagesCount READ messagesCount NOTIFY changed)
     // Newest first: {steamId, name, avatar (a URL), text, count, when}.
     Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
+    // Scheduled backups that failed or wait for their folder, under Needs you: {key, kind, title, detail, retry}.
+    Q_PROPERTY(QVariantList backupFailures READ backupFailures NOTIFY backupFailuresChanged)
     Q_PROPERTY(QString tooltip READ tooltip NOTIFY changed)
     // "toolbar", "rail" or "logo": where the bell is, whatever the user chose (General's bellPlace).
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
@@ -67,6 +69,7 @@ public:
     int importCount() const { return m_imports; }
     int messagesCount() const { return int(m_messages.size()); }
     QVariantList messages() const { return m_messages; }
+    QVariantList backupFailures() const { return m_backupFailures; }
     QString tooltip() const;
     QString place() const;
     QString placeNote() const;
@@ -88,6 +91,10 @@ public:
 
     // core/ can't include steam/: the Steam messages' list is handed in whenever it changes. Rows are {steamId, name, avatar, text, count, at (ms)}.
     void setMessages(const QVariantList &rows);
+    // backup/ is handed in: the schedule's Needs you items, whenever they change.
+    void setBackupFailures(const QVariantList &rows);
+    // The item's Try again; the schedule listens.
+    Q_INVOKABLE void retryBackup(const QString &kind) { emit backupRetryRequested(kind); }
     // Hides a friend's row until they write again; the Steam side does it (messageDismissed).
     Q_INVOKABLE void dismissMessage(const QString &steamId) { emit messageDismissed(steamId); }
     // Asks the Steam side to poll now, which a changed Friend messages or Show message text switch needs.
@@ -96,6 +103,8 @@ public:
 signals:
     void changed();
     void messagesChanged();
+    void backupFailuresChanged();
+    void backupRetryRequested(const QString &kind);
     // The user hid a friend's row until they write again.
     void messageDismissed(const QString &steamId);
     void messagesPollRequested();
@@ -116,6 +125,7 @@ private:
     int m_updates = 0;
     int m_imports = 0;
     QVariantList m_messages;
+    QVariantList m_backupFailures;
     int m_sampleNeeds = -1;
     int m_sampleUpdates = -1;
     int m_sampleImports = -1;

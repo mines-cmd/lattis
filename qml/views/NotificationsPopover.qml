@@ -28,6 +28,8 @@ Popup {
     // for a Recent row (`entry`).
     signal notesRequested(string kind, var item)
     signal problemsRequested()
+    // Settings at the Backup card (a scheduled backup's "Open settings").
+    signal backupSettingsRequested()
     signal undoRequested()
     // Settings at the Lattis update card (the Lattis card's "Update settings…").
     signal updateSettingsRequested()
@@ -41,7 +43,7 @@ Popup {
     // Updates seen running, by id, so one that leaves the list unskipped counts as finished.
     property var running: ({})
     property bool expanded: false
-    // Screenshot hook: {steam, heroic, readOnly, problems} shown in place of the real waiting games, read-only notice and
+    // Screenshot hook: {steam, heroic, readOnly, problems, backups} shown in place of the real waiting games, read-only notice and
     // serious problems.
     property var sample: null
     // Screenshot hook: everything that shows on hover or focus shows (the cross, the dots).
@@ -125,6 +127,8 @@ Popup {
         if (readOnly !== "")
             needs.push({ key: "readonly", type: "readonly", detail: readOnly,
                          tip: sample ? "" : Library.readOnlyNotice })
+        for (const f of sample?.backups ?? Notifications.backupFailures)
+            needs.push({ key: "backup:" + f.key, type: "backup", title: f.title, detail: f.detail, kind: f.kind, retry: f.retry })
         for (const p of sample?.problems ?? problemEntries(true))
             needs.push({ key: "problem:" + p.message, type: "problem", path: p.path, line: p.line, text: p.text, file: p.file })
         if (needs.length > 0)
@@ -665,7 +669,7 @@ Popup {
 
                 readonly property real gapTop: row.type === "app" ? Theme.layout.spacingSmall / 2 : 0
                 readonly property real gapBottom: row.type === "app" ? Theme.layout.spacingSmall
-                                                : row.type === "waiting" || row.type === "readonly" || row.type === "problem"
+                                                : row.type === "waiting" || row.type === "readonly" || row.type === "problem" || row.type === "backup"
                                                   ? Theme.notifications.needsSpacing : 0
                 readonly property real inset: Theme.notifications.listPadding
 
@@ -728,6 +732,7 @@ Popup {
                         case "waiting": return waitingRow
                         case "readonly": return readOnlyRow
                         case "problem": return problemRow
+                        case "backup": return backupRow
                         case "app": return appRow
                         case "message": return messageRow
                         case "update": return updateRow
@@ -861,6 +866,33 @@ Popup {
                             tint: "warning"
                             text: qsTr("Update Lattis")
                             onClicked: root.updateApp()
+                        }
+                    }
+                }
+
+                Component {
+                    id: backupRow
+
+                    NotificationRow {
+                        needs: true
+                        tone: "danger"
+                        iconPath: Icons.archiveLine
+                        title: cell.row.title
+                        detail: cell.row.detail
+                        actions: RowLayout {
+                            spacing: Theme.layout.spacingSmall / 2
+
+                            NotificationButton {
+                                quiet: true
+                                text: qsTr("Open settings")
+                                onClicked: root.backupSettingsRequested()
+                            }
+                            NotificationButton {
+                                visible: cell.row.retry
+                                tint: "danger"
+                                text: qsTr("Try again")
+                                onClicked: Notifications.retryBackup(cell.row.kind)
+                            }
                         }
                     }
                 }

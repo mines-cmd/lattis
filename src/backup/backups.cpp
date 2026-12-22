@@ -13,6 +13,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
+#include <memory>
 
 namespace {
 QString skippedName(BackupPlan::EmulatorPart::Skipped skipped)
@@ -75,6 +76,7 @@ Backups::Backups(const Setup &setup, QObject *parent)
         connect(app, &QCoreApplication::aboutToQuit, this, [this] {
             m_job.cancel();
             m_restore.cancel();
+            m_scheduledCancelled = true;
         });
     }
     connect(&m_restore, &RestoreJob::finished, this, &Backups::onImportFinished);
@@ -97,10 +99,11 @@ Backups::Backups(const Setup &setup, QObject *parent)
     loadImports();
     connect(&m_job, &BackupJob::runningChanged, this, &Backups::runningChanged);
     connect(&m_job, &BackupJob::progressChanged, this, &Backups::progressChanged);
-    connect(&m_job, &BackupJob::finished, this, [this](const QString &kind, const QString &path, const QString &error) {
+    connect(&m_job, &BackupJob::finished,
+            this, [this](const QString &kind, const QString &path, const QString &error, bool scheduled) {
         if (error.isEmpty())
             emit lastChanged();
-        emit finished(kind, path, error);
+        emit finished(kind, path, error, scheduled);
     });
     connect(&m_measureLibrary, &QFutureWatcher<BackupPlan::LibraryPlan>::finished, this, [this] {
         const bool credentials = m_library.credentials;
@@ -126,6 +129,7 @@ Backups::~Backups()
         s_instance = nullptr;
     m_measureLibrary.waitForFinished();
     m_measureSaves.waitForFinished();
+    m_measureScheduled.waitForFinished();
     m_measureSaveBackups.waitForFinished();
     m_measureImports.waitForFinished();
     m_measureImport.waitForFinished();
@@ -391,6 +395,8 @@ QString Backups::start(const QString &kind, const QUrl &file, const QVariantMap 
     const QString path = file.toLocalFile();
     if (path.isEmpty())
         return tr("Pick a file on this computer.");
+    if (m_scheduledPlanning)
+        return tr("A backup is being made already.");
     if (kind == Backup::kLibrary)
         return m_job.start(m_library, path);
     if (kind == Backup::kSaves)
@@ -406,6 +412,64 @@ QString Backups::start(const QString &kind, const QUrl &file, const QVariantMap 
         return m_job.start(m_saveBackups, path);
     }
     return tr("Unknown backup: %1").arg(kind);
+}
+
+QString Backups::startScheduled(const QString &kind, const QString &path)
+{
+    if (busy())
+        return tr("A backup is being made already.");
+    if (kind != Backup::kLibrary && kind != Backup::kSaves)
+        return tr("Unknown backup: %1").arg(kind);
+    const BackupPlan::Settings settings = readSettings();
+    const BackupPlan::Sources sources = m_setup.sources();
+    m_scheduledPlanning = true;
+    m_scheduledCancelled = false;
+
+    // The plan is made on the main thread (it reads the library) and measured on the idle worker; what a plan holds is
+    // a value, so the worker's copy goes back through the future's shared state.
+    struct Planned
+    {
+        BackupPlan::LibraryPlan library;
+        BackupPlan::SavesPlan saves;
+    };
+    auto planned = std::make_shared<Planned>();
+    if (kind == Backup::kLibrary)
+        planned->library = BackupPlan::planLibrary(sources, settings);
+    else
+        planned->saves = BackupPlan::planSaves(sources, settings);
+
+    const auto done = [this, kind, path](const QString &error) {
+        m_scheduledPlanning = false;
+        emit finished(kind, path, error, true);
+    };
+    disconnect(&m_measureScheduled, nullptr, this, nullptr);
+    connect(&m_measureScheduled, &QFutureWatcher<void>::finished, this, [this, kind, path, planned, done] {
+        if (m_scheduledCancelled)
+            return done(tr("Cancelled"));
+        const qint64 needed = std::max<qint64>(kind == Backup::kLibrary ? planned->library.bytes() : planned->saves.bytes(), 0);
+        QDir folder = QFileInfo(path).dir();
+        while (!folder.exists() && folder.cdUp()) {
+        }
+        const QStorageInfo storage(folder.absolutePath());
+        if (storage.isValid() && storage.isReady() && storage.bytesAvailable() >= 0 && storage.bytesAvailable() < needed) {
+            const QString place = storage.displayName().isEmpty() ? folder.absolutePath() : storage.displayName();
+            return done(tr("Not enough room on %1: needs %2").arg(place, sizeText(needed)));
+        }
+        m_scheduledPlanning = false;
+        const Backup::Options options{true, true};
+        const QString error = kind == Backup::kLibrary ? m_job.start(planned->library, path, options)
+                                                       : m_job.start(planned->saves, path, options);
+        if (!error.isEmpty())
+            emit finished(kind, path, error, true);
+    });
+    m_measureScheduled.setFuture(QtConcurrent::run(Backup::idlePool(), [planned, library = kind == Backup::kLibrary] {
+        Backup::lowerThreadPriority();
+        if (library)
+            BackupPlan::measure(planned->library);
+        else
+            BackupPlan::measure(planned->saves);
+    }));
+    return {};
 }
 
 QVariantMap Backups::target(const QString &path) const

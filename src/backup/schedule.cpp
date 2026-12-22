@@ -41,14 +41,15 @@ toml::date_time toToml(const QDateTime &time)
 // The real path of `path`, whether or not it exists yet: the nearest existing parent made canonical, then the rest.
 QString resolved(const QString &path)
 {
+    QString existing = QDir::cleanPath(path);
     QString rest;
-    QDir dir(QDir::cleanPath(path));
-    while (!dir.exists() && !dir.isRoot()) {
-        rest = dir.dirName() + (rest.isEmpty() ? QString() : u'/' + rest);
-        if (!dir.cdUp())
-            break;
+    // QDir::cdUp() fails on a folder that isn't there, so the parent is taken from the text.
+    while (!QFileInfo::exists(existing) && existing != QLatin1String("/") && !existing.isEmpty()) {
+        const qsizetype slash = existing.lastIndexOf(u'/');
+        rest = existing.mid(slash + 1) + (rest.isEmpty() ? QString() : u'/' + rest);
+        existing = slash <= 0 ? QStringLiteral("/") : existing.left(slash);
     }
-    const QString base = dir.canonicalPath();
+    const QString base = QFileInfo(existing).canonicalFilePath();
     return rest.isEmpty() ? base : QDir(base).filePath(rest);
 }
 
@@ -206,5 +207,65 @@ QString prune(const QString &file, const QString &kind, int keep, const MovedAsi
     if (changed && !writeList(file, all, &error))
         failures.append(error);
     return failures.join(u'\n');
+}
+
+QString attemptsFile(const QString &stateDir, const QString &dataDirKey)
+{
+    return QDir(stateDir).filePath(QStringLiteral("scheduled-attempts-%1.toml").arg(dataDirKey));
+}
+
+QHash<QString, Attempt> readAttempts(const QString &file)
+{
+    QHash<QString, Attempt> out;
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly))
+        return out;
+    const QByteArray bytes = f.readAll();
+    toml::table root;
+    try {
+        root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
+    } catch (const toml::parse_error &) {
+        qCWarning(lcBackup).noquote() << file << "doesn't parse; the last scheduled attempts are forgotten";
+        return out;
+    }
+    for (const auto &[key, node] : root) {
+        const toml::table *table = node.as_table();
+        if (!table)
+            continue;
+        Attempt attempt;
+        if (const auto *t = table->get_as<toml::date_time>("time"))
+            attempt.time = fromToml(t->get());
+        if (const auto *e = table->get_as<std::string>("error"))
+            attempt.error = QString::fromStdString(e->get());
+        out.insert(QString::fromUtf8(key.data(), qsizetype(key.length())), attempt);
+    }
+    return out;
+}
+
+bool writeAttempt(const QString &file, const QString &kind, const Attempt &attempt, QString *error)
+{
+    QHash<QString, Attempt> all = readAttempts(file);
+    all.insert(kind, attempt);
+    toml::table root;
+    for (const QString &k : {QStringLiteral("library"), QStringLiteral("saves")}) {
+        if (!all.contains(k))
+            continue;
+        const Attempt &a = all.value(k);
+        toml::table table{{"time", toToml(a.time)}};
+        if (!a.error.isEmpty())
+            table.insert("error", a.error.toStdString());
+        root.insert(k.toStdString(), std::move(table));
+    }
+    std::ostringstream out;
+    out << "# How the schedule's last try of each kind went, for Settings → Library.\n\n" << root << '\n';
+    QDir().mkpath(QFileInfo(file).absolutePath());
+    if (const QString failure = Problems::saved(QStringLiteral("backup"), file,
+                                                writeAtomically(file, QByteArray::fromStdString(out.str())));
+        !failure.isEmpty()) {
+        if (error)
+            *error = failure;
+        return false;
+    }
+    return true;
 }
 }

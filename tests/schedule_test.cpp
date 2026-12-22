@@ -36,6 +36,7 @@ private slots:
     void pruneDropsAFileThatIsGone();
     void pruneKeepsWhatCouldNotBeTrashed();
     void pruneLeavesTheOtherKindAlone();
+    void attemptsRoundTrip();
 
 private:
     QString makeFile(const QString &path);
@@ -66,7 +67,7 @@ QString ScheduleTest::makeFile(const QString &path)
 {
     QDir().mkpath(QFileInfo(path).path());
     QFile file(path);
-    file.open(QIODevice::WriteOnly);
+    (void)file.open(QIODevice::WriteOnly);
     file.write("x");
     return path;
 }
@@ -258,7 +259,7 @@ void ScheduleTest::settingsWrittenAndRemoved()
     const QString file = folder(QStringLiteral("settings.toml"));
     const auto read = [&] {
         QFile f(file);
-        f.open(QIODevice::ReadOnly);
+        (void)f.open(QIODevice::ReadOnly);
         return BackupPlan::parseSettings(f.readAll(), file);
     };
     QVERIFY(BackupPlan::saveScheduleDays(file, QStringLiteral("library"), 10));
@@ -279,7 +280,7 @@ void ScheduleTest::settingsWrittenAndRemoved()
     parsed = read();
     QCOMPARE(parsed.value.schedule, Schedule::Settings());
     QFile f(file);
-    f.open(QIODevice::ReadOnly);
+    (void)f.open(QIODevice::ReadOnly);
     QVERIFY(!f.readAll().contains("schedule_"));
 }
 
@@ -391,6 +392,22 @@ void ScheduleTest::pruneLeavesTheOtherKindAlone()
     QVERIFY(Schedule::prune(file, QStringLiteral("saves"), 2, fakeTrash()).isEmpty());
     QCOMPARE(m_trashed, QStringList{folder(QStringLiteral("backups/saves-1.tar.zst"))});
     QCOMPARE(Schedule::readList(file).size(), 5);
+}
+
+void ScheduleTest::attemptsRoundTrip()
+{
+    const QString file = Schedule::attemptsFile(folder(QStringLiteral("state")), QStringLiteral("key"));
+    QVERIFY(Schedule::readAttempts(file).isEmpty());
+    QVERIFY(Schedule::writeAttempt(file, QStringLiteral("library"), {at(6, 1), QStringLiteral("Not enough room: \"x\"")}));
+    QVERIFY(Schedule::writeAttempt(file, QStringLiteral("saves"), {at(6, 2), {}}));
+    QHash<QString, Schedule::Attempt> read = Schedule::readAttempts(file);
+    QCOMPARE(read.size(), 2);
+    QCOMPARE(read.value(QStringLiteral("library")).error, QStringLiteral("Not enough room: \"x\""));
+    QCOMPARE(read.value(QStringLiteral("library")).time, at(6, 1));
+    QVERIFY(read.value(QStringLiteral("saves")).error.isEmpty());
+    // A success replaces the failure.
+    QVERIFY(Schedule::writeAttempt(file, QStringLiteral("library"), {at(6, 3), {}}));
+    QVERIFY(Schedule::readAttempts(file).value(QStringLiteral("library")).error.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(ScheduleTest)

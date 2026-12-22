@@ -1532,6 +1532,10 @@ ApplicationWindow {
             notificationsLoader.item.close()
             window.openProblems()
         }
+        function onBackupSettingsRequested() {
+            notificationsLoader.item.close()
+            window.openSettingsAt("library", "backup-library")
+        }
         function onUpdateSettingsRequested() {
             notificationsLoader.item.close()
             window.openSettingsAt("general", "updates")

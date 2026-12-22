@@ -156,7 +156,7 @@ Because a library Import restarts the app, the notice data must survive the rest
 
 ## Scheduled backups
 
-Lattis can make the library and saves backups by itself while it is open (it has no tray and doesn't run closed, so there is no systemd timer). `schedule.*` is the part that needs no objects: the settings, when a backup is due, which folders may hold them and which files the scheduler may delete. It is plain functions, tested alone in `schedule_test`; the timer that uses it comes with `ScheduledBackups`.
+Lattis can make the library and saves backups by itself while it is open (it has no tray and doesn't run closed, so there is no systemd timer). `schedule.*` is the part that needs no objects: the settings, when a backup is due, which folders may hold them and which files the scheduler may delete. It is plain functions, tested alone in `schedule_test`; the timer that uses it is `ScheduledBackups`, below.
 
 **Settings.** `BackupPlan::Settings::schedule` (a `Schedule::Settings`) is read with the rest of `[backup]`:
 
@@ -173,6 +173,18 @@ Lattis can make the library and saves backups by itself while it is open (it has
 **Where.** `Schedule::folderProblem(folder, dataDir, autoFolder)` gives the reason a folder is refused, or an empty string: not an absolute path, a file, inside the data folder (a library backup would then hold the earlier ones) or inside the automatic save backups' folder. Links are followed, and a folder that doesn't exist yet is judged by its nearest existing parent, so a link into either is caught before the folder is made.
 
 **What it may delete.** The scheduler writes each file it makes into `scheduled-backups-<data dir key>.toml` in the state dir (`Entry`: path, kind, time; `record()`, `readList()`, `writeList()`; recording a path again replaces its entry, since a second backup of the same kind on the same day overwrites the first file). `prune(file, kind, keep)` sends the files of that kind beyond the newest `keep` to the trash, oldest by the listed time first, and drops them from the list, together with entries whose file is gone. A file that isn't listed (one the user put in the folder, or a backup made by hand into it) is never touched. What couldn't be trashed stays listed and is returned as the error.
+
+**The last attempt.** `attempts` (`scheduled-attempts-<data dir key>.toml`, `Schedule::readAttempts()`, `writeAttempt()`) keeps, per kind, when the scheduler last tried and the reason if it failed. It is only for the status line: a failure from an earlier run of the app still shows there, but is not a Needs you item.
+
+### ScheduledBackups
+
+`ScheduledBackups` (`scheduledbackups.*`) is made by `Services::startScheduledBackups()` at the first frame and does nothing until its timer fires: the first check 2 minutes later, then one an hour, and one whenever the running games list becomes empty (`gamesChanged()`). A check reads the three values it needs (`[backup]` through `settingsIn()`, the last-backup file) and, when nothing is due, goes no further: `Backups` is not made for it. Everything it touches that isn't plain data comes through `Setup`'s functions (settings, running games, whether the setup guide is up, the clock, the trash), so `tests/scheduledbackups_test.cpp` runs it with a fake clock and a fake `Host`.
+
+`step()` picks the first kind that is due and not yet tried since the last `check()`: the library, then the saves, never both at once. A due kind waits (no item, and the next check tries again) while the setup guide is up, a game launched from Lattis runs ("Waiting for the game to close"), the `Host` is busy with a backup by hand or an Import, or the folder doesn't exist. The default folder is made, any other is never created ("Folder not found, waiting for it"); once the kind has been due for 3 days that way (or the app has seen it missing for 3 days, for a kind with no backup yet) there is one item, "Library backups are waiting for <folder>". A folder `Schedule::folderProblem()` refuses is a failure. When a backup ends, `onFinished()` records the file in the list and prunes it (`keep` from the settings), clears the kind's failure and runs `step()` again, which starts the next kind.
+
+A failure (the host refusing, a plan that fails, too little room, a write error) is kept in memory and in the last-attempt file, and is a Needs you item ("Scheduled library backup failed", the reason as detail, **Try again** → `retry(kind)` and **Open settings**), one per kind: the next failure replaces it and the next success removes it. `failures()` is the list the items are drawn from; `Services` hands it to `Notifications::setBackupFailures()` whenever `failuresChanged` fires. `nextText(kind)` and `problem(kind)` are what the Backup card's status line adds ("next in 4 days", "Next at the next start", the waiting reason; "Scheduled backup failed: <reason>"). Quitting (`aboutToQuit`) cancels the running backup without waiting and ignores how it ends, so nothing is recorded and no item appears; it runs again at the next start.
+
+`ScheduledBackupsHost` is what `ScheduledBackups` asks to make a backup; `scheduledbackupshost.cpp` implements it over `Backups`: `busy()` is `Backups::busy()` (a backup, an Import or the scheduled run's own planning) and `start()` is `Backups::startScheduled(kind, path)`. That plans on the main thread, measures the plan on `Backup::idlePool()` (one thread, set to idle I/O priority and nice 10 by `Backup::lowerThreadPriority()`), checks the free room in the folder against the measured size ("Not enough room on <drive>: needs 1.2 GB"), then starts the `BackupJob` with `Backup::Options{idle, scheduled}`: the same idle thread writes the archive, and `finished(kind, path, error, scheduled)` carries the flag so the dialog shows nothing for it. A game launched while it runs doesn't stop it. The saves plan never downloads the manifest.
 
 ## The archive format
 
@@ -200,7 +212,8 @@ A failed or cancelled extract removes the folders it created.
 | `protonsaves.*` | `ProtonSaves::Prefix`, `classify()`, `skip()`, `carryOver()`, `adapt()`, `leftOut()`: sorting a Proton prefix into saves and Proton's own files, and fitting a backup to another layout |
 | `besiderom.*` | `BesideRom::find()`, `restorePath()`: saves next to ROMs |
 | `movedaside.*` | `MovedAside::Import`, `record()`, `present()`, `remove()`: what each Import renamed aside |
-| `schedule.*` | `Schedule::Settings`, `due()`, `folderProblem()`, the list of scheduled files and `prune()`: the scheduled backups' rules |
+| `schedule.*` | `Schedule::Settings`, `due()`, `folderProblem()`, the list of scheduled files, `prune()` and the last attempts: the scheduled backups' rules |
+| `scheduledbackups.*`, `scheduledbackupshost.cpp` | `ScheduledBackups`: the timer, checks, deferrals, failure items; `ScheduledBackupsHost` and its `Backups` implementation |
 
 ## QML reference
 

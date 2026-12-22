@@ -117,6 +117,12 @@ public:
     // What a file written at `path` meets: {free (bytes, -1 unknown), place (the drive's name, else the folder's), exists (a file is there), folder}.
     Q_INVOKABLE QVariantMap target(const QString &path) const;
     Q_INVOKABLE void cancel() { m_job.cancel(); }
+    // A backup, an Import or a scheduled run's planning is going on.
+    bool busy() const { return m_job.running() || m_restore.running() || m_scheduledPlanning; }
+    // The schedule's backup of `kind` into `path`: plans and measures on a worker at idle priority, checks the room
+    // in the folder, then writes (BackupJob, idle). Gives why it couldn't start, or empty; the end is `finished` with
+    // scheduled = true, a failed plan or too little room included.
+    QString startScheduled(const QString &kind, const QString &path);
     Q_INVOKABLE QString gamesRunning() const { return m_job.gamesRunning(); }
     Q_INVOKABLE QString sizeText(qint64 bytes) const;
     Q_INVOKABLE QUrl screenshotTarget() const;
@@ -134,7 +140,8 @@ signals:
     void importingChanged();
     void importProgressChanged();
     void importFinished(const QString &kind, const QString &error);
-    void finished(const QString &kind, const QString &path, const QString &error);
+    // `scheduled`: made by the schedule, so a dialog shows nothing for it.
+    void finished(const QString &kind, const QString &path, const QString &error, bool scheduled);
 
 private:
     BackupPlan::Settings readSettings() const;
@@ -164,6 +171,9 @@ private:
     QFutureWatcher<BackupPlan::SaveBackupsPlan> m_measureSaveBackups;
     QFutureWatcher<BackupPlan::LibraryPlan> m_measureLibrary;
     QFutureWatcher<BackupPlan::SavesPlan> m_measureSaves;
+    QFutureWatcher<void> m_measureScheduled;
+    bool m_scheduledPlanning = false;
+    bool m_scheduledCancelled = false;
     RestoreJob m_restore;
     QString m_restoreKind;
     QString m_restoreArchive;

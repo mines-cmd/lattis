@@ -463,7 +463,7 @@ Item {
     }
 
     // Opens the notification center (at once, as the shortcut does); "/"-separated options: `animate` opens it as a
-    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `importmenu` the first Import row's, `reveal` shows what shows on hover (the dots, the crosses).
+    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `importmenu` the first Import row's, `backupfail` fakes two scheduled backup items, `reveal` shows what shows on hover (the dots, the crosses).
     function notificationCenterForScreenshot(spec) {
         const options = spec.split("/")
         window.toggleNotifications(options.includes("animate"))
@@ -479,6 +479,15 @@ Item {
                 readOnly: qsTr("A newer Lattis saved this library. Changes here won't be saved."),
                 problems: [{ message: "x", path: "library/games/zz-broken.toml", line: 1, file: "library/games/zz-broken.toml",
                              text: "Error while parsing key-value pair: expected '=', saw 'i'" }]
+            }
+        }
+        if (options.includes("backupfail")) {
+            popover.sample = {
+                steam: [], heroic: [], readOnly: "", problems: [],
+                backups: [{ key: "failed:library", kind: "library", title: qsTr("Scheduled library backup failed"),
+                            detail: qsTr("Not enough room on Backup drive: needs 1.2 GB"), retry: true },
+                          { key: "folder:saves", kind: "saves", title: qsTr("Saves backups are waiting for /run/media/me/usb/lattis-backups"),
+                            detail: qsTr("Plug the drive in, or pick another folder."), retry: false }]
             }
         }
         if (options.includes("reveal"))
