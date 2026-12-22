@@ -9,6 +9,7 @@
 #include "parsed.h"
 #include "protonsaves.h"
 #include "savesbackupindex.h"
+#include "schedule.h"
 #include "savesfinder.h"
 
 #include <QByteArray>
@@ -37,6 +38,7 @@ struct Settings
     QString autoFolder;
     int autoKeep = 5;
     int autoMaxMb = 1024;
+    Schedule::Settings schedule;
 
     bool operator==(const Settings &) const = default;
 };
@@ -47,6 +49,10 @@ bool saveSetting(const QString &settingsFile, const QString &key, bool value, QS
 // [backup] auto_folder and auto_keep: the default (an empty folder, 5) is the key's absence.
 bool saveAutoFolder(const QString &settingsFile, const QString &folder, QString *error = nullptr);
 bool saveAutoKeep(const QString &settingsFile, int keep, QString *error = nullptr);
+// The scheduled backups' keys: Off, the default folder and 5 kept are each the key's absence. `kind` is "library" or "saves".
+bool saveScheduleDays(const QString &settingsFile, const QString &kind, int days, QString *error = nullptr);
+bool saveScheduleFolder(const QString &settingsFile, const QString &folder, QString *error = nullptr);
+bool saveScheduleKeep(const QString &settingsFile, int keep, QString *error = nullptr);
 bool saveIgnored(const QString &settingsFile, const QStringList &ignored, QString *error = nullptr);
 
 // `bytes` is -1 until measure().

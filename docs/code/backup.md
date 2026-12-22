@@ -15,6 +15,7 @@ The backup code creates and restores the two `.tar.zst` archives the user reache
 - [Import: reading and planning](#import-reading-and-planning)
 - [Import: applying](#import-applying)
 - [What moves aside](#what-moves-aside)
+- [Scheduled backups](#scheduled-backups)
 - [The archive format](#the-archive-format)
 - [Files](#files)
 - [QML reference](#qml-reference)
@@ -153,6 +154,26 @@ Because a library Import restarts the app, the notice data must survive the rest
 
 `present()` filters out entries whose paths no longer exist — they've been deleted or cleaned up — keeping only Imports that still have something there. An Import that moved nothing aside (nothing was at the destination) stays in the list while its notice is still showing, then goes away on dismiss.
 
+## Scheduled backups
+
+Lattis can make the library and saves backups by itself while it is open (it has no tray and doesn't run closed, so there is no systemd timer). `schedule.*` is the part that needs no objects: the settings, when a backup is due, which folders may hold them and which files the scheduler may delete. It is plain functions, tested alone in `schedule_test`; the timer that uses it comes with `ScheduledBackups`.
+
+**Settings.** `BackupPlan::Settings::schedule` (a `Schedule::Settings`) is read with the rest of `[backup]`:
+
+| Key | Meaning |
+|---|---|
+| `schedule_library`, `schedule_saves` | The interval in days, one per kind. Absent or `0` is Off. `Schedule::presets()` (1, 3, 7, 14, 30) are the combo box's entries; any other number from 1 to 365 is Custom (`isPreset()` tells them apart, so a hand-written `7` shows as Every week). A number below 0 or above 365, or text, warns and counts as Off. |
+| `schedule_folder` | Where the files go; absent is `Schedule::defaultFolder()` (`~/.local/share/lattis-backups`). |
+| `schedule_keep` | How many files of each kind to keep, absent is 5. |
+
+`saveScheduleDays()`, `saveScheduleFolder()` and `saveScheduleKeep()` edit the file in place and remove a key set back to its default.
+
+**When.** `Schedule::due(last, everyDays, now)` is true when `now >= last + everyDays` days. `last` is the newest backup of the kind from `Backup::readLast()`, made by the schedule or by hand, so a backup by hand pushes the next one back. No backup yet, or one dated in the future (the clock went backwards), is due; 0 days is never due.
+
+**Where.** `Schedule::folderProblem(folder, dataDir, autoFolder)` gives the reason a folder is refused, or an empty string: not an absolute path, a file, inside the data folder (a library backup would then hold the earlier ones) or inside the automatic save backups' folder. Links are followed, and a folder that doesn't exist yet is judged by its nearest existing parent, so a link into either is caught before the folder is made.
+
+**What it may delete.** The scheduler writes each file it makes into `scheduled-backups-<data dir key>.toml` in the state dir (`Entry`: path, kind, time; `record()`, `readList()`, `writeList()`; recording a path again replaces its entry, since a second backup of the same kind on the same day overwrites the first file). `prune(file, kind, keep)` sends the files of that kind beyond the newest `keep` to the trash, oldest by the listed time first, and drops them from the list, together with entries whose file is gone. A file that isn't listed (one the user put in the folder, or a backup made by hand into it) is never touched. What couldn't be trashed stays listed and is returned as the error.
+
 ## The archive format
 
 Archives are `.tar.zst` with pax extended headers (for long names and metadata). Compression is zstd at level 3, on several threads. Symlinks are stored as links and never followed during write or extract. Owners are not stored; permissions and timestamps are.
@@ -179,6 +200,7 @@ A failed or cancelled extract removes the folders it created.
 | `protonsaves.*` | `ProtonSaves::Prefix`, `classify()`, `skip()`, `carryOver()`, `adapt()`, `leftOut()`: sorting a Proton prefix into saves and Proton's own files, and fitting a backup to another layout |
 | `besiderom.*` | `BesideRom::find()`, `restorePath()`: saves next to ROMs |
 | `movedaside.*` | `MovedAside::Import`, `record()`, `present()`, `remove()`: what each Import renamed aside |
+| `schedule.*` | `Schedule::Settings`, `due()`, `folderProblem()`, the list of scheduled files and `prune()`: the scheduled backups' rules |
 
 ## QML reference
 

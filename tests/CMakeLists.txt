@@ -766,6 +766,13 @@ lattis_test(movedaside_test
     SOURCES ../src/backup/movedaside.h ../src/backup/movedaside.cpp
             ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
     LIBS LibArchive::LibArchive tomlplusplus::tomlplusplus)
+lattis_test(schedule_test
+    SOURCES ../src/backup/schedule.h ../src/backup/schedule.cpp
+            ../src/backup/movedaside.h ../src/backup/movedaside.cpp
+            ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
+            ${BACKUP_SOURCES}
+    LIBS Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp
+    DEFINES ${STEAM_DATA} ${SAVES_FIXTURE})
 lattis_test(backupplan_test
     SOURCES ${BACKUP_SOURCES}
     LIBS Qt6::Network LibArchive::LibArchive tomlplusplus::tomlplusplus yaml-cpp::yaml-cpp

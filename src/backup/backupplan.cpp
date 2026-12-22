@@ -114,7 +114,9 @@ Parsed<Settings> parseSettings(const QByteArray &bytes, const QString &displayPa
 
     const QStringList known = {QStringLiteral("credentials"), QStringLiteral("keys"), QStringLiteral("proton"),
                                QStringLiteral("ignored"), QStringLiteral("auto_folder"),
-                               QStringLiteral("auto_keep"), QStringLiteral("auto_max_mb")};
+                               QStringLiteral("auto_keep"), QStringLiteral("auto_max_mb"),
+                               QStringLiteral("schedule_library"), QStringLiteral("schedule_saves"),
+                               QStringLiteral("schedule_folder"), QStringLiteral("schedule_keep")};
     bool *const values[] = {&out.value.credentials, &out.value.keys, &out.value.proton};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
@@ -139,6 +141,26 @@ Parsed<Settings> parseSettings(const QByteArray &bytes, const QString &displayPa
                 out.value.autoFolder = toQString(text->get());
             else
                 out.warnings.append(QStringLiteral("%1: auto_folder must be text").arg(where(node)));
+        } else if (key == QLatin1String("schedule_library") || key == QLatin1String("schedule_saves")) {
+            const auto *number = node.as_integer();
+            if (number && number->get() >= 0 && number->get() <= Schedule::kMaxDays)
+                (key == QLatin1String("schedule_library") ? out.value.schedule.libraryDays
+                                                          : out.value.schedule.savesDays) = int(number->get());
+            else
+                out.warnings.append(QStringLiteral("%1: %2 must be a whole number of days from 1 to %3 (0 or absent is off); it counts as off")
+                                        .arg(where(node), key)
+                                        .arg(Schedule::kMaxDays));
+        } else if (key == QLatin1String("schedule_folder")) {
+            if (const auto *text = node.as_string())
+                out.value.schedule.folder = toQString(text->get());
+            else
+                out.warnings.append(QStringLiteral("%1: schedule_folder must be text").arg(where(node)));
+        } else if (key == QLatin1String("schedule_keep")) {
+            const auto *number = node.as_integer();
+            if (number && number->get() >= 1 && number->get() <= 1000000)
+                out.value.schedule.keep = int(number->get());
+            else
+                out.warnings.append(QStringLiteral("%1: schedule_keep must be a whole number of at least 1").arg(where(node)));
         } else if (key == QLatin1String("auto_keep") || key == QLatin1String("auto_max_mb")) {
             const auto *number = node.as_integer();
             if (number && number->get() >= 1 && number->get() <= 1000000)
@@ -195,6 +217,23 @@ bool saveAutoFolder(const QString &settingsFile, const QString &folder, QString 
 bool saveAutoKeep(const QString &settingsFile, int keep, QString *error)
 {
     return saveValue(settingsFile, QStringLiteral("auto_keep"), keep == 5 ? QString() : QString::number(keep), error);
+}
+
+bool saveScheduleDays(const QString &settingsFile, const QString &kind, int days, QString *error)
+{
+    return saveValue(settingsFile, QStringLiteral("schedule_") + kind, days > 0 ? QString::number(days) : QString(), error);
+}
+
+bool saveScheduleFolder(const QString &settingsFile, const QString &folder, QString *error)
+{
+    const QString trimmed = folder.trimmed();
+    return saveValue(settingsFile, QStringLiteral("schedule_folder"), trimmed.isEmpty() ? QString() : tomlString(trimmed), error);
+}
+
+bool saveScheduleKeep(const QString &settingsFile, int keep, QString *error)
+{
+    return saveValue(settingsFile, QStringLiteral("schedule_keep"),
+                     keep == Schedule::kDefaultKeep ? QString() : QString::number(keep), error);
 }
 
 bool saveIgnored(const QString &settingsFile, const QStringList &ignored, QString *error)
