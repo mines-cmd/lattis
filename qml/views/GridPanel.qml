@@ -265,6 +265,8 @@ Rectangle {
                         fillOpacity: Theme.grid.cardOpacity
                         border.color: Theme.grid.chipBorder
                         border.width: Theme.grid.chipBorderWidth
+
+                        Frost { radius: parent.radius; fill: parent.fill; borderWidth: parent.border.width }
                     }
 
                     Repeater {

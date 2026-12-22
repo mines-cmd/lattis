@@ -22,6 +22,13 @@ StatChip {
 
     signal historyRequested()
 
+    Frost {
+        active: root.carded && source !== null
+        radius: root.radius
+        fill: root.fill
+        borderWidth: root.border.width
+    }
+
     fill: inStrip ? "transparent" : carded ? Theme.grid.chipBackground : Theme.statChip.background
     fillEnd: inStrip ? "transparent" : carded ? Theme.grid.chipBackground : Theme.statChip.backgroundEnd
     border.color: attention ? (attentionColor ?? Theme.notice.border) : carded ? Theme.grid.chipBorder : Theme.statChip.border
