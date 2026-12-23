@@ -42,7 +42,9 @@ while IFS= read -r line; do
     # A block is the frame lines right after its heading.
     [[ "$line" == */*"(+0x"* || "$line" == *"["0x*"]" ]] || in_block=0
     [ "$in_block" = 1 ] || continue
-    if [[ "$line" =~ (^|/)"$binary"\(\+(0x[0-9a-f]+)\) ]]; then
+    # lattis(+0x1234) is an offset into a position-independent binary; name() [0x4038d7] is what a fixed-address
+    # one (the test helpers) prints, the address itself.
+    if [[ "$line" =~ (^|/)"$binary"\(\+(0x[0-9a-f]+)\) ]] || [[ "$line" =~ (^|/)"$binary"\(\)" ["(0x[0-9a-f]+)\] ]]; then
         eu-addr2line -f -C -i -e "$debug" "${BASH_REMATCH[2]}" | sed 's/^/    /' || true
     fi
 done < "$log"
