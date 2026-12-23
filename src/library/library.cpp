@@ -2187,6 +2187,13 @@ QVariant Library::data(const QModelIndex &index, int role) const
     }
     case HiddenRole:
         return game ? game->hidden : false;
+    case IsNewRole: {
+        if (!game || m_newDays <= 0 || !game->added.isValid())
+            return false;
+        const qint64 age = game->added.daysTo(QDate::currentDate());
+        const bool played = game->groupPlayMinutes > 0 || game->groupLastPlayed.isValid();
+        return !played && age >= 0 && age <= m_newDays;
+    }
     case SortValueRole:
         if (!game)
             return QString();
@@ -2231,7 +2238,17 @@ QHash<int, QByteArray> Library::roleNames() const
         {CoverUrlRole, "coverUrl"},
         {FavoriteRole, "favorite"},
         {PlatformIconRole, "platformIcon"},
+        {IsNewRole, "isNew"},
     };
+}
+
+void Library::setNewDays(int days)
+{
+    if (days == m_newDays)
+        return;
+    m_newDays = days;
+    if (!m_rows.isEmpty())
+        emit dataChanged(index(0), index(int(m_rows.size()) - 1), {IsNewRole});
 }
 
 void Library::setPlatformFilter(const QStringList &platforms)
@@ -5360,7 +5377,7 @@ void Library::overview()
     });
     watcher->setFuture(runLogged([games = std::move(games), platforms = std::move(platforms), backupFolder,
                                      achievementCounts = std::move(achievementCounts), sources = std::move(sources), dataDir,
-                                     pending = m_protonPending]() mutable {
+                                     pending = m_protonPending, newDays = m_newDays]() mutable {
         // A link to another drive (~/Games -> /mnt/ssd/Games) takes space where it leads.
         for (LibraryOverview::Game &g : games) {
             if (g.installed && !g.hidden && !g.path.isEmpty()) {
@@ -5408,7 +5425,7 @@ void Library::overview()
                 }
             }
         }
-        QVariantMap map = LibraryOverview::toVariantMap(LibraryOverview::overview(games, drives, QDateTime::currentDateTimeUtc(), backedUp, achievementCounts, sources));
+        QVariantMap map = LibraryOverview::toVariantMap(LibraryOverview::overview(games, drives, QDateTime::currentDateTimeUtc(), backedUp, achievementCounts, sources, newDays));
         // The dates the cards say, in words, as the lists above get theirs.
         const auto textOf = [&map](const QString &key, const QString &date, const QString &name, auto text) {
             if (!map.contains(key))

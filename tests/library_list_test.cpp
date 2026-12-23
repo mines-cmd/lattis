@@ -28,6 +28,7 @@ private slots:
     void showFiltered();
     void showHiddenGames();
     void sortValue();
+    void isNewRole();
     void listSettingsParsing();
     void listSettingsWriting();
     void listSettingsRestoredAtStart();
@@ -829,6 +830,33 @@ void LibraryListTest::sortValue()
     QCOMPARE(value("switch-pikmin-4"), QString());
     // Headers have none.
     QCOMPARE(library->data(library->index(0), Library::SortValueRole).toString(), QString());
+}
+
+void LibraryListTest::isNewRole()
+{
+    const QDateTime now = QDateTime::currentDateTime();
+    const auto addedDaysAgo = [&](int days) { return now.date().addDays(-days).toString(Qt::ISODate).toUtf8(); };
+    writeFile(gamePath("3ds-fresh"), "title = \"Fresh\"\nplatform = \"3ds\"\nadded = " + addedDaysAgo(3) + "\n");
+    writeFile(gamePath("3ds-edge"), "title = \"Edge\"\nplatform = \"3ds\"\nadded = " + addedDaysAgo(14) + "\n");
+    writeFile(gamePath("3ds-old"), "title = \"Old\"\nplatform = \"3ds\"\nadded = " + addedDaysAgo(15) + "\n");
+    writeFile(gamePath("3ds-played"), "title = \"Played\"\nplatform = \"3ds\"\nplay_minutes = 5\nadded = "
+                                          + addedDaysAgo(1) + "\n");
+    writeFile(gamePath("3ds-undated"), "title = \"Undated\"\nplatform = \"3ds\"\n");
+    auto library = openLibrary();
+    const auto isNew = [&](const char *id) {
+        return library->data(library->index(library->rowOfGame(QString::fromLatin1(id))), Library::IsNewRole).toBool();
+    };
+
+    QVERIFY(isNew("3ds-fresh"));
+    QVERIFY(isNew("3ds-edge"));
+    QVERIFY(!isNew("3ds-old"));
+    QVERIFY(!isNew("3ds-played"));
+    QVERIFY(!isNew("3ds-undated"));
+
+    library->setNewDays(0);
+    QVERIFY(!isNew("3ds-fresh"));
+    library->setNewDays(30);
+    QVERIFY(isNew("3ds-old"));
 }
 
 void LibraryListTest::listSettingsParsing()

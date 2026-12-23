@@ -7,7 +7,8 @@
 namespace {
 
 constexpr const char *kCoverRoleNames[] = {"gameId",       "title", "installed", "hidden",  "updating",
-                                           "favorite",     "hue",   "coverUrl",  "platformIcon"};
+                                           "favorite",     "hue",   "coverUrl",  "platformIcon",
+                                           "sortValue",    "isNew"};
 
 } // namespace
 

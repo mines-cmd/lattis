@@ -161,6 +161,7 @@ public:
         CoverUrlRole,
         FavoriteRole,
         PlatformIconRole,
+        IsNewRole,
     };
 
     Library(const QString &dataDir, const QString &cacheDir, NewLibrary newLibrary = NewLibrary::Plain,
@@ -193,6 +194,9 @@ public:
     QString onlyPlatform() const { return m_platformFilter.size() == 1 ? m_platformFilter.constFirst() : QString(); }
     // The rail picks one platform at a time, so showing it again with several picked goes back to All.
     void setRailHidden(bool hidden);
+    // `[library] new_days`: a game added within that many days and never played has the New role; 0 = none has.
+    int newDays() const { return m_newDays; }
+    void setNewDays(int days);
 
     QString search() const { return m_search; }
     void setSearch(const QString &search);
@@ -967,6 +971,7 @@ private:
     QSet<QString> m_collapsed;
     QStringList m_platformFilter;
     bool m_railHidden = false;
+    int m_newDays = 14; // LibraryOverview::kDefaultNewDays; the app sets it from General at start
     QString m_viewStateFile;
     QStringList m_restorePlatforms;
     QTimer m_viewStateTimer;

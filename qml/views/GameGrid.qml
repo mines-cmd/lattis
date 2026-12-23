@@ -936,6 +936,8 @@ Item {
                         readonly property bool favorite: info.favorite ?? false
                         readonly property string platformIcon: info.platformIcon ?? ""
                         readonly property real hue: info.hue ?? 0
+                        readonly property string sortValue: info.sortValue ?? ""
+                        readonly property bool isNew: info.isNew ?? false
                         readonly property url coverUrl: info.coverUrl ?? ""
 
                         readonly property bool running: GameRunner.running.includes(gameId)
@@ -1121,6 +1123,12 @@ Item {
                                         opacity: cell.hovered ? 1 : 0
                                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                                     }
+                                }
+
+                                CoverPill {
+                                    readonly property bool dated: ["added", "last_played", "play_time"].includes(Library.sort)
+                                    text: dated ? cell.sortValue : ""
+                                    isNew: Library.sort === "added" && cell.isNew
                                 }
 
                                 Rectangle {

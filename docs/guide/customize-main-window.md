@@ -370,7 +370,7 @@ What's drawn on top of a cover.
 
 ### Cover pills
 
-The small labels over a cover: a pill at the bottom center and a New badge at the top center. Continue playing on the Library overview follows these until it sets its own.
+The small labels over a cover: a pill at the bottom center and a New badge at the top center. Grid view shows the pill when sorted by date added, last played or play time, and the New badge when sorted by date added (on games added within the days set in Settings → Library and never played). Continue playing on the Library overview follows these until it sets its own.
 
 - `date_pill_background`, `date_pill_text`, `date_pill_font_size`: the date pill's colors and text size.
 - `date_pill_radius`, `date_pill_padding_x`, `date_pill_padding_y`, `date_pill_inset`: its corners, the space around its text and its distance from the cover's bottom edge.
