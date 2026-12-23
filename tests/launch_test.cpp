@@ -642,6 +642,13 @@ namespace {
 
 const QString kLinuxGame = QStringLiteral("linux-supertuxkart");
 
+// The game's file exists either way: the library stamps `added` on every new game.
+bool playRecorded(const QString &data, const QString &id)
+{
+    const QByteArray file = readFile(data + QStringLiteral("/library/games/%1.toml").arg(id));
+    return file.contains("play_minutes") || file.contains("last_played");
+}
+
 } // namespace
 
 void LaunchTest::linuxGameSession()
@@ -1831,7 +1838,7 @@ void LaunchTest::shortSessionIsNotCounted()
     QCOMPARE(m_runner->launch(QStringLiteral("switch-tetris")), QString());
     QVERIFY(ended.wait(10000));
     QVERIFY(messages.isEmpty());
-    QVERIFY(!QFile::exists(m_data + "/library/games/switch-tetris.toml"));
+    QVERIFY(!playRecorded(m_data, QStringLiteral("switch-tetris")));
 }
 
 void LaunchTest::quickFailureIsReported()
@@ -1845,7 +1852,7 @@ void LaunchTest::quickFailureIsReported()
     QCOMPARE(messages.size(), 1);
     QCOMPARE(messages.first().first().toString(), QStringLiteral("Ryubing closed right away"));
     QCOMPARE(messages.first().at(2).toMap().value("kind").toString(), QStringLiteral("openLog"));
-    QVERIFY(!QFile::exists(m_data + "/library/games/switch-tetris.toml"));
+    QVERIFY(!playRecorded(m_data, QStringLiteral("switch-tetris")));
 }
 
 void LaunchTest::sameGameDoesNotStartTwice()
@@ -2825,7 +2832,7 @@ void LaunchTest::gameOutlivesTheLauncher()
     const QByteArray stat = readFile(QStringLiteral("/proc/%1/stat").arg(pid));
     QVERIFY(!stat.isEmpty());
     QVERIFY2(!stat.contains(") Z "), stat.constData());
-    QVERIFY(!QFile::exists(m_data + "/library/games/switch-tetris.toml")); // not recorded
+    QVERIFY(!playRecorded(m_data, QStringLiteral("switch-tetris"))); // not recorded
 
     // Tidy up: this test process is still its parent.
     ::kill(pid, SIGTERM);
