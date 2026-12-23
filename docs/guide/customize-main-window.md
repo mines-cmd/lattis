@@ -368,6 +368,14 @@ What's drawn on top of a cover.
 - `play_button_label`, `play_button_font_size`: text beside its icon, which turns it into a pill. Empty = icon only.
 - `platform_icon`, `platform_icon_size`, `platform_icon_margin`: the platform's icon at the top left: `off`, on `hover`, or `always`, its size and its distance from the edges.
 
+### Cover pills
+
+The small labels over a cover: a pill at the bottom center and a New badge at the top center. Continue playing on the Library overview follows these until it sets its own.
+
+- `date_pill_background`, `date_pill_text`, `date_pill_font_size`: the date pill's colors and text size.
+- `date_pill_radius`, `date_pill_padding_x`, `date_pill_padding_y`, `date_pill_inset`: its corners, the space around its text and its distance from the cover's bottom edge.
+- `new_badge_background`, `new_badge_text`, `new_badge_font_size`, `new_badge_radius`: the New badge's colors, text size and corners.
+
 ### Side panel
 
 - `panel_width`: the side panel's width. Wider panels fit the chips in three columns.

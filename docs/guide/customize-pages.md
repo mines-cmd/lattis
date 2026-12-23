@@ -72,6 +72,8 @@ Follows the [two-way toggles](customize-basics.md#two-way-and-three-way-toggles-
 
 - `cover_width`, `cover_max_width`, `cover_ratio`: as many covers as fit the card's width at `cover_width` make a row, widened to fill it up to `cover_max_width`; the ratio is height to width.
 - `cover_title_size`, `cover_title_color`, `cover_title_padding`: the title shown centered on a cover that has no art.
+- `date_pill_background`, `date_pill_text`, `date_pill_font_size`, `date_pill_radius`, `date_pill_padding_x`, `date_pill_padding_y`, `date_pill_inset`: the pill at the bottom of a cover that says when the game was added or last played. Follow the Grid view's Cover pills until set.
+- `new_badge_background`, `new_badge_text`, `new_badge_font_size`, `new_badge_radius`: the New badge at the top of a cover in Recently added. Follow the Grid view's until set.
 - `cover_radius`, `cover_spacing`, `cover_placeholder`: their roundness, gap, and what shows while one loads.
 - `cover_hover_overlay`, `cover_hover_zoom`: the darkening and zoom on a cover under the mouse.
 - `cover_play_size`, `cover_play_inset`, `cover_play_icon_size`: the round Play button on a hovered cover.

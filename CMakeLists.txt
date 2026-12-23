@@ -132,6 +132,7 @@ qt_add_qml_module(lattis
         qml/components/IconButton.qml
         qml/components/IconPicker.qml
         qml/components/CollectionIconPicker.qml
+        qml/components/CoverPill.qml
         qml/components/Args.js
         qml/components/TagSearch.js
         qml/components/Icons.qml

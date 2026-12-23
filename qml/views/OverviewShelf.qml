@@ -166,6 +166,12 @@ OverviewCard {
                             elide: Text.ElideRight
                         }
 
+                        CoverPill {
+                            style: Theme.overview
+                            text: (root.recent ? entry.modelData.addedText : entry.modelData.lastPlayedText) ?? ""
+                            isNew: root.recent && entry.modelData.isNew === true
+                        }
+
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
