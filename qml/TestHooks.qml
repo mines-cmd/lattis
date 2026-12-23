@@ -100,8 +100,18 @@ Item {
             overviewPage.item.editForScreenshot(mode.split("/")[1] ?? "")
         else if (mode.startsWith("saves"))
             overviewPage.item.savesForScreenshot(mode)
-        else if (mode.startsWith("all/"))
-            overviewPage.item.allRecentRequested(mode.slice("all/".length))
+        else if (mode.startsWith("all/")) {
+            viewAllPress.mode = mode.slice("all/".length)
+            viewAllPress.start()
+        }
+    }
+
+    // After the page has faded in, as a click would come: pressed with it, the page wasn't open yet.
+    Timer {
+        id: viewAllPress
+        property string mode
+        interval: 1500
+        onTriggered: overviewPage.item.allRecentRequested(mode)
     }
 
     function statsForScreenshot(spec) {

@@ -453,6 +453,11 @@ ApplicationWindow {
             // Closed at once, the page began to fade in the frame that made the grid (~170 ms), so the
             // fade showed up nearly half done. The page waits, still, until the new view is made and drawn.
             viewCovered = Motion.fades
+            // The page shows the backdrop through it, so the new view, drawn under it for its last frames
+            // to load the covers, showed through for a frame before it hid to fade in. Just above Qt's
+            // 0.001 cut-off it is still drawn, and can't be seen.
+            if (Motion.fades)
+                viewShown = 0.002
             apply()
             if (!Motion.fades) {
                 closePages()
