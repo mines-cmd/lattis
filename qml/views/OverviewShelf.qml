@@ -130,7 +130,15 @@ OverviewCard {
         }
     }
 
+    OverviewQuiet {
+        Layout.fillWidth: true
+        visible: root.games.length === 0
+        wrapMode: Text.WordWrap
+        text: root.recent ? qsTr("No games with an added date yet") : qsTr("Nothing played yet")
+    }
+
     AnimatedHeight {
+        visible: root.games.length > 0
         Grid {
             id: grid
             Layout.fillWidth: true

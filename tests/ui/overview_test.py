@@ -26,6 +26,27 @@ def empty_library(dirs):
     dirs.write("library/library.toml", "version = 1\n")
 
 
+def nothing_played(dirs):
+    """The demo with no game ever played and Continue playing chosen: that mode is empty, Recently added is not."""
+    dirs.use_demo()
+    games = os.path.join(dirs.data, "library", "games")
+    for name in os.listdir(games):
+        path = os.path.join(games, name)
+        with open(path) as f:
+            lines = [line for line in f if not line.startswith("last_played")]
+        with open(path, "w") as f:
+            f.writelines(lines)
+    config = os.path.join(dirs.data, "steam", "userdata", "39734273", "config")
+    os.remove(os.path.join(config, "shortcuts.vdf"))
+    vdf = os.path.join(config, "localconfig.vdf")
+    with open(vdf) as f:
+        lines = [line for line in f if '"LastPlayed"' not in line]
+    with open(vdf, "w") as f:
+        f.writelines(lines)
+    with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
+        f.write('\n[overview]\nshelf = "continue_playing"\n')
+
+
 def overview_section(dirs):
     path = os.path.join(dirs.data, "settings.toml")
     try:
@@ -282,6 +303,10 @@ SCENARIOS = [
                + "click Recently added\nwait 400\nexpect-not Continue playing\nexpect Recently added\n",
                overview_is(shelf="recently_added")),
               (OPEN + "expect Recently added\nexpect-not Continue playing\n", None)], demo),
+    Scenario("an empty mode keeps the card with its title menu and a note, and the other mode can be chosen",
+             [(OPEN + "expect Continue playing\nexpect Nothing played yet\nclick Continue playing\nwait 300\n"
+               + "click Recently added\nwait 400\nexpect-not Nothing played yet\nexpect Recently added\n",
+               overview_is(shelf="recently_added"))], nothing_played),
     Scenario("the card's right-click menu has both modes above Hide card",
              [(OPEN + "rightclick Continue playing\nwait 300\nexpect Recently added\nexpect Hide card\n"
                + "click Recently added\nwait 400\nexpect-not Continue playing\n", overview_is(shelf="recently_added"))],

@@ -29,7 +29,8 @@ FocusScope {
         ? (Theme.overview.narrowWidth > 0 && width < Theme.overview.narrowWidth ? 1 : 2) : 3
     readonly property real sideMargin: 2 * Theme.layout.margin
     readonly property real contentWidth: Math.min(Theme.overview.maxWidth, width - 2 * sideMargin)
-    readonly property var continuePlaying: (General.overviewShelf === "recently_added" ? overview.recentlyAdded : overview.continuePlaying) ?? []
+    // The card stays while either mode has games, so an empty mode can still be switched away from.
+    readonly property bool shelfHasGames: (overview.continuePlaying ?? []).length > 0 || (overview.recentlyAdded ?? []).length > 0
 
     onLoadedChanged: if (!loaded) stacks.reset()
 
@@ -44,7 +45,7 @@ FocusScope {
     }
 
     function rowVisible(name: string): bool {
-        return cardShown(name) && (name !== "continue_playing" || continuePlaying.length > 0)
+        return cardShown(name) && (name !== "continue_playing" || shelfHasGames)
     }
 
     // The entry next to `name` in `order` that is on screen (a hidden or empty card in between is skipped), or "".
@@ -877,7 +878,7 @@ FocusScope {
                     title: qsTr("Continue playing")
                     Layout.row: root.rowOf("continue_playing")
                     Layout.fillWidth: true
-                    has: root.continuePlaying.length > 0
+                    has: root.shelfHasGames
                     editing: root.editing
                     canDrag: stacks.count === 2
                     dragged: root.rowDrag === "continue_playing"
