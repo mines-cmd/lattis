@@ -443,7 +443,16 @@ Items are found in the main window and in any other visible window (Settings); t
 | `prune()` | Deletes the log files older than the 10 newest, never the current one; other files and folders are left |
 | `dir()` | The logs folder, `<stateDir>/logs` |
 | `currentFile()` | This run's file; empty when none could be made |
+| `writeBacktrace(title)` | The calling thread's backtrace under `title`, written to the file's descriptor; async-signal-safe, for the watchdog's handler. A null title only does the first `backtrace()` call, which loads a library |
 | `prepareThread()` | Gives the calling thread its own 64 KB signal stack, once (a sanitizer's is kept), so a stack overflow there is logged |
+
+### Watchdog
+
+`Watchdog::Handle` (`watchdog.*`), made in `Services::startAfterFirstFrame` so the first frame doesn't wait for it, runs a thread of its own that wakes once a second (a wait on a condition, so quitting stops it at once) and posts a no-op to the main thread; the no-op stores the number of the ping it answers. When the last ping has stood unanswered for 5 s the thread logs `main thread not responding for 5 s` (category `lattis.watchdog`, warning) and sends the main thread `SIGRTMIN + 1` with `pthread_kill`. That signal's handler runs on the main thread, on its signal stack, and writes `main thread backtrace:` and the frames to the log's descriptor with `AppLog::writeBacktrace`: only the stuck thread knows where it is. The report is made once per freeze; when the main thread answers again the thread logs `main thread responding again after <n> s`. Frames are offsets, resolved like a crash's. No ping is posted while one is outstanding, so a long freeze queues nothing.
+
+Two things are not freezes. A debugger attached (`TracerPid` in `/proc/self/status` isn't 0) would be stopped by the signal and a breakpoint isn't a hang, so nothing is reported while one is. And a gap of more than 10 s between the thread's own ticks means the machine slept (or the process was stopped): the ping that was waiting is forgotten and watching starts again, so a resume isn't reported as a freeze.
+
+The decisions are in `Watchdog::Tracker::tick(nowMs, answered)`, which knows nothing of threads or signals and takes the time as a number; `watchdog_test` drives it with a fake clock, and runs `watchdog_hang`, a child process whose main thread sleeps for 6 s, for the log lines. The cost is one wakeup a second in each thread: idle CPU over 30 s measured the same as without it (within the noise, about 0.03 s), and the first frame is unchanged.
 
 ### UiTrace
 

@@ -308,6 +308,17 @@ QStringList logFiles(const QDir &folder)
 }
 }
 
+void writeBacktrace(const char *title)
+{
+    void *frames[64];
+    const int count = backtrace(frames, std::size(frames));
+    const int fd = crashFd.load();
+    if (!title || fd < 0)
+        return;
+    writeAll(fd, title, std::strlen(title));
+    backtrace_symbols_fd(frames, count, fd);
+}
+
 QString dir()
 {
     const State &s = state();

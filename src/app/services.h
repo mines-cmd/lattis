@@ -2,6 +2,7 @@
 
 #include "backup/scheduledbackups.h"
 #include "core/general.h"
+#include "core/watchdog.h"
 #include "core/windowstate.h"
 #include "input/actions.h"
 #include "install/appiconsync.h"
@@ -47,5 +48,6 @@ private:
     std::optional<SteamArtFetch> m_steamArtFetch;
     std::optional<SavesBackup::Service> m_savesBackup;
     std::unique_ptr<AppIconUpdater> m_appIcon;
+    std::unique_ptr<Watchdog::Handle> m_watchdog;
     std::optional<ScheduledBackups> m_scheduled;
 };

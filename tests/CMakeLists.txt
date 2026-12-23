@@ -343,6 +343,12 @@ lattis_test(applog_test
     SOURCES ${APPLOG_SOURCES}
     DEFINES "APPLOG_CRASHER=\"$<TARGET_FILE:applog_crasher>\"")
 add_dependencies(applog_test applog_crasher)
+# The program watchdog_test runs with its main thread stuck.
+lattis_test(watchdog_hang BENCH SOURCES ${APPLOG_SOURCES} ../src/core/watchdog.h ../src/core/watchdog.cpp)
+lattis_test(watchdog_test
+    SOURCES ${APPLOG_SOURCES} ../src/core/watchdog.h ../src/core/watchdog.cpp
+    DEFINES "WATCHDOG_HANG=\"$<TARGET_FILE:watchdog_hang>\"")
+add_dependencies(watchdog_test watchdog_hang)
 lattis_test(redact_test
     SOURCES ../src/core/redact.h)
 lattis_test(gamelogs_test

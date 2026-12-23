@@ -32,6 +32,10 @@ void prune();
 QString lastRunCrashed(const QString &folder = {});
 QString dir();
 QString currentFile();
+// The calling thread's backtrace, under `title`, written to the log's file. Async-signal-safe, for a
+// handler that runs on a thread the watchdog found stuck. A null title only loads what the first call
+// needs, which a handler mustn't.
+void writeBacktrace(const char *title);
 
 namespace detail {
 // Inline, so that code which starts threads needs no link to the log.

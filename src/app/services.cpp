@@ -487,6 +487,8 @@ void Services::startAfterFirstFrame()
     General &general = *m_general;
     AppIconUpdater *updater = m_appIcon.get();
 
+    // After the first frame, so the first frame is no later for it.
+    m_watchdog = std::make_unique<Watchdog::Handle>();
     QTimer::singleShot(0, &library, &Library::startRefresh);
     QTimer::singleShot(0, &runner, &GameRunner::start);
     QTimer::singleShot(0, &general, &General::refreshAutostart);
