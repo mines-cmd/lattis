@@ -249,6 +249,22 @@ SCENARIOS = [
                + "click Hide Continue playing\nwait 400\nexpect Show Continue playing\nexpect Hours played\n"
                + "click Done\nwait 400\nexpect-not Hours played\nexpect-not Continue playing\n",
                overview_is(hidden=["tiles", "continue_playing"]))], demo),
+    Scenario("the card's title menu switches to Recently added and the choice survives a restart",
+             [(OPEN + "expect Continue playing\nclick Continue playing\nwait 300\nexpect Recently added\n"
+               + "click Recently added\nwait 400\nexpect-not Continue playing\nexpect Recently added\n",
+               overview_is(shelf="recently_added")),
+              (OPEN + "expect Recently added\nexpect-not Continue playing\n", None)], demo),
+    Scenario("the card's right-click menu has both modes above Hide card",
+             [(OPEN + "rightclick Continue playing\nwait 300\nexpect Recently added\nexpect Hide card\n"
+               + "click Recently added\nwait 400\nexpect-not Continue playing\n", overview_is(shelf="recently_added"))],
+             demo),
+    Scenario("the chevron grows the card to three rows per mode, and each mode keeps its own after a restart",
+             [(OPEN + "click Show more\nwait 600\nexpect Show fewer\n", overview_is(expanded=["continue_playing"])),
+              (OPEN + "expect Show fewer\nclick Continue playing\nwait 300\nclick Recently added\nwait 600\n"
+               + "expect Show more\nclick Show more\nwait 600\nexpect Show fewer\n",
+               overview_is(shelf="recently_added", expanded=["continue_playing", "recently_added"])),
+              (OPEN + "expect Show fewer\nclick Show fewer\nwait 600\nexpect Show more\n",
+               overview_is(expanded=["continue_playing"]))], demo),
     Scenario("Reset layout shows every card again and goes back to automatic dealing",
              [(OPEN + "expect-not Storage\nexpect-not Top tags\nclick Customize\nwait 400\nclick Reset layout\nwait 400\n"
                + "expect Hide Storage\nclick Done\nwait 400\nexpect Storage\nexpect Games by platform\n"

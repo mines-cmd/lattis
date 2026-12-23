@@ -70,7 +70,8 @@ Follows the [two-way toggles](customize-basics.md#two-way-and-three-way-toggles-
 
 ### Continue playing
 
-- `cover_width`, `cover_max_width`, `cover_ratio`: covers grow to share the card's width between these sizes and scroll sideways when they don't fit; the ratio is height to width.
+- `cover_width`, `cover_max_width`, `cover_ratio`: as many covers as fit the card's width at `cover_width` make a row, widened to fill it up to `cover_max_width`; the ratio is height to width.
+- `cover_title_size`, `cover_title_color`, `cover_title_padding`: the title shown centered on a cover that has no art.
 - `cover_radius`, `cover_spacing`, `cover_placeholder`: their roundness, gap, and what shows while one loads.
 - `cover_hover_overlay`, `cover_hover_zoom`: the darkening and zoom on a cover under the mouse.
 - `cover_play_size`, `cover_play_inset`, `cover_play_icon_size`: the round Play button on a hovered cover.

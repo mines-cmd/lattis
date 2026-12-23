@@ -7,6 +7,7 @@ SettingsMenu {
     id: root
 
     property string card
+    property string shelf
     property bool canLeft: false
     property bool canRight: false
     property bool canUp: false
@@ -14,6 +15,7 @@ SettingsMenu {
     property bool canBelow: false
     property bool canAbove: false
 
+    signal shelfRequested(string mode)
     signal hideRequested()
     signal leftRequested()
     signal rightRequested()
@@ -24,7 +26,23 @@ SettingsMenu {
     signal customizeRequested()
 
     atPointer: true
+    checkColumn: card === "continue_playing"
 
+    SettingsMenuItem {
+        want: root.card === "continue_playing"
+        text: qsTr("Continue playing")
+        checkable: true
+        checked: root.shelf !== "recently_added"
+        onTriggered: root.shelfRequested("continue_playing")
+    }
+    SettingsMenuItem {
+        want: root.card === "continue_playing"
+        text: qsTr("Recently added")
+        checkable: true
+        checked: root.shelf === "recently_added"
+        onTriggered: root.shelfRequested("recently_added")
+    }
+    SettingsMenuSeparator { visible: root.card === "continue_playing" }
     SettingsMenuItem { text: qsTr("Hide card"); onTriggered: root.hideRequested() }
     SettingsMenuItem { want: root.canLeft; text: qsTr("Move to left column"); onTriggered: root.leftRequested() }
     SettingsMenuItem { want: root.canRight; text: qsTr("Move to right column"); onTriggered: root.rightRequested() }

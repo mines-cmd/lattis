@@ -29,7 +29,7 @@ FocusScope {
         ? (Theme.overview.narrowWidth > 0 && width < Theme.overview.narrowWidth ? 1 : 2) : 3
     readonly property real sideMargin: 2 * Theme.layout.margin
     readonly property real contentWidth: Math.min(Theme.overview.maxWidth, width - 2 * sideMargin)
-    readonly property var continuePlaying: (overview.continuePlaying ?? []).slice(0, 7) // the card gets a wrapping grid in a later step
+    readonly property var continuePlaying: (General.overviewShelf === "recently_added" ? overview.recentlyAdded : overview.continuePlaying) ?? []
 
     onLoadedChanged: if (!loaded) stacks.reset()
 
@@ -82,6 +82,7 @@ FocusScope {
         const menu = cardMenu.item
         const isRow = name === "tiles" || name === "continue_playing"
         menu.card = name
+        menu.shelf = General.overviewShelf
         menu.canLeft = menu.canRight = menu.canBelow = menu.canAbove = false
         if (isRow) {
             const order = General.overviewAbove.includes(name) ? General.overviewAbove : General.overviewBelow
@@ -887,131 +888,12 @@ FocusScope {
                     onDragMoved: scene => root.dragMove("continue_playing", scene)
                     onDragEnded: dropped => root.dragEnd("continue_playing", dropped)
 
-                    OverviewCard {
+                    OverviewShelf {
                         Layout.fillWidth: true
-
-                        OverviewCardTitle { text: qsTr("Continue playing") }
-
-                        Flickable {
-                            id: coverStrip
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: coverRow.implicitHeight
-                            contentWidth: coverRow.implicitWidth
-                            contentHeight: coverRow.implicitHeight
-                            clip: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            flickableDirection: Flickable.HorizontalFlick
-                            ScrollBar.horizontal: SettingsScrollBar { thin: true }
-
-                            // The covers share the card's width, so a few games don't leave it mostly empty.
-                            readonly property real coverWidth: {
-                                const count = Math.max(1, root.continuePlaying.length)
-                                const share = (width - (count - 1) * Theme.overview.coverSpacing) / count
-                                return Math.max(Theme.overview.coverWidth, Math.min(Theme.overview.coverMaxWidth, share))
-                            }
-
-                            Row {
-                                id: coverRow
-                                spacing: Theme.overview.coverSpacing
-
-                                Repeater {
-                                    model: root.continuePlaying
-
-                                    Item {
-                                        id: entry
-                                        required property var modelData
-                                        readonly property bool hovered: hover.hovered
-
-                                        width: coverStrip.coverWidth
-                                        implicitHeight: cover.height + caption.implicitHeight + Theme.layout.spacing
-
-                                        ArtThumb {
-                                            id: cover
-                                            width: parent.width
-                                            height: Math.round(width * Theme.overview.coverRatio)
-                                            cornerRadius: Theme.overview.coverRadius
-                                            color: Theme.overview.coverPlaceholder
-                                            iconWhenEmpty: true
-                                            source: entry.modelData.coverUrl
-                                            zoom: entry.hovered ? Theme.overview.coverHoverZoom : 1
-                                            Behavior on zoom { enabled: Motion.on; MotionNumber {} }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.gameRequested(entry.modelData.id)
-                                            }
-
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: cover.radius
-                                                gradient: Gradient {
-                                                    GradientStop { position: 0; color: "transparent" }
-                                                    GradientStop { position: 1; color: Theme.overview.coverHoverOverlay }
-                                                }
-                                                opacity: entry.hovered ? 1 : 0
-                                                visible: opacity > 0
-                                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
-
-                                                Rectangle {
-                                                    id: playButton
-                                                    anchors.right: parent.right
-                                                    anchors.bottom: parent.bottom
-                                                    anchors.margins: Theme.overview.coverPlayInset
-                                                    width: Theme.overview.coverPlaySize
-                                                    height: width
-                                                    radius: width / 2
-                                                    color: playMouse.containsMouse ? Theme.overview.coverPlayHoverBackground
-                                                                                   : Theme.overview.coverPlayBackground
-                                                    scale: playMouse.pressed ? Theme.motion.pressScale : 1
-                                                    Behavior on color { enabled: Motion.fades; MotionColor {} }
-                                                    Behavior on scale { enabled: Motion.on; MotionNumber {} }
-
-                                                    Icon {
-                                                        anchors.centerIn: parent
-                                                        size: Theme.overview.coverPlayIconSize
-                                                        color: Theme.overview.coverPlayIcon
-                                                        path: Icons.playFill
-                                                    }
-                                                    MouseArea {
-                                                        id: playMouse
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: root.playRequested(entry.modelData.id)
-                                                    }
-                                                    Accessible.role: Accessible.Button
-                                                    Accessible.name: qsTr("Play")
-                                                }
-                                            }
-                                        }
-
-                                        HoverHandler { id: hover }
-
-                                        Column {
-                                            id: caption
-                                            anchors.top: cover.bottom
-                                            anchors.topMargin: Theme.layout.spacing
-                                            width: parent.width
-
-                                            PlainLabel {
-                                                width: parent.width
-                                                text: entry.modelData.title
-                                                color: Theme.palette.text
-                                                font.weight: Theme.font.emphasisWeight
-                                                elide: Text.ElideRight
-                                            }
-                                            OverviewQuiet {
-                                                width: parent.width
-                                                text: entry.modelData.lastPlayedText !== "" ? entry.modelData.lastPlayedText
-                                                                                            : qsTr("Not played yet")
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        overview: root.overview
+                        onGameRequested: id => root.gameRequested(id)
+                        onPlayRequested: id => root.playRequested(id)
+                        onFailed: (title, message) => root.failed(title, message)
                     }
                 }
 
@@ -1538,6 +1420,7 @@ FocusScope {
         target: cardMenu.item
         function onClosed() { root.forceActiveFocus() }
         function onHideRequested() { root.hideCard(cardMenu.item.card) }
+        function onShelfRequested(mode) { root.report(General.setOverviewShelf(mode)) }
         function onLeftRequested() { root.moveToColumn(cardMenu.item.card, 0) }
         function onRightRequested() { root.moveToColumn(cardMenu.item.card, 1) }
         function onUpRequested() { root.moveCard(cardMenu.item.card, -1) }
