@@ -98,7 +98,8 @@ def report_zip(result, dirs):
         return found
 
 
-CRASH_ITEM = ("expect Needs you\nexpect Lattis closed unexpectedly last time\n"
+# The heading is drawn in capitals while Theme.font.labelUppercase (on by default) is on.
+CRASH_ITEM = ("expect NEEDS YOU\nexpect Lattis closed unexpectedly last time\n"
               f"expect {CRASHED_LOG}\nexpect Copy report\nexpect Open log\n")
 
 SETTINGS_GENERAL ="key Ctrl+Comma\nwait 800\nexpect General\n"
