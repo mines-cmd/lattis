@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLoggingCategory>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -31,6 +32,7 @@ private slots:
     void downloadBarCollapsedSetting();
     void clipVolumeSetting();
     void updateSettings();
+    void detailedLogsTurnOffWhenTheirDayEnds();
     void appIconSetting();
     void failedSavesGoToProblems();
     void onlyAnUnreadableSettingsFileLightsTheDot();
@@ -336,6 +338,32 @@ void GeneralTest::updateSettings()
     QVERIFY(!cleared.contains("check_for_updates"));
     QVERIFY(!cleared.contains("skipped_update"));
     QVERIFY(general.problems().isEmpty());
+}
+
+void GeneralTest::detailedLogsTurnOffWhenTheirDayEnds()
+{
+    const auto resetRules = qScopeGuard([] { QLoggingCategory::setFilterRules(QString()); });
+    QTemporaryDir data;
+    // Turned on 24 hours minus a couple of seconds ago (the file keeps whole seconds).
+    const QDateTime since = QDateTime::currentDateTimeUtc().addSecs(-qint64(AppLog::kVerboseHours) * 3600 + 2);
+    QFile settings(data.filePath(QStringLiteral("settings.toml")));
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.write("[general]\nverbose_logs = \"" + since.toString(Qt::ISODate).toUtf8() + "\"\n");
+    settings.close();
+
+    General general(data.path());
+    QVERIFY(general.verboseLogs());
+    QVERIFY(QLoggingCategory("lattis.expirytest").isDebugEnabled());
+    QSignalSpy changed(&general, &General::verboseLogsChanged);
+    QTRY_VERIFY_WITH_TIMEOUT(!general.verboseLogs(), 5000);
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(!QLoggingCategory("lattis.expirytest").isDebugEnabled());
+
+    // Turned on again, it holds for the new day.
+    QCOMPARE(general.setVerboseLogs(true), QString());
+    general.reload();
+    QVERIFY(general.verboseLogs());
+    QVERIFY(QLoggingCategory("lattis.expirytest2").isDebugEnabled());
 }
 
 void GeneralTest::appIconSetting()

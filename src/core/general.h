@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QObject>
 #include <QStringList>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 class QJSEngine;
@@ -266,6 +267,7 @@ private:
     bool m_startedFullscreen = false;
     bool m_verboseFlag = false;
     bool m_verboseApplied = false;
+    QTimer m_verboseExpiry;
     QString m_missingLibrary;
     GeneralSettings m_settings;
     NotificationPlace::Result m_bellPlace;

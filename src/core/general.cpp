@@ -20,6 +20,8 @@ General::General(const QString &dataDir, QObject *parent)
 {
     Q_ASSERT(!s_instance);
     s_instance = this;
+    m_verboseExpiry.setSingleShot(true);
+    connect(&m_verboseExpiry, &QTimer::timeout, this, &General::applyVerbose);
     load();
     m_startedFullscreen = m_settings.startFullscreen;
     loadAutostart();
@@ -587,6 +589,13 @@ void General::setVerboseFlag(bool on)
 void General::applyVerbose()
 {
     const bool on = verboseLogs();
+    // One timer for the switch's end, not a poll: the setting stops counting after kVerboseHours even in a run that
+    // lasts longer. A --verbose run has no end.
+    m_verboseExpiry.stop();
+    if (on && !m_verboseFlag) {
+        const QDateTime end = m_settings.verboseSince.addSecs(qint64(AppLog::kVerboseHours) * 3600);
+        m_verboseExpiry.start(int(std::max<qint64>(QDateTime::currentDateTimeUtc().msecsTo(end), 0)) + 1);
+    }
     if (m_verboseApplied == on)
         return;
     m_verboseApplied = on;
