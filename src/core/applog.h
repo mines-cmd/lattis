@@ -24,7 +24,7 @@ struct Options {
 
 void install(const Options &options = {});
 void setScale(qreal scale);
-// Debug lines of every lattis.* category and QML binding removals on or off, and the header's `verbose:` field.
+// Debug lines of every lattis.* category and QML binding removals on or off, and the header's `logs:` field.
 // `QT_LOGGING_RULES` still wins, as Qt orders it. A no-op for the filter when nothing changed.
 void setVerbose(bool on);
 // Whether a `verbose_logs` turned on at `since` still holds at `now`: for kVerboseHours, never from the future.

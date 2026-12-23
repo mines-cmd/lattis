@@ -26,11 +26,11 @@ Q_LOGGING_CATEGORY(lcLog, "lattis.log")
 
 namespace AppLog {
 namespace {
-// The scale isn't known until a window shows, long after the header is written: it is put into
-// this many bytes kept for it.
-constexpr int kScaleWidth = 8;
-// "yes" or "no ", filled in once the settings are read.
-constexpr int kVerboseWidth = 3;
+// The header's fields that are only known after it is written (the settings once they are read, the scale once a
+// window shows) are overwritten in place, so each value has one width: that of "1.25", and of the two words.
+const QByteArray kScaleUnknown = "none";
+const QByteArray kLogsStandard = "standard";
+const QByteArray kLogsDetailed = "detailed";
 // "lattis-yyyyMMdd-HHmmss"
 constexpr int kStampLength = 22;
 
@@ -220,7 +220,9 @@ void handle(QtMsgType type, const QMessageLogContext &context, const QString &me
         const bool fatal = type == QtFatalMsg;
         if (s.file.isOpen()) {
             const QByteArray line = formatLine(type, context.category, message);
-            remember(line);
+            // Past the cut the ring holds what the file missed; a qFatal is written to it, so it isn't repeated there.
+            if (!(fatal && s.stopped))
+                remember(line);
             if (fatal || (!s.stopped && s.written + line.size() <= s.maxBytes)) {
                 writeBytes(s, line);
             } else if (!s.stopped) {
@@ -278,17 +280,17 @@ void writeHeader(State &s, const QDateTime &started)
     QString text = QStringLiteral("Lattis %1%2 · Qt %3 · %4 · kernel %5\n")
                        .arg(QCoreApplication::applicationVersion(), appImage, QString::fromLatin1(qVersion()),
                             QSysInfo::prettyProductName(), QSysInfo::kernelVersion().section(QLatin1Char('-'), 0, 0));
-    text += QStringLiteral("session: %1 · desktop: %2 · platform theme: %3 · scale ")
+    text += QStringLiteral("session: %1 · desktop: %2 · platform theme: %3 · logs: ")
                 .arg(orUnknown(qEnvironmentVariable("XDG_SESSION_TYPE")),
                      orUnknown(qEnvironmentVariable("XDG_CURRENT_DESKTOP")),
                      orUnknown(qEnvironmentVariable("QT_QPA_PLATFORMTHEME")));
     writeBytes(s, text.toUtf8());
-    s.scaleAt = s.written;
-    text = QStringLiteral("unknown").leftJustified(kScaleWidth) + QStringLiteral(" · verbose: ");
-    writeBytes(s, text.toUtf8());
     s.verboseAt = s.written;
-    text = QStringLiteral("no \n");
-    text += QStringLiteral("data dir: %1 (LATTIS_DATA: %2)\n")
+    writeBytes(s, kLogsStandard);
+    writeBytes(s, QByteArray(" · scale "));
+    s.scaleAt = s.written;
+    writeBytes(s, kScaleUnknown);
+    text = QStringLiteral("\ndata dir: %1 (LATTIS_DATA: %2)\n")
                 .arg(AppPaths::dataDir(),
                      qEnvironmentVariableIsEmpty("LATTIS_DATA") ? QStringLiteral("no") : QStringLiteral("yes"));
     text += QStringLiteral("started: %1\n").arg(started.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss ttt")));
@@ -386,8 +388,7 @@ void setVerbose(bool on)
     const QMutexLocker lock(&s.mutex);
     if (!s.file.isOpen())
         return;
-    const QByteArray value = on ? QByteArray("yes") : QByteArray("no ");
-    Q_ASSERT(value.size() == kVerboseWidth);
+    const QByteArray value = on ? kLogsDetailed : kLogsStandard;
     [[maybe_unused]] const auto written = pwrite(s.file.handle(), value.constData(), value.size(), s.verboseAt);
 }
 
@@ -397,7 +398,7 @@ void setScale(qreal scale)
     const QMutexLocker lock(&s.mutex);
     if (!s.file.isOpen())
         return;
-    const QByteArray value = QByteArray::number(scale, 'g', 3).leftJustified(kScaleWidth, ' ', true);
+    const QByteArray value = QByteArray::number(scale, 'f', 2).leftJustified(kScaleUnknown.size(), ' ', true);
     // pwrite leaves the file position at the end, where the next line goes.
     [[maybe_unused]] const auto written = pwrite(s.file.handle(), value.constData(), value.size(), s.scaleAt);
 }

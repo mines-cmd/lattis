@@ -89,7 +89,8 @@ private slots:
         QVERIFY(lines.at(1).startsWith(QStringLiteral("session: ")));
         QVERIFY(lines.at(1).contains(QStringLiteral(" · desktop: ")));
         QVERIFY(lines.at(1).contains(QStringLiteral(" · platform theme: ")));
-        QVERIFY(lines.at(1).contains(QStringLiteral(" · scale 1.25     · verbose: no")));
+        QVERIFY(lines.at(1).contains(QStringLiteral(" · logs: standard · scale 1.25")));
+        QVERIFY(lines.at(1).endsWith(QStringLiteral(" · scale 1.25")));
         QVERIFY(lines.at(2).startsWith(QStringLiteral("data dir: ")));
         QVERIFY(lines.at(2).contains(QStringLiteral("(LATTIS_DATA: ")));
         QVERIFY(QRegularExpression(QStringLiteral("^started: 2026-12-06 20:46:20 [+-]\\d{2}:\\d{2}$"))
@@ -119,10 +120,10 @@ private slots:
         AppLog::setVerbose(true);
         QVERIFY(QLoggingCategory("lattis.verbosetest").isDebugEnabled());
         QVERIFY(QLoggingCategory("qt.qml.binding.removal").isInfoEnabled());
-        QVERIFY(linesOf(file).at(1).endsWith(QStringLiteral(" · verbose: yes")));
+        QVERIFY(linesOf(file).at(1).contains(QStringLiteral(" · logs: detailed · scale ")));
         AppLog::setVerbose(false);
         QVERIFY(!QLoggingCategory("lattis.verbosetest").isDebugEnabled());
-        QVERIFY(linesOf(file).at(1).endsWith(QStringLiteral(" · verbose: no")));
+        QVERIFY(linesOf(file).at(1).contains(QStringLiteral(" · logs: standard · scale ")));
         AppLog::setVerbose(false);
         QCOMPARE(linesOf(file).size(), kHeaderLines);
         QLoggingCategory::setFilterRules(QStringLiteral("lattis.test.debug=true"));
@@ -385,16 +386,17 @@ private slots:
             const QRegularExpression whole(kTime + QStringLiteral("[DIWCF] "));
             for (const QString &line : ring)
                 QVERIFY2(whole.match(line).hasMatch(), qPrintable(line));
-            // 300 numbered lines, the long one and, for a qFatal, its line: the ring wrapped.
-            QVERIFY(ring.first().endsWith(how == QLatin1String("cut-fatal") ? QStringLiteral(" up 46")
-                                                                           : QStringLiteral(" up 45")));
+            // 300 numbered lines and the long one: the ring wrapped. A qFatal's line is in the file, not here.
+            QVERIFY(ring.first().endsWith(QStringLiteral(" up 45")));
             QCOMPARE(ring.filter(QStringLiteral("fills the file up 299")).size(), 1);
             const QStringList longLine = ring.filter(QStringLiteral("a long line x"));
             QCOMPARE(longLine.size(), 1);
             QCOMPARE(longLine.first().size(), AppLog::kRingLineBytes - 1);
             QVERIFY(longLine.first().endsWith(QLatin1Char('x')));
-            if (how == QLatin1String("cut-fatal"))
-                QVERIFY(ring.last().endsWith(lastMessage));
+            if (how == QLatin1String("cut-fatal")) {
+                QVERIFY(ring.filter(lastMessage).isEmpty());
+                QCOMPARE(lines.filter(lastMessage).size(), 1);
+            }
             framesAt = at + 2 + AppLog::kRingLines;
         }
 
