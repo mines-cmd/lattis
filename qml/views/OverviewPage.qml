@@ -455,6 +455,7 @@ FocusScope {
     signal filterRequested(string platform, var statuses, var tags)
     signal yearRequested(int year)
     signal allBySizeRequested()
+    signal allRecentRequested(string mode)
     signal gameRequested(string id)
     signal playRequested(string id)
     signal propertiesRequested(string id)
@@ -893,6 +894,7 @@ FocusScope {
                         overview: root.overview
                         onGameRequested: id => root.gameRequested(id)
                         onPlayRequested: id => root.playRequested(id)
+                        onAllRequested: mode => root.allRecentRequested(mode)
                         onFailed: (title, message) => root.failed(title, message)
                     }
                 }

@@ -85,6 +85,34 @@ def overview_has(column, name):
     return check
 
 
+def wide_covers(dirs, shelf=None):
+    """Covers wide enough that three rows hold fewer games than the demo has, so the card offers View all."""
+    dirs.use_demo()
+    dirs.write("themes/styles/Soft.toml", "[overview]\ncover_width = 400\ncover_max_width = 600\n")
+    if shelf:
+        with open(os.path.join(dirs.data, "settings.toml"), "a") as f:
+            f.write(f'\n[overview]\nshelf = "{shelf}"\n')
+
+
+def list_is(sort, installed_only):
+    """Checks the library's sort and Installed in [list]; Installed and descending are on by default, so the file leaves them out."""
+    def check(result, dirs):
+        try:
+            with open(os.path.join(dirs.data, "settings.toml"), "rb") as f:
+                section = tomllib.load(f).get("list", {})
+        except (OSError, tomllib.TOMLDecodeError):
+            return ["settings.toml wasn't written"]
+        problems = []
+        if section.get("sort") != sort:
+            problems.append(f"sort is {section.get('sort')}, not {sort}")
+        if section.get("installed_only", True) != installed_only:
+            problems.append(f"installed_only is {section.get('installed_only', False)}, not {installed_only}")
+        if section.get("descending", True) is not True:
+            problems.append("the sort isn't descending")
+        return problems
+    return check
+
+
 def steam_achievements(dirs, app_id, game, count, unlocked):
     """Gives a demo Steam game `count` achievements, `unlocked` of them done, with the fixture builder's files."""
     spec = importlib.util.spec_from_file_location(
@@ -265,6 +293,13 @@ SCENARIOS = [
                overview_is(shelf="recently_added", expanded=["continue_playing", "recently_added"])),
               (OPEN + "expect Show fewer\nclick Show fewer\nwait 600\nexpect Show more\n",
                overview_is(expanded=["continue_playing"]))], demo),
+    Scenario("View all on Continue playing shows installed games by last played, newest first",
+             [(OPEN + "click View all\nwait 600\nexpect-not Library overview\n", list_is("last_played", True))],
+             wide_covers),
+    Scenario("View all on Recently added shows every game by date added, newest first",
+             [(OPEN + "expect Recently added\nclick View all\nwait 600\nexpect-not Library overview\n",
+               list_is("added", False))],
+             lambda dirs: wide_covers(dirs, "recently_added")),
     Scenario("Reset layout shows every card again and goes back to automatic dealing",
              [(OPEN + "expect-not Storage\nexpect-not Top tags\nclick Customize\nwait 400\nclick Reset layout\nwait 400\n"
                + "expect Hide Storage\nclick Done\nwait 400\nexpect Storage\nexpect Games by platform\n"

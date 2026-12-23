@@ -26,6 +26,7 @@ OverviewCard {
 
     signal gameRequested(string id)
     signal playRequested(string id)
+    signal allRequested(string mode)
     signal failed(string title, string message)
 
     function titleOf(mode: string): string {
@@ -105,6 +106,14 @@ OverviewCard {
         }
 
         Item { Layout.fillWidth: true }
+
+        TextLink {
+            visible: root.total > root.columns * 3
+            Layout.rightMargin: root.canExpand ? 0 : -rightPadding
+            text: qsTr("View all")
+            trailingIcon: Icons.chevronRight
+            onClicked: root.allRequested(root.shelf)
+        }
 
         IconButton {
             visible: root.canExpand

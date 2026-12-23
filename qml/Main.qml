@@ -2234,6 +2234,14 @@ ApplicationWindow {
                 Library.sortDescending = true
                 window.setOverviewOpen(false)
             }
+            function onAllRecentRequested(mode) {
+                const added = mode === "recently_added"
+                Library.showFiltered("", [], [])
+                Library.installedOnly = !added
+                Library.sort = added ? "added" : "last_played"
+                Library.sortDescending = true
+                window.setOverviewOpen(false)
+            }
             function onPlayRequested(id) { window.launch(Library.gameWithId(id)) }
             function onPropertiesRequested(id) { window.editGame(id) }
             function onGameRequested(id) { window.closePageOnGame(id, () => window.setOverviewOpen(false)) }
