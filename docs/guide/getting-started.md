@@ -99,7 +99,7 @@ Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issu
 
 The easiest way is **Copy report**, under Troubleshooting on Settings → General. It packs the log of this run, the one before it and your games' output into one zip, hides your home folder (as `~`) and the passwords and tokens it recognizes, copies the zip's path and shows the file in your file manager. A message says "Report saved, path copied" and offers **Open issue page**; attach the zip there. Look through it first: Lattis goes by names and shapes, so it can miss something (see [Logs](data-folder.md#logs)).
 
-**After a crash.** If the last time Lattis ran it closed without finishing (it crashed, you ended it while it was frozen, or the power went out), the next start shows a red card under Needs you in the notification bell: "Lattis closed unexpectedly last time", with the name of that run's log. **Copy report** on it makes the same zip for that run, and **Open log** opens the log itself. The cross dismisses the card, and it doesn't come back.
+**After a crash.** If the last time Lattis ran it closed without finishing (it crashed, you ended it while it was frozen, or the power went out), the next start shows a red card under Needs you in the notification bell: "Lattis closed unexpectedly last time", with the name of that run's log. **Copy report** on it makes the same zip for that run, and **Open log** opens the log itself. **Hide this notice** in its ⋯ menu dismisses the card, and it doesn't come back.
 
 **Make it happen again.** If you can, turn on **Detailed logs** under Troubleshooting first (or start Lattis with `--verbose`), do what causes the problem, then copy the report: the log holds much more of what happened. It turns itself off after 24 hours.
 

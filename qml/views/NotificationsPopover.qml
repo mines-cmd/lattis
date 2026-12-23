@@ -311,6 +311,23 @@ Popup {
         }
     }
 
+    // For the screenshot hook: the crash card's menu.
+    // The sample's row lands a few frames after the popover opens, so it tries again until it is there.
+    function crashMenuForScreenshot(tries = 30) {
+        for (let i = 0; i < model.count; ++i) {
+            if (model.get(i).row.type !== "crash")
+                continue
+            const cell = list.itemAtIndex(i)
+            if (!cell)
+                break
+            const at = cell.mapToItem(root.contentItem, 0, 0)
+            crashMenu.popup(root.contentItem, root.width - crashMenu.width - 2 * Theme.layout.spacing * 3, at.y + cell.height)
+            return
+        }
+        if (tries > 0)
+            Qt.callLater(() => crashMenuForScreenshot(tries - 1))
+    }
+
     // For the screenshot hook: the Lattis card's menu.
     function appMenuForScreenshot() {
         for (let i = 0; i < model.count; ++i) {
@@ -480,6 +497,7 @@ Popup {
         closedAt = Date.now()
         rowMenu.close()
         appMenu.close()
+        crashMenu.close()
         importMenu.close()
     }
 
@@ -923,6 +941,12 @@ Popup {
                         actions: RowLayout {
                             spacing: Theme.layout.spacingSmall / 2
 
+                            MoreButton {
+                                id: crashMore
+                                shown: crash.active || crashMenu.visible
+                                onClicked: crashMenu.toggle(crashMore, crashMore.width - crashMenu.width,
+                                                            crashMore.height + Theme.layout.spacingSmall)
+                            }
                             NotificationButton {
                                 quiet: true
                                 text: qsTr("Copy report")
@@ -932,17 +956,6 @@ Popup {
                                 tint: "danger"
                                 text: qsTr("Open log")
                                 onClicked: root.openFile(Notifications.crashedLogPath)
-                            }
-                            RowIcon {
-                                opacity: crash.active ? 1 : 0
-                                visible: opacity > 0
-                                enabled: crash.active
-                                scale: Motion.on ? 0.8 + 0.2 * opacity : 1
-                                icon: Icons.close
-                                tip: qsTr("Dismiss")
-                                onClicked: Notifications.dismissCrash()
-
-                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                             }
                         }
                     }
@@ -1371,6 +1384,19 @@ Popup {
             text: qsTr("Skip this version")
             hint: qsTr("Until a newer one is out")
             onTriggered: Installer.skipUpdate(rowMenu.row.id)
+        }
+    }
+
+    SettingsMenu {
+        id: crashMenu
+
+        minWidth: Theme.notifications.menuMinWidth
+        pops: true
+        popDirection: "below"
+
+        SettingsMenuItem {
+            text: qsTr("Hide this notice")
+            onTriggered: Notifications.dismissCrash()
         }
     }
 

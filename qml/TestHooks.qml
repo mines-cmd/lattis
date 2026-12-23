@@ -500,6 +500,8 @@ Item {
             Qt.callLater(() => popover.importMenuForScreenshot())
         if (options.includes("appmenu"))
             Qt.callLater(() => popover.appMenuForScreenshot())
+        if (options.includes("crashmenu"))
+            Qt.callLater(() => popover.crashMenuForScreenshot())
         if (options.includes("expand") || options.includes("menu"))
             popover.expanded = true
         if (options.includes("menu"))
