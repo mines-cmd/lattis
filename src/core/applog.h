@@ -11,6 +11,7 @@
 namespace AppLog {
 inline constexpr qint64 kMaxBytes = 10 * 1024 * 1024;
 inline constexpr int kKeep = 10;
+inline constexpr int kVerboseHours = 24;
 inline constexpr int kRingLines = 256;
 inline constexpr int kRingLineBytes = 512;
 inline constexpr std::size_t kThreadStackBytes = 64 * 1024;
@@ -23,6 +24,11 @@ struct Options {
 
 void install(const Options &options = {});
 void setScale(qreal scale);
+// Debug lines of every lattis.* category and QML binding removals on or off, and the header's `verbose:` field.
+// `QT_LOGGING_RULES` still wins, as Qt orders it. A no-op for the filter when nothing changed.
+void setVerbose(bool on);
+// Whether a `verbose_logs` turned on at `since` still holds at `now`: for kVerboseHours, never from the future.
+bool verboseActive(const QDateTime &since, const QDateTime &now = QDateTime::currentDateTimeUtc());
 void finish(int exitCode);
 void discard();
 void close();

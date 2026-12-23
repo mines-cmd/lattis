@@ -1,5 +1,6 @@
 #pragma once
 
+#include "applog.h"
 #include "dateformat.h"
 #include "gamepagesettings.h"
 #include "gallerysettings.h"
@@ -95,6 +96,9 @@ class General : public QObject
     Q_PROPERTY(bool dataDirFromEnv READ dataDirFromEnv CONSTANT)
     Q_PROPERTY(QString logDir READ logDir CONSTANT)
     Q_PROPERTY(QString logFile READ logFile CONSTANT)
+    // Detailed logs: `[general] verbose_logs` turned on within the last 24 hours, or `--verbose` on this run.
+    Q_PROPERTY(bool verboseLogs READ verboseLogs NOTIFY verboseLogsChanged)
+    Q_PROPERTY(bool verboseFlag READ verboseFlag CONSTANT)
 
 public:
     General(const QString &dataDir, QObject *parent = nullptr);
@@ -169,6 +173,9 @@ public:
     bool dataDirFromEnv() const { return !qEnvironmentVariableIsEmpty("LATTIS_DATA"); }
     QString logDir() const;
     QString logFile() const;
+    bool verboseLogs() const { return m_verboseFlag || AppLog::verboseActive(m_settings.verboseSince); }
+    bool verboseFlag() const { return m_verboseFlag; }
+    void setVerboseFlag(bool on);
 
     Q_INVOKABLE QString setStartFullscreen(bool value);
     Q_INVOKABLE QString setDownloadBarCollapsed(bool value);
@@ -210,6 +217,7 @@ public:
     Q_INVOKABLE QString setOverviewRows(const QStringList &above, const QStringList &below);
     Q_INVOKABLE QString resetOverviewLayout();
     Q_INVOKABLE QString setStartAtLogin(bool on);
+    Q_INVOKABLE QString setVerboseLogs(bool on);
     Q_INVOKABLE QString setAppIcon(const QString &choice);
     Q_INVOKABLE void reload();
     void refreshAutostart();
@@ -235,10 +243,12 @@ signals:
     void overviewChanged();
     void loginChanged();
     void appIconChanged();
+    void verboseLogsChanged();
 
 private:
     void load();
     void loadAutostart();
+    void applyVerbose();
     QString setGalleryValue(const QString &key, const QString &value, bool isDefault);
     QString setOverviewLists(const QList<std::pair<QString, QStringList>> &lists);
     QString setMediaFlag(const QString &key, bool on);
@@ -254,6 +264,8 @@ private:
 
     QString m_dataDir;
     bool m_startedFullscreen = false;
+    bool m_verboseFlag = false;
+    bool m_verboseApplied = false;
     QString m_missingLibrary;
     GeneralSettings m_settings;
     NotificationPlace::Result m_bellPlace;

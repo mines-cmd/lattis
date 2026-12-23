@@ -70,9 +70,19 @@ Parsed<GeneralSettings> parseGeneralSettings(const QByteArray &bytes, const QStr
                                  QStringLiteral("toolbar_hidden_buttons"), QStringLiteral("toolbar_button_order"),
                                  QStringLiteral("view"), QStringLiteral("grid_cover_width"),
                                  QStringLiteral("grid_panel"), QStringLiteral("grid_show_titles"),
-                                 QStringLiteral("app_icon"), QStringLiteral("notifications_place")};
+                                 QStringLiteral("app_icon"), QStringLiteral("notifications_place"), QStringLiteral("verbose_logs")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
+        if (key == known.at(20)) {
+            const auto *s = node.as_string();
+            const QDateTime since = s ? QDateTime::fromString(toQString(s->get()), Qt::ISODate) : QDateTime();
+            if (since.isValid())
+                out.value.verboseSince = since.toUTC();
+            else
+                out.warnings.append(QStringLiteral("%1: verbose_logs must be the time it was turned on, in quotes, like \"2026-12-23T10:00:00Z\"; remove it to turn detailed logs off")
+                                        .arg(section.where(node)));
+            continue;
+        }
         if (key == known.at(19)) {
             const auto *s = node.as_string();
             if (s && notificationPlaces().contains(toQString(s->get())))

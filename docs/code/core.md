@@ -71,7 +71,7 @@ The style used to set `details.stats`, `action_buttons`, `info_rows`, `show_desc
 
 ## The log file
 
-Started from a menu or as an AppImage, what the app prints to stderr is usually lost, so `AppLog` also writes it to a file: everything Qt's logging filter lets through, from every thread, whether it comes from Lattis, Qt or QML. Debug lines follow the filter too, so `QT_LOGGING_RULES` makes a verbose file and there is no log level setting. The message handler writes the line and then calls the handler that was there before, so stderr prints exactly what it would without it.
+Started from a menu or as an AppImage, what the app prints to stderr is usually lost, so `AppLog` also writes it to a file: everything Qt's logging filter lets through, from every thread, whether it comes from Lattis, Qt or QML. Debug lines follow the filter too, so `QT_LOGGING_RULES` makes a verbose file. Detailed logs, below, is the setting that does it for the user. The message handler writes the line and then calls the handler that was there before, so stderr prints exactly what it would without it.
 
 Each start has its own file, `<stateDir>/logs/lattis-<yyyyMMdd-HHmmss>.log`, with `-<pid>` added when that name is taken (a copy on another data dir started in the same second). Two copies never share a file and nothing rotates while the app runs. A start that finds Lattis already running on its data dir and hands over to its window removes its own file with `discard()`, so it neither passes for the newest run nor pushes real ones out; if the running copy doesn't answer, the file stays. The newest file can still be another run than the running app's (a copy on another data dir), so the UI takes the path from `currentFile()`. `prune()` runs after the first frame and keeps the 10 newest, never deleting the running copy's own. The folder also holds `launch/`, the [output of started programs](launch.md#how-a-launch-works), which `prune()` leaves alone.
 
@@ -436,6 +436,8 @@ Items are found in the main window and in any other visible window (Settings); t
 |---|---|
 | `install(options)` | Opens a new log file, writes its header and installs the message handler and the crash handler. `Options` (all optional, for tests): `dir`, `maxBytes`, `started` |
 | `setScale(scale)` | Fills in the header's scale |
+| `setVerbose(on)` | Detailed logs: `QLoggingCategory::setFilterRules` with `lattis.*.debug=true` and `qt.qml.binding.removal.info=true` (on) or no rules (off), and the header's `verbose: yes/no` field. Qt applies `QT_LOGGING_RULES` after these, so the environment still wins |
+| `verboseActive(since, now)` | Whether `verbose_logs` written at `since` still holds: for 24 hours, never from the future |
 | `finish(exitCode)` | Writes `exited with <code>` and stops taking messages; the file stays open for a crash |
 | `discard()` | Deletes this run's file, for a start that only hands over to the running copy |
 | `close()` | Closes the file and puts the previous message handler and signal actions back |
@@ -512,10 +514,12 @@ The decisions are in `Watchdog::Tracker::tick(nowMs, answered)`, which knows not
 | `dataDir` | The app's data directory |
 | `dataDirFromEnv` | The data dir comes from `$LATTIS_DATA` |
 | `logDir`, `logFile` | `AppLog::dir()` and `AppLog::currentFile()`, for the Troubleshooting card; `logFile` is empty when this start has no log file |
+| `verboseLogs`, `verboseFlag` | Detailed logs: `[general] verbose_logs` is the time (UTC, in quotes) the switch was turned on and counts for 24 hours (`AppLog::verboseActive`); the key is dropped when it is turned off, and a stale one is ignored (read at the start and again on each save, so a switch left on past 24 hours reads off after the next change). `verboseFlag` is `--verbose` on the command line, which also turns it on for the run and disables the switch. Each change calls `AppLog::setVerbose()`; own signal `verboseLogsChanged` |
 
 | Invokable | Returns |
 |---|---|
 | `setStartFullscreen(bool)` | Error string, or `""` |
+| `setVerboseLogs(bool)` | Error string, or `""`; writes or removes `verbose_logs`, applied at once |
 | `setDownloadBarCollapsed(bool)` | Error string, or `""` |
 | `setReduceMotion(bool)` | Error string, or `""` |
 | `setRailHidden(bool)` | Error string, or `""` |

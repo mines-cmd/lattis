@@ -36,6 +36,8 @@ Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/l
 
 Lattis writes down what happens, so that a problem can be looked into afterwards. The logs are in `~/.local/state/lattis/logs/`. **Open folder** beside "Logs", under Troubleshooting on Settings → General, opens it, and [Reporting a problem](getting-started.md#reporting-a-problem) says which file to send.
 
+**Detailed logs**, beside it, adds the debug lines Lattis normally leaves out, which helps when a problem has to be tracked down. It applies at once, and it turns itself off after 24 hours so it doesn't fill the 10 MB of a file for months; the header of each log says `verbose: yes` or `verbose: no`. Starting Lattis with `--verbose` does the same for that run. A `QT_LOGGING_RULES` environment variable still has the last word.
+
 | Path | What's in it |
 |---|---|
 | `lattis-<date>-<time>.log` | What Lattis printed, and which buttons you clicked and which shortcuts you pressed (never what you typed or what was on screen), one file for each time it started (opening it while it is already open makes none). The 10 newest are kept, and one file stops growing at 10 MB |

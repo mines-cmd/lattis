@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimeZone>
 
 #include <csignal>
 #include <thread>
@@ -88,7 +89,7 @@ private slots:
         QVERIFY(lines.at(1).startsWith(QStringLiteral("session: ")));
         QVERIFY(lines.at(1).contains(QStringLiteral(" · desktop: ")));
         QVERIFY(lines.at(1).contains(QStringLiteral(" · platform theme: ")));
-        QCOMPARE(lines.at(1).section(QStringLiteral(" · "), -1).trimmed(), QStringLiteral("scale 1.25"));
+        QVERIFY(lines.at(1).contains(QStringLiteral(" · scale 1.25     · verbose: no")));
         QVERIFY(lines.at(2).startsWith(QStringLiteral("data dir: ")));
         QVERIFY(lines.at(2).contains(QStringLiteral("(LATTIS_DATA: ")));
         QVERIFY(QRegularExpression(QStringLiteral("^started: 2026-12-06 20:46:20 [+-]\\d{2}:\\d{2}$"))
@@ -107,6 +108,36 @@ private slots:
         QCOMPARE(lines.last(), QStringLiteral("exited with 3"));
         // The handler before AppLog still gets every message, unchanged.
         QCOMPARE(passedOn, QStringList({"one", "two", "three: ação", "four", "five", "six", "after the end"}));
+    }
+
+    void verboseHeaderAndRules()
+    {
+        QTemporaryDir dir;
+        AppLog::install({dir.path(), AppLog::kMaxBytes, QDateTime(QDate(2026, 12, 6), QTime(20, 46, 20))});
+        const QString file = AppLog::currentFile();
+        QVERIFY(!QLoggingCategory("lattis.verbosetest").isDebugEnabled());
+        AppLog::setVerbose(true);
+        QVERIFY(QLoggingCategory("lattis.verbosetest").isDebugEnabled());
+        QVERIFY(QLoggingCategory("qt.qml.binding.removal").isInfoEnabled());
+        QVERIFY(linesOf(file).at(1).endsWith(QStringLiteral(" · verbose: yes")));
+        AppLog::setVerbose(false);
+        QVERIFY(!QLoggingCategory("lattis.verbosetest").isDebugEnabled());
+        QVERIFY(linesOf(file).at(1).endsWith(QStringLiteral(" · verbose: no")));
+        AppLog::setVerbose(false);
+        QCOMPARE(linesOf(file).size(), kHeaderLines);
+        QLoggingCategory::setFilterRules(QStringLiteral("lattis.test.debug=true"));
+    }
+
+    void verboseExpires()
+    {
+        const QDateTime on(QDate(2026, 12, 23), QTime(10, 0), QTimeZone::UTC);
+        QVERIFY(AppLog::verboseActive(on, on));
+        QVERIFY(AppLog::verboseActive(on, on.addSecs(24 * 3600 - 1)));
+        QVERIFY(!AppLog::verboseActive(on, on.addSecs(24 * 3600)));
+        QVERIFY(!AppLog::verboseActive(on, on.addDays(30)));
+        // A clock set back, or a time written by hand in the future, doesn't count.
+        QVERIFY(!AppLog::verboseActive(on, on.addSecs(-1)));
+        QVERIFY(!AppLog::verboseActive(QDateTime(), on));
     }
 
     void multiLineMessage()

@@ -29,6 +29,8 @@ namespace {
 // The scale isn't known until a window shows, long after the header is written: it is put into
 // this many bytes kept for it.
 constexpr int kScaleWidth = 8;
+// "yes" or "no ", filled in once the settings are read.
+constexpr int kVerboseWidth = 3;
 // "lattis-yyyyMMdd-HHmmss"
 constexpr int kStampLength = 22;
 
@@ -42,6 +44,7 @@ struct State {
     qint64 written = 0;
     qint64 maxBytes = kMaxBytes;
     qint64 scaleAt = 0;
+    qint64 verboseAt = 0;
     // No more ordinary messages. The file stays open, for a crash.
     bool stopped = false;
 };
@@ -281,7 +284,10 @@ void writeHeader(State &s, const QDateTime &started)
                      orUnknown(qEnvironmentVariable("QT_QPA_PLATFORMTHEME")));
     writeBytes(s, text.toUtf8());
     s.scaleAt = s.written;
-    text = QStringLiteral("unknown").leftJustified(kScaleWidth) + QLatin1Char('\n');
+    text = QStringLiteral("unknown").leftJustified(kScaleWidth) + QStringLiteral(" · verbose: ");
+    writeBytes(s, text.toUtf8());
+    s.verboseAt = s.written;
+    text = QStringLiteral("no \n");
     text += QStringLiteral("data dir: %1 (LATTIS_DATA: %2)\n")
                 .arg(AppPaths::dataDir(),
                      qEnvironmentVariableIsEmpty("LATTIS_DATA") ? QStringLiteral("no") : QStringLiteral("yes"));
@@ -361,6 +367,28 @@ void install(const Options &options)
     previousTerminate = std::set_terminate(terminated);
     s.previous = qInstallMessageHandler(handle);
     s.installed = true;
+}
+
+bool verboseActive(const QDateTime &since, const QDateTime &now)
+{
+    if (!since.isValid())
+        return false;
+    const qint64 age = since.secsTo(now);
+    return age >= 0 && age < qint64(kVerboseHours) * 3600;
+}
+
+void setVerbose(bool on)
+{
+    // Rules replace the ones this function set before; QT_LOGGING_RULES is applied after them, so it wins.
+    QLoggingCategory::setFilterRules(on ? QStringLiteral("lattis.*.debug=true\nqt.qml.binding.removal.info=true\n")
+                                        : QString());
+    State &s = state();
+    const QMutexLocker lock(&s.mutex);
+    if (!s.file.isOpen())
+        return;
+    const QByteArray value = on ? QByteArray("yes") : QByteArray("no ");
+    Q_ASSERT(value.size() == kVerboseWidth);
+    [[maybe_unused]] const auto written = pwrite(s.file.handle(), value.constData(), value.size(), s.verboseAt);
 }
 
 void setScale(qreal scale)

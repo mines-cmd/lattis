@@ -566,6 +566,35 @@ QString General::resetOverviewLayout()
                              {QStringLiteral("below"), {}}});
 }
 
+QString General::setVerboseLogs(bool on)
+{
+    QString error;
+    if (on) {
+        const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("verbose_logs"), tomlQuote(now), &error);
+    } else {
+        TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("verbose_logs"), &error);
+    }
+    return finishSave(error);
+}
+
+void General::setVerboseFlag(bool on)
+{
+    m_verboseFlag = on;
+    applyVerbose();
+}
+
+void General::applyVerbose()
+{
+    const bool on = verboseLogs();
+    if (m_verboseApplied == on)
+        return;
+    m_verboseApplied = on;
+    qCInfo(lcGeneral) << "detailed logs" << (on ? "on" : "off");
+    AppLog::setVerbose(on);
+    emit verboseLogsChanged();
+}
+
 QString General::setStartAtLogin(bool on)
 {
     const QString folder = Autostart::autostartFolder();
@@ -686,6 +715,7 @@ void General::load()
     prevWindow.gridPanel = m_settings.gridPanel;
     prevWindow.gridShowTitles = m_settings.gridShowTitles;
     prevWindow.appIcon = m_settings.appIcon;
+    prevWindow.verboseSince = m_settings.verboseSince;
     if (m_settings != prevWindow || m_problems != prevProblems)
         emit settingsChanged();
     if (m_gamePage != prevPage || m_gamePageProblems != prevPageProblems)
@@ -731,6 +761,7 @@ void General::load()
         emit clipVolumeChanged();
     if (m_settings.appIcon != prev.appIcon)
         emit appIconChanged();
+    applyVerbose();
     for (const QString &w : std::as_const(m_problems))
         qCWarning(lcGeneral).noquote() << w;
 }

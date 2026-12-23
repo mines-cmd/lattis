@@ -424,6 +424,21 @@ SettingsPage {
                 onClicked: troubleshootingCard.copyTicket = GameRunner.scrubLogs()
             }
         }
+        SettingsLabeledRow {
+            label: qsTr("Detailed logs")
+            note: General.verboseFlag
+                  ? qsTr("On for this run, because Lattis was started with --verbose.")
+                  : qsTr("Adds debug lines to the log, to help find a bug. Applies at once, and turns itself off after 24 hours.")
+            SettingsSwitch {
+                checked: General.verboseLogs
+                enabled: !General.verboseFlag
+                onToggled: {
+                    error.text = General.setVerboseLogs(checked)
+                    if (error.text === "")
+                        root.message(checked ? qsTr("Detailed logs on for 24 hours") : qsTr("Detailed logs off"))
+                }
+            }
+        }
     }
     Connections {
         target: GameRunner

@@ -3,6 +3,7 @@
 #include "parsed.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 
@@ -31,6 +32,8 @@ struct GeneralSettings
     bool gridPanel = true;
     bool gridShowTitles = false;
     QString appIcon = kAppIconMatchTheme;
+    // When `verbose_logs` was turned on (UTC); invalid when off. See AppLog::verboseActive().
+    QDateTime verboseSince;
 
     bool operator==(const GeneralSettings &) const = default;
 };

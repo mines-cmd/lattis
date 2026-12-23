@@ -75,6 +75,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments, c
             qCWarning(lcStartup).noquote() << "can't move the game page settings out of the style:" << migrationError;
     }
     General &general = m_general.emplace(dataDir);
+    general.setVerboseFlag(arguments.contains(QLatin1String("--verbose")));
     general.setMissingLibrary(Paths::tilde(AppPaths::missingLibrary(), QDir::homePath()));
     DateFormat::setSystemLocale(general.systemLocale());
     m_actions.emplace(dataDir);

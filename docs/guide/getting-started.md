@@ -77,7 +77,7 @@ Open Settings with the button at the bottom of the rail, or Ctrl+,. Its pages:
 
 | Page | What's on it |
 |---|---|
-| General | Show toolbar, Show rail, where the notification bell shows (Automatic, Toolbar, Rail or Logo menu; a note says when it can't be where you asked), the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now, [GitHub sign-in](#signing-in-to-github)), the setup guide, the logs (under Troubleshooting), About |
+| General | Show toolbar, Show rail, where the notification bell shows (Automatic, Toolbar, Rail or Logo menu; a note says when it can't be where you asked), the app icon (the dog in any color theme's colors, or Match theme), start in fullscreen, use the system locale (or English, with dates as DD/MM/YY), start at login, Reduce motion, what the launcher does while a game runs, the data folder, updates (the daily check, Check now, [GitHub sign-in](#signing-in-to-github)), the setup guide, the logs and Detailed logs (under Troubleshooting), About |
 | Game page | What the game's page shows and in what order: the chips beside Launch (the eye beside a chip hides or shows its icon), the buttons, the panels beside the description (the info panel, Friends and Achievements: drag to reorder, switch to hide), the info panel rows (the same entries as the chips, Steam ones and Last backup included; drag a row by its dots to move it; holding it near the top or bottom of the page scrolls it), how play time is written ("206,7 hours" or "206h 42m"), the period Recent play time counts, and which of the description, tags and media (Steam clips and screenshots, an emulator's screenshots) show and in what order, and whether the media shows screenshots and video |
 | Appearance | The theme in use: pick one, or mix colors and a style, and save the pair as a theme |
 | Customize | Every color and style setting, by part of the window, with the colors and style in use |
@@ -96,6 +96,8 @@ Changes in Settings are saved as you make them; there's no Save button.
 ## Reporting a problem
 
 Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issues): say what you did, what you expected and what happened, and attach the log of the run where it happened.
+
+If you can make the problem happen again, turn on **Detailed logs** under Troubleshooting on Settings → General first (or start Lattis with `--verbose`), do what causes the problem, and attach that run's log: it holds much more of what happened.
 
 - **Lattis is still open:** click **Copy path** beside "Logs", under Troubleshooting on Settings → General. That is the path of the log this run is writing; paste it into the file picker when you attach it.
 - **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. If you haven't started Lattis since, that is the newest one; each later start makes a new file. (Opening Lattis while it is already open only shows its window and makes none.) Only the 10 newest are kept, so fetch it soon.

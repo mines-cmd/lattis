@@ -290,6 +290,13 @@ void GeneralTest::updateSettings()
     QVERIFY(parse("[general]\n").value.skippedUpdate.isEmpty());
     QVERIFY(!parse("[general]\ncheck_for_updates = false\n").value.checkForUpdates);
     QVERIFY(parse("[general]\n").value.appMenuEntry);
+    QVERIFY(!parse("[general]\n").value.verboseSince.isValid());
+    QCOMPARE(parse("[general]\nverbose_logs = \"2026-12-23T10:00:00Z\"\n").value.verboseSince,
+             QDateTime(QDate(2026, 12, 23), QTime(10, 0), QTimeZone::UTC));
+    const auto badVerbose = parse("[general]\nverbose_logs = true\n");
+    QVERIFY(!badVerbose.value.verboseSince.isValid());
+    QCOMPARE(badVerbose.warnings.size(), 1);
+    QVERIFY(badVerbose.warnings.first().startsWith(QStringLiteral("settings.toml:2: verbose_logs must be")));
     QVERIFY(!parse("[general]\napp_menu_entry = false\n").value.appMenuEntry);
     QCOMPARE(parse("[general]\nskipped_update = \"1.2\"\n").value.skippedUpdate, QStringLiteral("1.2"));
     const auto bad = parse("[general]\nskipped_update = 1.2\ncheck_for_updates = \"no\"\n");
