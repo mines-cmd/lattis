@@ -343,7 +343,12 @@ ApplicationWindow {
             else
                 window.changeView(window.viewOverride, false)
         }
+        function onTemporaryViewEndRequested() {
+            window.changeView(General.view, true, () => Library.finishTemporaryView())
+        }
     }
+    // Ending it then switches back: the games must change under the switch's snapshot, not before it.
+    Binding { target: Library; property: "deferTemporaryEnd"; value: window.viewOverride !== "" }
     // Here rather than in GameGrid: a Binding destroyed with its Loader item doesn't restore the value.
     Binding { target: Library; property: "gridView"; value: window.gridView }
     readonly property Item browser: gridLoader.item ?? gameList
@@ -365,6 +370,10 @@ ApplicationWindow {
     property bool viewCovered: false
     // The new view rises into place from this far down as the snapshot fades.
     property real viewRise: 0
+    // The views' own opacity, 0 between the old view going and the new one coming.
+    property real viewShown: 1
+    // A page closing onto a new view goes quicker, as the view waits for it to be gone.
+    property bool pageFastOut: false
 
     // Kept as the grid changes it: by the time gridView turns false the grid may already be gone.
     property var gridSelection: ({ id: "", ids: [] })
@@ -404,14 +413,31 @@ ApplicationWindow {
     }
 
     // `temporary` shows the view without saving it, until the temporary view ends.
-    function changeView(next: string, temporary: bool) {
+    // `then` runs with the switch, after the view changes.
+    function changeView(next: string, temporary: bool, then = null) {
+        // One reset for the view's grouping and whatever `then` changes, not one each (~100 ms apiece).
+        // Not without `then`: a grid made while held would be made again by the reset after it.
         const apply = () => {
+            if (!then) {
+                applyView()
+                return
+            }
+            Library.holdRebuilds()
+            try {
+                applyView()
+            } finally {
+                Library.releaseRebuilds()
+            }
+        }
+        const applyView = () => {
             if (temporary) {
                 viewOverride = next === General.view ? "" : next
             } else {
                 viewOverride = ""
                 showError(qsTr("Couldn't save the setting"), General.setView(next))
             }
+            if (then)
+                then()
         }
         if ((next === "grid") === gridView) {
             apply()
@@ -419,10 +445,27 @@ ApplicationWindow {
         }
         // The pages sit over the views: switching under one would show nothing, so it closes to reveal the new view.
         if (openPage !== "") {
+            const closePages = () => {
+                setStatsOpen(false)
+                setOverviewOpen(false)
+                setGalleryOpen(false)
+            }
+            // Closed at once, the page began to fade in the frame that made the grid (~170 ms), so the
+            // fade showed up nearly half done. The page waits, still, until the new view is made and drawn.
+            viewCovered = Motion.fades
             apply()
-            setStatsOpen(false)
-            setOverviewOpen(false)
-            setGalleryOpen(false)
+            if (!Motion.fades) {
+                closePages()
+                return
+            }
+            closePageWhen(() => newViewReady(), () => {
+                pageFastOut = true
+                viewCovered = false
+                viewShown = 0
+                viewRise = Motion.on ? Theme.motion.viewSwitchRise : 0
+                closePages()
+                pageReveal.restart()
+            })
             return
         }
         if (!Motion.fades || setupGuide.active || gamePageCovering) {
@@ -432,6 +475,7 @@ ApplicationWindow {
         if (viewWait.running)
             revealView()
         viewReveal.complete()
+        pageReveal.complete()
         viewCover.pending = apply
         // Not just the library: the backdrop changes with the view too.
         viewArea.grabToImage(result => {
@@ -450,6 +494,7 @@ ApplicationWindow {
         viewCover.pending = null
         viewCover.opacity = 1
         viewCovered = true
+        viewShown = 0
         apply()
         viewRise = Motion.on ? Theme.motion.viewSwitchRise : 0
         viewWait.since = Date.now()
@@ -474,8 +519,15 @@ ApplicationWindow {
             close()
             return
         }
+        closePageWhen(() => gameShown(id), close)
+    }
+
+    function closePageWhen(ready, close) {
+        pageWait.stop()
+        pageWait.settle = 0
+        viewsUnderPage = false
+        pageWait.ready = ready
         pageWait.close = close
-        pageWait.gameId = id
         pageWait.since = Date.now()
         pageWait.start()
     }
@@ -1984,7 +2036,7 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
             enabled: !setupGuide.active
-            visible: !window.pageCovering && !window.gamePageCovering
+            visible: (!window.pageCovering || window.viewsUnderPage) && !window.gamePageCovering
             // Gone before the game page is halfway in.
             opacity: 1 - Math.min(1, window.gamePageShown / 0.6)
             // Without a layer the panel's cards fade over the covers fading behind them and stack.
@@ -2015,6 +2067,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 transform: Translate { y: window.viewRise }
+                opacity: window.viewShown
+                layer.enabled: opacity > 0 && opacity < 1
                 source: "views/GameGrid.qml"
                 onLoaded: {
                     // Start from the list's selection; the grid's first own pick replaces these.
@@ -2053,6 +2107,8 @@ ApplicationWindow {
                 bleed: General.railHidden ? Theme.rail.width : 0
                 extraTop: General.railHidden ? Theme.list.railHiddenTopMargin : Theme.list.railTopMargin
                 transform: Translate { y: window.viewRise }
+                opacity: window.viewShown
+                layer.enabled: opacity > 0 && opacity < 1
                 Layout.fillHeight: true
                 Layout.preferredWidth: Theme.list.width
                 onLaunchRequested: window.launch(currentGame)
@@ -2070,6 +2126,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 transform: Translate { y: window.viewRise }
+                opacity: window.viewShown
+                layer.enabled: opacity > 0 && opacity < 1
                 sourceComponent: detailsComponent
             }
         }
@@ -2157,20 +2215,31 @@ ApplicationWindow {
         }
     }
 
+    // Drawn under the page for its last frames, so the first frame of the fade doesn't also upload
+    // every cover and stall.
+    property bool viewsUnderPage: false
+
     FrameAnimation {
         id: pageWait
         property var close: null
-        property var gameId
+        property var ready: null
         property real since: 0
+        property int settle: 0
         onTriggered: {
-            if (window.gameShown(gameId) || Date.now() - since >= Theme.motion.viewSwitchWait) {
-                stop()
-                close()
-            }
+            if (settle === 0 && !ready() && Date.now() - since < Theme.motion.viewSwitchWait)
+                return
+            window.viewsUnderPage = true
+            if (++settle < 3)
+                return
+            stop()
+            settle = 0
+            close()
+            window.viewsUnderPage = false
         }
     }
 
-    ParallelAnimation {
+    // The old view goes, then the new one comes: crossfaded, two full layouts showed through each other.
+    SequentialAnimation {
         id: viewReveal
         onFinished: {
             viewSnapshot.source = ""
@@ -2178,7 +2247,20 @@ ApplicationWindow {
         }
         // Linear, as the theme's curves drop a third of a large fade in its first frame.
         MotionNumber { target: viewCover; property: "opacity"; from: 1; to: 0; linear: true }
-        MotionNumber { target: window; property: "viewRise"; to: 0; speed: "normal" }
+        ParallelAnimation {
+            MotionNumber { target: window; property: "viewShown"; to: 1; fade: true; speed: "normal"; linear: true }
+            MotionNumber { target: window; property: "viewRise"; to: 0; speed: "normal" }
+        }
+    }
+
+    SequentialAnimation {
+        id: pageReveal
+        PauseAnimation { duration: Motion.fadeDuration(Motion.speedMs("fast")) }
+        ParallelAnimation {
+            MotionNumber { target: window; property: "viewShown"; to: 1; fade: true; speed: "normal"; linear: true }
+            MotionNumber { target: window; property: "viewRise"; to: 0; speed: "normal" }
+        }
+        ScriptAction { script: window.pageFastOut = false }
     }
 
     // Its own stacking context, so a page can drop below the other without going under the game page.
@@ -2203,7 +2285,7 @@ ApplicationWindow {
 
             Behavior on opacity {
                 enabled: Motion.fades
-                MotionNumber { fade: true; speed: "normal"; linear: true }
+                MotionNumber { fade: true; speed: window.pageFastOut ? "fast" : "normal"; linear: true }
             }
         }
         Binding {
@@ -2232,7 +2314,7 @@ ApplicationWindow {
 
             Behavior on opacity {
                 enabled: Motion.fades
-                MotionNumber { fade: true; speed: "normal"; linear: true }
+                MotionNumber { fade: true; speed: window.pageFastOut ? "fast" : "normal"; linear: true }
             }
         }
         Binding {
@@ -2313,7 +2395,7 @@ ApplicationWindow {
 
             Behavior on opacity {
                 enabled: Motion.fades
-                MotionNumber { fade: true; speed: "normal"; linear: true }
+                MotionNumber { fade: true; speed: window.pageFastOut ? "fast" : "normal"; linear: true }
             }
         }
         Binding {

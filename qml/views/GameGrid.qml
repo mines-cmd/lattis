@@ -619,6 +619,10 @@ Item {
     }
 
     Component.onCompleted: {
+        // A temporary view starts at its top. Scrolling to the selected game, far down a 2000-game
+        // list, made hundreds of covers on the way and froze View all for ~330 ms.
+        if (Library.temporaryView !== "")
+            startReveal = false
         applyLayout()
         // A size known at creation sends no change signal.
         settleDecode()

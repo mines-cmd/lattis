@@ -127,6 +127,9 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList collections READ collections NOTIFY collectionsChanged)
     Q_PROPERTY(QString collectionId READ collectionId NOTIFY collectionChanged)
     Q_PROPERTY(QString temporaryView READ temporaryView NOTIFY temporaryViewChanged)
+    // Set while ending the temporary view also switches the view: the window has to grab the old
+    // view before the games change, so endTemporaryView() only asks and finishTemporaryView() ends it.
+    Q_PROPERTY(bool deferTemporaryEnd MEMBER m_deferTemporaryEnd)
     Q_PROPERTY(QVariantList railPins READ railPins NOTIFY collectionsChanged)
     Q_PROPERTY(QVariantMap collection READ collection NOTIFY collectionChanged)
     Q_PROPERTY(bool tagsOpen READ tagsOpen WRITE setTagsOpen NOTIFY tagsOpenChanged)
@@ -302,6 +305,10 @@ public:
     // Nothing is saved while it shows, so quitting there leaves the user's own view for the next start.
     Q_INVOKABLE void showTemporary(const QString &label, const QVariantMap &spec);
     Q_INVOKABLE void endTemporaryView();
+    Q_INVOKABLE void finishTemporaryView();
+    // Paired: the rows are reset once, at the last release, for changes made in between.
+    Q_INVOKABLE void holdRebuilds() { ++m_rebuildHeld; }
+    Q_INVOKABLE void releaseRebuilds();
     void refreshDates();
     QString temporaryView() const { return m_temporary ? m_temporary->label : QString(); }
 
@@ -709,6 +716,7 @@ signals:
     void temporaryViewChanged();
     // restored: Back put the old view back; otherwise the user changed something and kept this one.
     void temporaryViewEnded(bool restored);
+    void temporaryViewEndRequested();
     void tagsOpenChanged();
     void savesUnfoldedChanged();
     void notInstalledHiddenChanged();
@@ -1029,6 +1037,19 @@ private:
     };
     std::optional<TemporaryView> m_temporary;
     bool m_applyingTemporary = false;
+    bool m_deferTemporaryEnd = false;
+    // While set, rebuild() only marks the rows stale: a reset costs ~100 ms at 2000 games, as the
+    // views remake what they show, so a batch of filter changes resets once at its end.
+    int m_rebuildHeld = 0;
+    bool m_rebuildPending = false;
+    struct RebuildBatch
+    {
+        Library *library;
+        explicit RebuildBatch(Library *l) : library(l) { ++library->m_rebuildHeld; }
+        ~RebuildBatch();
+        RebuildBatch(const RebuildBatch &) = delete;
+        RebuildBatch &operator=(const RebuildBatch &) = delete;
+    };
     void keepTemporaryView();
     // The open collection sets its own sort or grouping; the held list has the ones to go back to.
     bool m_viewOverridden = false;

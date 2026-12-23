@@ -2708,38 +2708,52 @@ void Library::showTemporary(const QString &label, const QVariantMap &spec)
     } else {
         m_temporary->label = label;
     }
-    m_applyingTemporary = true;
-    showFiltered(spec.value(QStringLiteral("platform")).toString(), spec.value(QStringLiteral("statuses")).toStringList(),
-                 spec.value(QStringLiteral("tags")).toStringList());
-    if (spec.contains(QStringLiteral("installedOnly")))
-        setInstalledOnly(spec.value(QStringLiteral("installedOnly")).toBool());
-    if (spec.contains(QStringLiteral("yearFrom")))
-        setYearFrom(spec.value(QStringLiteral("yearFrom")).toInt());
-    if (spec.contains(QStringLiteral("yearTo")))
-        setYearTo(spec.value(QStringLiteral("yearTo")).toInt());
-    if (spec.contains(QStringLiteral("sort")))
-        setSort(spec.value(QStringLiteral("sort")).toString());
-    if (spec.contains(QStringLiteral("descending")))
-        setSortDescending(spec.value(QStringLiteral("descending")).toBool());
-    m_applyingTemporary = false;
+    {
+        const RebuildBatch batch(this);
+        m_applyingTemporary = true;
+        showFiltered(spec.value(QStringLiteral("platform")).toString(), spec.value(QStringLiteral("statuses")).toStringList(),
+                     spec.value(QStringLiteral("tags")).toStringList());
+        if (spec.contains(QStringLiteral("installedOnly")))
+            setInstalledOnly(spec.value(QStringLiteral("installedOnly")).toBool());
+        if (spec.contains(QStringLiteral("yearFrom")))
+            setYearFrom(spec.value(QStringLiteral("yearFrom")).toInt());
+        if (spec.contains(QStringLiteral("yearTo")))
+            setYearTo(spec.value(QStringLiteral("yearTo")).toInt());
+        if (spec.contains(QStringLiteral("sort")))
+            setSort(spec.value(QStringLiteral("sort")).toString());
+        if (spec.contains(QStringLiteral("descending")))
+            setSortDescending(spec.value(QStringLiteral("descending")).toBool());
+        m_applyingTemporary = false;
+    }
     emit temporaryViewChanged();
 }
 
 void Library::endTemporaryView()
 {
+    if (m_temporary && m_deferTemporaryEnd)
+        emit temporaryViewEndRequested();
+    else
+        finishTemporaryView();
+}
+
+void Library::finishTemporaryView()
+{
     if (!m_temporary)
         return;
     const TemporaryView before = *m_temporary;
     m_temporary.reset();
-    leaveCollection(false);
-    m_steamFilter = before.steam;
-    m_excludedSteam = before.excludedSteam;
-    applyListSettings(before.list);
-    setPlatformFilter(existingPlatforms(before.platforms));
-    setSearch(before.search);
-    if (!before.collectionId.isEmpty())
-        openCollection(before.collectionId);
-    filtersEdited();
+    {
+        const RebuildBatch batch(this);
+        leaveCollection(false);
+        m_steamFilter = before.steam;
+        m_excludedSteam = before.excludedSteam;
+        applyListSettings(before.list);
+        setPlatformFilter(existingPlatforms(before.platforms));
+        setSearch(before.search);
+        if (!before.collectionId.isEmpty())
+            openCollection(before.collectionId);
+        filtersEdited();
+    }
     emit temporaryViewChanged();
     emit temporaryViewEnded(true);
 }
@@ -2934,7 +2948,7 @@ void Library::updateCollections()
 void Library::openCollection(const QString &id)
 {
     if (m_temporary && !m_applyingTemporary)
-        endTemporaryView();
+        finishTemporaryView();
     enterCollection(id, true);
 }
 
@@ -6595,8 +6609,24 @@ bool Library::applyRowMove(const QList<Row> &rows, const QStringList &oldKeys, c
     return true;
 }
 
+Library::RebuildBatch::~RebuildBatch()
+{
+    library->releaseRebuilds();
+}
+
+void Library::releaseRebuilds()
+{
+    if (m_rebuildHeld > 0 && --m_rebuildHeld == 0 && m_rebuildPending)
+        rebuild();
+}
+
 void Library::rebuild()
 {
+    if (m_rebuildHeld > 0) {
+        m_rebuildPending = true;
+        return;
+    }
+    m_rebuildPending = false;
     int notInstalled = 0;
     beginResetModel();
     m_rows = computeRows(&m_showingGroups, &notInstalled);
