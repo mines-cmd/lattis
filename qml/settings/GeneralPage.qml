@@ -10,10 +10,11 @@ SettingsPage {
     readonly property string description: qsTr("How the launcher starts and behaves while a game runs, your data folder, and About.")
 
     // general/notifications is where the notification center's settings button goes; the others are for screenshots
-    // (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder, general/troubleshooting, general/updates).
+    // (LATTIS_OPEN_SETTINGS=general/app_icon, general/data_folder, general/troubleshooting, general/report_toast, general/updates).
     function reveal(item) {
         const target = item === "app_icon" ? appIconField : item === "data_folder" ? dataFolderField
-                     : item === "troubleshooting" ? troubleshootingCard : item === "updates" ? updateRow
+                     : item === "troubleshooting" || item === "report_toast" ? troubleshootingCard
+                     : item === "updates" ? updateRow
                      : item === "notifications" ? notificationsRow
                      : item === "github" || item === "github_signin" ? githubRow : null
         if (target === null)
@@ -25,6 +26,15 @@ SettingsPage {
             appIconField.popup.open()
         if (item === "github_signin")
             Qt.callLater(openGitHubSignIn)
+        if (item === "report_toast")
+            reportToast()
+    }
+
+    function reportToast() {
+        root.message(qsTr("Report saved, path copied"), {
+            text: qsTr("Open issue page"),
+            run: () => GameRunner.openUrl(GameRunner.issueUrl)
+        })
     }
 
     readonly property bool githubSignedIn: GitHubAuth.status === GitHubAuth.SignedIn
@@ -464,10 +474,7 @@ SettingsPage {
                 return
             GameRunner.copyText(path)
             GameRunner.revealPath(path)
-            root.message(qsTr("Report saved, path copied"), {
-                text: qsTr("Open issue page"),
-                run: () => GameRunner.openUrl(GameRunner.issueUrl)
-            })
+            root.reportToast()
         }
         function onLogsScrubbed(ticket) {
             if (ticket === troubleshootingCard.openTicket) {
