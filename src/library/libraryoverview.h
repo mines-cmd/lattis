@@ -70,6 +70,10 @@ struct Counted
     QString title;
     QString coverUrl;
     QDateTime lastPlayed;
+    QDate added; // invalid = unknown
+    bool installed = false;
+    bool played = false; // play time or a last-played date, the group's for a linked group
+    bool isNew = false; // added within the New-for days and never played
 };
 
 struct PlatformSize
@@ -235,7 +239,10 @@ struct Overview
     std::optional<Achievements> achievements; // nullopt = not read yet
     QList<Attention> attention; // in this order, the ones with something to report
     QList<Pick> backlog; // installed Backlog games, for From your backlog to pick from
-    QList<Counted> continuePlaying;
+    QList<Counted> continuePlaying; // most recently played first, at most kShelfLimit
+    QList<Counted> recentlyAdded; // every game with an added date, newest first, at most kShelfLimit
+    int continuePlayingTotal = 0; // the lists' lengths before the cut
+    int recentlyAddedTotal = 0;
     QList<DriveUse> drives; // the ones holding games, most games first
     QList<PlatformSize> platformSizes;
     QList<Sized> largest;
@@ -249,7 +256,9 @@ struct Overview
     std::optional<Waiting> waiting; // the Backlog game added longest ago
 };
 
-constexpr int kContinueLimit = 7;
+// Three rows at the widest page ([overview] max_width over cover_width).
+constexpr int kShelfLimit = 36;
+constexpr int kDefaultNewDays = 14;
 constexpr int kStorageListLimit = 4;
 constexpr int kTopTagLimit = 40;
 constexpr int kYearSpanLimit = 100; // a wider span (a mistyped year) lists only the years in use
@@ -257,10 +266,12 @@ constexpr int kNearlyDoneLimit = 4;
 constexpr int kNearlyDonePercent = 80;
 
 // `backedUp` holds the backup keys that have a backup; nothing (not read) leaves "never backed up" out.
+// `newDays`: a game added within that many days of `now` that was never played is new; 0 = nothing is.
 // `achievements` is what was read per Steam app id; nothing (not read yet) leaves the achievements out.
 Overview overview(const QList<Game> &games, const QList<Drive> &drives = {},
                   const QDateTime &now = QDateTime::currentDateTimeUtc(),
                   const std::optional<QSet<QString>> &backedUp = std::nullopt,
-                  const std::optional<AchievementCounts> &achievements = std::nullopt, const Sources &sources = {});
+                  const std::optional<AchievementCounts> &achievements = std::nullopt, const Sources &sources = {},
+                  int newDays = kDefaultNewDays);
 QVariantMap toVariantMap(const Overview &overview);
 } // namespace LibraryOverview

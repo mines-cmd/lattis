@@ -516,7 +516,8 @@ lattis_test(gamesaves_test PRESETS
     LIBS library_objects LibArchive::LibArchive yaml-cpp::yaml-cpp
     DEFINES ${DEMO_DATA} ${STEAM_DATA})
 lattis_test(library_overview_test
-    SOURCES ../src/library/libraryoverview.h ../src/library/libraryoverview.cpp)
+    SOURCES ../src/library/libraryoverview.h ../src/library/libraryoverview.cpp
+            ../src/core/dateformat.h ../src/core/dateformat.cpp)
 lattis_test(play_history_test PRESETS
     SOURCES librarytestbase.h librarytestbase.cpp
     LIBS library_objects

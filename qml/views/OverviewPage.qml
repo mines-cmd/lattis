@@ -29,7 +29,7 @@ FocusScope {
         ? (Theme.overview.narrowWidth > 0 && width < Theme.overview.narrowWidth ? 1 : 2) : 3
     readonly property real sideMargin: 2 * Theme.layout.margin
     readonly property real contentWidth: Math.min(Theme.overview.maxWidth, width - 2 * sideMargin)
-    readonly property var continuePlaying: overview.continuePlaying ?? []
+    readonly property var continuePlaying: (overview.continuePlaying ?? []).slice(0, 7) // the card gets a wrapping grid in a later step
 
     onLoadedChanged: if (!loaded) stacks.reset()
 

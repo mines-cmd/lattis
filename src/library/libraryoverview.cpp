@@ -1,5 +1,7 @@
 #include "libraryoverview.h"
 
+#include "dateformat.h"
+
 #include <QHash>
 #include <QSet>
 
@@ -355,7 +357,7 @@ void addFacts(Overview &out, const QList<Unit> &units)
 } // namespace
 
 Overview overview(const QList<Game> &games, const QList<Drive> &drives, const QDateTime &now,
-                  const std::optional<QSet<QString>> &backedUp, const std::optional<AchievementCounts> &achievements, const Sources &sources)
+                  const std::optional<QSet<QString>> &backedUp, const std::optional<AchievementCounts> &achievements, const Sources &sources, int newDays)
 {
     QList<Unit> units;
     QHash<QString, int> groupUnit;
@@ -395,25 +397,40 @@ Overview overview(const QList<Game> &games, const QList<Drive> &drives, const QD
             ++out.totals.installed;
         const int minutes = unit.grouped ? g.groupPlayMinutes : g.playMinutes;
         out.totals.minutes += minutes;
-        if (minutes > 0 || (unit.grouped ? g.groupLastPlayed : g.lastPlayed).isValid())
+        const bool played = minutes > 0 || (unit.grouped ? g.groupLastPlayed : g.lastPlayed).isValid();
+        if (played)
             ++out.totals.played;
         if (g.status == QLatin1String("not_started"))
             ++out.totals.backlog;
         const QDateTime lastPlayed = unit.grouped ? g.groupLastPlayed : g.lastPlayed;
+        // `added` is a local date, so the age counts local days.
+        const qint64 age = g.added.isValid() ? g.added.daysTo(now.toLocalTime().date()) : -1;
+        const bool isNew = newDays > 0 && !played && age >= 0 && age <= newDays;
+        const Counted entry{g.id, g.title, g.coverUrl, lastPlayed, g.added, unit.installed, played, isNew};
         if (unit.installed && lastPlayed.isValid())
-            out.continuePlaying.append({g.id, g.title, g.coverUrl, lastPlayed});
+            out.continuePlaying.append(entry);
+        if (g.added.isValid())
+            out.recentlyAdded.append(entry);
     }
 
     // Ties by title, so the order doesn't depend on the library's.
-    std::sort(out.continuePlaying.begin(), out.continuePlaying.end(), [](const Counted &a, const Counted &b) {
-        if (a.lastPlayed != b.lastPlayed)
-            return a.lastPlayed > b.lastPlayed;
-        if (const int byTitle = a.title.compare(b.title, Qt::CaseInsensitive))
-            return byTitle < 0;
+    const auto byTitle = [](const Counted &a, const Counted &b) {
+        if (const int c = a.title.compare(b.title, Qt::CaseInsensitive))
+            return c < 0;
         return a.id < b.id;
+    };
+    std::sort(out.continuePlaying.begin(), out.continuePlaying.end(), [&](const Counted &a, const Counted &b) {
+        return a.lastPlayed != b.lastPlayed ? a.lastPlayed > b.lastPlayed : byTitle(a, b);
     });
-    if (out.continuePlaying.size() > kContinueLimit)
-        out.continuePlaying.resize(kContinueLimit);
+    std::sort(out.recentlyAdded.begin(), out.recentlyAdded.end(), [&](const Counted &a, const Counted &b) {
+        return a.added != b.added ? a.added > b.added : byTitle(a, b);
+    });
+    out.continuePlayingTotal = int(out.continuePlaying.size());
+    out.recentlyAddedTotal = int(out.recentlyAdded.size());
+    if (out.continuePlaying.size() > kShelfLimit)
+        out.continuePlaying.resize(kShelfLimit);
+    if (out.recentlyAdded.size() > kShelfLimit)
+        out.recentlyAdded.resize(kShelfLimit);
 
     addStorage(out, games, drives);
     addBreakdowns(out, games, units);
@@ -428,12 +445,22 @@ Overview overview(const QList<Game> &games, const QList<Drive> &drives, const QD
 
 QVariantMap toVariantMap(const Overview &overview)
 {
-    QVariantList playing;
-    for (const Counted &c : overview.continuePlaying)
-        playing.append(QVariantMap{{QStringLiteral("id"), c.id},
+    const auto shelf = [](const QList<Counted> &list) {
+        QVariantList out;
+        for (const Counted &c : list)
+            out.append(QVariantMap{{QStringLiteral("id"), c.id},
                                    {QStringLiteral("title"), c.title},
                                    {QStringLiteral("coverUrl"), c.coverUrl},
-                                   {QStringLiteral("lastPlayed"), c.lastPlayed}});
+                                   {QStringLiteral("lastPlayed"), c.lastPlayed},
+                                   {QStringLiteral("added"), c.added},
+                                   {QStringLiteral("addedText"), c.added.isValid() ? DateFormat::shortDate(c.added) : QString()},
+                                   {QStringLiteral("installed"), c.installed},
+                                   {QStringLiteral("played"), c.played},
+                                   {QStringLiteral("isNew"), c.isNew}});
+        return out;
+    };
+    const QVariantList playing = shelf(overview.continuePlaying);
+    const QVariantList recent = shelf(overview.recentlyAdded);
     const auto sizes = [](const QList<PlatformSize> &list) {
         QVariantList out;
         for (const PlatformSize &p : list)
@@ -559,7 +586,10 @@ QVariantMap toVariantMap(const Overview &overview)
             {QStringLiteral("platforms"), t.platforms},
             {QStringLiteral("minutes"), t.minutes},
             {QStringLiteral("backlog"), t.backlog},
-            {QStringLiteral("continuePlaying"), playing}});
+            {QStringLiteral("continuePlaying"), playing},
+            {QStringLiteral("recentlyAdded"), recent},
+            {QStringLiteral("continuePlayingTotal"), overview.continuePlayingTotal},
+            {QStringLiteral("recentlyAddedTotal"), overview.recentlyAddedTotal}});
     return map;
 }
 } // namespace LibraryOverview

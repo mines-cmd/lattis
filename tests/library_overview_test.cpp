@@ -40,6 +40,10 @@ private slots:
     void aHiddenMainCopyDoesNotHideTheGroup();
     void continuePlayingOrder();
     void continuePlayingLimitAndGroups();
+    void recentlyAddedOrderAndFilters();
+    void recentlyAddedCountsGroupsOnce();
+    void isNewEdges();
+    void recentlyAddedVariantMap();
     void variantMap();
     void gamesOnTwoDrives();
     void unknownSizesAreNotCounted();
@@ -234,10 +238,136 @@ void LibraryOverviewTest::continuePlayingLimitAndGroups()
         games.append(g);
     }
     const LibraryOverview::Overview o = LibraryOverview::overview(games);
-    QCOMPARE(o.continuePlaying.size(), LibraryOverview::kContinueLimit);
+    QCOMPARE(o.continuePlaying.size(), 10);
+    QCOMPARE(o.continuePlayingTotal, 10);
     QCOMPARE(o.continuePlaying.first().id, QStringLiteral("g10"));
-    QCOMPARE(o.continuePlaying.last().id, QStringLiteral("g4"));
+    QCOMPARE(o.continuePlaying.last().id, QStringLiteral("g1"));
     QCOMPARE(o.totals.games, 10);
+
+    QList<Game> many;
+    for (int i = 1; i <= LibraryOverview::kShelfLimit + 5; ++i) {
+        Game g = game(QStringLiteral("m%1").arg(i));
+        g.lastPlayed = day(1).addSecs(i * 60);
+        g.added = QDate(2026, 1, 1).addDays(i);
+        many.append(g);
+    }
+    const LibraryOverview::Overview cut = LibraryOverview::overview(many);
+    QCOMPARE(cut.continuePlaying.size(), LibraryOverview::kShelfLimit);
+    QCOMPARE(cut.continuePlayingTotal, LibraryOverview::kShelfLimit + 5);
+    QCOMPARE(cut.continuePlaying.first().id, QStringLiteral("m%1").arg(LibraryOverview::kShelfLimit + 5));
+    QCOMPARE(cut.recentlyAdded.size(), LibraryOverview::kShelfLimit);
+    QCOMPARE(cut.recentlyAddedTotal, LibraryOverview::kShelfLimit + 5);
+    QCOMPARE(cut.recentlyAdded.first().id, QStringLiteral("m%1").arg(LibraryOverview::kShelfLimit + 5));
+    QCOMPARE(cut.totals.games, LibraryOverview::kShelfLimit + 5);
+}
+
+void LibraryOverviewTest::recentlyAddedOrderAndFilters()
+{
+    Game old = game("old");
+    old.added = QDate(2026, 1, 1);
+    Game fresh = game("fresh");
+    fresh.installed = false;
+    fresh.added = QDate(2026, 10, 1);
+    Game tiedB = game("B tied");
+    tiedB.added = QDate(2026, 5, 5);
+    Game tiedA = game("a tied");
+    tiedA.added = QDate(2026, 5, 5);
+    Game undated = game("undated");
+    Game hidden = game("hidden");
+    hidden.hidden = true;
+    hidden.added = QDate(2026, 12, 1);
+
+    const LibraryOverview::Overview o = LibraryOverview::overview({old, undated, tiedB, hidden, fresh, tiedA});
+    QStringList ids;
+    for (const LibraryOverview::Counted &c : o.recentlyAdded)
+        ids.append(c.id);
+    QCOMPARE(ids, (QStringList{"fresh", "a tied", "B tied", "old"}));
+    QCOMPARE(o.recentlyAddedTotal, 4);
+    QVERIFY(!o.recentlyAdded.first().installed);
+    QVERIFY(o.recentlyAdded.last().installed);
+    QVERIFY(o.continuePlaying.isEmpty());
+    QCOMPARE(o.continuePlayingTotal, 0);
+}
+
+void LibraryOverviewTest::recentlyAddedCountsGroupsOnce()
+{
+    Game main = game("main");
+    main.groupId = "main";
+    main.added = QDate(2026, 3, 1);
+    Game copy = game("copy");
+    copy.groupId = "main";
+    copy.added = QDate(2026, 6, 1);
+    copy.installed = false;
+    Game hiddenMain = game("hm");
+    hiddenMain.groupId = "hm";
+    hiddenMain.hidden = true;
+    hiddenMain.added = QDate(2026, 2, 1);
+    Game shownCopy = game("sc");
+    shownCopy.groupId = "hm";
+    shownCopy.added = QDate(2026, 4, 1);
+
+    const LibraryOverview::Overview o = LibraryOverview::overview({copy, main, shownCopy, hiddenMain});
+    QCOMPARE(o.recentlyAdded.size(), 2);
+    // By the shown copy: the main copy, or else the first shown one.
+    QCOMPARE(o.recentlyAdded.at(0).id, QStringLiteral("sc"));
+    QCOMPARE(o.recentlyAdded.at(1).id, QStringLiteral("main"));
+    QCOMPARE(o.recentlyAdded.at(1).added, QDate(2026, 3, 1));
+    QVERIFY(o.recentlyAdded.at(1).installed);
+}
+
+void LibraryOverviewTest::isNewEdges()
+{
+    const QDateTime now(QDate(2026, 10, 20), QTime(12, 0), QTimeZone::UTC);
+    const QDate today = now.toLocalTime().date();
+    const auto isNew = [&](const Game &g, int days) {
+        const LibraryOverview::Overview o = LibraryOverview::overview({g}, {}, now, std::nullopt, std::nullopt, {}, days);
+        return o.recentlyAdded.first().isNew;
+    };
+    Game g = game("g");
+    g.added = today.addDays(-14);
+    QVERIFY(isNew(g, 14));
+    g.added = today.addDays(-15);
+    QVERIFY(!isNew(g, 14));
+    g.added = today;
+    QVERIFY(isNew(g, 14));
+    QVERIFY(!isNew(g, 0));
+    g.added = today.addDays(1); // a date in the future isn't new yet
+    QVERIFY(!isNew(g, 14));
+
+    Game played = game("played");
+    played.added = today;
+    played.playMinutes = 5;
+    QVERIFY(!isNew(played, 14));
+    Game opened = game("opened");
+    opened.added = today;
+    opened.lastPlayed = day(1);
+    QVERIFY(!isNew(opened, 14));
+    Game grouped = game("grouped");
+    grouped.groupId = "grouped";
+    grouped.added = today;
+    grouped.groupPlayMinutes = 10; // a copy's play time counts for the group
+    QVERIFY(!isNew(grouped, 14));
+}
+
+void LibraryOverviewTest::recentlyAddedVariantMap()
+{
+    Game g = game("g");
+    g.title = "Hades";
+    g.added = QDate(2026, 12, 18);
+    g.installed = false;
+    const QVariantMap map = LibraryOverview::toVariantMap(
+        LibraryOverview::overview({g}, {}, QDateTime(QDate(2026, 12, 20), QTime(12, 0), QTimeZone::UTC)));
+    QCOMPARE(map.value("recentlyAddedTotal").toInt(), 1);
+    QCOMPARE(map.value("continuePlayingTotal").toInt(), 0);
+    const QVariantList list = map.value("recentlyAdded").toList();
+    QCOMPARE(list.size(), 1);
+    const QVariantMap row = list.at(0).toMap();
+    QCOMPARE(row.value("id").toString(), QStringLiteral("g"));
+    QCOMPARE(row.value("added").toDate(), QDate(2026, 12, 18));
+    QVERIFY(!row.value("addedText").toString().isEmpty());
+    QVERIFY(!row.value("installed").toBool());
+    QVERIFY(!row.value("played").toBool());
+    QVERIFY(row.value("isNew").toBool());
 }
 
 void LibraryOverviewTest::variantMap()
