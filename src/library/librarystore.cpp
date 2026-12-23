@@ -1,4 +1,5 @@
 #include "librarystore.h"
+#include "runlogged.h"
 #include "atomicwrite.h"
 #include "apppaths.h"
 #include "artimage.h"
@@ -1188,7 +1189,7 @@ void LibraryStore::refresh()
     options.libraryId = m_versionStatus.id;
     options.steamHistory = !m_versionStatus.readOnly;
     options.steamStartup = !m_steamHistoryStarted;
-    m_scan.setFuture(QtConcurrent::run(scanLibrary, m_dataDir, m_snapshot, options));
+    m_scan.setFuture(runLogged(scanLibrary, m_dataDir, m_snapshot, options));
     emit scanningChanged();
 }
 
@@ -1464,7 +1465,7 @@ void LibraryStore::saveCache()
         m_saveAgain = true;
         return;
     }
-    m_save.setFuture(QtConcurrent::run(LibraryCache::save, m_cachePath, m_dataDir, m_snapshot));
+    m_save.setFuture(runLogged(LibraryCache::save, m_cachePath, m_dataDir, m_snapshot));
 }
 
 bool LibraryStore::writesAreStale(const ScanResult &result) const
@@ -4340,7 +4341,7 @@ bool LibraryStore::shrinkArt(const QString &id, const QString &kind)
     job.path = kind == u"hero" ? art.hero : kind == u"logo" ? art.logo : kind == u"icon" ? art.icon : art.cover;
     job.temporary = QFileInfo(job.path).absolutePath() + QStringLiteral("/.") + kind + QStringLiteral(".shrink");
     job.modified = QFileInfo(job.path).lastModified(QTimeZone::UTC).toMSecsSinceEpoch();
-    m_shrink.setFuture(QtConcurrent::run([job]() mutable {
+    m_shrink.setFuture(runLogged([job]() mutable {
         ArtImage::allowLargeImages();
         job.before = ArtImage::readHeader(job.path);
         job.error = ArtImage::copy(job.path, job.temporary, job.kind, &job.changed);

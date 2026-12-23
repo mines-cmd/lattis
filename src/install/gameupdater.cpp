@@ -1,4 +1,5 @@
 #include "gameupdater.h"
+#include "runlogged.h"
 #include "appupdate.h"
 
 #include <QCryptographicHash>
@@ -220,7 +221,7 @@ void GameUpdater::checked(const InstallJobs::Target &target)
         m_jobs.saveGameRecord(target.gameId, record);
         m_jobs.checkDone(target.id, !same);
     });
-    watcher->setFuture(QtConcurrent::run(fileSha256, target.file));
+    watcher->setFuture(runLogged(fileSha256, target.file));
 }
 
 void GameUpdater::installed(const QString &key, const InstallJobs::Job &job, const AppImageDownload::Result &result)

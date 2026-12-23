@@ -3,6 +3,8 @@
 #include <QFutureWatcher>
 #include <QtConcurrent>
 
+#include "runlogged.h"
+
 #include <deque>
 #include <functional>
 
@@ -19,7 +21,7 @@ void inBackground(QObject *context, Work work, Done done, std::function<void()> 
         if (next)
             next();
     });
-    watcher->setFuture(QtConcurrent::run(std::move(work)));
+    watcher->setFuture(runLogged(std::move(work)));
 }
 
 // inBackground() jobs run one at a time, in the order asked.

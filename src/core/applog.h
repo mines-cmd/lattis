@@ -3,10 +3,17 @@
 #include <QDateTime>
 #include <QString>
 
+#include <csignal>
+#include <cstddef>
+#include <memory>
+
 // See docs/code/core.md.
 namespace AppLog {
 inline constexpr qint64 kMaxBytes = 10 * 1024 * 1024;
 inline constexpr int kKeep = 10;
+inline constexpr int kRingLines = 256;
+inline constexpr int kRingLineBytes = 512;
+inline constexpr std::size_t kThreadStackBytes = 64 * 1024;
 
 struct Options {
     QString dir; // empty: dir()
@@ -22,4 +29,43 @@ void close();
 void prune();
 QString dir();
 QString currentFile();
+
+namespace detail {
+// Inline, so that code which starts threads needs no link to the log.
+class ThreadStack
+{
+public:
+    ThreadStack()
+    {
+        stack_t current{};
+        // A sanitizer may have set one up already.
+        if (sigaltstack(nullptr, &current) != 0 || !(current.ss_flags & SS_DISABLE))
+            return;
+        m_memory.reset(new char[kThreadStackBytes]);
+        stack_t stack{};
+        stack.ss_sp = m_memory.get();
+        stack.ss_size = kThreadStackBytes;
+        if (sigaltstack(&stack, nullptr) != 0)
+            m_memory.reset();
+    }
+    ~ThreadStack()
+    {
+        if (!m_memory)
+            return;
+        stack_t off{};
+        off.ss_flags = SS_DISABLE;
+        sigaltstack(&off, nullptr);
+    }
+    ThreadStack(const ThreadStack &) = delete;
+    ThreadStack &operator=(const ThreadStack &) = delete;
+
+private:
+    std::unique_ptr<char[]> m_memory;
+};
+}
+
+inline void prepareThread()
+{
+    thread_local const detail::ThreadStack stack;
+}
 }

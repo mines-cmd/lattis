@@ -1,4 +1,5 @@
 #include "ffmpegtool.h"
+#include "runlogged.h"
 
 #include "archiveunpacker.h"
 #include "releasefetcher.h"
@@ -281,7 +282,7 @@ void FfmpegTool::downloadFinished(quint64 serial, const AppImageDownload::Result
     setState(State::Installing);
     QDir(partialFolder()).removeRecursively();
     m_cancelExtract = false;
-    m_extract.setFuture(QtConcurrent::run(FfmpegInstall::extract, m_archive, partialFolder(), &m_cancelExtract));
+    m_extract.setFuture(runLogged(FfmpegInstall::extract, m_archive, partialFolder(), &m_cancelExtract));
 }
 
 void FfmpegTool::extracted(quint64 serial)

@@ -333,7 +333,7 @@ lattis_test(singleinstance_test
     SOURCES ../src/core/singleinstance.h ../src/core/singleinstance.cpp
     LIBS Qt6::Network)
 # The program applog_test runs to see what a crash leaves in the log.
-lattis_test(applog_crasher BENCH SOURCES ${APPLOG_SOURCES})
+lattis_test(applog_crasher BENCH SOURCES ${APPLOG_SOURCES} ../src/core/runlogged.h LIBS Qt6::Concurrent)
 # Position independent, as the AppImage's binary is, so its backtrace holds offsets. Not every
 # compiler builds that way by default.
 include(CheckPIESupported)

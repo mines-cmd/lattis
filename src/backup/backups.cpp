@@ -1,4 +1,5 @@
 #include "backups.h"
+#include "runlogged.h"
 #include "dateformat.h"
 #include "paths.h"
 #include "scheduledbackups.h"
@@ -213,7 +214,7 @@ void Backups::planLibrary()
 {
     m_library = BackupPlan::planLibrary(m_setup.sources(), readSettings());
     updateLibraryMap();
-    m_measureLibrary.setFuture(QtConcurrent::run([plan = m_library]() mutable {
+    m_measureLibrary.setFuture(runLogged([plan = m_library]() mutable {
         BackupPlan::measure(plan);
         return plan;
     }));
@@ -223,7 +224,7 @@ void Backups::planSaves()
 {
     m_saves = BackupPlan::planSaves(m_setup.sources(), readSettings());
     updateSavesMap();
-    m_measureSaves.setFuture(QtConcurrent::run([plan = m_saves]() mutable {
+    m_measureSaves.setFuture(runLogged([plan = m_saves]() mutable {
         BackupPlan::measure(plan);
         return plan;
     }));
@@ -235,7 +236,7 @@ void Backups::planSaveBackups()
     m_saveBackups = {};
     updateSaveBackupsMap();
     std::function<SavesBackupIndex::Listing()> read = m_setup.saveBackupsReader ? m_setup.saveBackupsReader() : nullptr;
-    m_measureSaveBackups.setFuture(QtConcurrent::run([read = std::move(read)] {
+    m_measureSaveBackups.setFuture(runLogged([read = std::move(read)] {
         return BackupPlan::planSaveBackups(read ? read() : SavesBackupIndex::Listing(), {});
     }));
 }
@@ -536,7 +537,7 @@ QString Backups::startScheduled(const QString &kind, const QString &path)
         if (!error.isEmpty())
             emit finished(kind, path, error, true);
     });
-    m_measureScheduled.setFuture(QtConcurrent::run(Backup::idlePool(), [planned, library = kind == Backup::kLibrary] {
+    m_measureScheduled.setFuture(runLogged(Backup::idlePool(), [planned, library = kind == Backup::kLibrary] {
         Backup::lowerThreadPriority();
         if (library)
             BackupPlan::measure(planned->library);
@@ -634,7 +635,7 @@ QString Backups::openImport(const QUrl &file)
         m_importNow.append(QList<qint64>(targets.size(), -1));
         paths.append(targets);
     }
-    m_measureImport.setFuture(QtConcurrent::run([paths] {
+    m_measureImport.setFuture(runLogged([paths] {
         QList<QList<qint64>> bytes;
         for (const QStringList &targets : paths) {
             QList<qint64> b;
@@ -863,7 +864,7 @@ void Backups::loadImports()
     QList<QStringList> paths;
     for (const MovedAside::Import &import : std::as_const(m_imports))
         paths.append(import.paths);
-    m_measureImports.setFuture(QtConcurrent::run([paths] {
+    m_measureImports.setFuture(runLogged([paths] {
         QList<qint64> bytes;
         for (const QStringList &p : paths)
             bytes.append(MovedAside::bytes(p));

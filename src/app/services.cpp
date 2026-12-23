@@ -1,4 +1,5 @@
 #include "app/services.h"
+#include "core/runlogged.h"
 
 #include "core/dateformat.h"
 #include "core/datamove.h"
@@ -61,7 +62,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
             QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
     }
     // The cache is read and the game list built while the theme and settings load.
-    QFuture<LibraryPreload> libraryPreload = QtConcurrent::run(&Library::preload, dataDir, AppPaths::cacheDir());
+    QFuture<LibraryPreload> libraryPreload = runLogged(&Library::preload, dataDir, AppPaths::cacheDir());
 
     // All are exposed to QML as singletons (see their create()); they must outlive the engine.
     // Theme first: it creates settings.toml, which Actions and General read too.
@@ -82,7 +83,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
     // Qt Quick's first image load calls supportedImageFormats(), which loads every image format
     // plugin installed: about 40 ms on a desktop with KDE's set, on the GUI thread during the QML
     // load. Started here, it overlaps the QML load; earlier, it slowed the theme down as much.
-    (void)QtConcurrent::run([] { QImageReader::supportedImageFormats(); });
+    (void)runLogged([] { QImageReader::supportedImageFormats(); });
     library.store().setStateDir(AppPaths::stateDir());
     if (const QByteArray fake = qgetenv("LATTIS_HEROIC_RUNNING"); !fake.isEmpty())
         library.setHeroicRunningCheck([running = fake != "0"] { return running; });

@@ -1,4 +1,5 @@
 #include "appiconsync.h"
+#include "runlogged.h"
 #include "problems.h"
 
 #include "desktopentry.h"
@@ -102,7 +103,7 @@ void AppIconUpdater::start()
     job.menuEntry = m_setup.menuEntry();
     job.entries = m_setup.entries;
     job.managedBy = m_setup.managedBy;
-    m_watcher.setFuture(QtConcurrent::run(&AppIconSync::run, job));
+    m_watcher.setFuture(runLogged(&AppIconSync::run, job));
 }
 
 void AppIconUpdater::finished()

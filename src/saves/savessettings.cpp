@@ -1,4 +1,5 @@
 #include "savessettings.h"
+#include "runlogged.h"
 #include "backupplan.h"
 #include "dateformat.h"
 
@@ -115,7 +116,7 @@ void SavesSettings::run(bool force)
     const QString dir = m_setup.manifestDir;
     m_error.clear();
     const auto quitting = [this] { return m_quitting.load(); };
-    m_watcher.setFuture(QtConcurrent::run([dir, force, quitting] {
+    m_watcher.setFuture(runLogged([dir, force, quitting] {
         return SavesManifest::update(dir, SavesManifest::url(), force, SavesManifest::kTimeoutMs, quitting);
     }));
     readState();

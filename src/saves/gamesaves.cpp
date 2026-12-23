@@ -1,4 +1,5 @@
 #include "gamesaves.h"
+#include "runlogged.h"
 #include "protonsaves.h"
 #include "backupplan.h"
 #include "dateformat.h"
@@ -187,7 +188,7 @@ void GameSaves::load(const QString &gameId)
         m_state = loaded.state;
         emit stateChanged();
     });
-    watcher->setFuture(QtConcurrent::run([in = *input, index = m_index] { return read(in, index); }));
+    watcher->setFuture(runLogged([in = *input, index = m_index] { return read(in, index); }));
 }
 
 void GameSaves::findPaths(const QString &gameId, std::function<void(const QStringList &paths)> done)
@@ -210,7 +211,7 @@ void GameSaves::findPaths(const QString &gameId, std::function<void(const QStrin
             m_index = result.index;
         done(result.paths);
     });
-    watcher->setFuture(QtConcurrent::run([in = *input, index = m_index]() mutable {
+    watcher->setFuture(runLogged([in = *input, index = m_index]() mutable {
         const SavesFinder::Found found = find(in, &index);
         return Result{found.paths, index};
     }));
@@ -243,7 +244,7 @@ void GameSaves::loadLast(const QString &gameId)
         if (token == m_lastToken)
             set(last);
     });
-    watcher->setFuture(QtConcurrent::run([folder = input->options.folder, id] {
+    watcher->setFuture(runLogged([folder = input->options.folder, id] {
         const QStringList all = SavesBackup::backups(folder, id);
         if (all.isEmpty())
             return QVariantMap();
@@ -316,7 +317,7 @@ void GameSaves::readAll()
         m_listLoading = false;
         publishAll();
     });
-    watcher->setFuture(QtConcurrent::run([folder, owners = std::move(owners)] {
+    watcher->setFuture(runLogged([folder, owners = std::move(owners)] {
         return SavesBackupIndex::read(folder, owners, &SavesBackup::archiveTitle);
     }));
 }
@@ -571,7 +572,7 @@ void GameSaves::backUpAll()
         refreshAll();
     });
     // One after another: games of one emulator share a backup folder.
-    watcher->setFuture(QtConcurrent::run([inputs = std::move(inputs)] {
+    watcher->setFuture(runLogged([inputs = std::move(inputs)] {
         std::array<int, 4> counts{};
         for (const SavesBackup::Input &input : inputs) {
             const SavesBackup::Result result = SavesBackup::run(input);
@@ -641,7 +642,7 @@ void GameSaves::backUpNow(const QString &gameId)
         refreshAll();
         emit backedUp(gameId, text, title, result.status == SavesBackup::Status::Written);
     });
-    watcher->setFuture(QtConcurrent::run([in = std::move(*input)] { return SavesBackup::run(in); }));
+    watcher->setFuture(runLogged([in = std::move(*input)] { return SavesBackup::run(in); }));
 }
 
 QVariantList GameSaves::search(const QString &text) const

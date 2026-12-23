@@ -1,4 +1,5 @@
 #include "steamdownloads.h"
+#include "runlogged.h"
 
 #include <QDirIterator>
 #include <QFile>
@@ -100,7 +101,7 @@ void SteamDownloads::measure()
     if (m_sizes.isRunning())
         return;
     QList<App> apps = m_apps;
-    m_sizes.setFuture(QtConcurrent::run([apps] {
+    m_sizes.setFuture(runLogged([apps] {
         QHash<qint64, qint64> sizes;
         for (const App &app : apps)
             sizes.insert(app.appId, directorySize(app.downloadDir));

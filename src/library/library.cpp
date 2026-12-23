@@ -1,4 +1,5 @@
 #include "library.h"
+#include "runlogged.h"
 #include "thumbnailcache.h"
 #include "problems.h"
 #include "atomicwrite.h"
@@ -3879,7 +3880,7 @@ void Library::readAchievements()
         }
         emit overviewAchievementsRead();
     });
-    pass->setFuture(QtConcurrent::run([install, stale] {
+    pass->setFuture(runLogged([install, stale] {
         const QString language = SteamAchievements::steamLanguage(install, QDir::homePath());
         QHash<qint64, AchievementEntry> read;
         for (const auto &[appId, stamp] : stale) {
@@ -4489,7 +4490,7 @@ QVariantMap Library::pageHistory(const QString &id)
         emit pageHistoryReady(id, pageHistoryMap(watcher->result()));
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run(readPageStats, dataDir, ids, today, firstDay));
+    watcher->setFuture(runLogged(readPageStats, dataDir, ids, today, firstDay));
     return {{QStringLiteral("pending"), true}};
 }
 
@@ -4803,7 +4804,7 @@ void Library::media(const QString &id)
         emit mediaReady(id, result.items);
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([jobs = std::move(jobs), favorites = mediaFavoriteState()] {
+    watcher->setFuture(runLogged([jobs = std::move(jobs), favorites = mediaFavoriteState()] {
         Result merged;
         QSet<QString> seen;
         for (const Job &job : jobs) {
@@ -4864,6 +4865,7 @@ QString Library::setMediaFavorite(const QString &path, bool on)
     emit mediaFavoriteChanged(path, on);
     // Each write takes the set as it is then, so writes that run out of order still end on the latest one.
     QThreadPool::globalInstance()->start([state] {
+        AppLog::prepareThread();
         const QMutexLocker lock(&state->mutex);
         const QString problem = MediaFavorites::write(state->file, state->set, state->home)
             ? QString()
@@ -5003,6 +5005,7 @@ void Library::allMedia()
 
     QThreadPool::globalInstance()->start([deliver, missing, groups = groups.values(), steamGames, folderGames,
                                           install = m_store.snapshot().steam.install, dataDir = m_store.dataDir()] {
+        AppLog::prepareThread();
         QHash<quint64, SteamMedia::AppMedia> all;
         if (!install.userDataDir().isEmpty() && !steamGames.isEmpty()) {
             QVariantList batch;
@@ -5096,7 +5099,7 @@ void Library::achievements(const QString &id)
             emit achievementsReady(id, merged);
         });
     });
-    watcher->setFuture(QtConcurrent::run([install, appId] {
+    watcher->setFuture(runLogged([install, appId] {
         const QString language = SteamAchievements::steamLanguage(install, QDir::homePath());
         QVariantList items;
         for (const SteamAchievements::Achievement &a : SteamAchievements::readAchievements(install, appId, language)) {
@@ -5123,7 +5126,7 @@ void Library::prepareClip(const QString &token, const QString &videoDir, const Q
         emit clipPrepared(token, watcher->result().first, watcher->result().second);
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([clip, ffmpeg, folder, token] {
+    watcher->setFuture(runLogged([clip, ffmpeg, folder, token] {
         // One clip plays at a time, so what an earlier run (or a crash) left is stale.
         QDir(folder).removeRecursively();
         QDir().mkpath(folder);
@@ -5230,7 +5233,7 @@ void Library::monthStats(int year, int month)
         emit monthStatsReady(year, month, watcher->result());
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([=, in = statsInput()]() mutable {
+    watcher->setFuture(runLogged([=, in = statsInput()]() mutable {
         PlayHistory::load(dataDir, &in.games);
         return PlayHistory::toVariantMap(
             PlayHistory::monthStats(in.games, year, month, today, firstDay, QTimeZone::systemTimeZone()), in.gameInfo,
@@ -5248,7 +5251,7 @@ void Library::yearStats(int year)
         emit yearStatsReady(year, watcher->result());
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([=, in = statsInput()]() mutable {
+    watcher->setFuture(runLogged([=, in = statsInput()]() mutable {
         PlayHistory::load(dataDir, &in.games);
         return PlayHistory::toVariantMap(
             PlayHistory::yearStats(in.games, year, today, firstDay, QTimeZone::systemTimeZone()), in.gameInfo,
@@ -5355,7 +5358,7 @@ void Library::overview()
         emit overviewReady(watcher->result());
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([games = std::move(games), platforms = std::move(platforms), backupFolder,
+    watcher->setFuture(runLogged([games = std::move(games), platforms = std::move(platforms), backupFolder,
                                      achievementCounts = std::move(achievementCounts), sources = std::move(sources), dataDir,
                                      pending = m_protonPending]() mutable {
         // A link to another drive (~/Games -> /mnt/ssd/Games) takes space where it leads.
@@ -5944,7 +5947,7 @@ void Library::ensureManagerMenuEntry(const QString &id, const ModManager &manage
         || !QFileInfo(program).isFile() || ManagerIcon::hasDesktop(program))
         return;
     const QString dataDir = m_store.installLocations().xdgDirs.value(QStringLiteral("data"));
-    QtConcurrent::run([id = managerMenuId(id), program, dataDir] {
+    runLogged([id = managerMenuId(id), program, dataDir] {
         QString error;
         const DesktopEntry::Made made = DesktopEntry::make(id, program, dataDir, &error);
         if (!error.isEmpty())
@@ -6368,7 +6371,7 @@ void Library::makeNextHeroCopy()
         for (auto it = m_heroFiles.begin(); it != m_heroFiles.end();) {
             it = keep.contains(it.key()) ? std::next(it) : m_heroFiles.erase(it);
         }
-        (void)QtConcurrent::run(HeroCache::prune, m_cacheDir, keep);
+        (void)runLogged(HeroCache::prune, m_cacheDir, keep);
         return;
     }
 
@@ -6381,7 +6384,7 @@ void Library::makeNextHeroCopy()
     const ArtSet art = snapshot.art.value(game.id);
     m_heroCopyId = game.id;
     m_heroCopyStem = HeroCache::stem(game.id, art.modified);
-    m_heroCopy.setFuture(QtConcurrent::run(HeroCache::make, art.hero, game.id, art.modified, m_cacheDir));
+    m_heroCopy.setFuture(runLogged(HeroCache::make, art.hero, game.id, art.modified, m_cacheDir));
 }
 
 void Library::heroCopyFinished()
@@ -7791,7 +7794,7 @@ void Library::updateRomNames(const QString &platformId)
                                        : tr("%1 games renamed from their files").arg(update.renamed));
     });
     // The button is the user's own request, so it may download a platform's name database.
-    watcher->setFuture(QtConcurrent::run(readRomNames, platformId, jobs, RomDbFetch::options(m_cacheDir, true)));
+    watcher->setFuture(runLogged(readRomNames, platformId, jobs, RomDbFetch::options(m_cacheDir, true)));
 }
 
 QVariantList Library::unsureRoms() const
@@ -8058,7 +8061,7 @@ QVariantMap Library::uninstallChoices(const QString &id)
     // Added up away from the UI: a prefix alone is some 750 MB of small files.
     const QString files = refused.isEmpty() ? installDir : QString();
     const QString sized = prefixRefused.isEmpty() ? prefix : QString();
-    QtConcurrent::run([files, sized] {
+    runLogged([files, sized] {
         const auto size = [](const QString &path) {
             if (path.isEmpty())
                 return QString();
@@ -8601,7 +8604,7 @@ QVariantMap Library::epicUninstallChoices(const QString &id)
 
     const QString files = refused.isEmpty() ? installDir : QString();
     const QString prefixDir = prefixRefused.isEmpty() && QFileInfo(prefix).isDir() ? prefix : QString();
-    QtConcurrent::run([files, prefixDir] {
+    runLogged([files, prefixDir] {
         const auto size = [](const QString &path) {
             return path.isEmpty() ? QString()
                                   : QLocale().formattedDataSize(folderSize(path), 1, QLocale::DataSizeTraditionalFormat);
@@ -8690,7 +8693,7 @@ QVariantMap Library::modManagerUninstallChoices(const QString &id)
 
     const QString files = refused.isEmpty() ? folder : QString();
     const QString key = ModManagers::kKeyPrefix + id;
-    QtConcurrent::run([files, prefix] {
+    runLogged([files, prefix] {
         const auto size = [](const QString &path) {
             return path.isEmpty() ? QString()
                                   : QLocale().formattedDataSize(folderSize(path), 1, QLocale::DataSizeTraditionalFormat);

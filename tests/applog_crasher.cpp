@@ -1,12 +1,14 @@
 // Installs AppLog and dies, for applog_test:
-// applog_crasher <segfault|overflow|fatal|cut-segfault|cut-fatal|exit-segfault> [log folder]
+// applog_crasher <segfault|overflow|thread-overflow|throw|fatal|cut-segfault|cut-fatal|exit-segfault> [log folder]
 #include "applog.h"
+#include "runlogged.h"
 
 #include <QCoreApplication>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <stdexcept>
 #include <sys/prctl.h>
 
 namespace {
@@ -47,8 +49,10 @@ int main(int argc, char *argv[])
     std::fflush(stdout);
 
     if (cut) {
-        for (int i = 0; i < 100; ++i)
+        // More than the ring holds, and one line longer than its slots.
+        for (int i = 0; i < 300; ++i)
             qWarning("a line that fills the file up %d", i);
+        qWarning("a long line %s", QByteArray(1000, 'x').constData());
         how += 4;
     }
     if (std::strcmp(how, "exit-segfault") == 0) {
@@ -60,6 +64,10 @@ int main(int argc, char *argv[])
         writeNowhere();
     else if (std::strcmp(how, "overflow") == 0)
         return recurse(0);
+    else if (std::strcmp(how, "thread-overflow") == 0)
+        return runLogged([] { return recurse(0); }).result();
+    else if (std::strcmp(how, "throw") == 0)
+        throw std::runtime_error("the helper threw");
     else if (std::strcmp(how, "fatal") == 0)
         qFatal("the helper gave up");
     return 2;

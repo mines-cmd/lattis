@@ -1,4 +1,5 @@
 #include "gamerunner.h"
+#include "applog.h"
 #include "detachedprocess.h"
 #include "emulators.h"
 #include "flatpakid.h"
@@ -1412,6 +1413,7 @@ int GameRunner::scrubLogs()
 {
     const int ticket = ++m_scrubTicket;
     m_logPool.start([this, folder = launchLogDir(), ticket] {
+        AppLog::prepareThread();
         GameLogs::sweep(folder, &m_stopScrubbing);
         QMetaObject::invokeMethod(this, [this, ticket] { emit logsScrubbed(ticket); }, Qt::QueuedConnection);
     });
@@ -1424,7 +1426,10 @@ QString GameRunner::startLogged(DetachedProcess *process, const LaunchCommand &c
     const QString error = process->start(command, workingDir, logPath);
     if (error.isEmpty()) {
         connect(process, &DetachedProcess::finished, this, [this, logPath] {
-            m_logPool.start([this, logPath] { GameLogs::mask(logPath, &m_stopScrubbing); });
+            m_logPool.start([this, logPath] {
+                AppLog::prepareThread();
+                GameLogs::mask(logPath, &m_stopScrubbing);
+            });
         });
     }
     return error;

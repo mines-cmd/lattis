@@ -14,8 +14,12 @@
 #include <array>
 #include <atomic>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
+#include <cxxabi.h>
+#include <exception>
 #include <execinfo.h>
+#include <typeinfo>
 #include <unistd.h>
 
 Q_LOGGING_CATEGORY(lcLog, "lattis.log")
@@ -52,6 +56,49 @@ State &state()
 // The file's descriptor for the signal handler, which can't take the mutex or touch the QFile.
 std::atomic<int> crashFd{-1};
 
+// The last lines, written under the mutex and read by the signal handler without it, as the
+// crashing thread may hold it: a line being written at that moment can come out garbled.
+char ring[kRingLines][kRingLineBytes];
+int ringLength[kRingLines];
+std::atomic<quint64> ringTotal{0};
+// Set by the size cap (not by finish()): only then are the ring's lines missing from the file.
+std::atomic<bool> cut{false};
+
+void remember(const QByteArray &line)
+{
+    const quint64 total = ringTotal.load(std::memory_order_relaxed);
+    char *slot = ring[total % kRingLines];
+    int length = int(std::min<qsizetype>(line.size(), kRingLineBytes));
+    std::memcpy(slot, line.constData(), size_t(length));
+    if (slot[length - 1] != '\n')
+        slot[length - 1] = '\n';
+    ringLength[total % kRingLines] = length;
+    ringTotal.store(total + 1, std::memory_order_release);
+}
+
+void writeAll(int fd, const char *bytes, size_t size)
+{
+    while (size > 0) {
+        const ssize_t written = write(fd, bytes, size);
+        if (written <= 0)
+            return;
+        bytes += written;
+        size -= size_t(written);
+    }
+}
+
+void writeRing(int fd)
+{
+    static constexpr char kTitle[] = "last lines before the crash:\n";
+    writeAll(fd, kTitle, sizeof kTitle - 1);
+    const quint64 total = ringTotal.load(std::memory_order_acquire);
+    const quint64 count = std::min<quint64>(total, kRingLines);
+    for (quint64 i = total - count; i < total; ++i) {
+        const int at = int(i % kRingLines);
+        writeAll(fd, ring[at], size_t(std::clamp(ringLength[at], 0, kRingLineBytes)));
+    }
+}
+
 constexpr std::array kCrashSignals{SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT};
 std::array<struct sigaction, kCrashSignals.size()> previousActions;
 bool catching = false;
@@ -73,7 +120,9 @@ void crashed(int signal)
     const int fd = crashFd.load();
     if (fd >= 0) {
         const char *line = crashLine(signal);
-        [[maybe_unused]] const auto written = write(fd, line, std::strlen(line));
+        writeAll(fd, line, std::strlen(line));
+        if (cut.load())
+            writeRing(fd);
         void *frames[64];
         backtrace_symbols_fd(frames, backtrace(frames, std::size(frames)), fd);
     }
@@ -166,19 +215,53 @@ void handle(QtMsgType type, const QMessageLogContext &context, const QString &me
         const QMutexLocker lock(&s.mutex);
         // A qFatal is the start of a crash, which is written whatever came before.
         const bool fatal = type == QtFatalMsg;
-        if (s.file.isOpen() && (fatal || !s.stopped)) {
+        if (s.file.isOpen()) {
             const QByteArray line = formatLine(type, context.category, message);
-            if (fatal || s.written + line.size() <= s.maxBytes) {
+            remember(line);
+            if (fatal || (!s.stopped && s.written + line.size() <= s.maxBytes)) {
                 writeBytes(s, line);
-            } else {
+            } else if (!s.stopped) {
                 writeBytes(s, formatLine(QtWarningMsg, lcLog().categoryName(),
                                          QStringLiteral("log cut: the file reached its size limit; only a crash is "
                                                         "written after this")));
                 s.stopped = true;
+                cut = true;
             }
         }
     }
     s.previous(type, context, message);
+}
+
+std::terminate_handler previousTerminate = nullptr;
+
+QString typeName(const std::type_info *type)
+{
+    if (!type)
+        return QStringLiteral("unknown");
+    int status = 0;
+    char *demangled = abi::__cxa_demangle(type->name(), nullptr, nullptr, &status);
+    const QString name = QString::fromLatin1(status == 0 && demangled ? demangled : type->name());
+    std::free(demangled);
+    return name;
+}
+
+[[noreturn]] void terminated()
+{
+    QString line = QStringLiteral("terminate: called without an exception");
+    if (const std::exception_ptr exception = std::current_exception()) {
+        const QString type = typeName(abi::__cxa_current_exception_type());
+        QString what = QStringLiteral("unknown");
+        try {
+            std::rethrow_exception(exception);
+        } catch (const std::exception &e) {
+            what = QString::fromUtf8(e.what());
+        } catch (...) {
+        }
+        line = QStringLiteral("terminate: uncaught %1: %2").arg(type, what);
+    }
+    // Written like a qFatal, so it reaches the file even past the size cap.
+    qCFatal(lcLog, "%s", qUtf8Printable(line));
+    std::abort();
 }
 
 QString orUnknown(const QString &value)
@@ -232,6 +315,8 @@ void install(const Options &options)
     s.maxBytes = options.maxBytes;
     s.written = 0;
     s.stopped = false;
+    cut = false;
+    ringTotal = 0;
     const QDateTime started = options.started.isValid() ? options.started : QDateTime::currentDateTime();
 
     const QString folder = dir();
@@ -250,6 +335,7 @@ void install(const Options &options)
     writeHeader(s, started);
     crashFd = s.file.handle();
     catchCrashes();
+    previousTerminate = std::set_terminate(terminated);
     s.previous = qInstallMessageHandler(handle);
     s.installed = true;
 }
@@ -289,8 +375,10 @@ void discard()
 void close()
 {
     State &s = state();
-    if (s.installed)
+    if (s.installed) {
         qInstallMessageHandler(s.previous);
+        std::set_terminate(previousTerminate);
+    }
     s.installed = false;
     releaseCrashes();
     const QMutexLocker lock(&s.mutex);

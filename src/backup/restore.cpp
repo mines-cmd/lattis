@@ -1,4 +1,5 @@
 #include "restore.h"
+#include "runlogged.h"
 #include "tomlsection.h"
 #include "backup.h"
 #include "credentials.h"
@@ -1092,7 +1093,7 @@ QString RestoreJob::start(const Restore::Plan &plan)
         }, Qt::QueuedConnection);
     };
     const QDate date = QDate::currentDate();
-    m_watcher.setFuture(QtConcurrent::run([plan, date, control] { return Restore::apply(plan, date, control); }));
+    m_watcher.setFuture(runLogged([plan, date, control] { return Restore::apply(plan, date, control); }));
     emit runningChanged();
     emit progressChanged();
     return {};

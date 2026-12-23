@@ -1,4 +1,5 @@
 #include "savesbackup.h"
+#include "runlogged.h"
 #include "backuparchive.h"
 #include "movedaside.h"
 #include "paths.h"
@@ -417,7 +418,7 @@ void Service::start(const QString &gameId)
         emit finished(result);
     });
     ++m_running;
-    QFuture<Result> future = QtConcurrent::run([in = std::move(*input)] { return run(in); });
+    QFuture<Result> future = runLogged([in = std::move(*input)] { return run(in); });
     m_futures.append(future);
     watcher->setFuture(future);
 }

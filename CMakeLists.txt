@@ -513,7 +513,7 @@ qt_add_qml_module(lattis
     SOURCES
         src/app/services.h src/app/services.cpp
         src/app/testhooks.h src/app/testhooks.cpp
-        src/core/applog.h src/core/applog.cpp
+        src/core/applog.h src/core/applog.cpp src/core/runlogged.h
         src/core/apppaths.h src/core/apppaths.cpp
         src/core/datamove.h src/core/datamove.cpp
         src/core/datamover.h src/core/datamover.cpp

@@ -1,4 +1,5 @@
 #include "backup.h"
+#include "runlogged.h"
 #include "atomicwrite.h"
 #include "problems.h"
 #include "gamefile.h"
@@ -392,12 +393,12 @@ QString BackupJob::begin(const QString &kind, const QString &path, qint64 total,
         }, Qt::QueuedConnection);
     };
     if (options.idle) {
-        m_watcher.setFuture(QtConcurrent::run(Backup::idlePool(), [run, control] {
+        m_watcher.setFuture(runLogged(Backup::idlePool(), [run, control] {
             Backup::lowerThreadPriority();
             return run(control);
         }));
     } else {
-        m_watcher.setFuture(QtConcurrent::run([run, control] { return run(control); }));
+        m_watcher.setFuture(runLogged([run, control] { return run(control); }));
     }
     emit runningChanged();
     emit progressChanged();

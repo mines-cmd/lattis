@@ -1,4 +1,5 @@
 #include "datamove.h"
+#include "runlogged.h"
 
 #include "apppaths.h"
 #include "paths.h"
@@ -181,7 +182,7 @@ void DataMove::measure()
     if (m_measure.isRunning())
         return;
     const QString folder = m_setup.dataDir;
-    m_measure.setFuture(QtConcurrent::run([folder] { return DataMover::measure(folder).bytes; }));
+    m_measure.setFuture(runLogged([folder] { return DataMover::measure(folder).bytes; }));
 }
 
 QVariantMap DataMove::busy() const
@@ -230,7 +231,7 @@ void DataMove::checkLibrary()
 {
     if (m_library.isRunning())
         return;
-    m_library.setFuture(QtConcurrent::run([] { return AppPaths::libraryConnected(); }));
+    m_library.setFuture(runLogged([] { return AppPaths::libraryConnected(); }));
 }
 
 void DataMove::reopen()
@@ -245,7 +246,7 @@ void DataMove::check(const QString &folder)
         m_check.waitForFinished();
     const QString dataDir = m_setup.dataDir;
     const QString target = Paths::expandHome(folder, m_setup.home);
-    m_check.setFuture(QtConcurrent::run([dataDir, target, folder] {
+    m_check.setFuture(runLogged([dataDir, target, folder] {
         const std::unique_ptr<DataMover::Files> files = makeFiles();
         QVariantMap map = checkMap(DataMover::check(*files, dataDir, target));
         map.insert(QStringLiteral("folder"), folder);
@@ -258,7 +259,7 @@ void DataMove::checkBack()
     if (m_check.isRunning())
         m_check.waitForFinished();
     const QString dataDir = m_setup.dataDir;
-    m_check.setFuture(QtConcurrent::run([dataDir] {
+    m_check.setFuture(runLogged([dataDir] {
         const std::unique_ptr<DataMover::Files> files = makeFiles();
         QVariantMap map = checkMap(DataMover::checkBack(*files, dataDir));
         map.insert(QStringLiteral("folder"), QString());
@@ -302,7 +303,7 @@ QString DataMove::run(const std::function<DataMover::Result(DataMover::Files &, 
     m_clock.start();
     const QString dataDir = m_setup.dataDir;
     auto timer = std::make_shared<QElapsedTimer>();
-    m_watcher.setFuture(QtConcurrent::run([this, job, dataDir, timer] {
+    m_watcher.setFuture(runLogged([this, job, dataDir, timer] {
         const std::unique_ptr<DataMover::Files> files = makeFiles();
         const auto report = [this, timer](const DataMover::Progress &progress) {
             // A change of stage always shows; the byte counts come often.

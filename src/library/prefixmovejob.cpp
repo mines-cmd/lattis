@@ -1,4 +1,5 @@
 #include "prefixmovejob.h"
+#include "runlogged.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -119,7 +120,7 @@ void PrefixMoveJob::measure(const QString &from, const QString &to, bool otherDr
     m_measureTarget = to;
     m_measureRoom = otherDrive;
     emit measured();
-    m_measure.setFuture(QtConcurrent::run([from, cancel = m_cancelMeasure] {
+    m_measure.setFuture(runLogged([from, cancel = m_cancelMeasure] {
         while (held("adding", from) && !cancel->load())
             QThread::msleep(20);
         return PrefixMove::measure(from, cancel.get());
@@ -180,7 +181,7 @@ void PrefixMoveJob::start(const QString &from, const QString &to, bool keepSourc
         }
     }
     emit changed();
-    m_copy.setFuture(QtConcurrent::run([this, from, move = m_move, cancel = m_cancel] {
+    m_copy.setFuture(runLogged([this, from, move = m_move, cancel = m_cancel] {
         QElapsedTimer since;
         PrefixMove::Stage last = PrefixMove::Stage::Copying;
         return move->copy(*cancel, [&](const PrefixMove::Progress &progress) {
@@ -259,7 +260,7 @@ void PrefixMoveJob::putInPlace()
             return false;
         });
     };
-    m_trash.setFuture(QtConcurrent::run([this, remove, from = m_from] {
+    m_trash.setFuture(runLogged([this, remove, from = m_from] {
         while (held("trashing", from) && !m_quit.load())
             QThread::msleep(20);
         return remove();

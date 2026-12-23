@@ -1,4 +1,5 @@
 #include "prefixbatch.h"
+#include "runlogged.h"
 
 #include <QFileInfo>
 #include <QThread>
@@ -49,7 +50,7 @@ void PrefixBatch::runMeasure(const QList<Item> &items)
     emit changed();
     if (walk.isEmpty())
         return;
-    m_measures.append(QtConcurrent::run([this, walk, cancel = m_cancelMeasure] {
+    m_measures.append(runLogged([this, walk, cancel = m_cancelMeasure] {
         for (const Item &item : walk) {
             while (PrefixMoveJob::held("adding", item.from) && !cancel->load())
                 QThread::msleep(20);

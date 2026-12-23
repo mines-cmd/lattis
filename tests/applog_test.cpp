@@ -243,6 +243,12 @@ private slots:
         QTest::addColumn<QString>("lastMessage");
         QTest::newRow("segfault") << QStringLiteral("segfault") << int(SIGSEGV) << QString();
         QTest::newRow("stack overflow") << QStringLiteral("overflow") << int(SIGSEGV) << QString();
+        QTest::newRow("stack overflow on a worker thread") << QStringLiteral("thread-overflow") << int(SIGSEGV)
+                                                           << QString();
+        QTest::newRow("uncaught exception")
+            << QStringLiteral("throw") << int(SIGABRT)
+            << QStringLiteral("F lattis.log  terminate: uncaught std::runtime_error: the helper threw");
+        // The line is in the file before the abort: it is unbuffered.
         QTest::newRow("qFatal") << QStringLiteral("fatal") << int(SIGABRT)
                                 << QStringLiteral("F default  the helper gave up");
         QTest::newRow("after the size cut") << QStringLiteral("cut-segfault") << int(SIGSEGV)
@@ -280,8 +286,34 @@ private slots:
         if (!lastMessage.isEmpty())
             QVERIFY2(lines.at(at - 1).endsWith(lastMessage), qPrintable(lines.at(at - 1)));
 
+        // Past the size cut, the lines the file missed come before the backtrace: the ring's last
+        // AppLog::kRingLines, oldest first, a long one cut to fit.
+        const bool wasCut = how.startsWith(QLatin1String("cut-"));
+        const QString ringTitle = QStringLiteral("last lines before the crash:");
+        QCOMPARE(lines.count(ringTitle), wasCut ? 1 : 0);
+        qsizetype framesAt = at + 1;
+        if (wasCut) {
+            QCOMPARE(lines.at(at + 1), ringTitle);
+            const QStringList ring = lines.mid(at + 2, AppLog::kRingLines);
+            QCOMPARE(ring.size(), AppLog::kRingLines);
+            const QRegularExpression whole(kTime + QStringLiteral("[DIWCF] "));
+            for (const QString &line : ring)
+                QVERIFY2(whole.match(line).hasMatch(), qPrintable(line));
+            // 300 numbered lines, the long one and, for a qFatal, its line: the ring wrapped.
+            QVERIFY(ring.first().endsWith(how == QLatin1String("cut-fatal") ? QStringLiteral(" up 46")
+                                                                           : QStringLiteral(" up 45")));
+            QCOMPARE(ring.filter(QStringLiteral("fills the file up 299")).size(), 1);
+            const QStringList longLine = ring.filter(QStringLiteral("a long line x"));
+            QCOMPARE(longLine.size(), 1);
+            QCOMPARE(longLine.first().size(), AppLog::kRingLineBytes - 1);
+            QVERIFY(longLine.first().endsWith(QLatin1Char('x')));
+            if (how == QLatin1String("cut-fatal"))
+                QVERIFY(ring.last().endsWith(lastMessage));
+            framesAt = at + 2 + AppLog::kRingLines;
+        }
+
         // The rest is the backtrace, one frame a line, with offsets into the program.
-        const QStringList frames = lines.mid(at + 1);
+        const QStringList frames = lines.mid(framesAt);
         QVERIFY(!frames.isEmpty());
         const QRegularExpression frame(QStringLiteral("\\[0x[0-9a-f]+\\]$"));
         for (const QString &line : frames)

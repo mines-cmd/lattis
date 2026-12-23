@@ -1,4 +1,5 @@
 #include "appimageinstall.h"
+#include "runlogged.h"
 #include "archiveunpacker.h"
 #include "http.h"
 
@@ -286,7 +287,7 @@ void AppImageDownload::downloaded()
     if (AppImageInstall::isArchive(m_asset.name)) {
         m_stage = Stage::Extracting;
         emit stageChanged();
-        m_extract.setFuture(QtConcurrent::run(AppImageInstall::extractOne, partialPath(m_asset.name), m_inside,
+        m_extract.setFuture(runLogged(AppImageInstall::extractOne, partialPath(m_asset.name), m_inside,
                                               m_folder, &m_cancelExtract));
         return;
     }
