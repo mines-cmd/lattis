@@ -21,9 +21,6 @@
 #include "steamshortcuts.h"
 #include "tomlpatch.h"
 
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -2686,16 +2683,7 @@ void GameRunner::makeReport(const QString &log)
 
 void GameRunner::revealPath(const QString &path)
 {
-    QDBusMessage message = QDBusMessage::createMethodCall(
-        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("/org/freedesktop/FileManager1"),
-        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
-    message << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, path] {
-        watcher->deleteLater();
-        if (watcher->isError())
-            ::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
-    });
+    CrashReport::reveal(path, [](const QString &folder) { ::openUrl(QUrl::fromLocalFile(folder)); });
 }
 
 bool GameRunner::folderExists(const QString &path) const

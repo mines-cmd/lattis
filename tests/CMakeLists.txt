@@ -356,8 +356,8 @@ lattis_test(gamelogs_test
 lattis_test(crashreport_test
     SOURCES ${APPLOG_SOURCES} ../src/core/crashreport.h ../src/core/crashreport.cpp
             ../src/core/gamelogs.h ../src/core/gamelogs.cpp ../src/core/redact.h
-            ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
-    LIBS LibArchive::LibArchive)
+            ../src/core/ziparchive.h ../src/core/ziparchive.cpp
+    LIBS LibArchive::LibArchive Qt6::DBus)
 lattis_test(oldname_test
     SOURCES ../src/core/oldname.h ../src/core/oldname.cpp ../src/core/apppaths.h ../src/core/apppaths.cpp)
 
@@ -534,7 +534,7 @@ lattis_test(launch_test PRESETS
             ../src/core/gamelogs.h ../src/core/gamelogs.cpp
             ../src/core/crashreport.h ../src/core/crashreport.cpp
             ../src/core/applog.h ../src/core/applog.cpp
-            ../src/backup/backuparchive.h ../src/backup/backuparchive.cpp
+            ../src/core/ziparchive.h ../src/core/ziparchive.cpp
             ../src/heroic/legendaryjobs.h ../src/heroic/legendaryjobs.cpp
             ../src/heroic/epicinstall.h ../src/heroic/epicinstall.cpp
     LIBS library_objects LibArchive::LibArchive Qt6::DBus

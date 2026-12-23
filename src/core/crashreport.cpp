@@ -1,12 +1,16 @@
 #include "crashreport.h"
 #include "applog.h"
 #include "gamelogs.h"
-#include "backuparchive.h"
+#include "ziparchive.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -85,12 +89,12 @@ Result make(const Options &options)
 
     // The launch logs of those runs: written since the earlier one started.
     const QString oldest = before.isEmpty() ? logName : before;
-    const QDateTime since = QDateTime::fromString(oldest.mid(6, 15), QStringLiteral("yyyyMMdd-HHmmss"));
+    const QDateTime since = QDateTime::fromString(oldest.mid(7, 15), QStringLiteral("yyyyMMdd-HHmmss"));
 
     const QString zip = folder.filePath(
         QStringLiteral("lattis-report-%1.zip").arg(now.toString(QStringLiteral("yyyyMMdd-HHmmss"))));
-    Archive::Writer writer;
-    if (!writer.open(zip, 3, Archive::Format::Zip))
+    ZipArchive::Writer writer;
+    if (!writer.open(zip))
         return {{}, writer.error()};
     const auto add = [&](const QString &name, const QByteArray &bytes) {
         return writer.addData(name, hideHome(GameLogs::masked(bytes), home));
@@ -118,5 +122,20 @@ Result make(const Options &options)
     for (qsizetype i = kKeep; i < old.size(); ++i)
         QFile::remove(folder.filePath(old.at(i)));
     return {zip, {}};
+}
+
+void reveal(const QString &path, std::function<void(const QString &folder)> fallback)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("/org/freedesktop/FileManager1"),
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
+    message << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000));
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                     [watcher, path, fallback = std::move(fallback)] {
+                         watcher->deleteLater();
+                         if (watcher->isError() && fallback)
+                             fallback(QFileInfo(path).absolutePath());
+                     });
 }
 }

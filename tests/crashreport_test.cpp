@@ -1,4 +1,4 @@
-#include "backuparchive.h"
+#include "ziparchive.h"
 #include "crashreport.h"
 
 #include <QDir>
@@ -53,10 +53,7 @@ void CrashReportTest::zipHoldsTheTwoLogsAndTheLaunchLogsWithoutHomeOrSecrets()
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QCOMPARE(result.path, logs + "/lattis-report-20261223-110506.zip");
 
-    const auto entry = [&](const QString &name) {
-        QString error;
-        return Archive::readFirst(result.path, name, &error);
-    };
+    const auto entry = [&](const QString &name) { return ZipArchive::read(result.path, name); };
     QCOMPARE(entry("lattis-20261223-110000.log").value_or(QByteArray()), QByteArray("this run\ncrashed: SIGSEGV\n"));
     QCOMPARE(entry("lattis-20261222-100000.log").value_or(QByteArray()), QByteArray("earlier run in ~/games\n"));
     QVERIFY(!entry("lattis-20261221-090000.log"));

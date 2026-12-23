@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QString>
 
+#include <functional>
+
 // See docs/code/core.md.
 namespace CrashReport {
 inline constexpr int kKeep = 5;
@@ -23,6 +25,10 @@ struct Result {
 // that run started, each with its secrets masked and the home folder as `~`. Then keeps the newest kKeep reports.
 // Blocks on disk: call it off the main thread.
 Result make(const Options &options);
+
+// Opens the file manager with `path` selected (org.freedesktop.FileManager1.ShowItems), or calls `fallback` with
+// its folder when the file manager can't. Returns at once; needs the event loop.
+void reveal(const QString &path, std::function<void(const QString &folder)> fallback);
 
 // `bytes` with every occurrence of `home` as a path (not as the start of a longer name) replaced by `~`.
 QByteArray hideHome(QByteArray bytes, const QString &home);

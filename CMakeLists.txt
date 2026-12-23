@@ -522,6 +522,7 @@ qt_add_qml_module(lattis
         src/core/gameid.h src/core/gameid.cpp
         src/core/gamelogs.h src/core/gamelogs.cpp
         src/core/crashreport.h src/core/crashreport.cpp
+        src/core/ziparchive.h src/core/ziparchive.cpp
         src/core/gameupdate.h
         src/core/parsed.h
         src/core/paths.h
