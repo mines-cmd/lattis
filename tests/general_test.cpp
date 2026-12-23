@@ -355,8 +355,9 @@ void GeneralTest::detailedLogsTurnOffWhenTheirDayEnds()
     QVERIFY(general.verboseLogs());
     QVERIFY(QLoggingCategory("lattis.expirytest").isDebugEnabled());
     QSignalSpy changed(&general, &General::verboseLogsChanged);
-    QTRY_VERIFY_WITH_TIMEOUT(!general.verboseLogs(), 5000);
-    QCOMPARE(changed.size(), 1);
+    // The switch reads off a moment before the timer fires, so wait for the signal itself.
+    QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 5000);
+    QVERIFY(!general.verboseLogs());
     QVERIFY(!QLoggingCategory("lattis.expirytest").isDebugEnabled());
 
     // Turned on again, it holds for the new day.
