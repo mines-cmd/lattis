@@ -1509,6 +1509,26 @@ void GeneralTest::overviewParser()
     QCOMPARE(set.value.above, QStringList{"continue_playing"});
     QCOMPARE(set.value.below, QStringList{"tiles"});
 
+    QCOMPARE(none.value.shelf, QStringLiteral("continue_playing"));
+    QVERIFY(none.value.expanded.isEmpty());
+    QCOMPARE(none.value.newDays, 14);
+    const auto shelf = parseOverviewSettings(
+        "[overview]\nshelf = \"recently_added\"\nexpanded = [\"recently_added\", \"continue_playing\", \"recently_added\"]\n"
+        "[library]\nnew_days = 0\n",
+        QStringLiteral("settings.toml"));
+    QVERIFY(shelf.warnings.isEmpty());
+    QCOMPARE(shelf.value.shelf, QStringLiteral("recently_added"));
+    QCOMPARE(shelf.value.expanded, (QStringList{"recently_added", "continue_playing"}));
+    QCOMPARE(shelf.value.newDays, 0);
+    // Unknown values fall back to the defaults, each with a warning.
+    const auto wrong = parseOverviewSettings(
+        "[overview]\nshelf = \"newest\"\nexpanded = [\"newest\"]\n[library]\nnew_days = 400\n", QStringLiteral("settings.toml"));
+    QCOMPARE(wrong.warnings.size(), 3);
+    QCOMPARE(wrong.value.shelf, QStringLiteral("continue_playing"));
+    QVERIFY(wrong.value.expanded.isEmpty());
+    QCOMPARE(wrong.value.newDays, 14);
+    QCOMPARE(parseOverviewSettings("[library]\nnew_days = \"7\"\n", QStringLiteral("settings.toml")).warnings.size(), 1);
+
     // A card put below isn't also above by the default.
     const auto below = parseOverviewSettings("[overview]\nbelow = [\"continue_playing\"]\n", QStringLiteral("settings.toml"));
     QCOMPARE(below.value.above, QStringList{"tiles"});
@@ -1611,6 +1631,23 @@ void GeneralTest::overviewSetters()
     QCOMPARE(general.overviewBelow(), QStringList{"continue_playing"});
     QCOMPARE(window.size(), 0);
 
+    QCOMPARE(general.overviewShelf(), QStringLiteral("continue_playing"));
+    QCOMPARE(general.newDays(), 14);
+    const int before = changed.size();
+    QCOMPARE(general.setOverviewShelf("recently_added"), QString());
+    QCOMPARE(general.setOverviewShelf("bogus"), QString());
+    QCOMPARE(general.overviewShelf(), QStringLiteral("recently_added"));
+    QCOMPARE(general.setOverviewExpanded("recently_added", true), QString());
+    QCOMPARE(general.setOverviewExpanded("continue_playing", true), QString());
+    QCOMPARE(general.setOverviewExpanded("continue_playing", false), QString());
+    QCOMPARE(general.overviewExpanded(), QStringList{"recently_added"});
+    QCOMPARE(general.setNewDays(30), QString());
+    QCOMPARE(general.newDays(), 30);
+    QCOMPARE(general.setNewDays(9999), QString());
+    QCOMPARE(general.newDays(), 365);
+    QCOMPARE(changed.size(), before + 5);
+    QCOMPARE(window.size(), 0);
+
     left = general.overviewLeft();
     right = general.overviewRight();
     }
@@ -1621,6 +1658,12 @@ void GeneralTest::overviewSetters()
     QCOMPARE(general.overviewRight(), right);
     QCOMPARE(general.overviewHidden(), (QStringList{"tiles", "years"}));
     QCOMPARE(general.overviewBelow(), QStringList{"continue_playing"});
+    QCOMPARE(general.overviewShelf(), QStringLiteral("recently_added"));
+    QCOMPARE(general.overviewExpanded(), QStringList{"recently_added"});
+    QCOMPARE(general.newDays(), 365);
+    QCOMPARE(general.setOverviewShelf("continue_playing"), QString());
+    QCOMPARE(general.setOverviewExpanded("recently_added", false), QString());
+    QCOMPARE(general.setNewDays(14), QString());
 
     // The default rows leave no keys.
     QCOMPARE(general.setOverviewRows({"tiles", "continue_playing"}, {}), QString());

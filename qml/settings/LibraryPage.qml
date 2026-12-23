@@ -36,6 +36,8 @@ SettingsPage {
     readonly property var sideGames: side === "hidden" ? hiddenGames : removedGames
     readonly property var shownGames: gamesOpen ? sideGames : sideGames.slice(0, gamesLimit)
     readonly property bool gamesShown: !searching || hiddenGames.length + removedGames.length > 0
+    readonly property bool newGamesShown: matches(qsTr("New games"), qsTr("Mark added games as new for"),
+                                                  qsTr("New badge"), qsTr("Recently added"))
     readonly property bool tagsShown: !searching || tags.length > 0
     readonly property bool colorsShown: matches(qsTr("Tag colors"), qsTr("Edit in Colors"), qsTr("Palette"))
 
@@ -182,7 +184,7 @@ SettingsPage {
             sidePicked = item
             gamesOpen = false
         }
-        const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, scheduled: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
+        const header = { data: dataHeader, tags: tagsHeader, tags_colors: colorsCard, new_games: newGamesHeader, hidden: gamesHeader, removed: gamesHeader, backup: backupHeader, scheduled: backupHeader, saves: gameSavesHeader, problems: problemsHeader }[item]
         if (header !== undefined) {
             revealHeader = header
             revealDone.restart()
@@ -681,6 +683,29 @@ SettingsPage {
                         root.errorText = SavesSettings.setKeep(parseInt(text))
                         text = Qt.binding(() => root.savesKeep)
                     }
+                }
+            }
+        }
+    }
+
+    SettingsSectionHeader { id: newGamesHeader; visible: root.newGamesShown; text: qsTr("New games") }
+    SettingsCard {
+        visible: root.newGamesShown
+
+        SettingsLabeledRow {
+            label: qsTr("Mark added games as new for")
+            note: qsTr("Days. A game you haven't played gets a New badge in Recently added. 0 turns the badge off.")
+
+            SettingsTextField {
+                Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
+                implicitHeight: Theme.controls.inputHeight
+                horizontalAlignment: TextInput.AlignHCenter
+                validator: IntValidator { bottom: 0; top: 365 }
+                text: General.newDays
+                onEditingFinished: {
+                    if (text !== "" && parseInt(text) !== General.newDays)
+                        root.errorText = General.setNewDays(parseInt(text))
+                    text = Qt.binding(() => General.newDays)
                 }
             }
         }

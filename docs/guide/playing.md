@@ -86,6 +86,8 @@ A hidden card stays hidden until you show it again: use the eye in edit mode, so
 
 In a narrow window the cards go from three columns to two and then one, and Continue playing scrolls sideways when its covers don't fit. Esc, or F7 again, returns to the games. The colors, sizes and spacing are the theme's `[overview]` section, which follows `[stats]` unless you change it, and `platform_colors` there lists the colors given, in the order the platforms are listed, to platforms in the Storage bars and Games by platform that have no color of their own (built-in platforms have one; set `color` on a platform in `platforms.toml` to change it).
 
+How long a game counts as new is a setting: **Mark added games as new for** in the **New games** section of Settings → Library, a number of days (14 by default; 0 turns the New badge off). It is kept as `new_days` in `settings.toml`'s `[library]` section.
+
 ## Play statistics
 
 The bar chart button on the rail (or F9) opens the statistics page over the whole window. It shows one month or one year at a time, from the sessions only, so time under Before history isn't in it. It opens on the current month.

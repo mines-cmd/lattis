@@ -89,6 +89,9 @@ class General : public QObject
     Q_PROPERTY(QStringList overviewHidden READ overviewHidden NOTIFY overviewChanged)
     Q_PROPERTY(QStringList overviewAbove READ overviewAbove NOTIFY overviewChanged)
     Q_PROPERTY(QStringList overviewBelow READ overviewBelow NOTIFY overviewChanged)
+    Q_PROPERTY(QString overviewShelf READ overviewShelf NOTIFY overviewChanged)
+    Q_PROPERTY(QStringList overviewExpanded READ overviewExpanded NOTIFY overviewChanged)
+    Q_PROPERTY(int newDays READ newDays NOTIFY overviewChanged)
     Q_PROPERTY(QString shortDateFormat READ shortDateFormat CONSTANT)
     Q_PROPERTY(bool startAtLogin READ startAtLogin NOTIFY loginChanged)
     Q_PROPERTY(bool startAtLoginOurs READ startAtLoginOurs NOTIFY loginChanged)
@@ -166,6 +169,9 @@ public:
     QStringList overviewHidden() const { return m_overviewLayout.hidden; }
     QStringList overviewAbove() const { return m_overviewLayout.above; }
     QStringList overviewBelow() const { return m_overviewLayout.below; }
+    QString overviewShelf() const { return m_overviewLayout.shelf; }
+    QStringList overviewExpanded() const { return m_overviewLayout.expanded; }
+    int newDays() const { return m_overviewLayout.newDays; }
     QString shortDateFormat() const { return DateFormat::shortFormat(); }
     bool startAtLogin() const { return m_loginExists && m_loginEnabled; }
     bool startAtLoginOurs() const { return m_loginOurs; }
@@ -217,6 +223,9 @@ public:
     Q_INVOKABLE QString setOverviewColumns(const QStringList &left, const QStringList &right);
     Q_INVOKABLE QString setOverviewRows(const QStringList &above, const QStringList &below);
     Q_INVOKABLE QString resetOverviewLayout();
+    Q_INVOKABLE QString setOverviewShelf(const QString &shelf);
+    Q_INVOKABLE QString setOverviewExpanded(const QString &shelf, bool expanded);
+    Q_INVOKABLE QString setNewDays(int days);
     Q_INVOKABLE QString setStartAtLogin(bool on);
     Q_INVOKABLE QString setVerboseLogs(bool on);
     Q_INVOKABLE QString setAppIcon(const QString &choice);

@@ -19,6 +19,12 @@ const QStringList &overviewRowCards()
     return cards;
 }
 
+const QStringList &overviewShelves()
+{
+    static const QStringList shelves = {QStringLiteral("continue_playing"), QStringLiteral("recently_added")};
+    return shelves;
+}
+
 static QStringList allCards()
 {
     return overviewRowCards() + overviewColumnCards();
@@ -38,6 +44,17 @@ Parsed<OverviewSettings> parseOverviewSettings(const QByteArray &bytes, const QS
 {
     const TomlSection section(bytes, displayPath, "overview");
     Parsed<OverviewSettings> out{section.ok, {}, section.warnings};
+    // `new_days` lives in `[library]`, but the overview and the grid read it with these settings.
+    const TomlSection library(bytes, displayPath, "library");
+    if (library.table)
+        if (const toml::node *days = library.table->get("new_days")) {
+            const std::optional<int64_t> n = days->value<int64_t>();
+            if (n && *n >= 0 && *n <= kMaxNewDays)
+                out.value.newDays = int(*n);
+            else
+                out.warnings.append(QStringLiteral("%1: new_days must be a whole number from 0 to %2")
+                                        .arg(library.where(*days)).arg(kMaxNewDays));
+        }
     if (!section.table)
         return out;
 
@@ -53,14 +70,24 @@ Parsed<OverviewSettings> parseOverviewSettings(const QByteArray &bytes, const QS
                           {"right", &value.right, overviewColumnCards()},
                           {"hidden", &value.hidden, everything},
                           {"above", &value.above, overviewRowCards()},
-                          {"below", &value.below, overviewRowCards()}};
-    QStringList known;
+                          {"below", &value.below, overviewRowCards()},
+                          {"expanded", &value.expanded, overviewShelves()}};
+    QStringList known = {QStringLiteral("shelf")};
     for (const List &list : lists)
         known.append(QString::fromLatin1(list.key));
 
     bool aboveSet = false;
     for (auto &&[k, node] : *section.table) {
         const QString key = toQString(k.str());
+        if (key == QLatin1String("shelf")) {
+            const auto *text = node.as_string();
+            if (text && overviewShelves().contains(toQString(text->get())))
+                value.shelf = toQString(text->get());
+            else
+                out.warnings.append(QStringLiteral("%1: shelf must be \"%2\"")
+                                        .arg(section.where(node), overviewShelves().join(QStringLiteral("\" or \""))));
+            continue;
+        }
         const List *list = nullptr;
         for (const List &candidate : lists)
             if (key == QLatin1String(candidate.key))
@@ -103,6 +130,9 @@ OverviewLayout resolveOverview(const OverviewSettings &settings)
 {
     OverviewLayout out;
     out.hidden = cleaned(settings.hidden, allCards());
+    out.shelf = overviewShelves().contains(settings.shelf) ? settings.shelf : overviewShelves().first();
+    out.expanded = cleaned(settings.expanded, overviewShelves());
+    out.newDays = settings.newDays;
 
     out.above = cleaned(settings.above, overviewRowCards());
     for (const QString &name : cleaned(settings.below, overviewRowCards()))

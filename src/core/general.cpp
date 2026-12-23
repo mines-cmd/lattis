@@ -568,6 +568,42 @@ QString General::resetOverviewLayout()
                              {QStringLiteral("below"), {}}});
 }
 
+QString General::setOverviewShelf(const QString &shelf)
+{
+    if (!overviewShelves().contains(shelf))
+        return {};
+    QString error;
+    if (shelf == OverviewSettings{}.shelf)
+        TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("overview"), QStringLiteral("shelf"), &error);
+    else
+        TomlPatch::setValueInFile(settingsFile(), QStringLiteral("overview"), QStringLiteral("shelf"),
+                                  u'"' + shelf + u'"', &error);
+    return finishSave(error);
+}
+
+QString General::setOverviewExpanded(const QString &shelf, bool expanded)
+{
+    if (!overviewShelves().contains(shelf))
+        return {};
+    QStringList names;
+    for (const QString &name : overviewShelves())
+        if (name == shelf ? expanded : m_overviewLayout.expanded.contains(name))
+            names.append(name);
+    return setOverviewLists({{QStringLiteral("expanded"), names}});
+}
+
+QString General::setNewDays(int days)
+{
+    days = std::clamp(days, 0, kMaxNewDays);
+    QString error;
+    if (days == kDefaultNewDays)
+        TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("library"), QStringLiteral("new_days"), &error);
+    else
+        TomlPatch::setValueInFile(settingsFile(), QStringLiteral("library"), QStringLiteral("new_days"),
+                                  QString::number(days), &error);
+    return finishSave(error);
+}
+
 QString General::setVerboseLogs(bool on)
 {
     QString error;
