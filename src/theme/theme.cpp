@@ -32,6 +32,9 @@ constexpr Setting kColorProto{"palette", "", Type::Color, "", ""};
 // Settings an earlier version had. A theme that still sets one is told so, rather than offered the nearest name.
 const QStringList kRemovedSettings{QStringLiteral("game_editor.check_mark"), QStringLiteral("game_editor.check_size"),
                                    QStringLiteral("notifications.gap_below_logo"),
+                                   QStringLiteral("overview.cover_play_size"), QStringLiteral("overview.cover_play_inset"),
+                                   QStringLiteral("overview.cover_play_icon_size"), QStringLiteral("overview.cover_play_background"),
+                                   QStringLiteral("overview.cover_play_hover_background"), QStringLiteral("overview.cover_play_icon"),
                                    QStringLiteral("rail.update_dot"), QStringLiteral("rail.update_dot_size"),
                                    QStringLiteral("rail.update_dot_corner"), QStringLiteral("rail.update_dot_margin"),
                                    QStringLiteral("rail.update_dot_gap"), QStringLiteral("rail.problem_dot"),

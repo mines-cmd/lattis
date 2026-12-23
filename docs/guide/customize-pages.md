@@ -76,8 +76,6 @@ Follows the [two-way toggles](customize-basics.md#two-way-and-three-way-toggles-
 - `new_badge_background`, `new_badge_text`, `new_badge_font_size`, `new_badge_radius`: the New badge at the top of a cover in Recently added. Follow the Grid view's until set.
 - `cover_radius`, `cover_spacing`, `cover_placeholder`: their roundness, gap, and what shows while one loads.
 - `cover_hover_overlay`, `cover_hover_zoom`: the darkening and zoom on a cover under the mouse.
-- `cover_play_size`, `cover_play_inset`, `cover_play_icon_size`: the round Play button on a hovered cover.
-- `cover_play_background`, `cover_play_hover_background`, `cover_play_icon`: its colors.
 
 ### Storage
 

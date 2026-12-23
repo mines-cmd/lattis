@@ -471,6 +471,10 @@ Rectangle {
     Connections {
         target: Library
         function onModelAboutToBeReset() { root.contentYBeforeReset = list.contentY }
+        function onTemporaryViewChanged() {
+            if (Library.temporaryView !== "")
+                list.contentY = list.originY
+        }
         function onModelReset() { Qt.callLater(root.syncSelection) }
         function onRowsInserted() { Qt.callLater(root.syncSelection) }
         function onRowsRemoved() { Qt.callLater(root.syncSelection) }

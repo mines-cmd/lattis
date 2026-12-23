@@ -13,6 +13,7 @@ AbstractButton {
     property int underlineOffset: 2
     // Shown after the text (an Icons path), in the text's color.
     property string trailingIcon
+    property real iconRotation: 0
     property int iconSize: font.pixelSize > 0 ? font.pixelSize : Theme.font.size
     property int textFormat: Text.PlainText
 
@@ -63,6 +64,8 @@ AbstractButton {
             size: root.iconSize
             color: root.shownColor
             anchors.verticalCenter: parent.verticalCenter
+            rotation: root.iconRotation
+            Behavior on rotation { enabled: Motion.on; MotionNumber {} }
         }
     }
 }

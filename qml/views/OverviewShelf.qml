@@ -22,7 +22,27 @@ OverviewCard {
     readonly property bool canExpand: total > columns
     readonly property bool expanded: canExpand && General.overviewExpanded.includes(shelf)
     readonly property int rows: expanded ? 3 : 1
-    readonly property var shown: games.slice(0, columns * rows)
+    // Rows stay built until the card has shrunk past them, so Show fewer folds them away the way
+    // Show more unfolds them instead of dropping them before the height moves.
+    property int builtRows: rows
+    readonly property var shown: games.slice(0, columns * builtRows)
+    readonly property int filledRows: Math.ceil(Math.min(games.length, columns * rows) / columns)
+    readonly property real coverHeight: Math.round(coverWidth * Theme.overview.coverRatio)
+
+    onRowsChanged: {
+        if (rows > builtRows || !Motion.on) {
+            dropRows.stop()
+            builtRows = rows
+        } else {
+            dropRows.restart()
+        }
+    }
+
+    Timer {
+        id: dropRows
+        interval: Motion.duration(Motion.speedMs("normal"))
+        onTriggered: root.builtRows = root.rows
+    }
 
     // How far the date pill and the New badge reach past the covers, kept inside the height animation's clip.
     readonly property int bottomHang: hang.below
@@ -32,7 +52,6 @@ OverviewCard {
 
     signal gameRequested(string id)
     signal gameMenuRequested(string id, Item item, point position)
-    signal playRequested(string id)
     signal allRequested(string mode)
     signal failed(string title, string message)
 
@@ -121,17 +140,14 @@ OverviewCard {
             onClicked: root.allRequested(root.shelf)
         }
 
-        IconButton {
+        TextLink {
+            id: moreLink
             visible: root.canExpand
-            Layout.preferredWidth: titleButton.implicitHeight
-            Layout.preferredHeight: titleButton.implicitHeight
-            plain: true
-            icon: Icons.chevronDown
-            iconColor: Theme.overview.textMuted
-            tip: root.expanded ? qsTr("Show fewer") : qsTr("Show more")
-            Accessible.name: tip
-            rotation: root.expanded ? 180 : 0
-            Behavior on rotation { enabled: Motion.on; MotionNumber {} }
+            Layout.leftMargin: Theme.layout.spacing
+            Layout.rightMargin: -rightPadding
+            text: root.expanded ? qsTr("Show fewer") : qsTr("Show more")
+            trailingIcon: Icons.chevronDown
+            iconRotation: root.expanded ? 180 : 0
             onClicked: root.toggleExpanded()
         }
     }
@@ -152,6 +168,7 @@ OverviewCard {
             Layout.fillWidth: true
             Layout.topMargin: root.topHang
             Layout.bottomMargin: root.bottomHang
+            Layout.preferredHeight: root.filledRows * root.coverHeight + Math.max(0, root.filledRows - 1) * rowSpacing
             columns: root.columns
             columnSpacing: root.gap
             rowSpacing: Math.max(root.gap, root.bottomHang + root.topHang + Theme.layout.spacingSmall)
@@ -225,37 +242,6 @@ OverviewCard {
                             visible: opacity > 0
                             Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
-                            Rectangle {
-                                id: playButton
-                                visible: entry.modelData.installed
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.margins: Theme.overview.coverPlayInset
-                                width: Theme.overview.coverPlaySize
-                                height: width
-                                radius: width / 2
-                                color: playMouse.containsMouse ? Theme.overview.coverPlayHoverBackground
-                                                               : Theme.overview.coverPlayBackground
-                                scale: playMouse.pressed ? Theme.motion.pressScale : 1
-                                Behavior on color { enabled: Motion.fades; MotionColor {} }
-                                Behavior on scale { enabled: Motion.on; MotionNumber {} }
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    size: Theme.overview.coverPlayIconSize
-                                    color: Theme.overview.coverPlayIcon
-                                    path: Icons.playFill
-                                }
-                                MouseArea {
-                                    id: playMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.playRequested(entry.modelData.id)
-                                }
-                                Accessible.role: Accessible.Button
-                                Accessible.name: qsTr("Play")
-                            }
                         }
                     }
 

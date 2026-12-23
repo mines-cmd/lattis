@@ -298,7 +298,7 @@ The list of games on the left in List view.
 - `text`: game titles.
 - `selected_bold`: the selected game's title in bold.
 - `title_elide`: where a title too long for the list is cut: at the end, in the middle or at the start. Hover a cut title to see it whole.
-- `uninstalled_opacity`: how faint games that aren't installed are.
+- `uninstalled_opacity`: how faint games that aren't installed are (the Grid view leaves them at full strength while it is sorted by date added, as after View all in Recently added).
 - `show_update_icon`, `update_icon_color`: the icon on games with an update waiting.
 - `show_favorite_icon`, `favorite_icon_color`, `favorite_icon_position`: the star on favorite games, after the name (`left`) or at the row's right end (`right`).
 - `running_label`, `running_color`, `running_title`: the "Running" label on a game that's running, its color, and whether the title takes that color too. Empty label = none.

@@ -924,7 +924,6 @@ FocusScope {
                         overview: root.overview
                         onGameRequested: id => root.gameRequested(id)
                         onGameMenuRequested: (id, item, position) => root.openGameMenu(id, item, position)
-                        onPlayRequested: id => root.playRequested(id)
                         onAllRequested: mode => root.allRecentRequested(mode)
                         onFailed: (title, message) => root.failed(title, message)
                     }
