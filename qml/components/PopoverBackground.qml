@@ -14,6 +14,8 @@ Item {
     property int borderWidth: Theme.popover.borderWidth
     property int shadowSize: Theme.popover.shadowSize
     property color shadowColor: Theme.popover.shadowColor
+    // For a panel that holds lists and controls and wants more fill than a menu over the blur.
+    property bool dense: false
 
     RectangularShadow {
         visible: root.shadowSize > 0
@@ -37,7 +39,7 @@ Item {
         fill: root.fill
         fillEnd: root.fillEnd
         direction: root.direction
-        fillOpacity: frost.tint
+        fillOpacity: dense && frost.source !== null ? Theme.frost.dialogTint : frost.tint
         border.color: root.borderColor
         border.width: root.borderWidth
     }

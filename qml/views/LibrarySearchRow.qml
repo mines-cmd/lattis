@@ -467,7 +467,7 @@ ColumnLayout {
         parent: root.bannerInline ? topRow : root
         visible: root.bannerShown
         Layout.fillWidth: true
-        Layout.leftMargin: -root.reach
+        Layout.leftMargin: root.bannerInline ? Theme.layout.spacing : -root.reach
         Layout.topMargin: root.bannerInline ? 0 : root.extraTop - Theme.layout.spacing
         Layout.preferredHeight: root.bannerInline ? Theme.filterButton.size : Theme.collections.bannerHeight
         radius: Theme.collections.bannerRadius
@@ -495,13 +495,13 @@ ColumnLayout {
                 id: leaveButton
                 Layout.rightMargin: Theme.layout.spacingSmall
                 padding: Theme.layout.spacingSmall
-                text: root.temporary ? qsTr("Back") : qsTr("Leave the collection")
+                text: root.temporary ? qsTr("Close") : qsTr("Leave the collection")
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 onClicked: root.temporary ? Library.endTemporaryView() : Library.closeCollection()
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                ToolTip.visible: hovered && !root.temporary
+                ToolTip.visible: hovered
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: text
 
@@ -513,18 +513,9 @@ ColumnLayout {
                     Icon {
                         id: leaveIcon
                         anchors.verticalCenter: parent.verticalCenter
-                        path: root.temporary ? Icons.arrowUp : Icons.close
-                        rotation: root.temporary ? -90 : 0
+                        path: Icons.close
                         size: Theme.list.sortValueFontSize + 2
                         color: Theme.collections.bannerText
-                    }
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: root.temporary
-                        text: leaveButton.text
-                        color: Theme.collections.bannerText
-                        font.pixelSize: Theme.list.sortValueFontSize
-                        font.weight: Theme.font.strongWeight
                     }
                 }
             }

@@ -130,6 +130,7 @@ MotionPopup {
     onClosed: tagQuery = ""
 
     background: PopoverBackground {
+        dense: true
         radius: Theme.filters.radius
         fill: Theme.filters.background
         fillEnd: Theme.filters.backgroundEnd

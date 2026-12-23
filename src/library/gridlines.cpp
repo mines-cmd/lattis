@@ -182,6 +182,8 @@ void GridLines::update(bool sourceReset)
         m_lines = next;
         if (!m_lines.isEmpty())
             emit dataChanged(index(0), index(int(m_lines.size()) - 1));
+        m_headersBefore.clear();
+        emit linesChanged();
         return;
     }
     for (qsizetype i = 0; i < m_lines.size();) {
@@ -196,6 +198,8 @@ void GridLines::update(bool sourceReset)
         }
         emit dataChanged(index(int(start)), index(int(i - 1)));
     }
+    m_headersBefore.clear();
+    emit linesChanged();
 }
 
 void GridLines::sourceDataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight)
@@ -298,4 +302,34 @@ int GridLines::rowAt(int line, int column) const
         return -1;
     const Line &l = m_lines.at(line);
     return l.firstRow + std::clamp(column, 0, l.count - 1);
+}
+
+qreal GridLines::offsetOfLine(int line, qreal headerHeight, qreal groupGap, qreal coverHeight) const
+{
+    const int count = int(m_lines.size());
+    line = std::clamp(line, 0, count);
+    if (m_headersBefore.size() != count + 1) {
+        m_headersBefore.resize(count + 1);
+        m_headersBefore[0] = 0;
+        for (int i = 0; i < count; ++i)
+            m_headersBefore[i + 1] = m_headersBefore[i] + (m_lines.at(i).header ? 1 : 0);
+    }
+    const int headers = m_headersBefore.at(line);
+    // Every header but one at the very top has a gap above it.
+    const int gaps = headers - (line > 0 && m_lines.at(0).header ? 1 : 0);
+    return headers * headerHeight + gaps * groupGap + (line - headers) * coverHeight;
+}
+
+int GridLines::lineAtOffset(qreal offset, qreal headerHeight, qreal groupGap, qreal coverHeight) const
+{
+    int low = 0;
+    int high = int(m_lines.size()) - 1;
+    while (low < high) {
+        const int mid = (low + high + 1) / 2;
+        if (offsetOfLine(mid, headerHeight, groupGap, coverHeight) <= offset)
+            low = mid;
+        else
+            high = mid - 1;
+    }
+    return low;
 }

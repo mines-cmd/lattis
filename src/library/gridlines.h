@@ -39,10 +39,15 @@ public:
     Q_INVOKABLE int lineOfRow(int row) const;
     Q_INVOKABLE int columnOfRow(int row) const;
     Q_INVOKABLE int rowAt(int line, int column) const;
+    // Where a line starts, and which line holds an offset, with every line's height known from the model: the
+    // view's own estimate of both moves as lines are made.
+    Q_INVOKABLE qreal offsetOfLine(int line, qreal headerHeight, qreal groupGap, qreal coverHeight) const;
+    Q_INVOKABLE int lineAtOffset(qreal offset, qreal headerHeight, qreal groupGap, qreal coverHeight) const;
 
 signals:
     void sourceChanged();
     void columnsChanged();
+    void linesChanged();
 
 private:
     struct Line
@@ -71,6 +76,7 @@ private:
     QList<QMetaObject::Connection> m_connections;
     int m_columns = 1;
     QList<Line> m_lines;
+    mutable QList<int> m_headersBefore; // [i] = headers among the first i lines; rebuilt when read after a change
     int m_isHeaderRole = -1;
     int m_groupRole = -1;
     int m_titleRole = -1;

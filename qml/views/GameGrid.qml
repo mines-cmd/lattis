@@ -665,6 +665,10 @@ Item {
     Connections {
         target: Library
         function onModelAboutToBeReset() { root.contentYBeforeReset = grid.contentY }
+        function onTemporaryViewChanged() {
+            if (Library.temporaryView !== "")
+                grid.contentY = grid.originY
+        }
         function onModelReset() { Qt.callLater(root.syncSelection) }
         function onRowsInserted() { Qt.callLater(root.syncSelection) }
         function onRowsRemoved() { Qt.callLater(root.syncSelection) }
@@ -790,13 +794,78 @@ Item {
                 maskSpreadAtMin: 1
             }
 
-            ScrollBar.vertical: SettingsScrollBar {
+            // Headers and cover lines differ in height and only the lines near the view exist, so contentHeight is
+            // an estimate that moves as lines are made (wildly when most groups are collapsed). This bar measures
+            // in pixels worked out from the model, and drags to the line at that offset.
+            SettingsScrollBar {
                 id: gridBar
+
+                // Bumped when the lines change, which the span reads through the model's invokables.
+                property int revision: 0
+                readonly property real span: {
+                    revision
+                    return grid.topMargin + lines.offsetOfLine(grid.count, Theme.grid.headerHeight, Theme.grid.groupGap, root.cellH)
+                           + grid.bottomMargin
+                }
+
+                // Distance from the top of the top margin to the top of the view.
+                function viewOffset() {
+                    const y = grid.contentY + grid.topMargin
+                    const at = grid.indexAt(0, y)
+                    const item = at >= 0 ? grid.itemAtIndex(at) : null
+                    if (!item)
+                        return grid.contentY - grid.originY + grid.topMargin
+                    return lines.offsetOfLine(at, Theme.grid.headerHeight, Theme.grid.groupGap, root.cellH)
+                           + y - item.y + grid.topMargin
+                }
+
+                function follow() {
+                    if (pressed || size >= 1)
+                        return
+                    position = Math.max(0, Math.min(1 - size, viewOffset() / span))
+                }
+
+                parent: grid
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                orientation: Qt.Vertical
                 topPadding: grid.topMargin
                 thin: true
                 trackless: true
                 onList: true
-                onPressedChanged: if (pressed) root.startReveal = false
+                size: span > 0 ? Math.min(1, grid.height / span) : 1
+
+                onSizeChanged: follow()
+                onPressedChanged: {
+                    if (pressed)
+                        root.startReveal = false
+                    else
+                        follow()
+                }
+                onPositionChanged: {
+                    if (!pressed || grid.count === 0 || size >= 1)
+                        return
+                    const offset = position / (1 - size) * (span - grid.height) - grid.topMargin
+                    const at = lines.lineAtOffset(offset, Theme.grid.headerHeight, Theme.grid.groupGap, root.cellH)
+                    grid.positionViewAtIndex(at, ListView.Beginning)
+                    const item = grid.itemAtIndex(at)
+                    if (item)
+                        grid.contentY = item.y - grid.topMargin
+                                        + offset - lines.offsetOfLine(at, Theme.grid.headerHeight, Theme.grid.groupGap, root.cellH)
+                }
+
+                Connections {
+                    target: grid
+                    function onContentYChanged() { gridBar.follow() }
+                }
+                Connections {
+                    target: lines
+                    function onLinesChanged() {
+                        gridBar.revision++
+                        Qt.callLater(gridBar.follow)
+                    }
+                }
             }
 
             onHeightChanged: Qt.callLater(root.revealStart)
@@ -1067,7 +1136,7 @@ Item {
                                 id: face
                                 width: parent.width
                                 height: root.coverH
-                                opacity: cell.installed && !cell.hidden ? 1 : Theme.list.uninstalledOpacity
+                                opacity: (cell.installed || (Library.temporaryView !== "" && Library.sort === "added")) && !cell.hidden ? 1 : Theme.list.uninstalledOpacity
 
                                 Item {
                                     id: art
