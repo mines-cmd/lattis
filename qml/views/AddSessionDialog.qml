@@ -59,7 +59,7 @@ AppDialog {
         const when = qsTr("%1, %2, %3").arg(popup.dayText(startDate)).arg(popup.timeText(startDate)).arg(popup.durationText(minutes))
         if (overlap)
             return qsTr("%1. Overlaps a session on %2").arg(when)
-                .arg(new Date(overlap.startMs).toLocaleDateString(Qt.locale(), qsTr("ddd, d MMM")))
+                .arg(new Date(overlap.startMs).toLocaleDateString(Qt.locale(), General.weekdayDateFormat))
         return when
     }
 

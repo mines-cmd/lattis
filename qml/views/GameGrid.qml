@@ -102,7 +102,12 @@ Item {
     }
     Timer { id: decodeSettle; interval: 250; onTriggered: root.settleDecode() }
     readonly property real titleH: General.gridShowTitles ? Math.ceil(Theme.grid.titleSize * 1.4) + Theme.layout.spacingSmall : 0
-    readonly property real cellH: coverH + titleH + Theme.grid.gap
+    readonly property real cellH: coverH + titleH + Math.max(Theme.grid.gap, pillGap)
+    // Room for a date pill hanging below one cover and a New badge above the next, sorted by date added.
+    readonly property real pillGap: Library.sort === "added" && titleH === 0
+        ? pillHang.below + pillHang.above + Theme.layout.spacingSmall : 0
+
+    readonly property CoverPillHang pillHang: CoverPillHang {}
     readonly property real pillHeight: Theme.grid.pillButtonSize + 2 * Theme.layout.spacingSmall
     property bool ready: false
     // Off while the view switch hides the grid until its covers are in, so they show whole.
@@ -691,7 +696,7 @@ Item {
         x: Math.max(0, Theme.grid.margin - Theme.rail.containerMargin)
         y: Theme.layout.margin
         // The banner shrinks to stay clear of the toolbar.
-        width: Library.collectionId === "" ? inlineWidth
+        width: !bannerShown ? inlineWidth
                : Math.max(inlineWidth, Math.min(2 * inlineWidth + Theme.layout.spacing,
                                                 (root.toolbarLeft < 0 ? Infinity : root.toolbarLeft - Theme.layout.spacing) - x))
         ready: root.ready
@@ -830,6 +835,8 @@ Item {
                 } else if (event.key === Qt.Key_Escape) {
                     if (root.selectionCount > 0)
                         root.clearSelection()
+                    else if (searchRow.field.text === "" && Library.temporaryView !== "")
+                        Library.endTemporaryView()
                     else
                         searchRow.field.clear()
                     event.accepted = true
@@ -1125,12 +1132,6 @@ Item {
                                     }
                                 }
 
-                                CoverPill {
-                                    readonly property bool dated: ["added", "last_played", "play_time"].includes(Library.sort)
-                                    text: dated ? cell.sortValue : ""
-                                    isNew: Library.sort === "added" && cell.isNew
-                                }
-
                                 Rectangle {
                                     id: artMask
                                     anchors.fill: parent
@@ -1149,6 +1150,15 @@ Item {
                                 border.width: Theme.grid.ringWidth
                                 border.color: Theme.grid.ringColor
                                 opacity: cell.current ? 1 : Theme.grid.selectedOpacity
+                            }
+
+                            CoverPill {
+                                readonly property bool dated: ["added", "last_played", "play_time"].includes(Library.sort)
+                                anchors.fill: face
+                                opacity: face.opacity
+                                text: dated ? cell.sortValue : ""
+                                isNew: Library.sort === "added" && cell.isNew
+                                keepInside: root.titleH > 0
                             }
 
                             Badge {

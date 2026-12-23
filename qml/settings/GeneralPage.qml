@@ -105,6 +105,19 @@ SettingsPage {
             }
         }
         SettingsLabeledRow {
+            label: qsTr("Date format")
+            note: qsTr("How dates are written everywhere in Lattis. Automatic follows your language's order.")
+            SettingsComboBox {
+                readonly property var styles: General.dateFormats()
+                model: styles.map(s => s === "auto" ? qsTr("Automatic (%1)").arg(General.datePreview(s)) : General.datePreview(s))
+                currentIndex: Math.max(0, styles.indexOf(General.dateFormat))
+                onActivated: {
+                    const err = General.setDateFormat(styles[currentIndex])
+                    error.text = err
+                }
+            }
+        }
+        SettingsLabeledRow {
             label: qsTr("Start at login")
             note: General.startAtLogin && !General.startAtLoginOurs
                   ? qsTr("Lattis didn't create this login entry; turning this off removes it.")

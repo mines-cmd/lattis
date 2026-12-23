@@ -15,7 +15,7 @@ RowLayout {
     readonly property alias timeField: timeInput
 
     readonly property var locale: Qt.locale()
-    readonly property string shortFormat: General.shortDateFormat
+    readonly property string shortFormat: General.inputDateFormat
     readonly property string timeFormat: DateInput.timeFormat(locale, General.systemLocale)
 
     signal edited()

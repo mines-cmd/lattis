@@ -26,6 +26,7 @@ private slots:
     void twoChangesReset();
     void clearFilters();
     void showFiltered();
+    void temporaryView();
     void showHiddenGames();
     void sortValue();
     void isNewRole();
@@ -754,6 +755,51 @@ void LibraryListTest::showFiltered()
     QVERIFY(library->platformFilter().isEmpty());
     QVERIFY(library->statusFilter().isEmpty());
     QVERIFY(library->tagFilter().isEmpty());
+}
+
+void LibraryListTest::temporaryView()
+{
+    const QString file = m_data + QStringLiteral("/settings.toml");
+    auto library = openLibrary();
+    library->setSort(QStringLiteral("play_time"));
+    library->setFavoritesOnly(true);
+    library->setSearch(QStringLiteral("mario"));
+    library->setPlatformFilter({QStringLiteral("3ds")});
+    const QByteArray saved = readFile(file);
+
+    QSignalSpy ended(library.get(), &Library::temporaryViewEnded);
+    library->showTemporary(QStringLiteral("Recently added"),
+                           {{QStringLiteral("installedOnly"), false},
+                            {QStringLiteral("sort"), QStringLiteral("added")},
+                            {QStringLiteral("descending"), true}});
+    QCOMPARE(library->temporaryView(), QStringLiteral("Recently added"));
+    QCOMPARE(library->sort(), QStringLiteral("added"));
+    QVERIFY(!library->favoritesOnly());
+    QVERIFY(library->search().isEmpty());
+    QVERIFY(library->platformFilter().isEmpty());
+    QCOMPARE(readFile(file), saved); // nothing saved while it shows
+
+    // A second jump keeps the first one's way back.
+    library->showTemporary(QStringLiteral("Largest games"), {{QStringLiteral("sort"), QStringLiteral("size")}});
+    QCOMPARE(library->temporaryView(), QStringLiteral("Largest games"));
+
+    library->endTemporaryView();
+    QCOMPARE(ended.count(), 1);
+    QVERIFY(ended.takeFirst().at(0).toBool());
+    QVERIFY(library->temporaryView().isEmpty());
+    QCOMPARE(library->sort(), QStringLiteral("play_time"));
+    QVERIFY(library->favoritesOnly());
+    QCOMPARE(library->search(), QStringLiteral("mario"));
+    QCOMPARE(library->platformFilter(), QStringList{QStringLiteral("3ds")});
+    QCOMPARE(readFile(file), saved);
+
+    // Changing a filter keeps the temporary view and saves it from then on.
+    library->showTemporary(QStringLiteral("Recently added"), {{QStringLiteral("sort"), QStringLiteral("added")}});
+    library->setFavoritesOnly(true);
+    QCOMPARE(ended.count(), 1);
+    QVERIFY(!ended.takeFirst().at(0).toBool());
+    QVERIFY(library->temporaryView().isEmpty());
+    QVERIFY(readFile(file).contains("sort = \"added\""));
 }
 
 void LibraryListTest::showHiddenGames()

@@ -240,7 +240,7 @@ MotionPopup {
         // Without the system locale the app is en_US, whose 12 h clock isn't wanted.
         const clock = General.systemLocale ? time.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
                                            : time.toLocaleTimeString(Qt.locale(), "HH:mm")
-        return time.toLocaleDateString(Qt.locale(), Locale.LongFormat) + ", " + clock
+        return time.toLocaleDateString(Qt.locale(), "ddd, " + General.shortDateFormat) + ", " + clock
     }
 
     function leave() {

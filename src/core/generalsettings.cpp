@@ -1,6 +1,7 @@
 #include "generalsettings.h"
 #include "tomlsection.h"
 #include "suggestion.h"
+#include "dateformat.h"
 
 #include <toml++/toml.hpp>
 
@@ -70,9 +71,19 @@ Parsed<GeneralSettings> parseGeneralSettings(const QByteArray &bytes, const QStr
                                  QStringLiteral("toolbar_hidden_buttons"), QStringLiteral("toolbar_button_order"),
                                  QStringLiteral("view"), QStringLiteral("grid_cover_width"),
                                  QStringLiteral("grid_panel"), QStringLiteral("grid_show_titles"),
-                                 QStringLiteral("app_icon"), QStringLiteral("notifications_place"), QStringLiteral("verbose_logs")};
+                                 QStringLiteral("app_icon"), QStringLiteral("notifications_place"), QStringLiteral("verbose_logs"),
+                                 QStringLiteral("date_format")};
     for (auto &&[k, node] : *table) {
         const QString key = toQString(k.str());
+        if (key == known.at(21)) {
+            const auto *s = node.as_string();
+            if (s && DateFormat::styles().contains(toQString(s->get())))
+                out.value.dateFormat = toQString(s->get());
+            else
+                out.warnings.append(QStringLiteral("%1: date_format must be \"auto\", \"day_month\", \"month_day\", \"numeric\" or \"iso\"")
+                                        .arg(section.where(node)));
+            continue;
+        }
         if (key == known.at(20)) {
             const auto *s = node.as_string();
             const QDateTime since = s ? QDateTime::fromString(toQString(s->get()), Qt::ISODate) : QDateTime();

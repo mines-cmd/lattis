@@ -223,14 +223,18 @@ FocusScope {
     readonly property bool canNext: hasHistory && (yearMode ? year < today.getFullYear()
         : year * 12 + month < today.getFullYear() * 12 + today.getMonth() + 1)
 
+    function dayMonth(month: int, day: int): string {
+        return new Date(2000, month - 1, day).toLocaleDateString(Qt.locale(), General.dayMonthFormat)
+    }
+
     function spanText(firstMonth: int, firstDay: int, lastMonth: int, lastDay: int): string {
-        return qsTr("%1 %2 – %3 %4").arg(firstDay).arg(shortMonth(firstMonth)).arg(lastDay).arg(shortMonth(lastMonth))
+        return qsTr("%1 – %2").arg(dayMonth(firstMonth, firstDay)).arg(dayMonth(lastMonth, lastDay))
     }
 
     function streakText(): string {
         const first = new Date(shownYear, stats.streakFirstMonth - 1, stats.streakFirstDay)
         const last = new Date(shownYear, stats.streakFirstMonth - 1, stats.streakFirstDay + stats.streakDays - 1)
-        return stats.streakDays === 1 ? qsTr("%1 %2").arg(first.getDate()).arg(shortMonth(first.getMonth() + 1))
+        return stats.streakDays === 1 ? dayMonth(first.getMonth() + 1, first.getDate())
             : spanText(first.getMonth() + 1, first.getDate(), last.getMonth() + 1, last.getDate())
     }
 
@@ -303,8 +307,7 @@ FocusScope {
     }
 
     function dateText(day: int): string {
-        const wd = new Date(shownMonthYear, shownMonth - 1, day).getDay()
-        return qsTr("%1 %2 %3").arg(Qt.locale().dayName(wd, Locale.ShortFormat)).arg(day).arg(shortMonth(shownMonth))
+        return new Date(shownMonthYear, shownMonth - 1, day).toLocaleDateString(Qt.locale(), General.weekdayDateFormat)
     }
 
     function rangeText(first: int, last: int): string {

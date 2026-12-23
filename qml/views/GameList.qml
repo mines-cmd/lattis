@@ -548,7 +548,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.leftMargin: -root.reach
             // Less the gap the chip row's cell adds even when empty; under the banner, its own spacing.
-            Layout.topMargin: (Library.collectionId !== "" ? Theme.collections.bannerSpacing : root.extraTop) - Theme.layout.spacing
+            Layout.topMargin: (searchRow.bannerShown ? Theme.collections.bannerSpacing : root.extraTop) - Theme.layout.spacing
             Layout.fillHeight: true
             clip: true
             model: Library
@@ -741,6 +741,8 @@ Rectangle {
                     // The selection goes first: the search is one more Esc away.
                     if (root.selectionCount > 0)
                         root.clearSelection()
+                    else if (searchRow.field.text === "" && Library.temporaryView !== "")
+                        Library.endTemporaryView()
                     else
                         searchRow.field.clear()
                     event.accepted = true

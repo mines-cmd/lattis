@@ -453,7 +453,7 @@ QVariantMap toVariantMap(const Overview &overview)
                                    {QStringLiteral("coverUrl"), c.coverUrl},
                                    {QStringLiteral("lastPlayed"), c.lastPlayed},
                                    {QStringLiteral("added"), c.added},
-                                   {QStringLiteral("addedText"), c.added.isValid() ? DateFormat::shortDate(c.added) : QString()},
+                                   {QStringLiteral("addedText"), c.added.isValid() ? DateFormat::compactDate(c.added) : QString()},
                                    {QStringLiteral("installed"), c.installed},
                                    {QStringLiteral("played"), c.played},
                                    {QStringLiteral("isNew"), c.isNew}});

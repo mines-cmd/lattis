@@ -109,6 +109,19 @@ QString General::setView(const QString &view)
     return finishSave(error);
 }
 
+QString General::setDateFormat(const QString &style)
+{
+    if (!DateFormat::styles().contains(style))
+        return {};
+    QString error;
+    if (style == GeneralSettings{}.dateFormat)
+        TomlPatch::removeValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("date_format"), &error);
+    else
+        TomlPatch::setValueInFile(settingsFile(), QStringLiteral("general"), QStringLiteral("date_format"),
+                                  u'"' + style + u'"', &error);
+    return finishSave(error);
+}
+
 QString General::setNotificationsPlace(const QString &place)
 {
     if (!notificationPlaces().contains(place))
@@ -756,6 +769,7 @@ void General::load()
     prevWindow.toolbarButtonOrder = m_settings.toolbarButtonOrder;
     prevWindow.view = m_settings.view;
     prevWindow.notificationsPlace = m_settings.notificationsPlace;
+    prevWindow.dateFormat = m_settings.dateFormat;
     prevWindow.gridCoverWidth = m_settings.gridCoverWidth;
     prevWindow.gridPanel = m_settings.gridPanel;
     prevWindow.gridShowTitles = m_settings.gridShowTitles;
@@ -785,6 +799,10 @@ void General::load()
         emit toolbarHiddenButtonsChanged();
     if (orderedToolbarButtons(m_settings.toolbarButtonOrder) != orderedToolbarButtons(prev.toolbarButtonOrder))
         emit toolbarButtonOrderChanged();
+    if (m_settings.dateFormat != prev.dateFormat) {
+        DateFormat::setStyle(m_settings.dateFormat);
+        emit dateFormatChanged();
+    }
     if (m_settings.view != prev.view)
         emit viewChanged();
     if (m_settings.notificationsPlace != prev.notificationsPlace)

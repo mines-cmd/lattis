@@ -329,7 +329,21 @@ ApplicationWindow {
     // A page showing the backdrop behind it, also while it fades out.
     readonly property bool pageBackdrop: Theme.backdrop.pages
         && (openPage !== "" || statsPage.visible || galleryPage.visible || overviewPage.visible)
-    readonly property bool gridView: General.view === "grid"
+    // A view shown only while Library.temporaryView lasts, so the saved one comes back with it.
+    property string viewOverride: ""
+    readonly property bool gridView: (viewOverride !== "" ? viewOverride : General.view) === "grid"
+
+    Connections {
+        target: Library
+        function onTemporaryViewEnded(restored) {
+            if (window.viewOverride === "")
+                return
+            if (restored)
+                window.changeView(General.view, true)
+            else
+                window.changeView(window.viewOverride, false)
+        }
+    }
     // Here rather than in GameGrid: a Binding destroyed with its Loader item doesn't restore the value.
     Binding { target: Library; property: "gridView"; value: window.gridView }
     readonly property Item browser: gridLoader.item ?? gameList
@@ -386,8 +400,23 @@ ApplicationWindow {
     }
 
     function switchView() {
-        const next = gridView ? "list" : "grid"
-        const apply = () => showError(qsTr("Couldn't save the setting"), General.setView(next))
+        changeView(gridView ? "list" : "grid", false)
+    }
+
+    // `temporary` shows the view without saving it, until the temporary view ends.
+    function changeView(next: string, temporary: bool) {
+        const apply = () => {
+            if (temporary) {
+                viewOverride = next === General.view ? "" : next
+            } else {
+                viewOverride = ""
+                showError(qsTr("Couldn't save the setting"), General.setView(next))
+            }
+        }
+        if ((next === "grid") === gridView) {
+            apply()
+            return
+        }
         // The pages sit over the views: switching under one would show nothing, so it closes to reveal the new view.
         if (openPage !== "") {
             apply()
@@ -2217,29 +2246,27 @@ ApplicationWindow {
             function onStatsRequested() { window.setStatsOpen(true) }
             function onFailed(title, error) { toast.fail(title, error) }
             function onUndoOffered(text, link) { toast.show(text, link) }
-            function onFilterRequested(platform, statuses, tags) {
-                Library.showFiltered(platform, statuses, tags)
+            function onFilterRequested(platform, statuses, tags, label) {
+                Library.showTemporary(label, { platform, statuses, tags })
                 window.setOverviewOpen(false)
             }
             function onYearRequested(year) {
-                Library.showFiltered("", [], [])
-                Library.yearFrom = year
-                Library.yearTo = year
+                Library.showTemporary(String(year), { yearFrom: year, yearTo: year })
                 window.setOverviewOpen(false)
             }
+            function onGameActionRequested(name, game) { window.runOn(name, game) }
+            function onModManagerRequested(id) { window.openModManager(id) }
+            function onNewTagRequested(ids) { window.browser.askNewTag(ids) }
+            function onNewCollectionRequested(ids) { window.browser.askCollection("new", "", ids) }
             function onAllBySizeRequested() {
-                Library.showFiltered("", [], [])
-                Library.installedOnly = true
-                Library.sort = "size"
-                Library.sortDescending = true
+                Library.showTemporary(qsTr("Largest games"), { installedOnly: true, sort: "size", descending: true })
                 window.setOverviewOpen(false)
             }
             function onAllRecentRequested(mode) {
                 const added = mode === "recently_added"
-                Library.showFiltered("", [], [])
-                Library.installedOnly = !added
-                Library.sort = added ? "added" : "last_played"
-                Library.sortDescending = true
+                Library.showTemporary(added ? qsTr("Recently added") : qsTr("Continue playing"),
+                                      { installedOnly: !added, sort: added ? "added" : "last_played", descending: true })
+                window.changeView("grid", true)
                 window.setOverviewOpen(false)
             }
             function onPlayRequested(id) { window.launch(Library.gameWithId(id)) }
@@ -2251,7 +2278,7 @@ ApplicationWindow {
                 case "missingArt":
                 case "missingInfo": window.openBulkLookup(window); break
                 case "updates":
-                    Library.showFiltered("steam", [], [])
+                    Library.showTemporary(qsTr("Steam games"), { platform: "steam" })
                     window.setOverviewOpen(false)
                     break
                 case "romsNotFound": window.openSettingsAt("platforms"); break

@@ -156,9 +156,9 @@ Menu {
             Translate { x: root.slideX; y: root.slideY - entries.drawerShift }
         ]
         model: root.contentModel
-        interactive: Window.window
-                     ? contentHeight + root.topPadding + root.bottomPadding > root.height
-                     : false
+        // At a fractional scale the popup's height rounds a hair below its entries', which isn't overflow.
+        readonly property bool overflows: contentHeight + root.topPadding + root.bottomPadding > root.height + 1
+        interactive: Window.window ? overflows : false
         clip: root.grows || root.reveal >= 1
         currentIndex: root.currentIndex
         cacheBuffer: 10000
@@ -171,7 +171,7 @@ Menu {
             maskSource: growMask
         }
 
-        ScrollBar.vertical: SettingsScrollBar { thin: true }
+        ScrollBar.vertical: SettingsScrollBar { thin: true; visible: entries.overflows && (root.grows || root.reveal >= 1) }
     }
 
     background: Rectangle {

@@ -453,7 +453,7 @@ FocusScope {
     signal undoOffered(string text, var link)
     signal attentionRequested(string kind)
     signal closeRequested()
-    signal filterRequested(string platform, var statuses, var tags)
+    signal filterRequested(string platform, var statuses, var tags, string label)
     signal yearRequested(int year)
     signal allBySizeRequested()
     signal allRecentRequested(string mode)
@@ -461,6 +461,35 @@ FocusScope {
     signal playRequested(string id)
     signal propertiesRequested(string id)
     signal statsRequested()
+    signal gameActionRequested(string name, var game)
+    signal modManagerRequested(string id)
+    signal newTagRequested(var ids)
+    signal newCollectionRequested(var ids)
+
+    function openGameMenu(id: string, item: Item, position: point) {
+        const game = Library.gameWithId(id)
+        if (!game || game.id === undefined)
+            return
+        gameMenu.active = true
+        const menu = gameMenu.item
+        menu.game = game
+        menu.games = []
+        menu.popup(item, position.x, position.y)
+    }
+
+    Loader {
+        id: gameMenu
+        active: false
+        source: "GameMenu.qml"
+    }
+    Connections {
+        target: gameMenu.item
+        function onChosen(name) { root.gameActionRequested(name, gameMenu.item.game) }
+        function onFailed(title, error) { root.failed(title, error) }
+        function onManagerChosen(id) { root.modManagerRequested(id) }
+        function onNewTagRequested(ids) { root.newTagRequested(ids) }
+        function onNewCollectionRequested(ids) { root.newCollectionRequested(ids) }
+    }
 
     function warmUp() {
         if (!loaded)
@@ -538,9 +567,9 @@ FocusScope {
         if (target === "stats")
             statsRequested()
         else if (target === "steam")
-            filterRequested("steam", [], [])
+            filterRequested("steam", [], [], qsTr("Steam games"))
         else
-            filterRequested("", target === "backlog" ? ["not_started"] : [], [])
+            filterRequested("", target === "backlog" ? ["not_started"] : [], [], target === "backlog" ? qsTr("Backlog") : qsTr("All games"))
     }
 
     // Steam is the only source with achievements, so the tile says it covers Steam games and not the library.
@@ -894,6 +923,7 @@ FocusScope {
                         Layout.fillWidth: true
                         overview: root.overview
                         onGameRequested: id => root.gameRequested(id)
+                        onGameMenuRequested: (id, item, position) => root.openGameMenu(id, item, position)
                         onPlayRequested: id => root.playRequested(id)
                         onAllRequested: mode => root.allRecentRequested(mode)
                         onFailed: (title, message) => root.failed(title, message)
@@ -1199,7 +1229,7 @@ FocusScope {
                             Layout.fillWidth: true
                             overview: root.overview
                             info: platformInfo
-                            onFilterRequested: platform => root.filterRequested(platform, [], [])
+                            onFilterRequested: platform => root.filterRequested(platform, [], [], platformInfo.nameOf(platform))
                         }
                     }
 
@@ -1214,7 +1244,7 @@ FocusScope {
                             regrow: root.barsGrow
                             Layout.fillWidth: true
                             overview: root.overview
-                            onFilterRequested: status => root.filterRequested("", [status], [])
+                            onFilterRequested: (status, name) => root.filterRequested("", [status], [], name)
                         }
                     }
 
@@ -1274,7 +1304,7 @@ FocusScope {
                             regrow: root.barsGrow
                             Layout.fillWidth: true
                             overview: root.overview
-                            onFilterRequested: tag => root.filterRequested("", [], [tag])
+                            onFilterRequested: tag => root.filterRequested("", [], [tag], tag)
                         }
                     }
 
@@ -1344,7 +1374,7 @@ FocusScope {
                             Layout.fillWidth: true
                             overview: root.overview
                             onGameRequested: id => root.gameRequested(id)
-                            onSteamRequested: root.filterRequested("steam", [], [])
+                            onSteamRequested: root.filterRequested("steam", [], [], qsTr("Steam games"))
                         }
                     }
                 }

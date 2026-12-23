@@ -100,6 +100,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments, c
     library.setNewDays(general.newDays());
     QObject::connect(&general, &General::overviewChanged, &library,
                      [&library, &general] { library.setNewDays(general.newDays()); });
+    QObject::connect(&general, &General::dateFormatChanged, &library, [&library] { library.refreshDates(); });
     library.setViewStateFile(AppPaths::stateDir() + QStringLiteral("/view-") + AppPaths::dataDirKey(dataDir)
                              + QStringLiteral(".json"));
     GameRunner &runner = m_runner.emplace(&library, dataDir, AppLog::dir());

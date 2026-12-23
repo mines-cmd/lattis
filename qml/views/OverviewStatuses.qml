@@ -16,7 +16,7 @@ OverviewCard {
     readonly property int unsetCount: allCounts.find(c => c.status === "none")?.count ?? 0
     readonly property int total: counts.reduce((sum, c) => sum + c.count, 0)
 
-    signal filterRequested(string status)
+    signal filterRequested(string status, string name)
 
     function countText(c): string {
         return String(c.count)
@@ -44,7 +44,7 @@ OverviewCard {
             fraction: root.total > 0 ? modelData.count / root.total : 0
             grown: root.barsGrown
             onGrew: root.barsGrown = true
-            onClicked: root.filterRequested(modelData.status)
+            onClicked: root.filterRequested(modelData.status, modelData.name)
         }
     }
 
@@ -61,7 +61,7 @@ OverviewCard {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.filterRequested("none")
+            onClicked: root.filterRequested("none", qsTr("No status"))
         }
     }
 }

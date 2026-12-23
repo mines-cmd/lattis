@@ -24,7 +24,14 @@ OverviewCard {
     readonly property int rows: expanded ? 3 : 1
     readonly property var shown: games.slice(0, columns * rows)
 
+    // How far the date pill and the New badge reach past the covers, kept inside the height animation's clip.
+    readonly property int bottomHang: hang.below
+    readonly property int topHang: recent ? hang.above : 0
+
+    readonly property CoverPillHang hang: CoverPillHang { style: Theme.overview }
+
     signal gameRequested(string id)
+    signal gameMenuRequested(string id, Item item, point position)
     signal playRequested(string id)
     signal allRequested(string mode)
     signal failed(string title, string message)
@@ -111,7 +118,6 @@ OverviewCard {
             visible: root.total > root.columns * 3
             Layout.rightMargin: root.canExpand ? 0 : -rightPadding
             text: qsTr("View all")
-            trailingIcon: Icons.chevronRight
             onClicked: root.allRequested(root.shelf)
         }
 
@@ -139,12 +145,16 @@ OverviewCard {
 
     AnimatedHeight {
         visible: root.games.length > 0
+        Layout.topMargin: -root.topHang
+        Layout.bottomMargin: -root.bottomHang
         Grid {
             id: grid
             Layout.fillWidth: true
+            Layout.topMargin: root.topHang
+            Layout.bottomMargin: root.bottomHang
             columns: root.columns
             columnSpacing: root.gap
-            rowSpacing: root.gap
+            rowSpacing: Math.max(root.gap, root.bottomHang + root.topHang + Theme.layout.spacingSmall)
 
             Repeater {
                 model: root.shown
@@ -184,6 +194,7 @@ OverviewCard {
                         }
 
                         CoverPill {
+                            z: 1
                             style: Theme.overview
                             text: (root.recent ? entry.modelData.addedText : entry.modelData.lastPlayedText) ?? ""
                             isNew: root.recent && entry.modelData.isNew === true
@@ -192,7 +203,13 @@ OverviewCard {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.gameRequested(entry.modelData.id)
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.RightButton)
+                                    root.gameMenuRequested(entry.modelData.id, cover, Qt.point(mouse.x, mouse.y))
+                                else
+                                    root.gameRequested(entry.modelData.id)
+                            }
                             Accessible.role: Accessible.Button
                             Accessible.name: entry.modelData.title
                         }

@@ -110,7 +110,7 @@ AppDialog {
             return qsTr("Today")
         if (days === 1)
             return qsTr("Yesterday")
-        return date.toLocaleDateString(Qt.locale(), qsTr("ddd, d MMM"))
+        return date.toLocaleDateString(Qt.locale(), General.weekdayDateFormat)
     }
 
     function timeText(date: date): string {

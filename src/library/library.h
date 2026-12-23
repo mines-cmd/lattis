@@ -126,6 +126,7 @@ class Library : public QAbstractListModel
     Q_PROPERTY(QVariantList tags READ tags NOTIFY tagsChanged)
     Q_PROPERTY(QVariantList collections READ collections NOTIFY collectionsChanged)
     Q_PROPERTY(QString collectionId READ collectionId NOTIFY collectionChanged)
+    Q_PROPERTY(QString temporaryView READ temporaryView NOTIFY temporaryViewChanged)
     Q_PROPERTY(QVariantList railPins READ railPins NOTIFY collectionsChanged)
     Q_PROPERTY(QVariantMap collection READ collection NOTIFY collectionChanged)
     Q_PROPERTY(bool tagsOpen READ tagsOpen WRITE setTagsOpen NOTIFY tagsOpenChanged)
@@ -298,6 +299,11 @@ public:
     bool savesUnfolded() const { return m_savesUnfolded; }
     void setSavesUnfolded(bool unfolded);
     Q_INVOKABLE void showFiltered(const QString &platform, const QStringList &statuses, const QStringList &tags);
+    // Nothing is saved while it shows, so quitting there leaves the user's own view for the next start.
+    Q_INVOKABLE void showTemporary(const QString &label, const QVariantMap &spec);
+    Q_INVOKABLE void endTemporaryView();
+    void refreshDates();
+    QString temporaryView() const { return m_temporary ? m_temporary->label : QString(); }
 
     Q_INVOKABLE void toggleGroup(const QString &group);
     Q_INVOKABLE bool matchesSearch(const QString &text, const QString &search) const;
@@ -700,6 +706,9 @@ signals:
     void achievementStatesChanged();
     void collectionsChanged();
     void collectionChanged();
+    void temporaryViewChanged();
+    // restored: Back put the old view back; otherwise the user changed something and kept this one.
+    void temporaryViewEnded(bool restored);
     void tagsOpenChanged();
     void savesUnfoldedChanged();
     void notInstalledHiddenChanged();
@@ -1008,6 +1017,19 @@ private:
         QStringList platforms;
     };
     std::optional<HeldFilters> m_held;
+    struct TemporaryView
+    {
+        QString label;
+        ListSettings list;
+        QStringList steam;
+        QStringList excludedSteam;
+        QStringList platforms;
+        QString search;
+        QString collectionId;
+    };
+    std::optional<TemporaryView> m_temporary;
+    bool m_applyingTemporary = false;
+    void keepTemporaryView();
     // The open collection sets its own sort or grouping; the held list has the ones to go back to.
     bool m_viewOverridden = false;
     void applyCollectionView(const Collection &collection);

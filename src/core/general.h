@@ -92,7 +92,12 @@ class General : public QObject
     Q_PROPERTY(QString overviewShelf READ overviewShelf NOTIFY overviewChanged)
     Q_PROPERTY(QStringList overviewExpanded READ overviewExpanded NOTIFY overviewChanged)
     Q_PROPERTY(int newDays READ newDays NOTIFY overviewChanged)
-    Q_PROPERTY(QString shortDateFormat READ shortDateFormat CONSTANT)
+    Q_PROPERTY(QString dateFormat READ dateFormat NOTIFY dateFormatChanged)
+    Q_PROPERTY(QString shortDateFormat READ shortDateFormat NOTIFY dateFormatChanged)
+    Q_PROPERTY(QString compactDateFormat READ compactDateFormat NOTIFY dateFormatChanged)
+    Q_PROPERTY(QString weekdayDateFormat READ weekdayDateFormat NOTIFY dateFormatChanged)
+    Q_PROPERTY(QString inputDateFormat READ inputDateFormat NOTIFY dateFormatChanged)
+    Q_PROPERTY(QString dayMonthFormat READ dayMonthFormat NOTIFY dateFormatChanged)
     Q_PROPERTY(bool startAtLogin READ startAtLogin NOTIFY loginChanged)
     Q_PROPERTY(bool startAtLoginOurs READ startAtLoginOurs NOTIFY loginChanged)
     Q_PROPERTY(QStringList problems READ problems NOTIFY settingsChanged)
@@ -172,7 +177,14 @@ public:
     QString overviewShelf() const { return m_overviewLayout.shelf; }
     QStringList overviewExpanded() const { return m_overviewLayout.expanded; }
     int newDays() const { return m_overviewLayout.newDays; }
+    QString dateFormat() const { return m_settings.dateFormat; }
     QString shortDateFormat() const { return DateFormat::shortFormat(); }
+    QString compactDateFormat() const { return DateFormat::compactFormat(); }
+    QString weekdayDateFormat() const { return DateFormat::weekdayFormat(); }
+    QString inputDateFormat() const { return DateFormat::inputFormat(); }
+    QString dayMonthFormat() const { return DateFormat::dayMonthFormat(); }
+    Q_INVOKABLE QStringList dateFormats() const { return DateFormat::styles(); }
+    Q_INVOKABLE QString datePreview(const QString &style) const { return DateFormat::preview(style, QDate::currentDate()); }
     bool startAtLogin() const { return m_loginExists && m_loginEnabled; }
     bool startAtLoginOurs() const { return m_loginOurs; }
     QStringList problems() const { return m_problems; }
@@ -191,6 +203,7 @@ public:
     Q_INVOKABLE QString setRailHidden(bool value);
     Q_INVOKABLE QString setToolbar(bool value);
     Q_INVOKABLE QString setView(const QString &view);
+    Q_INVOKABLE QString setDateFormat(const QString &style);
     Q_INVOKABLE QString setNotificationsPlace(const QString &place);
     Q_INVOKABLE QString setGridCoverWidth(int width);
     Q_INVOKABLE QString setGridPanel(bool shown);
@@ -240,6 +253,7 @@ signals:
     void railHiddenChanged();
     void toolbarChanged();
     void viewChanged();
+    void dateFormatChanged();
     void notificationsPlaceChanged();
     void bellPlaceChanged();
     void gridChanged();

@@ -1,5 +1,6 @@
 #include "problemsread.h"
 #include "autostart.h"
+#include "dateformat.h"
 #include "general.h"
 #include "gamepagemigration.h"
 #include "gamepagesettings.h"
@@ -43,6 +44,7 @@ private slots:
     void railButtonOrderSetting();
     void toolbarSettings();
     void notificationsPlaceSetting();
+    void dateFormatSetting();
     void bellPlaceFollowsTheSettings();
     void gridSettings();
     void gridGamePageLists();
@@ -600,6 +602,62 @@ void GeneralTest::notificationsPlaceSetting()
     QCOMPARE(general.notificationsPlace(), QStringLiteral("auto"));
     QVERIFY(settings.open(QIODevice::ReadOnly));
     QVERIFY(!settings.readAll().contains("notifications_place"));
+}
+
+void GeneralTest::dateFormatSetting()
+{
+    const auto parse = [](const char *text) {
+        return parseGeneralSettings(text, QStringLiteral("settings.toml"));
+    };
+    QCOMPARE(parse("[general]\n").value.dateFormat, QStringLiteral("auto"));
+    for (const QString &style : DateFormat::styles()) {
+        const auto r = parse(QStringLiteral("[general]\ndate_format = \"%1\"\n").arg(style).toUtf8());
+        QCOMPARE(r.value.dateFormat, style);
+        QVERIFY(r.warnings.isEmpty());
+    }
+    const auto bad = parse("[general]\ndate_format = \"d MMM\"\n");
+    QCOMPARE(bad.value.dateFormat, QStringLiteral("auto"));
+    QVERIFY(bad.warnings.first().contains(QLatin1String("date_format must be")));
+
+    const QLocale before;
+    QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedKingdom));
+    const auto restore = qScopeGuard([&] {
+        QLocale::setDefault(before);
+        DateFormat::setStyle(QStringLiteral("auto"));
+    });
+    const QDate day(2026, 12, 18);
+    DateFormat::setStyle(QStringLiteral("auto")); // the UK writes the day first
+    QCOMPARE(DateFormat::compactDate(day), QStringLiteral("18 Dec 26"));
+    QCOMPARE(DateFormat::shortDate(day), QStringLiteral("18 Dec 2026"));
+    DateFormat::setStyle(QStringLiteral("month_day"));
+    QCOMPARE(DateFormat::compactDate(day), QStringLiteral("Dec 18, 26"));
+    QCOMPARE(DateFormat::weekdayDate(day), QStringLiteral("Fri, Dec 18"));
+    QCOMPARE(DateFormat::inputFormat(), QStringLiteral("MM/dd/yyyy"));
+    DateFormat::setStyle(QStringLiteral("numeric"));
+    QCOMPARE(DateFormat::compactDate(day), QStringLiteral("18/12/26"));
+    DateFormat::setStyle(QStringLiteral("iso"));
+    QCOMPARE(DateFormat::compactDate(day), QStringLiteral("2026-12-18"));
+    DateFormat::setStyle(QStringLiteral("nonsense"));
+    QCOMPARE(DateFormat::style(), QStringLiteral("auto"));
+
+    QTemporaryDir data;
+    General general(data.path());
+    QFile settings(data.filePath(QStringLiteral("settings.toml")));
+    QVERIFY(settings.open(QIODevice::WriteOnly));
+    settings.close();
+    QSignalSpy changed(&general, &General::dateFormatChanged);
+    QSignalSpy windowChanged(&general, &General::settingsChanged);
+    QCOMPARE(general.setDateFormat(QStringLiteral("month_day")), QString());
+    QCOMPARE(general.dateFormat(), QStringLiteral("month_day"));
+    QCOMPARE(general.compactDateFormat(), QStringLiteral("MMM d, yy"));
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(windowChanged.size(), 0);
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(settings.readAll().contains("date_format = \"month_day\""));
+    settings.close();
+    QCOMPARE(general.setDateFormat(QStringLiteral("auto")), QString());
+    QVERIFY(settings.open(QIODevice::ReadOnly));
+    QVERIFY(!settings.readAll().contains("date_format"));
 }
 
 void GeneralTest::bellPlaceFollowsTheSettings()

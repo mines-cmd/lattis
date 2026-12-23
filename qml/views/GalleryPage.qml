@@ -400,8 +400,8 @@ FocusScope {
     function whenText(item: var): string {
         const t = item.time
         const day = grouping === "month" ? t.toLocaleDateString(Qt.locale(), qsTr("ddd d"))
-                  : grouping === "game" ? t.toLocaleDateString(Qt.locale(), qsTr("ddd d MMM yyyy"))
-                  : t.toLocaleDateString(Qt.locale(), qsTr("d MMM yyyy"))
+                  : grouping === "game" ? t.toLocaleDateString(Qt.locale(), "ddd, " + General.shortDateFormat)
+                  : t.toLocaleDateString(Qt.locale(), General.shortDateFormat)
         // Without the system locale the app is en_US, whose 12 h clock isn't wanted.
         const time = General.systemLocale ? t.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
                                           : t.toLocaleTimeString(Qt.locale(), "HH:mm")

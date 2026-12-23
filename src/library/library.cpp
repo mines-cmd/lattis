@@ -702,6 +702,11 @@ void Library::applyListSettings(const ListSettings &incoming)
 
 void Library::saveListSettings()
 {
+    if (m_temporary) {
+        if (m_applyingTemporary)
+            return;
+        keepTemporaryView();
+    }
     const ListSettings now = listSettings();
     const QList<std::pair<QString, QString>> changes = listSettingsChanges(m_savedList, now);
     if (changes.isEmpty())
@@ -2206,7 +2211,7 @@ QVariant Library::data(const QModelIndex &index, int role) const
         if (m_sort == QLatin1String("year") && game->year > 0)
             return QString::number(game->year);
         if (m_sort == QLatin1String("added") && game->added.isValid())
-            return DateFormat::shortDate(game->added);
+            return DateFormat::compactDate(game->added);
         if (m_sort == QLatin1String("size") && game->sizeBytes > 0)
             return sizeText(game->sizeBytes);
         if (m_sort == QLatin1String("achievements")) {
@@ -2605,7 +2610,8 @@ void Library::setMoreOpen(bool open)
         return;
     m_moreOpen = open;
     emit moreOpenChanged();
-    saveListSettings();
+    if (!m_temporary)
+        saveListSettings();
 }
 
 QVariantList Library::playTimeChoices() const
@@ -2686,6 +2692,70 @@ void Library::showFiltered(const QString &platform, const QStringList &statuses,
     setStatusFilter(statuses);
     setTagFilter(tags);
     setPlatformFilter({platform});
+}
+
+
+void Library::showTemporary(const QString &label, const QVariantMap &spec)
+{
+    if (!m_temporary) {
+        m_temporary = TemporaryView{label,
+                                    listSettings(),
+                                    m_held ? m_held->steam : m_steamFilter,
+                                    m_held ? m_held->excludedSteam : m_excludedSteam,
+                                    m_held ? m_held->platforms : m_platformFilter,
+                                    m_search,
+                                    m_collectionId};
+    } else {
+        m_temporary->label = label;
+    }
+    m_applyingTemporary = true;
+    showFiltered(spec.value(QStringLiteral("platform")).toString(), spec.value(QStringLiteral("statuses")).toStringList(),
+                 spec.value(QStringLiteral("tags")).toStringList());
+    if (spec.contains(QStringLiteral("installedOnly")))
+        setInstalledOnly(spec.value(QStringLiteral("installedOnly")).toBool());
+    if (spec.contains(QStringLiteral("yearFrom")))
+        setYearFrom(spec.value(QStringLiteral("yearFrom")).toInt());
+    if (spec.contains(QStringLiteral("yearTo")))
+        setYearTo(spec.value(QStringLiteral("yearTo")).toInt());
+    if (spec.contains(QStringLiteral("sort")))
+        setSort(spec.value(QStringLiteral("sort")).toString());
+    if (spec.contains(QStringLiteral("descending")))
+        setSortDescending(spec.value(QStringLiteral("descending")).toBool());
+    m_applyingTemporary = false;
+    emit temporaryViewChanged();
+}
+
+void Library::endTemporaryView()
+{
+    if (!m_temporary)
+        return;
+    const TemporaryView before = *m_temporary;
+    m_temporary.reset();
+    leaveCollection(false);
+    m_steamFilter = before.steam;
+    m_excludedSteam = before.excludedSteam;
+    applyListSettings(before.list);
+    setPlatformFilter(existingPlatforms(before.platforms));
+    setSearch(before.search);
+    if (!before.collectionId.isEmpty())
+        openCollection(before.collectionId);
+    filtersEdited();
+    emit temporaryViewChanged();
+    emit temporaryViewEnded(true);
+}
+
+// The user changed the temporary view, so it becomes theirs: saved from here on, with no way back.
+void Library::keepTemporaryView()
+{
+    m_temporary.reset();
+    emit temporaryViewChanged();
+    emit temporaryViewEnded(false);
+}
+
+void Library::refreshDates()
+{
+    if (rowCount() > 0)
+        emit dataChanged(index(0), index(rowCount() - 1));
 }
 
 void Library::setSteamFilter(const QStringList &kinds)
@@ -2863,6 +2933,8 @@ void Library::updateCollections()
 
 void Library::openCollection(const QString &id)
 {
+    if (m_temporary && !m_applyingTemporary)
+        endTemporaryView();
     enterCollection(id, true);
 }
 

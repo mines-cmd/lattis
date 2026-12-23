@@ -28,6 +28,7 @@ struct GeneralSettings
     QString skippedUpdate;
     QString view = QStringLiteral("list");
     QString notificationsPlace = QStringLiteral("auto");
+    QString dateFormat = QStringLiteral("auto");
     int gridCoverWidth = 220;
     bool gridPanel = true;
     bool gridShowTitles = false;

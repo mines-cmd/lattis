@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 FocusScope {
     id: root
 
-    readonly property string format: General.shortDateFormat
+    readonly property string format: General.inputDateFormat
     readonly property var order: ["d", "M", "y"].sort((a, b) => format.indexOf(a) - format.indexOf(b))
     readonly property string separator: (format.match(/[^dMy\s]/) ?? ["/"])[0]
     readonly property var parts: ({

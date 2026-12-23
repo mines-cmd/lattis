@@ -16,6 +16,8 @@ ColumnLayout {
     // the search box and the buttons keep.
     property real inlineWidth: 0
     readonly property bool bannerInline: inlineWidth > 0
+    readonly property bool temporary: Library.temporaryView !== ""
+    readonly property bool bannerShown: Library.collectionId !== "" || temporary
     readonly property bool joined: Theme.search.joinedButtons && Theme.search.showFilterButton
     readonly property real buttonGap: joined ? 0 : Theme.search.buttonSpacing
     property alias field: search
@@ -460,10 +462,10 @@ ColumnLayout {
     }
     }
 
-    // The open collection: its name and size, and × to leave it.
+    // The open collection (its name and size, and × to leave it), or a temporary view from the overview (Back).
     Rectangle {
         parent: root.bannerInline ? topRow : root
-        visible: Library.collectionId !== ""
+        visible: root.bannerShown
         Layout.fillWidth: true
         Layout.leftMargin: -root.reach
         Layout.topMargin: root.bannerInline ? 0 : root.extraTop - Theme.layout.spacing
@@ -479,13 +481,13 @@ ColumnLayout {
 
             Label {
                 Layout.fillWidth: true
-                text: Library.collection.name ?? ""
+                text: root.temporary ? Library.temporaryView : Library.collection.name ?? ""
                 color: Theme.collections.bannerText
                 font.weight: Theme.font.strongWeight
                 elide: Text.ElideRight
             }
             Label {
-                text: qsTr("%n game(s)", "", Library.collection.count ?? 0)
+                text: qsTr("%n game(s)", "", root.temporary ? Library.gameCount : Library.collection.count ?? 0)
                 color: Theme.collections.bannerCountColor
                 font.pixelSize: Theme.list.sortValueFontSize
             }
@@ -493,23 +495,37 @@ ColumnLayout {
                 id: leaveButton
                 Layout.rightMargin: Theme.layout.spacingSmall
                 padding: Theme.layout.spacingSmall
-                text: qsTr("Leave the collection")
+                text: root.temporary ? qsTr("Back") : qsTr("Leave the collection")
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
-                onClicked: Library.closeCollection()
+                onClicked: root.temporary ? Library.endTemporaryView() : Library.closeCollection()
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                ToolTip.visible: hovered
+                ToolTip.visible: hovered && !root.temporary
                 ToolTip.delay: Theme.tooltip.delay
                 ToolTip.text: text
 
                 background: null
-                contentItem: Icon {
-                    id: leaveIcon
-                    path: Icons.close
-                    size: Theme.list.sortValueFontSize + 2
-                    color: Theme.collections.bannerText
+                contentItem: Row {
+                    spacing: Theme.layout.spacingSmall
                     opacity: leaveButton.hovered ? 1 : 0.7
+
+                    Icon {
+                        id: leaveIcon
+                        anchors.verticalCenter: parent.verticalCenter
+                        path: root.temporary ? Icons.arrowUp : Icons.close
+                        rotation: root.temporary ? -90 : 0
+                        size: Theme.list.sortValueFontSize + 2
+                        color: Theme.collections.bannerText
+                    }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.temporary
+                        text: leaveButton.text
+                        color: Theme.collections.bannerText
+                        font.pixelSize: Theme.list.sortValueFontSize
+                        font.weight: Theme.font.strongWeight
+                    }
                 }
             }
         }
