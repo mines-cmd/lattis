@@ -68,7 +68,7 @@ Follows the [two-way toggles](customize-basics.md#two-way-and-three-way-toggles-
 - `tile_value_size`, `tile_primary_value`, `tile_padding_x`: the tiles across the top.
 - `tile_hover_tint`: the wash over a tile or a row in a card under the mouse, here and on Play statistics.
 
-### Continue playing
+### Continue playing and Recently added
 
 - `cover_width`, `cover_max_width`, `cover_ratio`: as many covers as fit the card's width at `cover_width` make a row, widened to fill it up to `cover_max_width`; the ratio is height to width.
 - `cover_title_size`, `cover_title_color`, `cover_title_padding`: the title shown centered on a cover that has no art.
