@@ -100,6 +100,8 @@ Item {
             overviewPage.item.editForScreenshot(mode.split("/")[1] ?? "")
         else if (mode.startsWith("saves"))
             overviewPage.item.savesForScreenshot(mode)
+        else if (mode.startsWith("all/"))
+            overviewPage.item.allRecentRequested(mode.slice("all/".length))
     }
 
     function statsForScreenshot(spec) {

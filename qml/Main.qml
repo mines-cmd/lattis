@@ -2074,6 +2074,9 @@ ApplicationWindow {
                     // Start from the list's selection; the grid's first own pick replaces these.
                     item.selectedId = gameList.selectedId
                     item.selection = gameList.selection
+                    item.pickFirst = gameList.pickFirst
+                    // Its Component.onCompleted already synced to the stored game, which a temporary view may have replaced.
+                    item.syncSelection()
                     window.gridSelection = { id: item.selectedId, ids: Object.keys(item.selection) }
                 }
             }
@@ -2346,8 +2349,11 @@ ApplicationWindow {
             }
             function onAllRecentRequested(mode) {
                 const added = mode === "recently_added"
-                Library.showTemporary(added ? qsTr("Recently added") : qsTr("Continue playing"),
-                                      { installedOnly: !added, sort: added ? "added" : "last_played", descending: true })
+                const spec = { installedOnly: !added, sort: added ? "added" : "last_played", descending: true }
+                // Ungrouped, so the newest games come first rather than the newest of each group.
+                if (added)
+                    spec.groupBy = "none"
+                Library.showTemporary(added ? qsTr("Recently added") : qsTr("Continue playing"), spec)
                 window.changeView("grid", true)
                 window.setOverviewOpen(false)
             }

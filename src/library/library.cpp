@@ -2723,6 +2723,14 @@ void Library::showTemporary(const QString &label, const QVariantMap &spec)
             setSort(spec.value(QStringLiteral("sort")).toString());
         if (spec.contains(QStringLiteral("descending")))
             setSortDescending(spec.value(QStringLiteral("descending")).toBool());
+        // Both views': the window may switch to the other one once the temporary view is set.
+        const QString groupBy = spec.value(QStringLiteral("groupBy")).toString();
+        if (listGroupings().contains(groupBy) && (m_groupBy != groupBy || m_gridGroupBy != groupBy)) {
+            m_groupBy = groupBy;
+            m_gridGroupBy = groupBy;
+            emit groupByChanged();
+            rebuild();
+        }
         m_applyingTemporary = false;
     }
     emit temporaryViewChanged();

@@ -178,6 +178,8 @@ Item {
     property int currentRow: -1
     // Instant: keys repeat too often to animate a scroll.
     onCurrentRowChanged: {
+        if (!syncing)
+            pickFirst = false
         updateCurrent()
         if (!keepScroll)
             showIndex(currentRow)
@@ -202,11 +204,18 @@ Item {
     // Untyped, as itemAtIndex() gives a plain Item, which has no coverAt.
     function lineItem(index) { return grid.itemAtIndex(index) }
 
+    // A temporary view starts on its first game. Held until the user moves: the switch into the
+    // grid regroups the games after the view starts, and the first game before it is somewhere down the grid.
+    property bool pickFirst: false
+    property bool syncing: false
+
     function syncSelection() {
-        let row = Library.rowOfGame(selectedId)
+        let row = pickFirst ? -1 : Library.rowOfGame(selectedId)
         if (row < 0)
             row = Library.nextGameRow(-1, 1)
+        syncing = true
         currentRow = row
+        syncing = false
         if (row < 0)
             currentGame = ({})
         else
@@ -669,9 +678,14 @@ Item {
     Connections {
         target: Library
         function onModelAboutToBeReset() { root.contentYBeforeReset = grid.contentY }
+        // The kept selection, far down the view, would scroll there.
         function onTemporaryViewChanged() {
-            if (Library.temporaryView !== "")
-                grid.contentY = grid.originY
+            if (Library.temporaryView === "")
+                return
+            root.selection = ({})
+            root.pickFirst = true
+            root.syncSelection()
+            grid.contentY = grid.originY
         }
         function onModelReset() { Qt.callLater(root.syncSelection) }
         function onRowsInserted() { Qt.callLater(root.syncSelection) }

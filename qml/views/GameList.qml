@@ -30,11 +30,17 @@ Rectangle {
     readonly property int selectionCount: Object.keys(selection).length
     property string anchorId
 
+    // As the grid's: a temporary view starts on its first game until the user moves.
+    property bool pickFirst: false
+    property bool syncing: false
+
     function syncSelection() {
-        let row = Library.rowOfGame(selectedId)
+        let row = pickFirst ? -1 : Library.rowOfGame(selectedId)
         if (row < 0)
             row = Library.nextGameRow(-1, 1)
+        syncing = true
         list.currentIndex = row
+        syncing = false
         if (row < 0)
             currentGame = ({})
         else
@@ -471,9 +477,14 @@ Rectangle {
     Connections {
         target: Library
         function onModelAboutToBeReset() { root.contentYBeforeReset = list.contentY }
+        // The kept selection, far down the view, would scroll there.
         function onTemporaryViewChanged() {
-            if (Library.temporaryView !== "")
-                list.contentY = list.originY
+            if (Library.temporaryView === "")
+                return
+            root.selection = ({})
+            root.pickFirst = true
+            root.syncSelection()
+            list.contentY = list.originY
         }
         function onModelReset() { Qt.callLater(root.syncSelection) }
         function onRowsInserted() { Qt.callLater(root.syncSelection) }
@@ -582,7 +593,11 @@ Rectangle {
                 maskSpreadAtMin: 1
             }
 
-            onCurrentIndexChanged: root.updateCurrent()
+            onCurrentIndexChanged: {
+                if (!root.syncing)
+                    root.pickFirst = false
+                root.updateCurrent()
+            }
 
             MotionNumber {
                 id: scrollGlide
