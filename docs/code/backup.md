@@ -192,7 +192,7 @@ A failure (the host refusing, a plan that fails, too little room, a write error)
 
 Archives are `.tar.zst` with pax extended headers (for long names and metadata). Compression is zstd at level 3, on several threads. Symlinks are stored as links and never followed during write or extract. Owners are not stored; permissions and timestamps are.
 
-`Archive::Writer` manages one `libarchive` write context. `addData()` writes bytes directly (for the manifest). `addTree()` walks a folder recursively, applying a `Skip` callback; it follows a folder that is itself a symlink (save folders are sometimes symlinked elsewhere) but does not follow links inside. `SavesBackup` does the same for a saved path that is itself a link to a folder (`isSourceFolder`). `addPath()` adds a single entry without descending.
+`Archive::Writer` manages one `libarchive` write context. `addData()` writes bytes directly (for the manifest). `addTree()` walks a folder recursively, applying a `Skip` callback; it follows a folder that is itself a symlink (save folders are sometimes symlinked elsewhere) but does not follow links inside. `SavesBackup` does the same for a saved path that is itself a link to a folder (`isSourceFolder`). `addPath()` adds a single entry without descending. `open()` writes a `.tar.zst` by default, or a zip with `Format::Zip` (no zstd; `CrashReport` uses it for what a user attaches to an issue).
 
 `Archive::extract()` extracts into multiple `Destination`s in one pass over the archive. It validates every entry:
 

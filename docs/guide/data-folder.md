@@ -36,6 +36,8 @@ Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/l
 
 Lattis writes down what happens, so that a problem can be looked into afterwards. The logs are in `~/.local/state/lattis/logs/`. **Open folder** beside "Logs", under Troubleshooting on Settings → General, opens it, and [Reporting a problem](getting-started.md#reporting-a-problem) says which file to send.
 
+**Copy report**, in the same card, packs the newest log, the one before it and your games' output into one `lattis-report-<date>-<time>.zip` in that folder (the newest 5 are kept), with passwords and tokens masked and your home folder written as `~`; it copies the zip's path and shows it in your file manager.
+
 **Detailed logs**, beside it, adds the debug lines Lattis normally leaves out, which helps when a problem has to be tracked down. It applies at once, and it turns itself off after 24 hours so it doesn't fill the 10 MB of a file for months; the header of each log says `verbose: yes` or `verbose: no`. Starting Lattis with `--verbose` does the same for that run. A `QT_LOGGING_RULES` environment variable still has the last word.
 
 | Path | What's in it |

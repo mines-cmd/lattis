@@ -1,5 +1,6 @@
 #include "gamerunner.h"
 #include "applog.h"
+#include "crashreport.h"
 #include "detachedprocess.h"
 #include "emulators.h"
 #include "flatpakid.h"
@@ -20,6 +21,9 @@
 #include "steamshortcuts.h"
 #include "tomlpatch.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -2666,6 +2670,32 @@ QString GameRunner::openPath(const QString &path)
     if (!::openUrl(QUrl::fromLocalFile(expanded)))
         return tr("Could not open %1").arg(path);
     return {};
+}
+
+void GameRunner::makeReport(const QString &log)
+{
+    m_logPool.start([this, log] {
+        AppLog::prepareThread();
+        CrashReport::Options options;
+        options.log = log;
+        const CrashReport::Result result = CrashReport::make(options);
+        QMetaObject::invokeMethod(
+            this, [this, log, result] { emit reportMade(log, result.path, result.error); }, Qt::QueuedConnection);
+    });
+}
+
+void GameRunner::revealPath(const QString &path)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("/org/freedesktop/FileManager1"),
+        QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
+    message << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, path] {
+        watcher->deleteLater();
+        if (watcher->isError())
+            ::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    });
 }
 
 bool GameRunner::folderExists(const QString &path) const

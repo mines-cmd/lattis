@@ -43,6 +43,8 @@ class GameRunner : public QObject
     QML_SINGLETON
 
     Q_PROPERTY(QStringList running READ running NOTIFY runningChanged)
+    // The project's new-issue page, where a report is attached.
+    Q_PROPERTY(QString issueUrl READ issueUrl CONSTANT)
     Q_PROPERTY(QStringList runningManagers READ runningManagers NOTIFY runningChanged)
     // Running games that are still getting ready: umu-launcher is downloading Proton and its runtime (first run).
     Q_PROPERTY(QStringList installing READ installing NOTIFY runningChanged)
@@ -77,6 +79,12 @@ public:
     Q_INVOKABLE QString openPath(const QString &path);
     // Masks the secrets in the game output files, off the main thread; `logsScrubbed` carries the number returned.
     Q_INVOKABLE int scrubLogs();
+    // Writes the report zip off the main thread (CrashReport::make) for `log`, or this run's log when empty;
+    // `reportMade` says how it went, with `log` as given.
+    static QString issueUrl() { return QStringLiteral("https://github.com/mines-cmd/lattis/issues/new"); }
+    Q_INVOKABLE void makeReport(const QString &log);
+    // Opens the file manager with the file selected, or its folder alone when the file manager can't.
+    Q_INVOKABLE void revealPath(const QString &path);
     Q_INVOKABLE bool folderExists(const QString &path) const;
     Q_INVOKABLE QString openFile(const QString &path);
     QString problemFile(const QString &message) const;
@@ -228,6 +236,7 @@ public:
     void setSessionPollInterval(int ms) { m_sessionPollMs = ms; }
 
 signals:
+    void reportMade(const QString &log, const QString &path, const QString &error);
     void epicUninstalled(const QString &gameId, const QVariantMap &result);
     void flatpakUninstalled(const QString &gameId, const QString &error);
     void epicInstallInfo(const QString &appName, const QVariantMap &plan);

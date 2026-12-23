@@ -727,7 +727,7 @@ ApplicationWindow {
                         target: general.item
                         function onRunSetupGuide() { root.runSetupGuide() }
                         function onOpenUpdate() { root.openUpdate() }
-                        function onMessage(text) { root.showMessage(text) }
+                        function onMessage(text, link) { root.showMessage(text, link) }
                     }
                 }
 

@@ -133,6 +133,12 @@ void trim(const QString &path, qint64 maxBytes)
     writeAtomically(path, "[Lattis removed the older output]\n" + tail);
 }
 
+QByteArray masked(QByteArray bytes)
+{
+    maskLines(bytes);
+    return bytes;
+}
+
 void sweep(const QString &folder, const std::atomic<bool> *stop)
 {
     const QDir dir(folder);

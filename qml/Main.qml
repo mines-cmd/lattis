@@ -162,6 +162,23 @@ ApplicationWindow {
         }
     }
 
+    // The Needs you item's Copy report; the Troubleshooting card's own report is told in the Settings window.
+    Connections {
+        target: GameRunner
+        function onReportMade(log, path, problem) {
+            if (log === "")
+                return
+            if (problem !== "") {
+                toast.fail(qsTr("Couldn't save the report"), problem)
+                return
+            }
+            GameRunner.copyText(path)
+            GameRunner.revealPath(path)
+            toast.show(qsTr("Report saved, path copied"),
+                       { text: qsTr("Open issue page"), run: () => GameRunner.openUrl(GameRunner.issueUrl) })
+        }
+    }
+
     function addModManager(gameId) {
         modManagerDialog.active = true
         modManagerDialog.item.openFor(null, [gameId])

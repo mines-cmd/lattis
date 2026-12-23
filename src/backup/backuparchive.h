@@ -25,6 +25,9 @@ struct Control
 
 using Skip = std::function<bool(const QString &relativePath)>;
 
+// A backup is a tar compressed with zstd; a zip is for what the user attaches to an issue.
+enum class Format { TarZstd, Zip };
+
 class Writer
 {
 public:
@@ -35,7 +38,7 @@ public:
 
     void setControl(const Control &control) { m_control = control; }
 
-    bool open(const QString &path, int level = 3);
+    bool open(const QString &path, int level = 3, Format format = Format::TarZstd);
     bool addData(const QString &name, const QByteArray &data);
     bool addTree(const QString &folder, const QString &prefix, const Skip &skip = {});
     bool addPath(const QString &source, const QString &name);

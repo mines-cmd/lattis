@@ -503,6 +503,10 @@ void Services::startAfterFirstFrame()
     QTimer::singleShot(0, [&library] { SavesSettings::startDailyCheck([&library] { return SavesBackup::anyOn(library); }); });
     QTimer::singleShot(0, [] { SteamLibrarySync::instance()->startDaily(); });
     startScheduledBackups();
+    QTimer::singleShot(0, [&runner] {
+        QObject::connect(Notifications::instance(), &Notifications::crashReportRequested, &runner,
+                         &GameRunner::makeReport);
+    });
     QTimer::singleShot(0, [] { SteamFriends::instance()->startDaily(); });
     QTimer::singleShot(0, [] {
         SteamMessages *messages = SteamMessages::instance();

@@ -105,7 +105,7 @@ Writer::~Writer()
     abort();
 }
 
-bool Writer::open(const QString &path, int level)
+bool Writer::open(const QString &path, int level, Format format)
 {
     abort();
     m_error.clear();
@@ -118,12 +118,16 @@ bool Writer::open(const QString &path, int level)
     }
     ::fchmod(fd, 0600);
     m_archive = archive_write_new();
-    archive_write_add_filter_zstd(m_archive);
-    archive_write_set_filter_option(m_archive, "zstd", "compression-level", QByteArray::number(level).constData());
-    // Only a warning where libarchive or zstd can't use threads.
-    archive_write_set_filter_option(m_archive, "zstd", "threads",
-                                    QByteArray::number(QThread::idealThreadCount()).constData());
-    archive_write_set_format_pax_restricted(m_archive);
+    if (format == Format::Zip) {
+        archive_write_set_format_zip(m_archive);
+    } else {
+        archive_write_add_filter_zstd(m_archive);
+        archive_write_set_filter_option(m_archive, "zstd", "compression-level", QByteArray::number(level).constData());
+        // Only a warning where libarchive or zstd can't use threads.
+        archive_write_set_filter_option(m_archive, "zstd", "threads",
+                                        QByteArray::number(QThread::idealThreadCount()).constData());
+        archive_write_set_format_pax_restricted(m_archive);
+    }
     if (archive_write_open_fd(m_archive, fd) != ARCHIVE_OK) {
         m_error = tr("Can't write %1: %2").arg(path, errorOf(m_archive));
         archive_write_free(m_archive);

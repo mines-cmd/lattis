@@ -1,5 +1,7 @@
+import glob
 import os
 import sys
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Scenario, run_scenarios
@@ -57,6 +59,43 @@ def crashed_last_time(dirs):
     os.makedirs(logs)
     with open(os.path.join(logs, CRASHED_LOG), "w") as f:
         f.write("Lattis 0.0.0\n14:30:05.000 I lattis.startup: first frame after 200 ms\n")
+
+
+def crashed_with_launch_log(dirs):
+    """The crashed run, one before it, and a launch log, each naming the home folder; no file manager opens."""
+    crashed_last_time(dirs)
+    logs = os.path.join(dirs.root, "state", "lattis", "logs")
+    with open(os.path.join(logs, CRASHED_LOG), "a") as f:
+        f.write(f"14:30:06.000 I lattis.startup: data dir {dirs.home}/games\n")
+    with open(os.path.join(logs, "lattis-20261221-090000.log"), "w") as f:
+        f.write("Lattis 0.0.0\nexited with 0\n")
+    os.makedirs(os.path.join(logs, "launch"))
+    with open(os.path.join(logs, "launch", "game.log"), "w") as f:
+        f.write(f"wine in {dirs.home}/.wine password=hunter2\n")
+    opener = os.path.join(dirs.bin, "xdg-open")
+    with open(opener, "w") as f:
+        f.write("#!/bin/sh\n")
+    os.chmod(opener, 0o755)
+
+
+def report_zip(result, dirs):
+    logs = os.path.join(dirs.root, "state", "lattis", "logs")
+    zips = glob.glob(os.path.join(logs, "lattis-report-*.zip"))
+    if len(zips) != 1:
+        return [f"expected one report zip, found {len(zips)}"]
+    with zipfile.ZipFile(zips[0]) as z:
+        names = sorted(z.namelist())
+        wanted = sorted([CRASHED_LOG, "lattis-20261221-090000.log", "launch/game.log"])
+        found = [] if names == wanted else [f"report holds {names}, wanted {wanted}"]
+        for name in names:
+            text = z.read(name).decode(errors="replace")
+            if dirs.home in text:
+                found.append(f"{name} still holds the home folder")
+            if "hunter2" in text:
+                found.append(f"{name} still holds a password")
+        if "~/games" not in z.read(CRASHED_LOG).decode():
+            found.append("the home folder wasn't replaced by ~")
+        return found
 
 
 CRASH_ITEM = ("expect Needs you\nexpect Lattis closed unexpectedly last time\n"
@@ -121,6 +160,10 @@ SCENARIOS = [
              [(FIRST + "key F6\nwait 500\n" + CRASH_ITEM + "expect-not All caught up\n", None),
               (FIRST + "key F6\nwait 500\nexpect All caught up\nexpect-not Lattis closed unexpectedly last time\n", None)],
              crashed_last_time),
+    Scenario("Copy report in the Needs you item writes a zip of the logs without the home folder or secrets, and a toast says so",
+             [(FIRST + "key F6\nwait 500\n" + CRASH_ITEM + "click Copy report\nwait 1500\n"
+               + "expect Report saved, path copied\nexpect Open issue page\n", report_zip)],
+             crashed_with_launch_log),
     Scenario("a rebound shortcut opens the popover and F6 no longer does",
              [(FIRST + "key F6\nwait 500\n" + CLOSED + "key F4\nwait 500\nexpect Nothing needs your attention.\n"
                + "key F4\nwait 500\n" + CLOSED, None)],

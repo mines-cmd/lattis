@@ -340,6 +340,7 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 | `flatpakid.h` | `Flatpak::validAppId()`: Flatpak's naming rules, checked before an app id reaches a command line or a path; `Flatpak::appDir()`: the app's `~/.var/app/<id>` |
 | `redact.h` | `Redact::text()` takes secrets out of text before it is logged; `Redact::mask()` overwrites them in place |
 | `gamelogs.*` | `GameLogs`: masking secrets in the game output files, trimming `steam.log` |
+| `crashreport.*` | `CrashReport`: the report zip of Copy report |
 | `apppaths.*` | Data, cache and state dir paths; the data dir key |
 | `parsed.h` | `Parsed<T>`: a parsed file's value, whether it could be read (`ok`) and its warnings |
 | `paths.h` | `Paths::expandHome(path, home)` (`~` and `~/…`; `~name` stays as written) and `Paths::tilde(path, home)`, the reverse, for a path as shown (unchanged without a home) |
@@ -447,6 +448,10 @@ Items are found in the main window and in any other visible window (Settings); t
 | `currentFile()` | This run's file; empty when none could be made |
 | `writeBacktrace(title)` | The calling thread's backtrace under `title`, written to the file's descriptor; async-signal-safe, for the watchdog's handler. A null title only does the first `backtrace()` call, which loads a library |
 | `prepareThread()` | Gives the calling thread its own 64 KB signal stack, once (a sanitizer's is kept), so a stack overflow there is logged |
+
+### CrashReport
+
+`CrashReport::make(Options)` (`crashreport.*`) writes `lattis-report-<date>-<time>.zip` into the logs folder and gives its path (or an error). It holds the log it is asked about (this run's, or the crashed run's that the Needs you item names), the newest log older than that one, and the `launch/*.log` files modified since the older run started (the newest 1 MiB of each). Every file goes through `GameLogs::masked()`, which applies the same rules as the masking of `launch/` (`Redact`), then `hideHome()`, which turns the home folder into `~` where it stands as a path (`/home/me/x`, not `/home/me2`); the files on disk keep the home folder. The zip is made with `Archive::Writer` in its `Format::Zip` (backups stay `.tar.zst`), and the 5 newest reports are kept. It blocks on disk: `GameRunner::makeReport(log)` runs it on the log pool and answers with `reportMade(log, path, error)`, `log` being what was asked for (empty: this run's). The Troubleshooting card's **Copy report** asks with an empty log and the Settings window shows the toast; `Notifications::crashReportRequested` (the Needs you item's button) asks with the crashed log, which `Main.qml` answers. Both copy the path (`copyText`), show it with `GameRunner::revealPath` (the file manager's `org.freedesktop.FileManager1.ShowItems`, else the folder through `xdg-open`) and toast **Open issue page** (`GameRunner::issueUrl`). `crashreport_test` covers the zip's files, the masking, `~`, and the five kept.
 
 ### Watchdog
 

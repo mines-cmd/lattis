@@ -48,7 +48,7 @@ SettingsPage {
 
     signal runSetupGuide()
     signal openUpdate()
-    signal message(string text)
+    signal message(string text, var link)
 
     // Asked of the button's list: its own `visible` is false whenever this row's is.
     toolbarShown: error.text !== "" || problemsButton.problems.length > 0
@@ -409,6 +409,7 @@ SettingsPage {
         id: troubleshootingCard
         property int openTicket: 0
         property int copyTicket: 0
+        property bool reporting: false
         SettingsLabeledRow {
             label: qsTr("Logs")
             note: qsTr("What Lattis and your games printed, one file per start. Attach the newest to a bug report.")
@@ -422,6 +423,18 @@ SettingsPage {
                 text: qsTr("Copy path")
                 enabled: General.logFile !== "" && troubleshootingCard.copyTicket === 0
                 onClicked: troubleshootingCard.copyTicket = GameRunner.scrubLogs()
+            }
+        }
+        SettingsLabeledRow {
+            label: qsTr("Report")
+            note: qsTr("Packs this run's log, the run before it and your games' output into one zip, with your home folder hidden and passwords and tokens masked. Attach it to a bug report.")
+            SettingsButton {
+                text: qsTr("Copy report")
+                enabled: General.logFile !== "" && !troubleshootingCard.reporting
+                onClicked: {
+                    troubleshootingCard.reporting = true
+                    GameRunner.makeReport("")
+                }
             }
         }
         SettingsLabeledRow {
@@ -442,6 +455,20 @@ SettingsPage {
     }
     Connections {
         target: GameRunner
+        function onReportMade(log, path, problem) {
+            if (log !== "")
+                return
+            troubleshootingCard.reporting = false
+            error.text = problem
+            if (problem !== "")
+                return
+            GameRunner.copyText(path)
+            GameRunner.revealPath(path)
+            root.message(qsTr("Report saved, path copied"), {
+                text: qsTr("Open issue page"),
+                run: () => GameRunner.openUrl(GameRunner.issueUrl)
+            })
+        }
         function onLogsScrubbed(ticket) {
             if (ticket === troubleshootingCard.openTicket) {
                 troubleshootingCard.openTicket = 0
