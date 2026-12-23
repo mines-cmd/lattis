@@ -36,13 +36,18 @@ Outside it, Lattis keeps nothing your library depends on: a cache in `~/.cache/l
 
 Lattis writes down what happens, so that a problem can be looked into afterwards. The logs are in `~/.local/state/lattis/logs/`. **Open folder** beside "Logs", under Troubleshooting on Settings → General, opens it, and [Reporting a problem](getting-started.md#reporting-a-problem) says which file to send.
 
-**Copy report**, in the same card, packs the newest log, the one before it and your games' output into one `lattis-report-<date>-<time>.zip` in that folder (the newest 5 are kept), with passwords and tokens masked and your home folder written as `~`; it copies the zip's path and shows it in your file manager.
+Two more rows in that card help with a problem report.
 
-**Detailed logs**, beside it, adds the debug lines Lattis normally leaves out, which helps when a problem has to be tracked down. It applies at once, and it turns itself off after 24 hours so it doesn't fill the 10 MB of a file for months; the header of each log says `verbose: yes` or `verbose: no`. Starting Lattis with `--verbose` does the same for that run. A `QT_LOGGING_RULES` environment variable still has the last word.
+**Copy report** (the "Report" row) packs this run's log, the one before it and the output of games started during those runs into one `lattis-report-<date>-<time>.zip` in that folder. Passwords and tokens Lattis recognizes are masked and your home folder is written as `~`; the files in the logs folder keep it. It copies the zip's path and shows the file in your file manager. The 5 newest reports are kept. After a crash, the card under Needs you makes the same zip for the run that crashed.
+
+**Detailed logs** adds the debug lines Lattis normally leaves out, which helps when a problem has to be tracked down. It applies at once, and it turns itself off after 24 hours so it doesn't fill the 10 MB of a file for months; the header of each log says `verbose: yes` or `verbose: no`. Starting Lattis with `--verbose` does the same for that run. A `QT_LOGGING_RULES` environment variable still has the last word.
+
+When Lattis crashes, its log ends with `crashed:` and a list of places in the program (and, if the log had reached its size limit, the last lines before it). When it stops answering for 5 seconds, the log says `main thread not responding` and where it is stuck, and `main thread responding again` if it recovers. The next start then offers the report (see [Notifications](notifications.md)).
 
 | Path | What's in it |
 |---|---|
 | `lattis-<date>-<time>.log` | What Lattis printed, and which buttons you clicked and which shortcuts you pressed (never what you typed or what was on screen), one file for each time it started (opening it while it is already open makes none). The 10 newest are kept, and one file stops growing at 10 MB |
+| `lattis-report-<date>-<time>.zip` | A report made by Copy report: the logs above, masked, with `~` for your home folder. The 5 newest are kept |
 | `launch/<game id>.log` | What the program Lattis started for a game printed (its emulator, a Linux program, umu-launcher or Heroic), from the last launch |
 | `launch/mod-manager:<id>.log`, `launch/prefix-run:<n>.log` | The same for a mod manager Lattis runs itself, and for a program run in a game's prefix (numbered from 1 each time Lattis starts) |
 | `launch/<emulator id>.log`, `launch/heroic.log` | The same for an emulator or Heroic opened on its own |

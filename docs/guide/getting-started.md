@@ -95,12 +95,18 @@ Changes in Settings are saved as you make them; there's no Save button.
 
 ## Reporting a problem
 
-Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issues): say what you did, what you expected and what happened, and attach the log of the run where it happened.
+Open an issue on [Lattis's GitHub page](https://github.com/mines-cmd/lattis/issues): say what you did, what you expected and what happened, and attach what Lattis wrote down about the run where it happened. Lattis keeps this on your computer and never sends it anywhere; you decide what to attach.
 
-If you can make the problem happen again, turn on **Detailed logs** under Troubleshooting on Settings → General first (or start Lattis with `--verbose`), do what causes the problem, and attach that run's log: it holds much more of what happened.
+The easiest way is **Copy report**, under Troubleshooting on Settings → General. It packs the log of this run, the one before it and your games' output into one zip, hides your home folder (as `~`) and the passwords and tokens it recognizes, copies the zip's path and shows the file in your file manager. A message says "Report saved, path copied" and offers **Open issue page**; attach the zip there. Look through it first: Lattis goes by names and shapes, so it can miss something (see [Logs](data-folder.md#logs)).
 
-- **Lattis is still open:** click **Copy path** beside "Logs", under Troubleshooting on Settings → General. That is the path of the log this run is writing; paste it into the file picker when you attach it.
-- **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. If you haven't started Lattis since, that is the newest one; each later start makes a new file. (Opening Lattis while it is already open only shows its window and makes none.) Only the 10 newest are kept, so fetch it soon.
-- **A game didn't start:** also attach `launch/<game id>.log` from the same folder (`launch/steam.log` for a game Steam runs). Do it before launching that game again, which replaces its file.
+**After a crash.** If the last time Lattis ran it closed without finishing (it crashed, you ended it while it was frozen, or the power went out), the next start shows a red card under Needs you in the notification bell: "Lattis closed unexpectedly last time", with the name of that run's log. **Copy report** on it makes the same zip for that run, and **Open log** opens the log itself. The cross dismisses the card, and it doesn't come back.
+
+**Make it happen again.** If you can, turn on **Detailed logs** under Troubleshooting first (or start Lattis with `--verbose`), do what causes the problem, then copy the report: the log holds much more of what happened. It turns itself off after 24 hours.
+
+If you would rather attach a single file, or the report isn't enough:
+
+- **Lattis is still open:** click **Copy path** beside "Logs", under Troubleshooting. That is the path of the log this run is writing; paste it into the file picker when you attach it.
+- **Lattis crashed, froze or has since been closed:** click **Open folder** there and take the `lattis-<date>-<time>.log` of that run, by the date and time in its name. If you haven't started Lattis since, that is the newest one; each later start makes a new file. (Opening Lattis while it is already open only shows its window and makes none.) Only the 10 newest are kept, so fetch it soon. A crash ends the log with `crashed:` and a list of places in the program; a freeze of 5 seconds or more is written down as `main thread not responding`.
+- **A game didn't start:** also attach `launch/<game id>.log` from the same folder (`launch/steam.log` for a game Steam runs). Do it before launching that game again, which replaces its file. **Copy report** already holds the output of games started during the last two runs.
 
 Click **Open folder** or **Copy path** before you attach a file from `launch/`, even if you already know where it is: that is when Lattis hides the passwords and tokens it recognizes in them. It doesn't recognize everything, so read what you attach first (see [Logs](data-folder.md#logs)).
