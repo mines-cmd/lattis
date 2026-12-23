@@ -153,9 +153,9 @@ SCENARIOS = [
     Scenario("F6 opens and closes the popover with the bell in the logo menu",
              [(FIRST + POPOVER + "key F6\nwait 500\n" + CLOSED, None)],
              settings('notifications_place = "logo"')),
-    Scenario("clicking the bell opens the popover, its settings button opens Settings → General",
-             [(FIRST + f"click {BELL}\nwait 700\nexpect Nothing needs your attention.\nclick Notification settings\nwait 900\n"
-               + "expect General\nexpect Where the bell shows. Only one place at a time.\n" + "expect-not All caught up\n", None)],
+    Scenario("clicking the bell opens the popover and clicking it again closes it",
+             [(FIRST + f"click {BELL}\nwait 700\nexpect Nothing needs your attention.\n"
+               + f"click {BELL}\nwait 700\n" + CLOSED, None)],
              settings()),
     Scenario("a log without exited with shows the Needs you item once, and the next start, after a clean exit, doesn't",
              [(FIRST + "key F6\nwait 500\n" + CRASH_ITEM + "expect-not All caught up\n", None),
