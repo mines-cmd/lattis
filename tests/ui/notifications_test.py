@@ -47,7 +47,22 @@ def settings_has(line):
     return check
 
 
-SETTINGS_GENERAL = "key Ctrl+Comma\nwait 800\nexpect General\n"
+CRASHED_LOG = "lattis-20261222-143005.log"
+
+
+def crashed_last_time(dirs):
+    """The demo, and a log of an earlier run that has no `exited with` line."""
+    dirs.use_demo()
+    logs = os.path.join(dirs.root, "state", "lattis", "logs")
+    os.makedirs(logs)
+    with open(os.path.join(logs, CRASHED_LOG), "w") as f:
+        f.write("Lattis 0.0.0\n14:30:05.000 I lattis.startup: first frame after 200 ms\n")
+
+
+CRASH_ITEM = ("expect Needs you\nexpect Lattis closed unexpectedly last time\n"
+              f"expect {CRASHED_LOG}\nexpect Copy report\nexpect Open log\n")
+
+SETTINGS_GENERAL ="key Ctrl+Comma\nwait 800\nexpect General\n"
 
 SCENARIOS = [
     Scenario("the bell is in the rail by default (the toolbar is off), and the logo menu has no entry for it",
@@ -102,6 +117,10 @@ SCENARIOS = [
              [(FIRST + f"click {BELL}\nwait 700\nexpect Nothing needs your attention.\nclick Notification settings\nwait 900\n"
                + "expect General\nexpect Where the bell shows. Only one place at a time.\n" + "expect-not All caught up\n", None)],
              settings()),
+    Scenario("a log without exited with shows the Needs you item once, and the next start, after a clean exit, doesn't",
+             [(FIRST + "key F6\nwait 500\n" + CRASH_ITEM + "expect-not All caught up\n", None),
+              (FIRST + "key F6\nwait 500\nexpect All caught up\nexpect-not Lattis closed unexpectedly last time\n", None)],
+             crashed_last_time),
     Scenario("a rebound shortcut opens the popover and F6 no longer does",
              [(FIRST + "key F6\nwait 500\n" + CLOSED + "key F4\nwait 500\nexpect Nothing needs your attention.\n"
                + "key F4\nwait 500\n" + CLOSED, None)],

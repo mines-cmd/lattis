@@ -27,6 +27,9 @@ void finish(int exitCode);
 void discard();
 void close();
 void prune();
+// The newest log's file name when that run didn't end with `exited with 0` or holds a `crashed:` line, else empty.
+// Call it before install(), which makes the new file. `folder` empty: dir().
+QString lastRunCrashed(const QString &folder = {});
 QString dir();
 QString currentFile();
 

@@ -463,7 +463,7 @@ Item {
     }
 
     // Opens the notification center (at once, as the shortcut does); "/"-separated options: `animate` opens it as a
-    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `importmenu` the first Import row's, `backupfail` fakes two scheduled backup items, `reveal` shows what shows on hover (the dots, the crosses).
+    // click does, `expand` opens the "N updates" group, `menu` opens the first update's menu, `appmenu` opens the Lattis card's menu, `importmenu` the first Import row's, `backupfail` fakes two scheduled backup items, `crashed` fakes the "closed unexpectedly" item, `reveal` shows what shows on hover (the dots, the crosses).
     function notificationCenterForScreenshot(spec) {
         const options = spec.split("/")
         window.toggleNotifications(options.includes("animate"))
@@ -489,6 +489,10 @@ Item {
                           { key: "folder:saves", kind: "saves", title: qsTr("Saves backups are waiting for /run/media/me/usb/lattis-backups"),
                             detail: qsTr("Plug the drive in, or pick another folder."), retry: false }]
             }
+        }
+        if (options.includes("crashed")) {
+            popover.sample = { steam: [], heroic: [], readOnly: "", problems: [], backups: [],
+                               crashed: "lattis-20261222-143005.log" }
         }
         if (options.includes("reveal"))
             popover.revealAll = true

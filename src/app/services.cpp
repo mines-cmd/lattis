@@ -48,7 +48,7 @@
 
 Q_LOGGING_CATEGORY(lcStartup, "lattis.startup")
 
-Services::Services(const QString &dataDirectory, const QStringList &arguments)
+Services::Services(const QString &dataDirectory, const QStringList &arguments, const QString &crashedLog)
     : m_dataDir(dataDirectory)
 {
     const QString &dataDir = m_dataDir;
@@ -218,7 +218,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments)
                               return (library.steamWaiting().isEmpty() ? 0 : 1) + (library.heroicWaiting().isEmpty() ? 0 : 1)
                                      + (library.readOnly() ? 1 : 0);
                           },
-                          AppPaths::stateDir()});
+                          AppPaths::stateDir(), crashedLog.isEmpty() ? QString() : AppLog::dir() + QLatin1Char('/') + crashedLog});
     Backups::setup({dataDir, AppPaths::stateDir(), AppPaths::dataDirKey(dataDir),
                     [&library, &dataDir] {
                         const LibraryStore &store = library.store();

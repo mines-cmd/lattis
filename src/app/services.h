@@ -24,7 +24,8 @@ class Services
 {
 public:
     // `arguments` are the ones main() got, for a restart.
-    Services(const QString &dataDir, const QStringList &arguments);
+    // `crashedLog`: the file name of a log the last run left without a clean end, for the Needs you item; empty for none.
+    Services(const QString &dataDir, const QStringList &arguments, const QString &crashedLog = {});
 
     void startAfterFirstFrame();
 

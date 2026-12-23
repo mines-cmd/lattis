@@ -294,6 +294,18 @@ bool openNew(QFile &file, const QString &path)
     file.setFileName(path);
     return file.open(QIODevice::WriteOnly | QIODevice::NewOnly | QIODevice::Unbuffered);
 }
+
+// Newest first, by the start time in the name; of two from one second, the one with a pid came second.
+QStringList logFiles(const QDir &folder)
+{
+    static const QRegularExpression ours(QStringLiteral("^lattis-\\d{8}-\\d{6}(-\\d+)?\\.log$"));
+    QStringList files = folder.entryList(QDir::Files).filter(ours);
+    std::sort(files.begin(), files.end(), [](const QString &a, const QString &b) {
+        const int order = a.left(kStampLength).compare(b.left(kStampLength));
+        return order != 0 ? order > 0 : a.size() > b.size();
+    });
+    return files;
+}
 }
 
 QString dir()
@@ -387,17 +399,26 @@ void close()
     s.dir.clear();
 }
 
+QString lastRunCrashed(const QString &folder)
+{
+    const QDir logs(folder.isEmpty() ? dir() : folder);
+    const QStringList files = logFiles(logs);
+    if (files.isEmpty())
+        return {};
+    QFile file(logs.filePath(files.constFirst()));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray text = file.readAll();
+    const QByteArray trimmed = text.trimmed();
+    const bool clean = trimmed.mid(trimmed.lastIndexOf('\n') + 1) == "exited with 0";
+    const bool crashLine = text.startsWith("crashed: ") || text.contains("\ncrashed: ");
+    return clean && !crashLine ? QString() : files.constFirst();
+}
+
 void prune()
 {
-    static const QRegularExpression ours(QStringLiteral("^lattis-\\d{8}-\\d{6}(-\\d+)?\\.log$"));
     const QDir folder(dir());
-    QStringList files = folder.entryList(QDir::Files).filter(ours);
-    // Newest first, by the start time in the name; of two from one second, the one with a pid
-    // came second.
-    std::sort(files.begin(), files.end(), [](const QString &a, const QString &b) {
-        const int order = a.left(kStampLength).compare(b.left(kStampLength));
-        return order != 0 ? order > 0 : a.size() > b.size();
-    });
+    const QStringList files = logFiles(folder);
     for (int i = kKeep; i < files.size(); ++i) {
         const QString path = folder.filePath(files.at(i));
         if (path != currentFile())

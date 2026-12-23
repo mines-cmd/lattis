@@ -2,6 +2,7 @@
 
 #include "notificationlogic.h"
 
+#include <QFileInfo>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -23,6 +24,8 @@ struct NotificationsSetup
     QObject *libraryObject = nullptr;
     std::function<int()> libraryNeeds;
     QString stateDir;
+    // The log the last run left without a clean end (full path), for the Needs you item; empty for none.
+    QString crashedLog;
 };
 
 // See docs/code/core.md.
@@ -45,6 +48,10 @@ class Notifications : public QObject
     Q_PROPERTY(QVariantList messages READ messages NOTIFY messagesChanged)
     // Scheduled backups that failed or wait for their folder, under Needs you: {key, kind, title, detail, retry}.
     Q_PROPERTY(QVariantList backupFailures READ backupFailures NOTIFY backupFailuresChanged)
+    // The log of the last run that closed unexpectedly (file name, and full path), under Needs you until dismissed;
+    // empty for none. Not stored: the next start judges this run.
+    Q_PROPERTY(QString crashedLogName READ crashedLogName NOTIFY crashedLogChanged)
+    Q_PROPERTY(QString crashedLogPath READ crashedLogPath NOTIFY crashedLogChanged)
     Q_PROPERTY(QString tooltip READ tooltip NOTIFY changed)
     // "toolbar", "rail" or "logo": where the bell is, whatever the user chose (General's bellPlace).
     Q_PROPERTY(QString place READ place NOTIFY placeChanged)
@@ -70,6 +77,8 @@ public:
     int messagesCount() const { return int(m_messages.size()); }
     QVariantList messages() const { return m_messages; }
     QVariantList backupFailures() const { return m_backupFailures; }
+    QString crashedLogPath() const { return m_crashDismissed ? QString() : m_setup.crashedLog; }
+    QString crashedLogName() const { return QFileInfo(crashedLogPath()).fileName(); }
     QString tooltip() const;
     QString place() const;
     QString placeNote() const;
@@ -95,6 +104,10 @@ public:
     void setBackupFailures(const QVariantList &rows);
     // The item's Try again; the schedule listens.
     Q_INVOKABLE void retryBackup(const QString &kind) { emit backupRetryRequested(kind); }
+    // The crash item's ✕: gone until the next start judges this run.
+    Q_INVOKABLE void dismissCrash();
+    // The crash item's Copy report: whatever listens to crashReportRequested makes the report.
+    Q_INVOKABLE void copyCrashReport() { emit crashReportRequested(crashedLogPath()); }
     // Hides a friend's row until they write again; the Steam side does it (messageDismissed).
     Q_INVOKABLE void dismissMessage(const QString &steamId) { emit messageDismissed(steamId); }
     // Asks the Steam side to poll now, which a changed Friend messages or Show message text switch needs.
@@ -105,6 +118,9 @@ signals:
     void messagesChanged();
     void backupFailuresChanged();
     void backupRetryRequested(const QString &kind);
+    void crashedLogChanged();
+    // Copy report was pressed on the crash item, with the crashed run's log path.
+    void crashReportRequested(const QString &logPath);
     // The user hid a friend's row until they write again.
     void messageDismissed(const QString &steamId);
     void messagesPollRequested();
@@ -124,6 +140,7 @@ private:
     int m_needs = 0;
     int m_updates = 0;
     int m_imports = 0;
+    bool m_crashDismissed = false;
     QVariantList m_messages;
     QVariantList m_backupFailures;
     int m_sampleNeeds = -1;

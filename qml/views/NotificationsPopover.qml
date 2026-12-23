@@ -43,7 +43,7 @@ Popup {
     // Updates seen running, by id, so one that leaves the list unskipped counts as finished.
     property var running: ({})
     property bool expanded: false
-    // Screenshot hook: {steam, heroic, readOnly, problems, backups} shown in place of the real waiting games, read-only notice and
+    // Screenshot hook: {steam, heroic, readOnly, problems, backups, crashed} shown in place of the real waiting games, read-only notice and
     // serious problems.
     property var sample: null
     // Screenshot hook: everything that shows on hover or focus shows (the cross, the dots).
@@ -129,6 +129,9 @@ Popup {
                          tip: sample ? "" : Library.readOnlyNotice })
         for (const f of sample?.backups ?? Notifications.backupFailures)
             needs.push({ key: "backup:" + f.key, type: "backup", title: f.title, detail: f.detail, kind: f.kind, retry: f.retry })
+        const crashed = sample?.crashed ?? Notifications.crashedLogName
+        if (crashed !== "")
+            needs.push({ key: "crash", type: "crash", detail: crashed })
         for (const p of sample?.problems ?? problemEntries(true))
             needs.push({ key: "problem:" + p.message, type: "problem", path: p.path, line: p.line, text: p.text, file: p.file })
         if (needs.length > 0)
@@ -673,7 +676,7 @@ Popup {
 
                 readonly property real gapTop: row.type === "app" ? Theme.layout.spacingSmall / 2 : 0
                 readonly property real gapBottom: row.type === "app" ? Theme.layout.spacingSmall
-                                                : row.type === "waiting" || row.type === "readonly" || row.type === "problem" || row.type === "backup"
+                                                : row.type === "waiting" || row.type === "readonly" || row.type === "problem" || row.type === "backup" || row.type === "crash"
                                                   ? Theme.notifications.needsSpacing : 0
                 readonly property real inset: Theme.notifications.listPadding
 
@@ -741,6 +744,7 @@ Popup {
                         case "readonly": return readOnlyRow
                         case "problem": return problemRow
                         case "backup": return backupRow
+                        case "crash": return crashRow
                         case "app": return appRow
                         case "message": return messageRow
                         case "update": return updateRow
@@ -900,6 +904,45 @@ Popup {
                                 tint: "danger"
                                 text: qsTr("Try again")
                                 onClicked: Notifications.retryBackup(cell.row.kind)
+                            }
+                        }
+                    }
+                }
+
+                Component {
+                    id: crashRow
+
+                    NotificationRow {
+                        id: crash
+                        reveal: root.revealAll
+                        needs: true
+                        tone: "danger"
+                        iconPath: Icons.alertTriangleLine
+                        title: qsTr("Lattis closed unexpectedly last time")
+                        detail: cell.row.detail
+                        actions: RowLayout {
+                            spacing: Theme.layout.spacingSmall / 2
+
+                            NotificationButton {
+                                quiet: true
+                                text: qsTr("Copy report")
+                                onClicked: Notifications.copyCrashReport()
+                            }
+                            NotificationButton {
+                                tint: "danger"
+                                text: qsTr("Open log")
+                                onClicked: root.openFile(Notifications.crashedLogPath)
+                            }
+                            RowIcon {
+                                opacity: crash.active ? 1 : 0
+                                visible: opacity > 0
+                                enabled: crash.active
+                                scale: Motion.on ? 0.8 + 0.2 * opacity : 1
+                                icon: Icons.close
+                                tip: qsTr("Dismiss")
+                                onClicked: Notifications.dismissCrash()
+
+                                Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
                             }
                         }
                     }

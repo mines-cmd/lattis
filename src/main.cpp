@@ -28,7 +28,7 @@
 #endif
 
 static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStringList &arguments,
-               const QStringList &moved)
+               const QStringList &moved, const QString &crashedLog)
 {
     QGuiApplication app(argc, argv);
     app.setApplicationDisplayName(QStringLiteral("Lattis"));
@@ -91,7 +91,7 @@ static int run(int &argc, char *argv[], const QElapsedTimer &startup, const QStr
         QDir().mkpath(dataDir);
     }
 
-    Services services(dataDir, arguments);
+    Services services(dataDir, arguments, crashedLog);
     ThumbnailCache thumbnails(AppPaths::cacheDir());
     UiTrace::install(app);
     QQmlApplicationEngine engine;
@@ -162,10 +162,12 @@ int main(int argc, char *argv[])
     QStringList moved;
     if (qEnvironmentVariableIsEmpty("LATTIS_DATA"))
         moved = OldName::move(OldName::folders(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)));
+    // Before install(), which makes this run's file. A restart is started by the app itself, and its old copy may not have written its last line yet.
+    const QString crashedLog = Restart::waits(arguments) ? QString() : AppLog::lastRunCrashed();
     AppLog::install();
 
     // run() returns once everything it made is destroyed, so their messages come before the last line.
-    const int code = run(argc, argv, startup, arguments, moved);
+    const int code = run(argc, argv, startup, arguments, moved, crashedLog);
     AppLog::finish(code);
     return code;
 }

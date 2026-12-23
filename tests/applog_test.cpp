@@ -181,6 +181,61 @@ private slots:
         QCOMPARE(passedOn, QStringList({"before", "after"}));
     }
 
+    void lastRunCrashed_data()
+    {
+        QTest::addColumn<QByteArray>("content");
+        QTest::addColumn<bool>("crashed");
+        const QByteArray header = "header\n12:00:00.000 I lattis.test: hello\n";
+        QTest::newRow("exited with 0") << header + "exited with 0\n" << false;
+        QTest::newRow("no trailing newline") << header + "exited with 0" << false;
+        QTest::newRow("exited with 1") << header + "exited with 1\n" << true;
+        QTest::newRow("crashed") << header + "crashed: SIGSEGV\nlattis(+0x1)\n" << true;
+        QTest::newRow("crashed then exit 0") << header + "crashed: SIGABRT\nexited with 0\n" << true;
+        QTest::newRow("no last line") << header << true;
+        QTest::newRow("empty file") << QByteArray() << true;
+        QTest::newRow("cut by the cap") << header + "12:00:01.000 W lattis.log: stopped\n" << true;
+    }
+
+    void lastRunCrashed()
+    {
+        QFETCH(QByteArray, content);
+        QFETCH(bool, crashed);
+        QTemporaryDir dir;
+        writeFile(dir.filePath(QStringLiteral("lattis-20261201-120000.log")), "exited with 1\n");
+        writeFile(dir.filePath(QStringLiteral("lattis-20261202-120000.log")), content);
+        QCOMPARE(AppLog::lastRunCrashed(dir.path()),
+                 crashed ? QStringLiteral("lattis-20261202-120000.log") : QString());
+    }
+
+    void lastRunCrashedWithoutFiles()
+    {
+        QTemporaryDir dir;
+        QCOMPARE(AppLog::lastRunCrashed(dir.path()), QString());
+        writeFile(dir.filePath(QStringLiteral("notes.txt")), "x");
+        QCOMPARE(AppLog::lastRunCrashed(dir.path()), QString());
+        QCOMPARE(AppLog::lastRunCrashed(dir.filePath(QStringLiteral("missing"))), QString());
+    }
+
+    void lastRunCrashedIgnoresADiscardedRun()
+    {
+        QTemporaryDir dir;
+        writeFile(dir.filePath(QStringLiteral("lattis-20261201-120000.log")), "header\nexited with 0\n");
+        // A second copy that found one running: its file is removed, so the run before it is judged.
+        AppLog::install({dir.path(), AppLog::kMaxBytes, QDateTime(QDate(2026, 12, 2), QTime(12, 0))});
+        AppLog::discard();
+        AppLog::finish(0);
+        QCOMPARE(AppLog::lastRunCrashed(dir.path()), QString());
+    }
+
+    void lastRunCrashedAfterAnUnfinishedRun()
+    {
+        QTemporaryDir dir;
+        AppLog::install({dir.path(), AppLog::kMaxBytes, QDateTime(QDate(2026, 12, 2), QTime(12, 0))});
+        const QString name = QFileInfo(AppLog::currentFile()).fileName();
+        AppLog::close();
+        QCOMPARE(AppLog::lastRunCrashed(dir.path()), name);
+    }
+
     void pruning()
     {
         QTemporaryDir dir;

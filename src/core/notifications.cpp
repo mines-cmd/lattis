@@ -50,7 +50,8 @@ Notifications::Notifications(const Setup &setup, QObject *parent)
 
 void Notifications::refresh()
 {
-    int needs = Problems::instance()->seriousCount() + int(m_backupFailures.size());
+    int needs = Problems::instance()->seriousCount() + int(m_backupFailures.size())
+                + (crashedLogPath().isEmpty() ? 0 : 1);
     if (m_setup.libraryNeeds)
         needs += m_setup.libraryNeeds();
     int updates = (AppUpdate::instance()->notify() ? 1 : 0) + int(Installer::instance()->updates().size());
@@ -101,6 +102,15 @@ void Notifications::setBackupFailures(const QVariantList &rows)
         return;
     m_backupFailures = rows;
     emit backupFailuresChanged();
+    refresh();
+}
+
+void Notifications::dismissCrash()
+{
+    if (m_crashDismissed || m_setup.crashedLog.isEmpty())
+        return;
+    m_crashDismissed = true;
+    emit crashedLogChanged();
     refresh();
 }
 
