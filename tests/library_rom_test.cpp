@@ -291,7 +291,7 @@ void LibraryRomTest::favoriteOnRomOnlyGameCreatesFile()
 {
     auto library = openLibrary();
     QCOMPARE(library->setGameValue(QStringLiteral("switch-tetris"), QStringLiteral("favorite"), true), QString());
-    QCOMPARE(readFile(gamePath("switch-tetris")), QByteArray("favorite = true\n"));
+    QCOMPARE(readFile(gamePath("switch-tetris")), "added = " + QDate::currentDate().toString(Qt::ISODate).toUtf8() + "\nfavorite = true\n"); // the scan stamped it
     const QVariantMap tetris = library->gameAt(library->rowOfGame(QStringLiteral("switch-tetris")));
     QVERIFY(tetris.value("favorite").toBool());
     QCOMPARE(tetris.value("title").toString(), QStringLiteral("Tetris"));

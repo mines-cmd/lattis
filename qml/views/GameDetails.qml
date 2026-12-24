@@ -215,7 +215,9 @@ Item {
             id: flow
             // On the Flow, not the chips: the add transition takes over a chip's opacity.
             opacity: block.chipsHidden ? 0 : block.tagsOpacity
-            transform: Translate { y: block.tagsShift }
+            // y through a Binding: qmllint reads a y written on the Translate as the Flow's own position.
+            transform: Translate { id: tagsTranslate }
+            Binding { target: tagsTranslate; property: "y"; value: block.tagsShift }
             visible: tagsTitle.visible && !tagsTitle.collapsed
             Layout.row: block.rowOf("tags", 1)
             Layout.fillWidth: true
@@ -1169,7 +1171,9 @@ Item {
                     readonly property bool infoShown: info.rows.length > 0 && General.gamePagePanels.includes("info")
                     visible: infoShown || friends.shown || achievements.shown
                     opacity: Theme.details.animateDescription ? textColumn.flowOpacity : 1
-                    transform: Translate { y: Theme.details.animateDescription ? textColumn.flowShift : 0 }
+                    // y through a Binding: qmllint reads a y written on the Translate as the item's own position.
+                    transform: Translate { id: sideTranslate }
+                    Binding { target: sideTranslate; property: "y"; value: Theme.details.animateDescription ? textColumn.flowShift : 0 }
 
                     InfoPanel {
                         id: info

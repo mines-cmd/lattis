@@ -114,7 +114,7 @@ SCENARIOS = [
     Scenario("a number on the overview leaves the open collection",
              [(FIRST + OPEN_COLL + "click Mix\nwait 500\n" + MIX
                + "key F7\nexpect Library overview\nexpect Needs attention\nwait 1200\n"
-               + "key PageDown\nwait 300\nclick Proton\nwait 500\nexpect-not Library overview\n"
+               + "scroll-to Proton\nwait 300\nclick Proton\nwait 500\nexpect-not Library overview\n"
                + "expect Final Fantasy XIV Online\nexpect-not 3 games\n", None)], with_collections),
     Scenario("the Tags section starts open, folds on a click and stays as left; Collections isn't in the panel",
              [(FIRST + OPEN_FILTERS + "expect TAGS\nexpect Racing\nexpect-not COLLECTIONS\nclick TAGS\nwait 400\n"

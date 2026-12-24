@@ -39,7 +39,7 @@ Item {
         fill: root.fill
         fillEnd: root.fillEnd
         direction: root.direction
-        fillOpacity: dense && frost.source !== null ? Theme.frost.dialogTint : frost.tint
+        fillOpacity: root.dense && frost.sampled !== null ? Theme.frost.dialogTint : frost.tint
         border.color: root.borderColor
         border.width: root.borderWidth
     }

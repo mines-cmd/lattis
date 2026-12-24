@@ -374,7 +374,12 @@ The small labels over a cover: a pill at the bottom center and a New badge at th
 
 - `date_pill_background`, `date_pill_text`, `date_pill_font_size`: the date pill's colors and text size.
 - `date_pill_radius`, `date_pill_padding_x`, `date_pill_padding_y`, `date_pill_inset`: its corners, the space around its text and its distance from the cover's bottom edge.
+- `date_pill_overlap`: how much of the pill hangs below the cover, from 0 (all on the cover) to 1 (all below); 0.5 centers it on the edge. With titles under the covers it stays on the cover.
 - `new_badge_background`, `new_badge_text`, `new_badge_font_size`, `new_badge_radius`: the New badge's colors, text size and corners.
+- `new_badge_padding_x`, `new_badge_padding_y`: the space around the badge's text.
+- `new_badge_overlap`: how much of the badge sticks out above the cover, from 0 (all on the cover) to 1 (all above).
+- `new_badge_uppercase`, `new_badge_letter_spacing`: whether the badge is written in capitals, and the space between its letters.
+- `pill_shadow_color`, `pill_shadow_size`: the shadow the pill and the badge cast onto the cover; a transparent color or 0 size turns it off.
 
 ### Side panel
 

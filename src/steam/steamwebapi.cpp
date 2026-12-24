@@ -22,7 +22,7 @@ QString asText(const QJsonValue &value)
     if (value.isString())
         return value.toString();
     if (value.isDouble())
-        return QString::number(qint64(value.toDouble()));
+        return QString::number(value.toInteger(qint64(value.toDouble())));
     return {};
 }
 

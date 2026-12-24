@@ -98,8 +98,8 @@ MenuItem {
         let parts = 1
         if (checkShown) { width += 16; ++parts }
         if (iconColumnActive) { width += Theme.menu.iconSize; ++parts }
-        if (leadingLoader.item) { width += leadingLoader.item.implicitWidth; ++parts }
-        if (trailingLoader.item) { width += Theme.menu.keysSpacing + trailingLoader.item.implicitWidth; ++parts }
+        if (leadingLoader.item) { width += (leadingLoader.item as Item).implicitWidth; ++parts }
+        if (trailingLoader.item) { width += Theme.menu.keysSpacing + (trailingLoader.item as Item).implicitWidth; ++parts }
         if (keys !== "") { width += Theme.menu.keysSpacing + Math.ceil(keysMetrics.advanceWidth); ++parts }
         if (subMenu !== null) { width += Theme.menu.keysSpacing + 16; ++parts }
         return width + spacing * (parts - 1)

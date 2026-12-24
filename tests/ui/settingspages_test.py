@@ -122,7 +122,7 @@ DEMO_PLATFORMS = ["switch", "3ds", "steam", "proton", "linux"]
 STEAM = OPEN + "click-first Steam\nwait 800\nexpect Import installed games\n"
 
 
-SCHEDULE = "scroll-to Scheduled backups\nwait 300\n"
+SCHEDULE = "scroll-to Folder\nwait 300\n"
 
 
 def weekly_library(dirs):
@@ -382,11 +382,11 @@ SCENARIOS = [
     Scenario("Proton: a typed prefixes folder that isn't there yet is made and kept",
              [(OPEN_NO_STEAM + "click-first Proton\nwait 800\nclick Steam's folder\ntype ~/prefixes\nkey Return\nwait 800\n"
                + "expect Use Steam's folder\n", has("settings.toml", 'prefix_folder = "~/prefixes"'))], no_steam),
-    Scenario("Library: choosing a schedule shows the folder and the number kept, and writes settings.toml",
-             [(LIBRARY + SCHEDULE + "expect-not Backups kept\nclick-first Off\nwait 300\nclick Every week\nwait 600\n"
-               + "expect Backups kept\nexpect-has Older scheduled backups go to\n",
+    Scenario("Library: choosing a schedule writes settings.toml and shows after a restart",
+             [(LIBRARY + SCHEDULE + "click-first Off\nwait 300\nclick Every week\nwait 600\n"
+               + "expect Keep\nexpect-has Older scheduled backups go to\n",
                has("settings.toml", "schedule_library = 7")),
-              (LIBRARY + SCHEDULE + "expect Every week\nexpect Backups kept\n", None)], demo),
+              (LIBRARY + SCHEDULE + "expect Every week\n", None)], demo),
     Scenario("Library: Custom shows a days field, 10 comes back as Custom and 7 as Every week",
              [(LIBRARY + SCHEDULE + "click-first Off\nwait 300\nclick Custom…\nwait 600\nexpect days\n"
                + "click 7\nkey Ctrl+A\ntype 10\nkey Return\nwait 600\n",

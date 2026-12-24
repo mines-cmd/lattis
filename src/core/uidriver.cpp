@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStyleHints>
+#include <QTextDocumentFragment>
 #include <QTextStream>
 
 #include <algorithm>
@@ -32,6 +33,21 @@ bool shownOnScreen(const QQuickItem *item)
             return false;
     }
     return true;
+}
+
+// A script names a text by what it shows: a styled one (a bold name in a row's title) also matches without its tags.
+QString shownText(const QQuickItem *item, const char *name)
+{
+    const QVariant value = item->property(name);
+    if (value.typeId() != QMetaType::QString)
+        return {};
+    const QString text = value.toString();
+    const QVariant format = item->property("textFormat");
+    constexpr int RichText = 1, AutoText = 2, StyledText = 4;
+    const int f = format.isValid() ? format.toInt() : -1;
+    if (f == RichText || f == StyledText || (f == AutoText && Qt::mightBeRichText(text)))
+        return QTextDocumentFragment::fromHtml(text).toPlainText();
+    return text;
 }
 
 QPointF center(const QQuickItem *item)
@@ -321,9 +337,10 @@ QQuickItem *UiDriver::find(const QString &text, bool contains, bool first) const
         collect(window->contentItem(), [&](QQuickItem *item) {
             // An icon button has no text; its tip names it, and a disabled one can't be clicked.
             const auto matches = [&](const char *name) {
-                const QVariant value = item->property(name);
-                return value.typeId() == QMetaType::QString
-                    && (contains ? value.toString().contains(text) : value.toString() == text) && shownOnScreen(item);
+                if (item->property(name).typeId() != QMetaType::QString)
+                    return false;
+                const auto hit = [&](const QString &value) { return contains ? value.contains(text) : value == text; };
+                return (hit(shownText(item, name)) || hit(item->property(name).toString())) && shownOnScreen(item);
             };
             if (!(first && found) && (matches("text") || (matches("tip") && item->isEnabled())))
                 found = item;
@@ -337,8 +354,8 @@ qsizetype UiDriver::count(const QString &text) const
     qsizetype found = 0;
     for (QQuickWindow *window : windows()) {
         collect(window->contentItem(), [&](QQuickItem *item) {
-            const QVariant value = item->property("text");
-            if (value.typeId() == QMetaType::QString && value.toString() == text && shownOnScreen(item))
+            if (item->property("text").typeId() == QMetaType::QString
+                && (shownText(item, "text") == text || item->property("text").toString() == text) && shownOnScreen(item))
                 ++found;
         });
     }
@@ -366,10 +383,9 @@ QStringList UiDriver::visibleTexts() const
 {
     QStringList texts;
     collect(keyTarget()->contentItem(), [&](QQuickItem *item) {
-        const QVariant value = item->property("text");
-        if (value.typeId() == QMetaType::QString && !value.toString().isEmpty() && shownOnScreen(item)
-            && texts.size() < 120)
-            texts.append(value.toString().left(30));
+        const QString value = shownText(item, "text");
+        if (!value.isEmpty() && shownOnScreen(item) && texts.size() < 120)
+            texts.append(value.left(30));
     });
     return texts;
 }

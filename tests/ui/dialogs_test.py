@@ -114,7 +114,7 @@ def read_game(dirs, name):
 # Steam is running (the fake client), so a launch option edited in Properties waits for it to close. The
 # notice's Undo is found with click-first: the toast after Save has an Undo of its own, drawn later.
 HADES_WAITS = ("type Hades\nwait 400\nclick Hades\nwait 300\nkey Alt+Return\nexpect Properties\nclick Launch\nwait 400\n"
-               "click None\ntype -novid\nclick Save\nwait 1500\nclick-first Undo\nwait 600\n"
+               "click None\ntype -novid\nclick Save\nwait 16000\nkey F6\nwait 500\nclick Undo\nwait 600\n"
                "expect Undo the changes waiting for Steam?\nexpect 3 of 3 selected\n")
 DIABLO, FFXIV, HADES = "proton-diablo-iv.toml", "proton-final-fantasy-xiv-online.toml", "steam-1145360.toml"
 

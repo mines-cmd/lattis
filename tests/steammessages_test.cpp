@@ -586,6 +586,7 @@ private slots:
 
     void aFailedLookupKeepsSteamUserAndIsRetriedWithoutFailingThePoll()
     {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n"); // names only
         answer(sessions({session(7, 400, 1)}, 500));
         m_server->on(kUsers, failure(401, 0));
         poll();
@@ -604,6 +605,7 @@ private slots:
 
     void anOddOrDeniedLookupAnswerNamesNobody()
     {
+        writeFile(data() + "/settings.toml", "[steam]\nmessage_text = false\n"); // names only
         answer(sessions({session(7, 400, 1)}, 500));
         m_server->on(kUsers, {200, R"({"players":[{"steamid":"1","personaname":"Wrong"}]})", 0, "x-eresult: 1\r\n"});
         m_server->on(kUsers, {200, R"({"players":[]})", 0, "x-eresult: 1\r\n"});

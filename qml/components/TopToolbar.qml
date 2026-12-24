@@ -169,7 +169,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 2 * Theme.toolbar.padding
     implicitHeight: row.implicitHeight + 2 * Theme.toolbar.padding
     radius: Theme.toolbar.backgroundRadius
-    color: Qt.alpha(Theme.toolbar.background, Theme.toolbar.background.a * (barFrost.source === null ? 1 : Theme.frost.cardTint))
+    color: Qt.alpha(Theme.toolbar.background, Theme.toolbar.background.a * (barFrost.sampled === null ? 1 : Theme.frost.cardTint))
     border.color: Theme.toolbar.border
     border.width: Theme.layout.borderWidth
 
@@ -347,7 +347,7 @@ Rectangle {
                 }
 
                 readonly property string tip: button.info.friends ? (face.item?.text ?? button.info.tip)
-                    : button.info.bell && root.started ? Actions.tip(Notifications.tooltip, Actions.keys.notifications)
+                    : button.info.bell && root.started ? Actions.tip(Notifications.tooltip, Actions.keys[button.info.action] ?? [])
                     : Actions.tip(button.info.gridTip && General.view === "grid" ? button.info.gridTip : button.info.tip,
                                   Actions.keys[button.info.action] ?? [])
                 ToolTip.visible: mouse.containsMouse && !mouse.dragging && !root.dragging

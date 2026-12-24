@@ -27,7 +27,7 @@ Item {
         radius: root.style.newBadgeRadius
         color: root.style.newBadgeBackground
 
-        PillShadow { radius: badge.radius }
+        PillShadow { radius: badge.radius; style: root.style }
 
         PlainLabel {
             id: badgeText
@@ -54,7 +54,7 @@ Item {
         radius: root.style.datePillRadius
         color: root.style.datePillBackground
 
-        PillShadow { radius: parent.radius }
+        PillShadow { radius: parent.radius; style: root.style }
 
         PlainLabel {
             id: pillText
@@ -68,11 +68,12 @@ Item {
     }
 
     component PillShadow: RectangularShadow {
+        property var style
         z: -1
-        visible: root.style.pillShadowSize > 0
+        visible: style.pillShadowSize > 0
         anchors.fill: parent
-        offset.y: root.style.pillShadowSize / 4
-        blur: root.style.pillShadowSize
-        color: root.style.pillShadowColor
+        offset.y: style.pillShadowSize / 4
+        blur: style.pillShadowSize
+        color: style.pillShadowColor
     }
 }

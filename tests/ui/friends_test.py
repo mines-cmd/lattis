@@ -165,15 +165,15 @@ SCENARIOS = [
              [("click Hades\n" + FETCHED + "expect View all\nclick Ben\n" + NO_STEAM, None)],
              broken_steam(game_page=GRID)),
     Scenario("unread messages: a Messages section (newest first, with the text and a count), the bell's number and a click on a row",
-             [(FETCHED + "key F6\nwait 500\nexpect Messages\nexpect Open Steam chat\nexpect Ben\nexpect gg\nexpect Mira\n"
+             [(FETCHED + "key F6\nwait 500\nexpect MESSAGES\nexpect Open Steam chat\nexpect Ben\nexpect gg\nexpect Mira\n"
                "expect are you around?\nclick Ben\n" + NO_STEAM, None)],
              with_messages(broken_steam())),
     Scenario("with Show message text off the rows only count the messages",
-             [(FETCHED + "key F6\nwait 500\nexpect Messages\nexpect 2 new messages\nexpect 1 new message\n"
+             [(FETCHED + "key F6\nwait 500\nexpect MESSAGES\nexpect 2 new messages\nexpect 1 new message\n"
                "expect-not are you around?\nexpect-not gg\n", None)],
              with_messages(setup(), "\nmessage_text = false")),
     Scenario("with Friend messages off there is no section",
-             [(FETCHED + "key F6\nwait 500\nexpect All caught up\nexpect-not Messages\nexpect-not Mira\n", None)],
+             [(FETCHED + "key F6\nwait 500\nexpect All caught up\nexpect-not MESSAGES\nexpect-not Mira\n", None)],
              with_messages(setup(), "\nfriend_messages = false")),
 ]
 

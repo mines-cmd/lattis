@@ -175,12 +175,12 @@ Surface {
                 onTriggered: {
                     let n = 0
                     for (let i = 0; i < tiles.count; i++) {
-                        if (tiles.itemAt(i)?.settled)
+                        if ((tiles.itemAt(i) as Tile)?.settled)
                             n++
                     }
                     root.settledCount = n
                     for (let i = 0; i < tiles.count; i++) {
-                        const t = tiles.itemAt(i)
+                        const t = tiles.itemAt(i) as Tile
                         if (t && t.due && !t.started)
                             t.started = true
                     }
@@ -192,7 +192,7 @@ Surface {
                 model: root.shownCount
                 onCountChanged: settleTimer.running = true
 
-                ArtThumb {
+                Tile {
                     id: tile
                     required property int index
                     readonly property var modelData: root.items[index]
@@ -209,9 +209,7 @@ Surface {
                     // failed one is tried again.
                     property int tries: 0
                     readonly property bool concealed: (modelData?.hidden ?? false) && !modelData.unlocked
-                    readonly property bool settled: concealed || status === Image.Ready || (status === Image.Error && tries >= 5)
-                    // Latched: a source that follows settledCount would loop through its own status.
-                    property bool started: false
+                    settled: concealed || status === Image.Ready || (status === Image.Error && tries >= 5)
                     failedIcon: Icons.medal
                     iconWhenEmpty: !concealed
                     source: started && !concealed ? ((tries % 2 ? modelData?.iconFallback : modelData?.icon) ?? "") : ""
@@ -225,7 +223,7 @@ Surface {
                     }
                     // A property and its handler, not a method called as settledCount grows: Qt 6.11's compiled
                     // QML can throw on the first call of a method on an object (FadeImage has the same note).
-                    readonly property bool due: index < root.settledCount + 3
+                    due: index < root.settledCount + 3
                     // Deferred: a cached icon is Ready as soon as its source is set, so starting synchronously
                     // nests one tile's source binding inside another's and Qt drops it as a binding loop.
                     onDueChanged: if (due && !started) Qt.callLater(() => { tile.started = true })
@@ -290,5 +288,12 @@ Surface {
                 onClicked: root.openViewer()
             }
         }
+    }
+
+    component Tile: ArtThumb {
+        property bool settled: false
+        property bool due: false
+        // Latched: a source that follows settledCount would loop through its own status.
+        property bool started: false
     }
 }

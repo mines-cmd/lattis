@@ -49,7 +49,7 @@ SettingsPage {
         Loader {
             id: githubSignIn
             active: false
-            sourceComponent: GitHubSignInPopup { onCopied: root.message(qsTr("Copied")) }
+            sourceComponent: GitHubSignInPopup { onCopied: root.message(qsTr("Copied"), null) }
         }
     ]
 
@@ -294,7 +294,7 @@ SettingsPage {
                 id: dataFolderField
                 Layout.fillWidth: true
                 path: General.dataDir
-                onCopied: root.message(qsTr("Copied"))
+                onCopied: root.message(qsTr("Copied"), null)
 
                 SettingsButton {
                     text: qsTr("Open")
@@ -471,7 +471,7 @@ SettingsPage {
                 onToggled: {
                     error.text = General.setVerboseLogs(checked)
                     if (error.text === "")
-                        root.message(checked ? qsTr("Detailed logs on for 24 hours") : qsTr("Detailed logs off"))
+                        root.message(checked ? qsTr("Detailed logs on for 24 hours") : qsTr("Detailed logs off"), null)
                 }
             }
         }
@@ -496,7 +496,7 @@ SettingsPage {
             } else if (ticket === troubleshootingCard.copyTicket) {
                 troubleshootingCard.copyTicket = 0
                 GameRunner.copyText(General.logFile)
-                root.message(qsTr("Copied"))
+                root.message(qsTr("Copied"), null)
             }
         }
     }

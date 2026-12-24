@@ -5,7 +5,7 @@ Quick.layout-positioning qml/settings/GamePageList.qml 1
 Quick.layout-positioning qml/settings/PlatformsPage.qml 1
 Quick.layout-positioning qml/settings/ThemePickColumn.qml 2
 Quick.layout-positioning qml/views/EditorImagesPage.qml 1
-Quick.layout-positioning qml/views/GameDetails.qml 2
+Quick.layout-positioning qml/views/GameDetails.qml 1
 Quick.layout-positioning qml/views/InstallGameDialog.qml 1
 Quick.layout-positioning qml/views/MediaRow.qml 2
 Quick.layout-positioning qml/views/SetupGuide.qml 1
@@ -13,7 +13,6 @@ assignment-in-condition qml/views/GalleryPage.qml 4
 comma qml/settings/BackupDialog.qml 1
 comma qml/settings/ImportDialog.qml 1
 comma qml/settings/LibraryPage.qml 1
-comma qml/views/AppMenu.qml 1
 missing-property qml/TestHooks.qml 3
 missing-property qml/components/Card.qml 4
 missing-property qml/components/DateTimeField.qml 3
@@ -42,7 +41,7 @@ missing-property qml/settings/SessionChangesPopup.qml 2
 missing-property qml/settings/SettingRow.qml 9
 missing-property qml/settings/SettingRowMenu.qml 7
 missing-property qml/settings/SettingsMenu.qml 6
-missing-property qml/settings/SettingsMenuItem.qml 10
+missing-property qml/settings/SettingsMenuItem.qml 9
 missing-property qml/settings/SettingsMenuSlider.qml 4
 missing-property qml/settings/SettingsWindow.qml 9
 missing-property qml/settings/SteamPage.qml 2

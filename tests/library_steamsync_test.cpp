@@ -35,7 +35,7 @@ void LibrarySteamSyncTest::steamSyncFollowsBothSides()
     QCOMPARE(launchOptionsOf(*library, tomb), QStringLiteral(R"(PROTON_LOG=1 %command% -window "C:\Games\save dir")"));
     QCOMPARE(library->store().snapshot().content.games.value(tomb).proton, QStringLiteral("GE-Proton10-4"));
     QVERIFY(!pending(*library, tomb));
-    QVERIFY(!QFileInfo::exists(gamePath(pizza))); // nothing to copy
+    QCOMPARE(readFile(gamePath(pizza)), "added = " + QDate::currentDate().toString(Qt::ISODate).toUtf8() + "\n"); // the sync's stamp, nothing to copy
     QVERIFY(readFile(record).contains("8000 = { launch_options = \"PROTON_LOG=1 %command% -window \\\"C:\\\\Games\\\\save dir\\\"\", proton = \"GE-Proton10-4\" }\n"));
     QVERIFY(library->problems().isEmpty());
 

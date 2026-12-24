@@ -156,7 +156,6 @@ The app menu, the game menu, right-click menus, dropdown lists and small dialogs
 - `button_gap`: the gap between a button and the menu dropping from it (the game page's ⋯ button).
 - `dialog_padding`: the space inside small dialogs.
 - `popup_scrim`: the darkening of the page behind the Customize page's popups. Transparent = no dimming.
-- `popup_shadow_color`, `popup_shadow_size`: the shadow under those popups; popovers follow it too.
 
 ## Popovers (`[popover]`)
 

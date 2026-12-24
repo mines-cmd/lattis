@@ -115,23 +115,14 @@ def wide_covers(dirs, shelf=None):
             f.write(f'\n[overview]\nshelf = "{shelf}"\n')
 
 
-def list_is(sort, installed_only):
-    """Checks the library's sort and Installed in [list]; Installed and descending are on by default, so the file leaves them out."""
-    def check(result, dirs):
-        try:
-            with open(os.path.join(dirs.data, "settings.toml"), "rb") as f:
-                section = tomllib.load(f).get("list", {})
-        except (OSError, tomllib.TOMLDecodeError):
-            return ["settings.toml wasn't written"]
-        problems = []
-        if section.get("sort") != sort:
-            problems.append(f"sort is {section.get('sort')}, not {sort}")
-        if section.get("installed_only", True) != installed_only:
-            problems.append(f"installed_only is {section.get('installed_only', False)}, not {installed_only}")
-        if section.get("descending", True) is not True:
-            problems.append("the sort isn't descending")
-        return problems
-    return check
+def list_untouched(result, dirs):
+    """A temporary view saves nothing: settings.toml has no [list] of its making."""
+    try:
+        with open(os.path.join(dirs.data, "settings.toml"), "rb") as f:
+            section = tomllib.load(f).get("list", {})
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        return [f"settings.toml unreadable: {e}"]
+    return [f"[list] was saved: {section}"] if section else []
 
 
 def steam_achievements(dirs, app_id, game, count, unlocked):
@@ -189,9 +180,9 @@ SCENARIOS = [
              [(OPEN + STATUS + "click Dropped\nwait 500\nexpect-not Library overview\nexpect Final Fantasy XIV Online\n"
                + "expect-not Metroid Dread\n", None)], demo),
     Scenario("a platform in the overview opens the game list on that platform, and the next click replaces the filters",
-             [(OPEN + STATUS + "click Proton\nwait 500\nexpect-not Library overview\nexpect Final Fantasy XIV Online\n"
+             [(OPEN + "scroll-to Proton\nwait 300\nclick Proton\nwait 500\nexpect-not Library overview\nexpect Final Fantasy XIV Online\n"
                + "expect-not Metroid Dread\n"
-               + "key F7\nexpect Library overview\n" + STATUS + "click Completed\nwait 500\nexpect Metroid Dread\n"
+               + "key F7\nexpect Library overview\nscroll-to Completed\nwait 300\nclick Completed\nwait 500\nexpect Metroid Dread\n"
                + "expect-not Final Fantasy XIV Online\n", None)], demo),
     Scenario("Needs attention lists what to fix and Look up opens Look up missing info",
              [(OPEN + "key PageDown\nkey PageDown\nwait 300\nexpect Needs attention\nexpect Games without a cover\nexpect Games without game info\n"
@@ -257,8 +248,9 @@ SCENARIOS = [
     Scenario("moving a card down puts it under its neighbour",
              [(OPEN + "rightclick Storage\nclick Move down\nwait 300\n", overview_order("storage", after="attention")),
               (OPEN + "rightclick Needs attention\nexpect Move down\nexpect-not Move up\n", None)], demo),
-    Scenario("right-clicking a bar or a game in a card opens the card's menu, and a left click still acts",
-             [(OPEN + "rightclick The Legend of Zelda: Tears of the Kingdom\nexpect Hide card\n"
+    Scenario("right-clicking a bar opens the card's menu and a cover the game's, and a left click still acts",
+             [(OPEN + "rightclick The Legend of Zelda: Tears of the Kingdom\nexpect Properties\nexpect-not Hide card\n"
+               + "key Escape\nwait 300\nrightclick Continue playing\nexpect Hide card\n"
                + "expect Move below the cards\nkey Escape\nwait 300\n" + STATUS
                + "rightclick Dropped\nexpect Hide card\nkey Escape\nwait 300\n"
                + "click Dropped\nwait 500\nexpect-not Library overview\n", None)], demo),
@@ -318,12 +310,13 @@ SCENARIOS = [
                overview_is(shelf="recently_added", expanded=["continue_playing", "recently_added"])),
               (OPEN + "expect Show fewer\nclick Show fewer\nwait 600\nexpect Show more\n",
                overview_is(expanded=["continue_playing"]))], demo),
-    Scenario("View all on Continue playing shows installed games by last played, newest first",
-             [(OPEN + "click View all\nwait 600\nexpect-not Library overview\n", list_is("last_played", True))],
+    Scenario("View all on Continue playing opens a temporary view of that name and saves nothing",
+             [(OPEN + "click View all\nwait 600\nexpect-not Library overview\nexpect Continue playing\n",
+               list_untouched)],
              wide_covers),
-    Scenario("View all on Recently added shows every game by date added, newest first",
-             [(OPEN + "expect Recently added\nclick View all\nwait 600\nexpect-not Library overview\n",
-               list_is("added", False))],
+    Scenario("View all on Recently added opens a temporary view of that name and saves nothing",
+             [(OPEN + "expect Recently added\nclick View all\nwait 600\nexpect-not Library overview\n"
+               + "expect Recently added\n", list_untouched)],
              lambda dirs: wide_covers(dirs, "recently_added")),
     Scenario("Reset layout shows every card again and goes back to automatic dealing",
              [(OPEN + "expect-not Storage\nexpect-not Top tags\nclick Customize\nwait 400\nclick Reset layout\nwait 400\n"

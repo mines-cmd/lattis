@@ -2027,7 +2027,7 @@ void RestoreTest::backupDialogs()
     QDir().mkpath(path(QStringLiteral("out")));
     QCOMPARE(backups.start("library", QUrl::fromLocalFile(file)), QString());
     QTRY_COMPARE(finished.size(), 1);
-    QCOMPARE(finished.first(), (QVariantList{"library", file, QString()}));
+    QCOMPARE(finished.first(), (QVariantList{"library", file, QString(), false})); // started by hand, not scheduled
     QCOMPARE(last.size(), 1);
     QVERIFY(QFile::exists(file));
     const QVariantMap lastLibrary = backups.last().value("library").toMap();

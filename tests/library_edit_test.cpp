@@ -328,7 +328,7 @@ void LibraryEditTest::addGameOutsideRomFolders()
     const LibraryStore::AddedGame again = store.addGame(rom, QStringLiteral("switch"), QStringLiteral("Other"));
     QVERIFY(again.existing);
     QCOMPARE(again.id, added.id);
-    QCOMPARE(QDir(m_data + "/library/games").count(), 28u); // 25 + 1, with . and ..
+    QCOMPARE(QDir(m_data + "/library/games").count(), 29u); // 25 + 1 + the scan's stamp on switch-tetris, with . and ..
 
     // Another file with the same title gets its own id.
     const QString copy = m_dir->filePath(QStringLiteral("elsewhere/Odyssey.xci"));
@@ -785,7 +785,7 @@ void LibraryEditTest::savedValueSurvivesRestart()
     // And from the files alone.
     QVERIFY(QDir(m_cache).removeRecursively());
     auto library = openLibrary();
-    QCOMPARE(library->store().filesParsed(), 31);
+    QCOMPARE(library->store().filesParsed(), 32); // with the scan's stamp on switch-tetris
     QVERIFY(library->gameAt(library->rowOfGame(QStringLiteral("switch-pikmin-4"))).value("favorite").toBool());
 }
 

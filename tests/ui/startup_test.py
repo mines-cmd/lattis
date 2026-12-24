@@ -9,7 +9,7 @@ LIBRARY = "expect Hades\nexpect Animal Crossing: New Horizons\nexpect-not Skip s
 # The demo's Steam games come from its settings.toml, its ROM games from platforms.toml.
 ROM_GAMES = "expect Animal Crossing: New Horizons\nexpect-not Skip setup\n"
 STEAM_GAMES = "expect Hades\nexpect-not Skip setup\n"
-READ_ONLY = LIBRARY + "expect-has Read-only:\n"
+READ_ONLY = LIBRARY + "key F6\nwait 400\nexpect Library opened read-only\n"
 GARBAGE = b"\x00\xff\xfe not toml = = [[[ \x01\n"
 
 

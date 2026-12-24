@@ -2363,7 +2363,7 @@ void ThemeTest::schemaModelGroups()
     QVERIFY(!rowKeys(model).contains("window_controls.resize_border"));
     QVERIFY(!rowKeys(model).contains("settings_window.window_border_radius"));
     model->setGroup("shadows");
-    QVERIFY(rowKeys(model).contains("menu.popup_shadow_size"));
+    QVERIFY(rowKeys(model).contains("popover.shadow_size"));
     model->setGroup("gradients");
     QVERIFY(rowKeys(model).contains("palette.background_end"));
     QVERIFY(rowKeys(model).contains("layout.gradient_direction"));

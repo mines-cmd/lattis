@@ -1703,7 +1703,7 @@ void GeneralTest::overviewSetters()
     QCOMPARE(general.newDays(), 30);
     QCOMPARE(general.setNewDays(9999), QString());
     QCOMPARE(general.newDays(), 365);
-    QCOMPARE(changed.size(), before + 5);
+    QCOMPARE(changed.size(), before + 6);
     QCOMPARE(window.size(), 0);
 
     left = general.overviewLeft();

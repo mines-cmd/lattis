@@ -111,7 +111,7 @@ Item {
         id: viewAllPress
         property string mode
         interval: 1500
-        onTriggered: overviewPage.item.allRecentRequested(mode)
+        onTriggered: root.overviewPage.item.allRecentRequested(viewAllPress.mode)
     }
 
     function statsForScreenshot(spec) {

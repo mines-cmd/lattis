@@ -505,7 +505,8 @@ Popup {
 
     // The window's shortcuts don't fire while this popup has the focus, so F6 closes it from in here.
     Shortcut {
-        sequences: Actions.keys.notifications
+        readonly property string action: "notifications"
+        sequences: Actions.keys[action] ?? []
         enabled: root.visible && !Actions.recording
         onActivated: {
             root.instant = true
@@ -700,7 +701,7 @@ Popup {
 
                 width: ListView.view.width
                 height: row.type === "kid" && !root.expanded ? 0
-                        : content.item ? content.item.implicitHeight + gapTop + gapBottom : 0
+                        : content.item ? (content.item as Item).implicitHeight + gapTop + gapBottom : 0
                 clip: true
                 // The updates inside the group fade in as it opens.
                 opacity: row.type === "kid" && !root.expanded ? 0 : 1

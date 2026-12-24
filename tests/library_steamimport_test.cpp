@@ -34,7 +34,7 @@ void LibrarySteamImportTest::steamImportAddsGames()
     QCOMPARE(library->gameAt(library->rowOfGame(QStringLiteral("steam-2231450"))).value("title").toString(),
              QStringLiteral("Pizza Tower"));
     QVERIFY(library->problems().isEmpty());
-    QVERIFY(!QFileInfo::exists(gamePath(QStringLiteral("steam-2231450"))));
+    QCOMPARE(readFile(gamePath(QStringLiteral("steam-2231450"))), "added = " + QDate::currentDate().toString(Qt::ISODate).toUtf8() + "\n"); // found by a sync: stamped
 
     // Nothing new: steam.toml isn't written again.
     const QDateTime modified = QFileInfo(steamIndexPath()).lastModified();
@@ -312,7 +312,7 @@ void LibrarySteamImportTest::steamArtCopiedOnce()
 
     // Removed in the editor: remembered, so it isn't copied back.
     QCOMPARE(library->removeArt(QStringLiteral("steam-2231450"), QStringLiteral("hero")), QString());
-    QCOMPARE(readFile(gamePath(QStringLiteral("steam-2231450"))), QByteArray("skip_steam_art = [\"hero\"]\n"));
+    QCOMPARE(readFile(gamePath(QStringLiteral("steam-2231450"))), "added = " + QDate::currentDate().toString(Qt::ISODate).toUtf8() + "\nskip_steam_art = [\"hero\"]\n");
     library->store().refresh();
     library->store().waitForIdle();
     QCoreApplication::processEvents();

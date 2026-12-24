@@ -1,4 +1,5 @@
 #include "librarytestbase.h"
+#include "dateformat.h"
 
 // The library tests on the list model: loading, search, sorting, filters, groups, [list].
 class LibraryListTest : public LibraryTestBase
@@ -770,6 +771,7 @@ void LibraryListTest::temporaryView()
     QSignalSpy ended(library.get(), &Library::temporaryViewEnded);
     library->showTemporary(QStringLiteral("Recently added"),
                            {{QStringLiteral("installedOnly"), false},
+                            {QStringLiteral("groupBy"), QStringLiteral("none")},
                             {QStringLiteral("sort"), QStringLiteral("added")},
                             {QStringLiteral("descending"), true}});
     QCOMPARE(library->temporaryView(), QStringLiteral("Recently added"));
@@ -872,7 +874,7 @@ void LibraryListTest::sortValue()
     library->setSort(QStringLiteral("last_played"));
     QCOMPARE(value("3ds-today"), Library::tr("Today"));
     QCOMPARE(value("3ds-days"), Library::tr("%1 days ago").arg(3));
-    QCOMPARE(value("3ds-long"), QLocale().toString(now.addDays(-40).date(), QLocale::ShortFormat));
+    QCOMPARE(value("3ds-long"), DateFormat::shortDate(now.addDays(-40).date()));
     QCOMPARE(value("switch-pikmin-4"), QString());
     // Headers have none.
     QCOMPARE(library->data(library->index(0), Library::SortValueRole).toString(), QString());
@@ -897,7 +899,7 @@ void LibraryListTest::isNewRole()
     QVERIFY(isNew("3ds-edge"));
     QVERIFY(!isNew("3ds-old"));
     QVERIFY(!isNew("3ds-played"));
-    QVERIFY(!isNew("3ds-undated"));
+    QVERIFY(isNew("3ds-undated")); // no added date: the file's date stands in
 
     library->setNewDays(0);
     QVERIFY(!isNew("3ds-fresh"));
@@ -1829,7 +1831,7 @@ void LibraryListTest::newSortOrders()
     QCOMPARE(order("rating", false), (QStringList{"d", "c", "b", "a", "e"}));
     QCOMPARE(order("year", true), (QStringList{"b", "e", "d", "a", "c"}));
     QCOMPARE(order("year", false), (QStringList{"a", "d", "b", "e", "c"}));
-    QCOMPARE(order("added", true), (QStringList{"b", "a", "d", "c", "e"}));
+    QCOMPARE(order("added", true), (QStringList{"c", "e", "b", "a", "d"}));
     QCOMPARE(order("added", false), (QStringList{"d", "a", "b", "c", "e"}));
 
     // Every game on one platform: platform changes nothing, whatever the direction.
@@ -2016,8 +2018,8 @@ void LibraryListTest::newSortValues()
     QCOMPARE(value("3ds-sort-b"), QStringLiteral("2010"));
     QCOMPARE(value("3ds-sort-c"), QString());
     library->setSort(QStringLiteral("added"));
-    QCOMPARE(value("3ds-sort-a"), QLocale().toString(QDate(2026, 3, 1), QLocale::ShortFormat));
-    QCOMPARE(value("3ds-sort-c"), QString());
+    QCOMPARE(value("3ds-sort-a"), DateFormat::compactDate(QDate(2026, 3, 1)));
+    QCOMPARE(value("3ds-sort-c"), DateFormat::compactDate(QDate::currentDate())); // undated: the file's date
     library->setSort(QStringLiteral("platform"));
     QCOMPARE(value("3ds-sort-a"), QString());
     // Headers have none.

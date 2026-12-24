@@ -1111,7 +1111,12 @@ BuiltLibrary buildLibrary(const LibraryContent &content, const QHash<QString, Ar
         // Likewise for a game Heroic stopped listing; its file may not name a platform.
         if (heroic.gone.contains(it.key()))
             continue;
-        if (const auto base = merged.constFind(it.key()); base != merged.cend()) {
+        const auto base = merged.constFind(it.key());
+        // Without a title and a platform the file only adds to a store or ROM game (a sync's `added` stamp, a
+        // favorite); once that game is gone there is nothing to show.
+        if (base == merged.cend() && g.title.isEmpty() && g.platform.isEmpty())
+            continue;
+        if (base != merged.cend()) {
             if (g.title.isEmpty())
                 g.title = base->title;
             if (g.platform.isEmpty())

@@ -408,6 +408,8 @@ One bell shows whether anything needs the user, in one place. `Notifications` (`
 
 Only created when `LATTIS_UI_SCRIPT=<file>` is set (`app/testhooks.cpp`); it starts after the first frame. The script is one command per line, `#` for comments:
 
+A text is the one an item shows: a label in `RichText` or `StyledText` (or `AutoText` holding tags), such as a notification row whose title sets a name in bold, is listed without its tags and matches either way (`expect-has <b>2</b>` still finds the markup).
+
 | Command | Does |
 |---|---|
 | `wait <ms>` | Pauses. |

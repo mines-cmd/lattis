@@ -34,6 +34,9 @@ POPUP_TYPES = {"Popup", "MotionPopup", "Dialog", "Drawer", "Menu"}
 # Theme settings whose default stays a fixed number, with why. Keep this short.
 SCHEMA_EXEMPT = {
     "details.count_font_size": "14 reads better beside a heading than the 13 or 15 step",
+    "grid.date_pill_radius": "3 px keeps the small date pill crisp; the 4 px tier reads as a lozenge at its height",
+    "grid.new_badge_font_size": "9 px caps fit the badge on a cover's corner; the 11 px step overflows it",
+    "grid.new_badge_radius": "2 px corners on a 9 px label; a tier rounds the badge into a pill",
     "filters.histogram_bar_radius": "2 px bars; a tier (4 at least) would round them into dots",
     "settings_window.preview_dot_radius": "a 4 px dot; the smallest tier is as wide as the dot",
 }

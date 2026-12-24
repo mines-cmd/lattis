@@ -98,7 +98,7 @@ private slots:
     {
         QTest::addColumn<QUrl>("url");
         QTest::addColumn<QByteArray>("path");
-        QTest::newRow("other host") << QUrl(QStringLiteral("https://localhost/x")) << QByteArray("/x");
+        QTest::newRow("other host") << QUrl(QStringLiteral("https://github.com/x")) << QByteArray("/x");
         QTest::newRow("http") << QUrl(QStringLiteral("http://api.github.com/x"))
                               << QByteArray("http://api.github.com/x");
     }
