@@ -2025,7 +2025,9 @@ ApplicationWindow {
                 width: parent.width - x
                 height: parent.height * heightFraction
                 heightFraction: window.gridView ? Theme.grid.backdropHeight : Theme.backdrop.height
-                strength: window.pageBackdrop ? Theme.backdrop.pagesOpacity
+                // By the open page, not pageBackdrop: that lasts through the fade-out, so the game page came back
+                // under the page's dimmer backdrop and only then eased to its own.
+                strength: Theme.backdrop.pages && window.openPage !== "" ? Theme.backdrop.pagesOpacity
                     : window.gridView ? Theme.grid.backdropOpacity : Theme.backdrop.opacity
                 // The library still shows under a page fading in, so the change can't be a jump.
                 Behavior on strength { enabled: Motion.fades; MotionNumber { fade: true; speed: "normal" } }
