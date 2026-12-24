@@ -1150,6 +1150,10 @@ FocusScope {
                             last[card.column] = card
                         }
                         stackHeight = Math.max(0, Math.max(...bottoms) - gap)
+                        // Staggered by where the cards landed, top to bottom, not by their order in the file: a card
+                        // dealt high in the right column would otherwise come in after everything below it.
+                        const placed = kept.concat(dealt).sort((a, b) => a.y - b.y || a.column - b.column)
+                        placed.forEach((card, rank) => card.order = root.tiles.length + 1 + rank)
                         // Dealt, so every card on the page counts as seen: the relayouts the card's growing and its
                         // list bring keep every column.
                         if (redealAfter !== "") {
