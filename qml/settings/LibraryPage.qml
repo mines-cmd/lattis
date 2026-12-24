@@ -36,8 +36,8 @@ SettingsPage {
     readonly property var sideGames: side === "hidden" ? hiddenGames : removedGames
     readonly property var shownGames: gamesOpen ? sideGames : sideGames.slice(0, gamesLimit)
     readonly property bool gamesShown: !searching || hiddenGames.length + removedGames.length > 0
-    readonly property bool newGamesShown: matches(qsTr("New games"), qsTr("Mark added games as new for"),
-                                                  qsTr("New badge"), qsTr("Recently added"))
+    readonly property bool newGamesShown: matches(qsTr("New games"), qsTr("New badge duration"),
+                                                  qsTr("New badge"), qsTr("Recently added"), qsTr("Days"))
     readonly property bool tagsShown: !searching || tags.length > 0
     readonly property bool colorsShown: matches(qsTr("Tag colors"), qsTr("Edit in Colors"), qsTr("Palette"))
 
@@ -693,8 +693,8 @@ SettingsPage {
         visible: root.newGamesShown
 
         SettingsLabeledRow {
-            label: qsTr("Mark added games as new for")
-            note: qsTr("Days. A game you haven't played gets a New badge in Recently added. 0 turns the badge off.")
+            label: qsTr("New badge duration")
+            note: qsTr("How many days a newly added game keeps its New badge in Recently added, or until you play it. 0 turns it off.")
 
             SettingsTextField {
                 Layout.preferredWidth: Theme.settingsWindow.toolbarHeight + 12
