@@ -87,6 +87,89 @@ bool readDevice(const QString &folder, const QString &id, DeviceSync::Device *ou
         out->written = toDateTime(written->as_date_time()->get());
     return true;
 }
+
+bool sameSecond(const QDateTime &a, const QDateTime &b)
+{
+    return a.toSecsSinceEpoch() == b.toSecsSinceEpoch();
+}
+
+bool hidden(const QList<DeviceSync::Tombstone> &stones, const QString &device, const QString &game,
+            const QDateTime &end)
+{
+    return std::any_of(stones.cbegin(), stones.cend(), [&](const DeviceSync::Tombstone &t) {
+        return t.device == device && t.game == game && sameSecond(t.end, end);
+    });
+}
+
+QList<DeviceSync::Tombstone> parseTombstones(const QByteArray &bytes, const QString &display, QStringList *log)
+{
+    QList<DeviceSync::Tombstone> out;
+    toml::table table;
+    QStringList warnings;
+    if (!parseToml(bytes, display, &table, &warnings)) {
+        if (log)
+            *log += warnings;
+        return out;
+    }
+    const auto *list = table.get_as<toml::array>(std::string_view("tombstone"));
+    if (!list)
+        return out;
+    for (const toml::node &node : *list) {
+        const auto *entry = node.as_table();
+        const auto *device = entry ? entry->get_as<std::string>(std::string_view("device")) : nullptr;
+        const auto *game = entry ? entry->get_as<std::string>(std::string_view("game")) : nullptr;
+        const auto *end = entry ? entry->get(std::string_view("end")) : nullptr;
+        if (!device || !game || !end || !end->is_date_time()) {
+            if (log)
+                log->append(QStringLiteral("%1: a tombstone needs device, game and end, skipped").arg(display));
+            continue;
+        }
+        out.append({QString::fromStdString(device->get()), QString::fromStdString(game->get()),
+                    toDateTime(end->as_date_time()->get())});
+    }
+    return out;
+}
+
+QList<DeviceSync::Tombstone> readTombstoneFile(const QString &folder, const QString &id, QStringList *log)
+{
+    QByteArray bytes;
+    if (!readFile(DeviceSync::tombstonesFile(folder, id), &bytes))
+        return {};
+    return parseTombstones(bytes, QStringLiteral("lattis-sync/%1/tombstones.toml").arg(id), log);
+}
+
+// The history as shown: sessions a tombstone names are hidden, this device's and the others'. A hidden session's
+// minutes join deleted_minutes (for another device's, only what it explained of Steam's growth), so the game's
+// total, which is Steam's, never turns into "Before history".
+PlayHistory::File explainShown(const QList<DeviceSync::Tombstone> &stones, const QString &ownId, const QString &gameId,
+                               const PlayHistory::File &local, const QList<PlayHistory::Session> &others)
+{
+    PlayHistory::File mine = local;
+    for (qsizetype i = mine.sessions.size(); i-- > 0;) {
+        if (hidden(stones, ownId, gameId, mine.sessions.at(i).end)) {
+            mine.deletedMinutes += mine.sessions.at(i).minutes;
+            mine.sessions.removeAt(i);
+        }
+    }
+    PlayHistory::File out = PlayHistory::explain(mine, others);
+
+    int before = 0;
+    for (const PlayHistory::Session &s : std::as_const(mine.sessions))
+        before += s.minutes;
+    int after = 0;
+    int removed = 0;
+    for (qsizetype i = out.sessions.size(); i-- > 0;) {
+        const PlayHistory::Session &s = out.sessions.at(i);
+        if (s.device.isEmpty()) {
+            after += s.minutes;
+        } else if (hidden(stones, s.device, gameId, s.end)) {
+            removed += s.minutes;
+            out.sessions.removeAt(i);
+        }
+    }
+    out.deletedMinutes += qMin(removed, qMax(0, before - after));
+    return out;
+}
 }
 
 Parsed<SyncSettings> parseSyncSettings(const QByteArray &bytes, const QString &displayPath, const QString &home)
@@ -256,6 +339,19 @@ QList<PlayHistory::Session> exportable(const PlayHistory::File &explained, const
     return out;
 }
 
+QString tombstonesFile(const QString &folder, const QString &deviceId)
+{
+    return deviceFolder(folder, deviceId) + QStringLiteral("/tombstones.toml");
+}
+
+QList<Tombstone> readTombstones(const QString &folder, const QString &ownId, QStringList *log)
+{
+    QList<Tombstone> out = readTombstoneFile(folder, ownId, log);
+    for (const Device &device : readDevices(folder, ownId, log))
+        out += readTombstoneFile(folder, device.id, log);
+    return out;
+}
+
 Context context(const QString &dataDir, const QString &stateDir)
 {
     QFile file(dataDir + QStringLiteral("/settings.toml"));
@@ -267,7 +363,50 @@ Context context(const QString &dataDir, const QString &stateDir)
     out.ownId = deviceId(stateDir);
     out.folder = settings.folder;
     out.ownName = thisName(settings);
+    if (!out.ownId.isEmpty())
+        out.tombstones = readTombstones(out.folder, out.ownId, nullptr);
     return out;
+}
+
+namespace {
+QString writeTombstones(const Context &context, const QList<Tombstone> &list)
+{
+    if (const QString error = writeDevice(context.folder, context.ownId, context.ownName); !error.isEmpty())
+        return error;
+    const QString file = tombstonesFile(context.folder, context.ownId);
+    if (list.isEmpty())
+        return QFile::remove(file) || !QFile::exists(file) ? QString()
+                                                           : QStringLiteral("Could not remove %1").arg(file);
+    QByteArray text;
+    for (const Tombstone &t : list)
+        text += "[[tombstone]]\ndevice = " + quoted(t.device) + "\ngame = " + quoted(t.game) + "\nend = "
+            + isoText(t.end).toUtf8() + "\n";
+    if (const QString error = writeAtomically(file, text); !error.isEmpty())
+        return QStringLiteral("Could not save %1: %2").arg(file, error);
+    return {};
+}
+}
+
+QString addTombstone(const Context &context, const Tombstone &tombstone)
+{
+    if (!context.on())
+        return QStringLiteral("Sync with other devices is off");
+    QList<Tombstone> own = readTombstoneFile(context.folder, context.ownId, nullptr);
+    if (!hidden(own, tombstone.device, tombstone.game, tombstone.end))
+        own.append(tombstone);
+    return writeTombstones(context, own);
+}
+
+QString removeTombstone(const Context &context, const Tombstone &tombstone)
+{
+    if (!context.on())
+        return QStringLiteral("Sync with other devices is off");
+    QList<Tombstone> own = readTombstoneFile(context.folder, context.ownId, nullptr);
+    const qsizetype before = own.size();
+    own.removeIf([&](const Tombstone &t) {
+        return t.device == tombstone.device && t.game == tombstone.game && sameSecond(t.end, tombstone.end);
+    });
+    return own.size() == before ? QString() : writeTombstones(context, own);
 }
 
 QMap<QString, QString> shownNames(const Context &context, QStringList *log)
@@ -282,7 +421,8 @@ PlayHistory::File shown(const Context &context, const QString &gameId, const Pla
 {
     if (!context.on() || !isSteamGame(gameId))
         return local;
-    return PlayHistory::explain(local, readOthers(context.folder, context.ownId, gameId, log));
+    return explainShown(context.tombstones, context.ownId, gameId, local,
+                        readOthers(context.folder, context.ownId, gameId, log));
 }
 
 namespace {
@@ -349,7 +489,8 @@ QString syncGame(const QString &dataDir, const QString &stateDir, const QString 
     if (!local.ok)
         return local.warnings.value(0);
 
-    const PlayHistory::File explained = PlayHistory::explain(local.value, readOthers(settings.folder, id, gameId, log));
+    const PlayHistory::File explained = explainShown(readTombstones(settings.folder, id, log), id, gameId, local.value,
+                                                     readOthers(settings.folder, id, gameId, log));
     if (const QString error = writeDevice(settings.folder, id, thisName(settings)); !error.isEmpty())
         return error;
     return PlayHistory::writeSessions(historyFile(settings.folder, id, gameId), exportable(explained, settings.since));

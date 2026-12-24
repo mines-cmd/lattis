@@ -169,19 +169,19 @@ AppDialog {
 
     // A linked game's sessions each belong to one of its copies.
     function deleteSessions(all) {
-        // Another device's sessions are its own to delete.
-        const list = all.filter(s => (s.device ?? "") === "")
+        const list = all
         const id = gameId
         const deleted = []
         let error = ""
         for (const s of list) {
             const owner = s.gameId || id
-            const result = Library.deleteSession(owner, s.end)
+            const device = s.device ?? ""
+            const result = device === "" ? Library.deleteSession(owner, s.end) : Library.deleteDeviceSession(owner, device, s.end)
             if (result.error !== "") {
                 error = result.error
                 break
             }
-            deleted.push({ owner: owner, session: result.session })
+            deleted.push({ owner: owner, device: device, session: result.session })
         }
         clearSelection()
         refresh()
@@ -196,7 +196,8 @@ AppDialog {
                 let e = ""
                 // Each one leaves the list as it goes back, so trying again doesn't add it twice.
                 while (deleted.length > 0 && e === "") {
-                    e = Library.restoreSession(deleted[0].owner, deleted[0].session)
+                    const d = deleted[0]
+                    e = d.device === "" ? Library.restoreSession(d.owner, d.session) : Library.restoreDeviceSession(d.owner, d.device, d.session.end)
                     if (e === "")
                         deleted.shift()
                 }
@@ -325,7 +326,6 @@ AppDialog {
                 text: qsTr("Delete session")
                 iconPath: Icons.deleteBin6Line
                 danger: true
-                enabled: (sessionMenu.session.device ?? "") === ""
                 onTriggered: root.deleteSession(sessionMenu.session)
             }
         }
@@ -525,7 +525,7 @@ AppDialog {
                     Item {
                         Layout.preferredWidth: Theme.playHistory.deleteSize
                         Layout.preferredHeight: Theme.playHistory.deleteSize
-                        opacity: rowHover.hovered && row.session.device === "" ? 1 : 0
+                        opacity: rowHover.hovered ? 1 : 0
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
                         Icon {
@@ -537,7 +537,7 @@ AppDialog {
                         MouseArea {
                             id: deleteMouse
                             anchors.fill: parent
-                            enabled: rowHover.hovered && row.session.device === ""
+                            enabled: rowHover.hovered
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.deleteSession(row.session)

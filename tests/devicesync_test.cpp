@@ -65,6 +65,7 @@ private slots:
     void syncGameEndToEnd();
     void unreadableDevicesAreSkipped();
     void shownHistoryAndNames();
+    void tombstonesHideSessionsEverywhere();
     void savingTheSettings();
 };
 
@@ -428,6 +429,64 @@ void DeviceSyncTest::shownHistoryAndNames()
     const bool ownFirst = sync.ownId < QStringLiteral("zzz");
     QCOMPARE(names.value(sync.ownId), ownFirst ? QStringLiteral("fedora") : QStringLiteral("fedora (2)"));
     QCOMPARE(names.value("zzz"), ownFirst ? QStringLiteral("fedora (2)") : QStringLiteral("fedora"));
+}
+
+void DeviceSyncTest::tombstonesHideSessionsEverywhere()
+{
+    QTemporaryDir dir;
+    const QString data = dir.filePath("data");
+    const QString state = dir.filePath("state");
+    const QString folder = dir.filePath("shared");
+    const QString game = QStringLiteral("steam-2527160");
+    QDir().mkpath(data);
+    writeFile(data + "/settings.toml", QByteArray("[sync]\nfolder = \"") + folder.toUtf8() + "\"\n");
+    writeFile(DeviceSync::historyFile(folder, "laptop", game),
+              "[[session]]\nend = 2026-12-20T11:32:00Z\nminutes = 10\n\n[[session]]\nend = 2026-12-20T15:00:00Z\n"
+              "minutes = 20\n");
+    writeFile(DeviceSync::deviceFolder(folder, "laptop") + "/device.toml", "name = \"thinkpad\"\nschema = 1\n");
+
+    // The local diff session grew by 30 minutes: the laptop's two sessions explain all of it.
+    File own;
+    own.sessions = {local(at(15, 5), 30, at(9, 0))};
+    DeviceSync::Context sync = DeviceSync::context(data, state);
+    QCOMPARE(DeviceSync::shown(sync, game, own, nullptr).sessions.size(), 2);
+
+    // Deleting the laptop's first session: a tombstone in this device's folder, nothing in the laptop's.
+    const Session gone = remote("laptop", at(11, 32), 10);
+    QCOMPARE(DeviceSync::addTombstone(sync, {"laptop", game, gone.end}), QString());
+    QCOMPARE(DeviceSync::addTombstone(sync, {"laptop", game, gone.end}), QString());
+    QVERIFY(QFileInfo::exists(DeviceSync::tombstonesFile(folder, sync.ownId)));
+    QVERIFY(!QFileInfo::exists(DeviceSync::tombstonesFile(folder, "laptop")));
+    QCOMPARE(DeviceSync::readTombstones(folder, sync.ownId, nullptr).size(), 1);
+
+    sync = DeviceSync::context(data, state);
+    File shown = DeviceSync::shown(sync, game, own, nullptr);
+    QCOMPARE(shape(shown, "laptop"), (QList<std::pair<QDateTime, int>>{{at(15, 0), 20}}));
+    // The local session stays reduced by the 30 minutes the laptop explained, and the 10 hidden ones are counted
+    // as deleted, so the total never turns into "Before history".
+    QCOMPARE(shape(shown, ""), (QList<std::pair<QDateTime, int>>{}));
+    QCOMPARE(shown.deletedMinutes, 10);
+
+    // Undo removes the tombstone, and the file with it.
+    QCOMPARE(DeviceSync::removeTombstone(sync, {"laptop", game, gone.end}), QString());
+    QVERIFY(!QFileInfo::exists(DeviceSync::tombstonesFile(folder, sync.ownId)));
+    sync = DeviceSync::context(data, state);
+    shown = DeviceSync::shown(sync, game, own, nullptr);
+    QCOMPARE(shape(shown, "laptop").size(), 2);
+    QCOMPARE(shown.deletedMinutes, 0);
+
+    // A tombstone another device wrote hides this device's own session, and it drops out of the export.
+    const QString other = QStringLiteral("zzz");
+    writeFile(DeviceSync::deviceFolder(folder, other) + "/device.toml", "name = \"other\"\nschema = 1\n");
+    writeFile(DeviceSync::tombstonesFile(folder, other),
+              "[[tombstone]]\ndevice = \"" + sync.ownId.toUtf8() + "\"\ngame = \"" + game.toUtf8()
+                  + "\"\nend = 2026-12-20T09:30:00Z\n");
+    File mine;
+    mine.sessions = {local(at(9, 30), 30, at(8, 0)), local(at(10, 30), 15, at(9, 31))};
+    sync = DeviceSync::context(data, state);
+    shown = DeviceSync::shown(sync, game, mine, nullptr);
+    QCOMPARE(shape(shown, ""), (QList<std::pair<QDateTime, int>>{{at(10, 30), 15}}));
+    QCOMPARE(shown.deletedMinutes, 30);
 }
 
 void DeviceSyncTest::savingTheSettings()

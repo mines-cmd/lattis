@@ -5669,6 +5669,54 @@ QString Library::restoreSession(const QString &id, const QVariantMap &session)
     return error;
 }
 
+QVariantMap Library::deleteDeviceSession(const QString &id, const QString &device, const QString &end)
+{
+    const auto fail = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };
+    const Game *g = gameIncludingHidden(id);
+    if (!g)
+        return fail(tr("There's no game with the id %1").arg(id));
+    const QDateTime endTime = QDateTime::fromString(end, Qt::ISODate);
+    if (!endTime.isValid())
+        return fail(tr("%1 isn't a date and time").arg(end));
+    const DeviceSync::Context sync = DeviceSync::context(m_store.dataDir(), m_store.stateDir());
+    if (!sync.on())
+        return fail(tr("Sync with other devices is off"));
+
+    // The session's length is what Undo and the message need; it's read before the tombstone hides it.
+    const PlayHistory::File before = DeviceSync::shown(sync, id, PlayHistory::read(m_store.dataDir(), id).value, nullptr);
+    const auto found = std::find_if(before.sessions.cbegin(), before.sessions.cend(), [&](const PlayHistory::Session &s) {
+        return s.device == device && s.end.toSecsSinceEpoch() == endTime.toSecsSinceEpoch();
+    });
+    if (found == before.sessions.cend())
+        return fail(tr("That session isn't there any more"));
+    const PlayHistory::Session session = *found;
+    if (const QString error = DeviceSync::addTombstone(sync, {device, id, endTime}); !error.isEmpty())
+        return fail(error);
+    m_store.syncHistory({id});
+    QStringList ids = g->linked;
+    ids.append(id);
+    emit historyChanged(ids);
+    return {{QStringLiteral("error"), QString()}, {QStringLiteral("session"), sessionToMap(session)}};
+}
+
+QString Library::restoreDeviceSession(const QString &id, const QString &device, const QString &end)
+{
+    const Game *g = gameIncludingHidden(id);
+    if (!g)
+        return tr("There's no game with the id %1").arg(id);
+    const QDateTime endTime = QDateTime::fromString(end, Qt::ISODate);
+    if (!endTime.isValid())
+        return tr("%1 isn't a date and time").arg(end);
+    const DeviceSync::Context sync = DeviceSync::context(m_store.dataDir(), m_store.stateDir());
+    if (const QString error = DeviceSync::removeTombstone(sync, {device, id, endTime}); !error.isEmpty())
+        return error;
+    m_store.syncHistory({id});
+    QStringList ids = g->linked;
+    ids.append(id);
+    emit historyChanged(ids);
+    return {};
+}
+
 QVariantMap Library::addSession(const QString &id, const QString &startIso, int minutes)
 {
     const auto fail = [](const QString &error) { return QVariantMap{{QStringLiteral("error"), error}}; };

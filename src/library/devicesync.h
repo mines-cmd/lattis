@@ -51,16 +51,33 @@ QList<PlayHistory::Session> readOthers(const QString &folder, const QString &own
 // Id -> name for every device given, `name (2)` for the later id (sorted) of two with the same name.
 QMap<QString, QString> displayNames(const QList<Device> &all);
 
+// A session hidden by the user: `device` is the id of the device that played it, `end` its end.
+struct Tombstone
+{
+    QString device;
+    QString game;
+    QDateTime end;
+};
+
+QString tombstonesFile(const QString &folder, const QString &deviceId);
+// Every device's tombstones, this one's included.
+QList<Tombstone> readTombstones(const QString &folder, const QString &ownId, QStringList *log);
+
 // What showing a game's history needs, read from settings.toml and the state dir; `folder` empty = sync is off.
 struct Context
 {
     QString folder;
     QString ownId;
     QString ownName;
+    QList<Tombstone> tombstones; // every device's, read with the rest
 
     bool on() const { return !folder.isEmpty() && !ownId.isEmpty(); }
 };
 Context context(const QString &dataDir, const QString &stateDir);
+
+// Adds / removes a tombstone in this device's own tombstones.toml. Returns an error.
+QString addTombstone(const Context &context, const Tombstone &tombstone);
+QString removeTombstone(const Context &context, const Tombstone &tombstone);
 
 // The names the history shows for every device, this one included (so a name this device shares is suffixed too).
 QMap<QString, QString> shownNames(const Context &context, QStringList *log);
