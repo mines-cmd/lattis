@@ -26,3 +26,6 @@ background = "#050a05"
 running_color = "#78b922"
 row_hover = "#9baec42a"
 row_selected = "#97a8bc4b"
+
+[grid]
+new_badge_background = "#1999ff"

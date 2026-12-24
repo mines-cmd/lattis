@@ -23,3 +23,6 @@ hover_background_end = "#26262690"
 icon_color = "#9b9b9b"
 value_color = "#838383"
 label_color = "#cecece"
+
+[grid]
+new_badge_background = "#1999ff"
