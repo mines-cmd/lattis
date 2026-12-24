@@ -16,14 +16,14 @@ If you play Steam games on more than one computer, each with Lattis, Steam alrea
 
 ## Turning it on
 
-1. Open Settings → Library → **Sync with other devices**.
-2. Choose the shared folder under **Folder** (type the path or use the picker). Lattis makes a `lattis-sync` folder inside it.
+1. Open Settings → Library → **Sync with other devices** and turn on **Sync play history**.
+2. Choose the shared folder under **Folder** (the picker opens by itself the first time; you can also type the path). Lattis makes a `lattis-sync` folder inside it.
 3. Optionally change **This device's name**. It starts as the computer's host name, and is what the other computers show after "on". Renaming relabels all of this computer's sessions.
 4. Do the same on your other computers.
 
 **Other devices** lists the computers found in the folder and when each last updated it. Two computers with the same name are told apart as "name" and "name (2)", and the card suggests renaming one.
 
-**Turn off** stops writing and reading; the files stay in the folder. Only play from the day you turned sync on is shared; older history stays on the computer that has it.
+Turning **Sync play history** off stops writing and reading; the files stay in the folder, and Lattis remembers the folder for when you turn it on again. Only play from the day you first chose a folder is shared; older history stays on the computer that has it.
 
 ## How it looks
 

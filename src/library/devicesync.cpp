@@ -14,6 +14,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <optional>
 #include <sstream>
 
 namespace {
@@ -179,10 +180,17 @@ Parsed<SyncSettings> parseSyncSettings(const QByteArray &bytes, const QString &d
     if (!section.table)
         return out;
 
-    const QStringList known = {QStringLiteral("folder"), QStringLiteral("device_name"), QStringLiteral("since")};
+    const QStringList known = {QStringLiteral("folder"), QStringLiteral("device_name"), QStringLiteral("since"),
+                               QStringLiteral("enabled")};
+    std::optional<bool> enabled;
     for (auto &&[k, node] : *section.table) {
         const QString key = toQString(k.str());
-        if (key == known.at(0) || key == known.at(1)) {
+        if (key == known.at(3)) {
+            if (const auto *flag = node.as_boolean())
+                enabled = flag->get();
+            else
+                out.warnings.append(QStringLiteral("%1: enabled must be true or false").arg(section.where(node)));
+        } else if (key == known.at(0) || key == known.at(1)) {
             const auto *text = node.as_string();
             if (!text) {
                 out.warnings.append(QStringLiteral("%1: %2 must be text").arg(section.where(node), key));
@@ -204,6 +212,8 @@ Parsed<SyncSettings> parseSyncSettings(const QByteArray &bytes, const QString &d
                 QStringLiteral("%1: unknown key %2%3").arg(section.where(node), key, suggestion(key, known)));
         }
     }
+    // Files from before the switch have only a folder, which meant on.
+    out.value.enabled = enabled.value_or(!out.value.folder.isEmpty());
     return out;
 }
 
@@ -358,7 +368,7 @@ Context context(const QString &dataDir, const QString &stateDir)
     const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     const SyncSettings settings = parseSyncSettings(bytes, QStringLiteral("settings.toml"), QDir::homePath()).value;
     Context out;
-    if (settings.folder.isEmpty() || stateDir.isEmpty())
+    if (!settings.on() || stateDir.isEmpty())
         return out;
     out.ownId = deviceId(stateDir);
     out.folder = settings.folder;
@@ -463,6 +473,14 @@ QString saveFolder(const QString &settingsFile, const QString &folder, const QDa
     return saved(settingsFile, ok, error);
 }
 
+QString saveEnabled(const QString &settingsFile, bool enabled)
+{
+    QString error;
+    const bool ok = patchSync(settingsFile, QStringLiteral("enabled"),
+                              enabled ? QStringLiteral("true") : QStringLiteral("false"), &error);
+    return saved(settingsFile, ok, error);
+}
+
 QString saveDeviceName(const QString &settingsFile, const QString &name)
 {
     const QString trimmed = name.trimmed();
@@ -479,7 +497,7 @@ QString syncGame(const QString &dataDir, const QString &stateDir, const QString 
     QFile file(dataDir + QStringLiteral("/settings.toml"));
     const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     const SyncSettings settings = parseSyncSettings(bytes, QStringLiteral("settings.toml"), QDir::homePath()).value;
-    if (settings.folder.isEmpty())
+    if (!settings.on())
         return {};
 
     const QString id = deviceId(stateDir);

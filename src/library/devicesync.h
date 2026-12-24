@@ -13,10 +13,12 @@
 // See docs/code/library.md.
 struct SyncSettings
 {
-    QString folder;     // empty = off
-    QString deviceName; // empty = the host name
-    QDateTime since;    // when sync was first turned on; invalid = nothing is exported
+    bool enabled = false; // off keeps the folder, so turning it on again needs no new pick
+    QString folder;      // empty = off
+    QString deviceName;  // empty = the host name
+    QDateTime since;     // when sync was first turned on; invalid = nothing is exported
 
+    bool on() const { return enabled && !folder.isEmpty(); }
     bool operator==(const SyncSettings &) const = default;
 };
 
@@ -88,6 +90,8 @@ PlayHistory::File shown(const Context &context, const QString &gameId, const Pla
 
 // Writes [sync] folder (empty removes it) and, the first time a folder is set, `since`. Returns an error.
 QString saveFolder(const QString &settingsFile, const QString &folder, const QDateTime &now);
+// Writes [sync] enabled. Returns an error.
+QString saveEnabled(const QString &settingsFile, bool enabled);
 // Writes [sync] device_name (empty removes it, so the host name is used). Returns an error.
 QString saveDeviceName(const QString &settingsFile, const QString &name);
 

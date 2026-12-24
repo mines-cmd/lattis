@@ -16,6 +16,7 @@ class DeviceSyncSettings : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
+    Q_PROPERTY(bool enabled READ enabled NOTIFY changed)
     Q_PROPERTY(QString folder READ folder NOTIFY changed)
     Q_PROPERTY(QString deviceName READ deviceName NOTIFY changed)
     Q_PROPERTY(QString defaultName READ defaultName CONSTANT)
@@ -28,6 +29,7 @@ public:
 
     explicit DeviceSyncSettings(QObject *parent = nullptr);
 
+    bool enabled() const { return m_enabled; }
     QString folder() const { return m_folder; }
     // As written; empty means the host name is used.
     QString deviceName() const { return m_name; }
@@ -39,7 +41,8 @@ public:
 
     // Reads settings.toml and the shared folder again (Settings calls it when the page is shown).
     Q_INVOKABLE void refresh();
-    // An empty folder turns sync off. Both return an error, or nothing.
+    // All return an error, or nothing.
+    Q_INVOKABLE QString setEnabled(bool enabled);
     Q_INVOKABLE QString setFolder(const QString &folder);
     Q_INVOKABLE QString setDeviceName(const QString &name);
 
@@ -49,6 +52,10 @@ signals:
 private:
     static QString settingsFile();
 
+    // Publishes this device's name once sync is on, so the others list it before a game is played.
+    void announce();
+
+    bool m_enabled = false;
     QString m_folder;
     QString m_name;
     QVariantList m_devices;

@@ -45,6 +45,7 @@ void DeviceSyncSettings::refresh()
     QFile file(settingsFile());
     const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     const SyncSettings settings = parseSyncSettings(bytes, QStringLiteral("settings.toml"), QDir::homePath()).value;
+    m_enabled = settings.enabled;
     m_folder = settings.folder;
     m_name = settings.deviceName;
     m_devices.clear();
@@ -77,15 +78,27 @@ void DeviceSyncSettings::refresh()
     emit changed();
 }
 
+void DeviceSyncSettings::announce()
+{
+    const DeviceSync::Context sync = DeviceSync::context(AppPaths::dataDir(), AppPaths::stateDir());
+    if (sync.on())
+        DeviceSync::writeDevice(sync.folder, sync.ownId, sync.ownName);
+}
+
+QString DeviceSyncSettings::setEnabled(bool enabled)
+{
+    const QString error = DeviceSync::saveEnabled(settingsFile(), enabled);
+    if (error.isEmpty())
+        announce();
+    refresh();
+    return error;
+}
+
 QString DeviceSyncSettings::setFolder(const QString &folder)
 {
     const QString error = DeviceSync::saveFolder(settingsFile(), folder, QDateTime::currentDateTime());
-    if (error.isEmpty()) {
-        // This device's name is in the folder from the start, so the others list it before a game is played.
-        const DeviceSync::Context sync = DeviceSync::context(AppPaths::dataDir(), AppPaths::stateDir());
-        if (sync.on())
-            DeviceSync::writeDevice(sync.folder, sync.ownId, sync.ownName);
-    }
+    if (error.isEmpty())
+        announce();
     refresh();
     return error;
 }
@@ -93,11 +106,8 @@ QString DeviceSyncSettings::setFolder(const QString &folder)
 QString DeviceSyncSettings::setDeviceName(const QString &name)
 {
     const QString error = DeviceSync::saveDeviceName(settingsFile(), name);
-    if (error.isEmpty()) {
-        const DeviceSync::Context sync = DeviceSync::context(AppPaths::dataDir(), AppPaths::stateDir());
-        if (sync.on())
-            DeviceSync::writeDevice(sync.folder, sync.ownId, sync.ownName);
-    }
+    if (error.isEmpty())
+        announce();
     refresh();
     return error;
 }

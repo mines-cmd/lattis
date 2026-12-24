@@ -288,6 +288,16 @@ void DeviceSyncTest::settingsParse()
     QCOMPARE(s.value.folder, QStringLiteral("/home/me/Sync"));
     QCOMPARE(DeviceSync::thisName(s.value), QStringLiteral("Basalt"));
     QVERIFY(s.value.since.isValid());
+    QVERIFY(s.value.enabled);
+    QVERIFY(s.value.on());
+
+    const SyncSettings off = parseSyncSettings("[sync]\nfolder = \"/srv\"\nenabled = false\n", QStringLiteral("s"), {}).value;
+    QCOMPARE(off.folder, QStringLiteral("/srv"));
+    QVERIFY(!off.on());
+    const SyncSettings noFolder = parseSyncSettings("[sync]\nenabled = true\n", QStringLiteral("s"), {}).value;
+    QVERIFY(noFolder.enabled);
+    QVERIFY(!noFolder.on());
+    QCOMPARE(parseSyncSettings("[sync]\nenabled = 1\n", QStringLiteral("s"), {}).warnings.size(), 1);
 
     const Parsed<SyncSettings> bad = parseSyncSettings("[sync]\nfolder = 3\nfolders = \"x\"\n", QStringLiteral("s"), {});
     QCOMPARE(bad.warnings.size(), 2);
@@ -514,6 +524,14 @@ void DeviceSyncTest::savingTheSettings()
     QCOMPARE(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.deviceName, QStringLiteral("Laptop"));
     QCOMPARE(DeviceSync::saveDeviceName(file, ""), QString());
     QCOMPARE(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.deviceName, QString());
+
+    // Off keeps the folder.
+    QCOMPARE(DeviceSync::saveEnabled(file, false), QString());
+    settings = parseSyncSettings(readFile(file), "settings.toml", "/home/x").value;
+    QVERIFY(!settings.on());
+    QCOMPARE(settings.folder, QStringLiteral("/srv/other"));
+    QCOMPARE(DeviceSync::saveEnabled(file, true), QString());
+    QVERIFY(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.on());
 
     QCOMPARE(DeviceSync::saveFolder(file, "", first), QString());
     QVERIFY(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.folder.isEmpty());

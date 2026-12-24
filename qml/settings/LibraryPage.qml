@@ -76,9 +76,11 @@ SettingsPage {
         if (visible && syncShown)
             DeviceSyncSettings.refresh()
     }
-    readonly property bool syncShown: matches(qsTr("Sync with other devices"), qsTr("Folder"), qsTr("This device's name"),
+    readonly property bool syncShown: matches(qsTr("Sync with other devices"), qsTr("Sync play history"),
+                                              qsTr("Folder"), qsTr("This device's name"),
                                               qsTr("Other devices"), qsTr("Play history"), qsTr("Syncthing"))
     // DeviceSyncSettings is made on first use: not before this page is shown.
+    readonly property bool syncEnabled: visible && DeviceSyncSettings.enabled
     readonly property string syncFolder: visible ? DeviceSyncSettings.folder : ""
     readonly property string syncName: visible ? DeviceSyncSettings.deviceName : ""
     readonly property var syncDevices: visible ? DeviceSyncSettings.devices : []
@@ -426,7 +428,26 @@ SettingsPage {
     SettingsCard {
         visible: root.syncShown
 
+        SettingsLabeledRow {
+            label: qsTr("Sync play history")
+            note: !root.syncEnabled ? qsTr("Off")
+                  : root.syncFolder === "" ? qsTr("Choose a folder to start.")
+                  : qsTr("On")
+            noteColor: root.syncEnabled && root.syncFolder === "" ? Theme.controls.problemsText
+                                                                  : Theme.controls.descriptionColor
+
+            SettingsSwitch {
+                checked: root.syncEnabled
+                onToggled: {
+                    root.errorText = DeviceSyncSettings.setEnabled(checked)
+                    if (checked && root.syncFolder === "")
+                        syncFolderDialog.active = true
+                }
+            }
+        }
+        SettingsDivider { outset: true; visible: root.syncEnabled }
         ColumnLayout {
+            visible: root.syncEnabled
             Layout.fillWidth: true
             spacing: Theme.layout.spacing
 
@@ -437,7 +458,7 @@ SettingsPage {
             PathField {
                 Layout.fillWidth: true
                 path: root.syncFolder
-                missingText: qsTr("Off. Choose a folder to turn it on.")
+                missingText: qsTr("No folder chosen")
                 editable: true
                 pickable: true
                 mayBeMissing: true
@@ -445,17 +466,11 @@ SettingsPage {
                 onCopied: root.message(qsTr("Copied"), null)
                 onCommitted: p => root.errorText = DeviceSyncSettings.setFolder(p)
                 onPickRequested: syncFolderDialog.active = true
-
-                SettingsButton {
-                    visible: root.syncFolder !== ""
-                    flat: true
-                    text: qsTr("Turn off")
-                    onClicked: root.errorText = DeviceSyncSettings.setFolder("")
-                }
             }
         }
-        SettingsDivider { outset: true }
+        SettingsDivider { outset: true; visible: root.syncEnabled }
         SettingsLabeledRow {
+            visible: root.syncEnabled
             label: qsTr("This device's name")
             note: qsTr("How its sessions are labelled on your other computers.")
 
@@ -471,8 +486,9 @@ SettingsPage {
                 }
             }
         }
-        SettingsDivider { outset: true }
+        SettingsDivider { outset: true; visible: root.syncEnabled }
         SettingsLabeledRow {
+            visible: root.syncEnabled
             label: qsTr("Other devices")
             note: root.syncDevices.length === 0 ? qsTr("Nothing from other devices yet.") : ""
         }
@@ -501,7 +517,7 @@ SettingsPage {
             }
         }
         SettingsStrip {
-            visible: root.syncDuplicates.length > 0
+            visible: root.syncEnabled && root.syncDuplicates.length > 0
             warning: true
             text: qsTr("More than one device is named %1. Rename one so their sessions can be told apart.")
                       .arg(root.syncDuplicates.join(", "))
