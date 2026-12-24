@@ -33,6 +33,7 @@ Lattis is a game launcher for Linux. It keeps your emulated games, Steam games, 
 ## Keeping your library safe
 
 - [Backups](backups.md): backing up and restoring your library and your saves.
+- [Sync play history between devices](sync-devices.md): which computer played a Steam game and when, through a folder your computers share.
 - [Your data folder](data-folder.md): where everything is kept, moving it to another drive, and editing it by hand.
 
 ## What's next

@@ -59,6 +59,8 @@ Lattis keeps each session, so you can see when you played and for how long. Clic
 
 Sessions are in your data folder, one file per game (see [Your data folder](data-folder.md)).
 
+Steam games played on another computer can show their sessions here too: see [Sync play history between devices](sync-devices.md).
+
 ## Library overview
 
 The button above Play statistics on the rail (or F7) opens the Library overview: the state of the library now, where Play statistics is about play over time. A **Play statistics** button at the top right switches to that page. Hidden games are left out of every number, and a game linked to copies on other platforms counts once.
