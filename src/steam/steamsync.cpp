@@ -287,6 +287,8 @@ Record readRecord(const QString &path, const QString &library, const QString &st
             return out;
         }
     }
+    if (const auto *imported = root["after_import"].as_boolean())
+        out.afterImport = imported->get();
     if (const toml::table *shortcuts = root["shortcuts"].as_table()) {
         for (auto &&[key, node] : *shortcuts) {
             bool ok = false;
@@ -381,6 +383,8 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
     library.insert("library", toStd(record.library));
     if (!record.steamUser.isEmpty())
         library.insert("steam_user", toStd(record.steamUser));
+    if (record.afterImport)
+        library.insert("after_import", true);
     text << toml::toml_formatter(library, toml::format_flags::none) << "\n\n[games]\n";
     for (const qint64 appId : std::as_const(appIds)) {
         toml::table values;
@@ -473,6 +477,33 @@ bool writeRecord(const QString &path, const Record &record, const QString &dataD
     return true;
 }
 
+bool markImported(const QString &path, const QString &dataDir, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return true;
+    const QByteArray bytes = file.readAll();
+    file.close();
+    QString library;
+    QString steamUser;
+    try {
+        const toml::table root = toml::parse(std::string_view(bytes.constData(), size_t(bytes.size())));
+        library = toQString(root["library"].value_or(std::string()));
+        steamUser = toQString(root["steam_user"].value_or(std::string()));
+    } catch (const toml::parse_error &) {
+        // readRecord() reads it as empty already, which compares from scratch too.
+        return true;
+    }
+    if (library.isEmpty())
+        return true;
+    QStringList warnings;
+    Record record = readRecord(path, library, steamUser, &warnings);
+    if (record.afterImport)
+        return true;
+    record.afterImport = true;
+    return writeRecord(path, record, dataDir, error);
+}
+
 ShortcutRecord recordOf(const SteamShortcut &shortcut, const QString &proton)
 {
     return {shortcut.name, shortcut.exe, shortcut.startDir, shortcut.launchOptions, proton};
@@ -498,7 +529,7 @@ QString ShortcutGame::steamLaunchOptions() const
 }
 
 namespace {
-void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out)
+void syncShortcut(const ShortcutGame &game, const SteamState &steam, bool afterImport, Result *out)
 {
     const auto s = std::find_if(steam.shortcuts.cbegin(), steam.shortcuts.cend(),
                                 [&](const SteamShortcut &c) { return c.appId == game.appId; });
@@ -576,8 +607,9 @@ void syncShortcut(const ShortcutGame &game, const SteamState &steam, Result *out
     QList<std::pair<QString, QString>> copied;
     for (const Value &v : values) {
         const QString steamValue = now.*v.field;
+        const bool forgotten = afterImport && (v.key == kLaunchOptions || v.key == kProton);
         const std::optional<QString> recorded =
-            last ? std::optional<QString>(v.key == QLatin1String("start_dir") ? withoutTrailingSlash((*last).*v.field)
+            last && !forgotten ? std::optional<QString>(v.key == QLatin1String("start_dir") ? withoutTrailingSlash((*last).*v.field)
                                                                                : (*last).*v.field)
                  : std::nullopt;
         if (!v.known) {
@@ -659,10 +691,19 @@ Result sync(const QList<Game> &games, const SteamState &steam, const Record &rec
 {
     Result out;
     out.record = record;
-    if (steam.shortcutsOk && !(steam.shortcutsMissing && !record.shortcuts.isEmpty())) {
+    const bool shortcutsKnown = steam.shortcutsOk && !(steam.shortcutsMissing && !record.shortcuts.isEmpty());
+    // Only with all of Steam's files read: a value left uncompared would keep the record's old one, and
+    // the mark would be gone.
+    const bool afterImport = record.afterImport && shortcutsKnown && steam.localConfigOk && steam.configOk;
+    if (afterImport) {
+        out.record.launchOptions.clear();
+        out.record.proton.clear();
+        out.record.afterImport = false;
+    }
+    if (shortcutsKnown) {
         for (const ShortcutGame &game : shortcutGames) {
             if (game.appId != 0)
-                syncShortcut(game, steam, &out);
+                syncShortcut(game, steam, afterImport, &out);
         }
         for (auto it = record.removed.cbegin(); it != record.removed.cend(); ++it) {
             const quint32 appId = quint32(it.key());

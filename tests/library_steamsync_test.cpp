@@ -10,6 +10,7 @@ private slots:
     void steamSyncFollowsBothSides();
     void steamSyncRestore();
     void steamSyncNewLibraryAtOldPath();
+    void steamSyncAfterImport();
     void steamAccountSwitch();
     void steamDefaultPresetsForNewGames();
     void steamApplyWhenSteamCloses();
@@ -144,6 +145,48 @@ void LibrarySteamSyncTest::steamSyncNewLibraryAtOldPath()
     QCOMPARE(readFile(localConfig), steamBefore);
     QCOMPARE(readFile(root + QStringLiteral("/config/config.vdf")), configBefore);
     QVERIFY(readFile(record).contains(QStringLiteral("library = \"%1\"\n").arg(libraryId()).toUtf8()));
+}
+
+void LibrarySteamSyncTest::steamSyncAfterImport()
+{
+    const QString root = installFakeSteam();
+    const QString record = SteamSync::recordPath(m_state, AppPaths::dataDirKey(m_data));
+    const QString tomb = QStringLiteral("steam-8000");
+    const QString pizza = QStringLiteral("steam-2231450");
+    const QString steamOptions = QStringLiteral(R"(PROTON_LOG=1 %command% -window "C:\Games\save dir")");
+    auto library = openLibrary();
+    QCOMPARE(launchOptionsOf(*library, tomb), steamOptions);
+    library.reset();
+
+    // A library Import over the same library on this machine, from a backup without Tomb Raider's values
+    // and with a launch option for Pizza Tower. The record still says Steam matched the old files.
+    writeFile(gamePath(tomb), "");
+    writeFile(gamePath(pizza), "launch_options = \"gamemoderun %command%\"\n");
+    QString error;
+    QVERIFY(SteamSync::markImported(record, m_data, &error));
+    QVERIFY(readFile(record).contains("after_import = true\n"));
+
+    // Compared as with no record: Steam's values come back into the empty file, rather than being
+    // cleared in Steam, and only what the backup sets is queued.
+    const auto steam = startFakeSteam(root);
+    library = openLibrary();
+    QCOMPARE(launchOptionsOf(*library, tomb), steamOptions);
+    QCOMPARE(library->store().snapshot().content.games.value(tomb).proton, QStringLiteral("GE-Proton10-4"));
+    QVERIFY(!pending(*library, tomb));
+    QCOMPARE(library->store().snapshot().steamQueued.value(pizza), QStringList{QStringLiteral("launch_options")});
+    QTRY_VERIFY_WITH_TIMEOUT(!readFile(record).contains("after_import"), 5000);
+
+    // Once: the next start compares with the record again.
+    library.reset();
+    library = openLibrary();
+    QVERIFY(pending(*library, pizza));
+    QVERIFY(!pending(*library, tomb));
+    library.reset();
+    steam->kill();
+    steam->waitForFinished();
+
+    QVERIFY(SteamSync::markImported(m_dir->filePath(QStringLiteral("no-record.toml")), m_data, &error));
+    QVERIFY(!QFileInfo::exists(m_dir->filePath(QStringLiteral("no-record.toml"))));
 }
 
 void LibrarySteamSyncTest::steamAccountSwitch()

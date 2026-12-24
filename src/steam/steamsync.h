@@ -52,6 +52,9 @@ struct Record
     QHash<qint64, Unprefix> unprefix{};
     // Mod managers' shortcuts the user chose to leave in Steam, so they aren't asked about again.
     QHash<qint64, QString> kept{};
+    // A library Import replaced the game files since: the recorded launch options and Proton versions
+    // describe the files before it, so the next sync compares without them.
+    bool afterImport = false;
 
     bool operator==(const Record &) const = default;
 };
@@ -64,6 +67,8 @@ QString recordPath(const QString &stateDir, const QString &dataDirKey);
 // with no account (from before it was recorded) is taken to be this account's.
 Record readRecord(const QString &path, const QString &library, const QString &steamUser, QStringList *warnings);
 bool writeRecord(const QString &path, const Record &record, const QString &dataDir, QString *error);
+// Sets afterImport in the record at `path`, whichever library and account it is of. No record: nothing to do.
+bool markImported(const QString &path, const QString &dataDir, QString *error);
 
 enum class Side { InSync, Queued, FromSteam };
 

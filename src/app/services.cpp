@@ -253,6 +253,7 @@ Services::Services(const QString &dataDirectory, const QStringList &arguments, c
                     [&library](bool on) { library.store().hold(on); },
                     [&library, arguments] {
                         library.store().forgetCache();
+                        library.store().markImported();
                         QString error;
                         if (Restart::start(arguments, &error))
                             qCInfo(lcStartup) << "restarting on the restored library";

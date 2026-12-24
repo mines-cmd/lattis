@@ -1238,6 +1238,15 @@ void LibraryStore::forgetCache()
     QFile::remove(m_cachePath);
 }
 
+void LibraryStore::markImported()
+{
+    // The record isn't in the backup: kept as it is, every value the backup has other than Steam's
+    // would read as changed here and be written over Steam's.
+    QString error;
+    if (!m_steamSyncRecord.isEmpty() && !SteamSync::markImported(m_steamSyncRecord, m_dataDir, &error))
+        qCWarning(lcSteam).noquote() << error;
+}
+
 void LibraryStore::waitForIdle()
 {
     m_scan.waitForFinished();
@@ -1903,7 +1912,7 @@ void LibraryStore::applySteamSync(const ScanResult &result)
                 QHash<qint64, QString> &now = proton ? m_steamRecord->proton : m_steamRecord->launchOptions;
                 const QHash<qint64, QString> &before =
                     proton ? result.steamRecordBefore.proton : result.steamRecordBefore.launchOptions;
-                if (const auto old = before.constFind(appId); old != before.cend())
+                if (const auto old = before.constFind(appId); old != before.cend() && !result.steamRecordBefore.afterImport)
                     now.insert(appId, *old);
                 else
                     now.remove(appId);

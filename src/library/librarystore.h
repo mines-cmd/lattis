@@ -135,6 +135,8 @@ public:
 
     void hold(bool on);
     void forgetCache();
+    // A library Import replaced the game files: see SteamSync::Record::afterImport.
+    void markImported();
 
     bool setupPending() const { return m_setupPending; }
     QString finishSetup();

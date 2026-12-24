@@ -107,7 +107,7 @@ A game played for less than the minimum session length makes no backup, and neit
 
 **Import** opens a backup and shows what's in it, when it was made, and what it will replace.
 
-- **A library backup** replaces your whole data folder, then restarts Lattis.
+- **A library backup** replaces your whole data folder, then restarts Lattis. The restored games' launch options and Proton versions are then compared with Steam's afresh: where the backup has none for a game, Steam's are kept and copied back into the game; where the backup sets a different one, it's written to Steam (when Steam is closed, as for any change).
 - **A game's saves backup** (from automatic backup) restores that game's files, as above.
 - **A save backups export** adds the backups it holds to your backup folder, as above; it replaces nothing.
 - **A saves backup** lets you pick what to restore, part by part (an emulator's saves, its keys, a game's saves), each with where it'll go. Saves go into each emulator as it's installed now, even if it's installed differently than when you backed up (a Flatpak instead of an AppImage). Saves kept next to a ROM follow the ROM to wherever it is now.
