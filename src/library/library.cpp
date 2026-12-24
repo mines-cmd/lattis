@@ -2196,8 +2196,8 @@ QVariant Library::data(const QModelIndex &index, int role) const
         if (!game || m_newDays <= 0 || !game->added.isValid())
             return false;
         const qint64 age = game->added.daysTo(QDate::currentDate());
-        const bool played = game->groupPlayMinutes > 0 || game->groupLastPlayed.isValid();
-        return !played && age >= 0 && age <= m_newDays;
+        // Only play time counts: Steam sets the last-played date when a download finishes.
+        return game->groupPlayMinutes == 0 && age >= 0 && age <= m_newDays;
     }
     case SortValueRole:
         if (!game)

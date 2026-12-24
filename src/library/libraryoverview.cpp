@@ -405,7 +405,8 @@ Overview overview(const QList<Game> &games, const QList<Drive> &drives, const QD
         const QDateTime lastPlayed = unit.grouped ? g.groupLastPlayed : g.lastPlayed;
         // `added` is a local date, so the age counts local days.
         const qint64 age = g.added.isValid() ? g.added.daysTo(now.toLocalTime().date()) : -1;
-        const bool isNew = newDays > 0 && !played && age >= 0 && age <= newDays;
+        // Only play time counts: Steam sets the last-played date when a download finishes.
+        const bool isNew = newDays > 0 && minutes == 0 && age >= 0 && age <= newDays;
         const Counted entry{g.id, g.title, g.coverUrl, lastPlayed, g.added, unit.installed, played, isNew};
         if (unit.installed && lastPlayed.isValid())
             out.continuePlaying.append(entry);

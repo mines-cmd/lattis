@@ -73,7 +73,7 @@ struct Counted
     QDate added; // invalid = unknown
     bool installed = false;
     bool played = false; // play time or a last-played date, the group's for a linked group
-    bool isNew = false; // added within the New-for days and never played
+    bool isNew = false; // added within the New-for days and no play time
 };
 
 struct PlatformSize

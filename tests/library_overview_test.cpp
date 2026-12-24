@@ -341,7 +341,7 @@ void LibraryOverviewTest::isNewEdges()
     Game opened = game("opened");
     opened.added = today;
     opened.lastPlayed = day(1);
-    QVERIFY(!isNew(opened, 14));
+    QVERIFY(isNew(opened, 14)); // Steam dates a finished download as played
     Game grouped = game("grouped");
     grouped.groupId = "grouped";
     grouped.added = today;
