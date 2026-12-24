@@ -121,6 +121,8 @@ The record lives in the state dir, not the data dir, and includes the library's 
 
 A restore on the same computer finds the old record, which describes the game files from before the restore. Read as it is, every value the backup has that differs from Steam's would look changed in Lattis and be queued, including a value the backup lacks, which would clear Steam's. So a library Import marks the record (`after_import = true`, `Record::afterImport`; `LibraryStore::markImported()` from the restart that follows the Import). The next `sync()` that has all of Steam's files read compares launch options and Proton versions as with no record (the last row of the table): it starts from empty `launchOptions` and `proton` maps, and ignores those two fields of each shortcut's record, keeping the rest of it (which shortcuts are Lattis's, the prefix folder). Its result drops the mark. Until Steam's files can be read, the mark stays.
 
+The notification center's list (`Library::steamWaiting`, which also drives the bell's count, the toolbar notice and the app menu's "Apply N Steam changes") leaves out Steam games that aren't installed: Steam reads their values only to start them, so they're no reason to close it. They stay in `steamQueued` (and their `pendingEdits`), are written by the next `applySteamQueue()` when Steam closes, and join the list once installed.
+
 ## The prefix variable
 
 `STEAM_COMPAT_DATA_PATH` in a shortcut's launch options tells Proton which folder is the prefix. Lattis writes it for a Proton game with a [chosen folder](library.md#a-chosen-prefix-folder), and for a mod manager in a game's prefix.

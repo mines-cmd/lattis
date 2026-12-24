@@ -11,6 +11,7 @@ private slots:
     void steamSyncRestore();
     void steamSyncNewLibraryAtOldPath();
     void steamSyncAfterImport();
+    void steamWaitingLeavesOutUninstalled();
     void steamAccountSwitch();
     void steamDefaultPresetsForNewGames();
     void steamApplyWhenSteamCloses();
@@ -187,6 +188,35 @@ void LibrarySteamSyncTest::steamSyncAfterImport()
 
     QVERIFY(SteamSync::markImported(m_dir->filePath(QStringLiteral("no-record.toml")), m_data, &error));
     QVERIFY(!QFileInfo::exists(m_dir->filePath(QStringLiteral("no-record.toml"))));
+}
+
+void LibrarySteamSyncTest::steamWaitingLeavesOutUninstalled()
+{
+    const QString root = installFakeSteam();
+    const QString hades = QStringLiteral("steam-1145360"); // in steam.toml, with no manifest
+    const QString pizza = QStringLiteral("steam-2231450");
+    const auto steam = startFakeSteam(root);
+    writeFile(gamePath(hades), "launch_options = \"mangohud %command%\"\n");
+    auto library = openLibrary();
+    QVERIFY(!library->game(hades)->installed);
+    const auto waits = [&](const QString &id) {
+        const QVariantList waiting = library->steamWaiting();
+        return std::any_of(waiting.cbegin(), waiting.cend(), [&](const QVariant &w) { return w.toMap().value("id") == id; });
+    };
+
+    // Queued, and written when Steam closes, but not a reason to close it.
+    QVERIFY(library->store().snapshot().steamQueued.contains(hades));
+    QVERIFY(library->game(hades)->pendingEdits == PendingLauncher::Steam); // its badge; it has no row
+    QVERIFY(!waits(hades));
+    QCOMPARE(library->setGameValue(pizza, QStringLiteral("launch_options"), QStringLiteral("gamemoderun %command%")),
+             QString());
+    QTRY_VERIFY_WITH_TIMEOUT(waits(pizza), 5000);
+    QVERIFY(!waits(hades));
+
+    steam->kill();
+    steam->waitForFinished();
+    QTRY_VERIFY_WITH_TIMEOUT(library->store().snapshot().steamQueued.isEmpty(), 5000);
+    QVERIFY(readFile(root + QStringLiteral("/userdata/39734273/config/localconfig.vdf")).contains("mangohud %command%"));
 }
 
 void LibrarySteamSyncTest::steamAccountSwitch()

@@ -1030,6 +1030,10 @@ QVariantList Library::buildSteamWaiting() const
             continue;
         }
         const auto g = std::find_if(m_games.cbegin(), m_games.cend(), [&](const Game &g) { return g.id == it.key(); });
+        // Steam uses them only to start the game, so an uninstalled one is no reason to close Steam: its
+        // changes are written the next time Steam closes, and it joins the list once installed.
+        if (g != m_games.cend() && g->platform == kSteamPlatform && !g->installed)
+            continue;
         if (g != m_games.cend())
             entries.append({g->id, g->title, it.value().contains(SteamSync::kAddShortcut), describe(it.value())});
     }
