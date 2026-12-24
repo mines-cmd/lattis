@@ -292,17 +292,25 @@ ColumnLayout {
 
                     Row {
                         id: emptyCopy
-                        visible: root.copyable && root.path === "" && field.text === "" && root.copyValue !== ""
+                        readonly property bool showCopy: root.copyable && field.text === "" && root.copyValue !== ""
+                        visible: root.path === "" && (showCopy || root.pickable)
                         anchors.right: parent.right
                         height: parent.height
 
                         Rectangle {
+                            visible: emptyCopy.showCopy
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(1, Theme.controls.inputBorderWidth)
                             height: parent.height / 2
                             color: Theme.controls.inputBorder
                         }
                         CopyButton {
+                            visible: emptyCopy.showCopy
+                            width: height
+                            height: parent.height
+                        }
+                        PickButton {
+                            visible: root.pickable
                             width: height
                             height: parent.height
                         }
