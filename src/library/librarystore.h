@@ -5,6 +5,7 @@
 #include "libraryversion.h"
 #include "heroicmerge.h"
 #include "heroicprefix.h"
+#include "devicesync.h"
 #include "playhistory.h"
 #include "prefixcheck.h"
 #include "steamsync.h"
@@ -81,6 +82,7 @@ struct ScanResult
     QList<PlayHistory::NewSession> historySessions;
     bool historySeenChanged = false;
     PlayHistory::SeenTotals historySeen;
+    PlayHistory::SeenTimes historySeenTimes;
     QStringList historyProblems;
 };
 
@@ -143,6 +145,8 @@ public:
     const SteamLocations &steamLocations() const { return m_steamLocations; }
     void setHeroicLocations(const HeroicLocations &where) { m_heroicLocations = where; }
     void setStateDir(const QString &stateDir);
+    // Publishes these Steam games' histories to the sync folder (nothing while sync is off).
+    void syncHistory(const QStringList &ids);
     void setSteamWebCache(const QString &path) { m_steamWebCache = path; }
 
     qint64 steamPid() const;
@@ -400,6 +404,7 @@ private:
     bool m_scanRoms = false;
     QStringList m_protonAdded;
     bool m_steamHistoryStarted = false;
+    QString m_stateDir;
     QString m_cachePath;
     QString m_cacheDir;
     LibraryVersion::Status m_versionStatus;

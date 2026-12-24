@@ -49,11 +49,14 @@ bool readSession(const toml::table &entry, const QString &displayPath, QStringLi
     out->minutes = int(minutes->get());
     out->merged = false;
     out->manual = false;
+    out->from = {};
     for (auto &&[k, node] : entry) {
         const QString key = toQString(k.str());
         if (key == QLatin1String("end") || key == QLatin1String("minutes"))
             continue;
-        if (key == QLatin1String("merged") && node.is_boolean())
+        if (key == QLatin1String("from") && node.is_date_time())
+            out->from = toDateTime(node.as_date_time()->get());
+        else if (key == QLatin1String("merged") && node.is_boolean())
             out->merged = node.as_boolean()->get();
         else if (key == QLatin1String("manual") && node.is_boolean())
             out->manual = node.as_boolean()->get();
@@ -77,6 +80,8 @@ QByteArray sessionText(const Session &session)
         text += "merged = true\n";
     else if (session.manual)
         text += "manual = true\n";
+    if (session.from.isValid())
+        text += "from = " + formatted(session.from).toUtf8() + "\n";
     return text;
 }
 
@@ -359,7 +364,19 @@ QString removeFile(const QString &dataDir, const QString &id)
     return QFileInfo::exists(file) ? removeText(file) : QString();
 }
 
-Parsed<SeenTotals> readSeen(const QString &dataDir)
+QString writeSessions(const QString &file, const QList<Session> &sessions)
+{
+    if (sessions.isEmpty())
+        return QFileInfo::exists(file) ? removeText(file) : QString();
+    QByteArray text;
+    for (Session session : sessions) {
+        session.from = {};
+        text += (text.isEmpty() ? QByteArray() : QByteArray("\n")) + sessionText(session);
+    }
+    return writeText(file, text);
+}
+
+Parsed<SeenTotals> readSeen(const QString &dataDir, SeenTimes *times)
 {
     Parsed<SeenTotals> out;
     const QString file = seenPath(dataDir);
@@ -383,7 +400,14 @@ Parsed<SeenTotals> readSeen(const QString &dataDir)
         }
         QMap<QString, int> &totals = out.value[toQString(user.str())];
         for (auto &&[id, total] : *games) {
-            const auto *n = total.as_integer();
+            const toml::node *minutes = &total;
+            if (const toml::table *entry = total.as_table()) {
+                minutes = entry->get(std::string_view("minutes"));
+                const auto *at = entry->get(std::string_view("seen_at"));
+                if (times && at && at->is_date_time())
+                    (*times)[toQString(user.str())].insert(toQString(id.str()), toDateTime(at->as_date_time()->get()));
+            }
+            const auto *n = minutes ? minutes->as_integer() : nullptr;
             if (n && n->get() >= 0 && n->get() <= INT_MAX)
                 totals.insert(toQString(id.str()), int(n->get()));
             else
@@ -394,36 +418,101 @@ Parsed<SeenTotals> readSeen(const QString &dataDir)
     return out;
 }
 
-QString writeSeen(const QString &dataDir, const SeenTotals &seen)
+QString writeSeen(const QString &dataDir, const SeenTotals &seen, const SeenTimes &times)
 {
-    QByteArray text = "# The play time Lattis last saw in Steam, to tell what is new.\n";
+    QByteArray text = "# The play time Lattis last saw in Steam, to tell what is new, and when it saw it.\n";
     for (auto user = seen.cbegin(); user != seen.cend(); ++user) {
         text += "\n[\"" + user.key().toUtf8() + "\"]\n";
-        for (auto game = user->cbegin(); game != user->cend(); ++game)
-            text += "\"" + game.key().toUtf8() + "\" = " + QByteArray::number(game.value()) + "\n";
+        const QMap<QString, QDateTime> userTimes = times.value(user.key());
+        for (auto game = user->cbegin(); game != user->cend(); ++game) {
+            text += "\"" + game.key().toUtf8() + "\" = ";
+            if (const QDateTime at = userTimes.value(game.key()); at.isValid())
+                text += "{ minutes = " + QByteArray::number(game.value()) + ", seen_at = " + formatted(at).toUtf8() + " }\n";
+            else
+                text += QByteArray::number(game.value()) + "\n";
+        }
     }
     return writeText(seenPath(dataDir), text);
 }
 
-SteamDiff diffSteam(const QMap<QString, int> &seen, const QList<SteamPlayed> &current, bool merged)
+SteamDiff diffSteam(const QMap<QString, int> &seen, const QList<SteamPlayed> &current, bool merged,
+                    const QDateTime &now, const QMap<QString, QDateTime> &seenTimes)
 {
     SteamDiff out;
     out.seen = seen;
+    out.times = seenTimes;
+    const auto stamp = [&](const QString &id) {
+        if (now.isValid())
+            out.times.insert(id, now);
+    };
     for (const SteamPlayed &game : current) {
         const int total = qMax(game.minutes, 0);
         const auto before = seen.constFind(game.id);
         if (before == seen.cend()) {
             out.seen.insert(game.id, total);
+            stamp(game.id);
             out.changed = true;
             continue;
         }
-        if (total == *before)
+        if (total == *before) {
+            // A total recorded before times were kept gets one, or its next session would have no window.
+            if (now.isValid() && !seenTimes.contains(game.id)) {
+                stamp(game.id);
+                out.changed = true;
+            }
             continue;
+        }
         out.seen.insert(game.id, total);
         out.changed = true;
-        if (total > *before && game.lastPlayed > 0)
-            out.sessions.append({game.id, {QDateTime::fromSecsSinceEpoch(game.lastPlayed), total - *before, merged}});
+        if (total > *before && game.lastPlayed > 0) {
+            Session session{QDateTime::fromSecsSinceEpoch(game.lastPlayed), total - *before, merged};
+            session.from = seenTimes.value(game.id);
+            out.sessions.append({game.id, session});
+        }
+        stamp(game.id);
     }
+    return out;
+}
+
+File explain(const File &local, const QList<Session> &others)
+{
+    File out;
+    out.deletedMinutes = local.deletedMinutes;
+
+    QList<Session> remote = others;
+    std::stable_sort(remote.begin(), remote.end(), [](const Session &a, const Session &b) { return a.end < b.end; });
+    QList<int> left;
+    for (const Session &r : std::as_const(remote))
+        left.append(r.minutes);
+
+    for (Session session : local.sessions) {
+        int taken = 0;
+        if (session.from.isValid() && !session.manual) {
+            const qint64 from = session.from.toSecsSinceEpoch();
+            const qint64 end = session.end.toSecsSinceEpoch();
+            for (qsizetype i = 0; i < remote.size() && taken < session.minutes; ++i) {
+                const qint64 at = remote.at(i).end.toSecsSinceEpoch();
+                if (at <= from || at > end || left.at(i) <= 0)
+                    continue;
+                const int take = qMin(left.at(i), session.minutes - taken);
+                left[i] -= take;
+                taken += take;
+            }
+        }
+        if (taken > 0) {
+            session.minutes -= taken;
+            session.merged = true;
+            if (session.minutes == 0)
+                continue;
+        }
+        out.sessions.append(session);
+    }
+    for (Session session : std::as_const(remote)) {
+        session.from = {};
+        out.sessions.append(session);
+    }
+    std::stable_sort(out.sessions.begin(), out.sessions.end(),
+                     [](const Session &a, const Session &b) { return a.end < b.end; });
     return out;
 }
 

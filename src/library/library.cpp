@@ -5599,6 +5599,7 @@ QVariantMap Library::deleteSession(const QString &id, const QString &end)
         PlayHistory::append(dataDir, id, removed);
         return fail(error);
     }
+    m_store.syncHistory({id});
     return {{QStringLiteral("error"), QString()}, {QStringLiteral("session"), sessionToMap(removed)}};
 }
 
@@ -5633,7 +5634,10 @@ QString Library::restoreSession(const QString &id, const QVariantMap &session)
     restored.manual = !restored.merged && session.value(QStringLiteral("manual")).toBool();
     if (!restored.end.isValid() || restored.minutes < 0)
         return tr("That isn't a session");
-    return putSession(m_store, *it, restored);
+    const QString error = putSession(m_store, *it, restored);
+    if (error.isEmpty())
+        m_store.syncHistory({id});
+    return error;
 }
 
 QVariantMap Library::addSession(const QString &id, const QString &startIso, int minutes)

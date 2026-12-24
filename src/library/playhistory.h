@@ -20,6 +20,8 @@ struct Session
     bool merged = false; // may hold several sessions (Steam's total grew while the launcher was closed)
     bool manual = false; // added by hand; never together with merged
     QString gameId; // not in the file: set when copies of one game (same_as) are shown together
+    QDateTime from; // a Steam diff session: the span (from, end] in which the growth happened; invalid = none
+    QString device; // not in the file: another device's id once explain() has run; empty = this device
 
     QDateTime start() const { return end.addSecs(-qint64(minutes) * 60); }
 };
@@ -45,10 +47,16 @@ QString remove(const QString &dataDir, const QString &id, const QDateTime &end, 
 QString setDeletedMinutes(const QString &dataDir, const QString &id, int minutes);
 QString removeFile(const QString &dataDir, const QString &id);
 
+// Writes `sessions` (without `from`) to a history file anywhere, in one write; no sessions removes the file.
+QString writeSessions(const QString &file, const QList<Session> &sessions);
+
 using SeenTotals = QMap<QString, QMap<QString, int>>;
 
-Parsed<SeenTotals> readSeen(const QString &dataDir);
-QString writeSeen(const QString &dataDir, const SeenTotals &seen);
+// When each total was last recorded, by Steam user and game id; a total from before `seen_at` existed has none.
+using SeenTimes = QMap<QString, QMap<QString, QDateTime>>;
+
+Parsed<SeenTotals> readSeen(const QString &dataDir, SeenTimes *times = nullptr);
+QString writeSeen(const QString &dataDir, const SeenTotals &seen, const SeenTimes &times = {});
 
 struct SteamPlayed
 {
@@ -67,12 +75,19 @@ struct SteamDiff
 {
     QList<NewSession> sessions;
     QMap<QString, int> seen;
+    QMap<QString, QDateTime> times;
     bool changed = false;
 };
 
 // A game's total that went up becomes a session ending at `lastPlayed`; a game seen for the first
 // time, or a total that went down, only updates the seen total.
-SteamDiff diffSteam(const QMap<QString, int> &seen, const QList<SteamPlayed> &current, bool merged);
+// With a valid `now`, each total's time is kept in `times` and a new session carries the previous one as `from`.
+SteamDiff diffSteam(const QMap<QString, int> &seen, const QList<SteamPlayed> &current, bool merged,
+                    const QDateTime &now = {}, const QMap<QString, QDateTime> &seenTimes = {});
+
+// What to show for a game: its own sessions, with the other devices' sessions (`device` set) that explain
+// them taken out of the Steam diff sessions that have a `from`. Neither side is written.
+File explain(const File &local, const QList<Session> &others);
 
 QVariantMap summary(const File &file, int total, const QDate &today, Qt::DayOfWeek firstDay, const QTimeZone &zone);
 

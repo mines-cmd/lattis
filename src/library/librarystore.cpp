@@ -820,7 +820,8 @@ void syncSteam(LibrarySnapshot &s, ScanResult &out, const SteamSettings &setting
 // here; the store does that when the scan is kept.
 void diffSteamPlay(const LibrarySnapshot &s, ScanResult &out, const QString &dataDir, bool startup)
 {
-    Parsed<PlayHistory::SeenTotals> seen = PlayHistory::readSeen(dataDir);
+    PlayHistory::SeenTimes seenTimes;
+    Parsed<PlayHistory::SeenTotals> seen = PlayHistory::readSeen(dataDir, &seenTimes);
     if (!seen.ok) {
         out.historyProblems += seen.warnings;
         return;
@@ -850,11 +851,14 @@ void diffSteamPlay(const LibrarySnapshot &s, ScanResult &out, const QString &dat
 
     // A change found by the first diff of a run may hold sessions played while the launcher was closed.
     const QString user = s.steam.install.userId;
-    PlayHistory::SteamDiff diff = PlayHistory::diffSteam(seen.value.value(user), played, startup);
+    PlayHistory::SteamDiff diff = PlayHistory::diffSteam(seen.value.value(user), played, startup,
+                                                         QDateTime::currentDateTime(), seenTimes.value(user));
     if (!diff.changed)
         return;
     seen.value.insert(user, diff.seen);
+    seenTimes.insert(user, diff.times);
     out.historySeen = std::move(seen.value);
+    out.historySeenTimes = std::move(seenTimes);
     out.historySeenChanged = true;
     out.historySessions = std::move(diff.sessions);
 }
@@ -1644,6 +1648,21 @@ void LibraryStore::setStateDir(const QString &stateDir)
         ? QString()
         : SteamSync::recordPath(stateDir, AppPaths::dataDirKey(m_dataDir));
     m_steamBackupDir = stateDir.isEmpty() ? QString() : stateDir + QStringLiteral("/steam-backup");
+    m_stateDir = stateDir;
+}
+
+void LibraryStore::syncHistory(const QStringList &ids)
+{
+    if (m_stateDir.isEmpty())
+        return;
+    for (const QString &id : ids) {
+        QStringList log;
+        const QString error = DeviceSync::syncGame(m_dataDir, m_stateDir, id, &log);
+        for (const QString &line : std::as_const(log))
+            qCWarning(lcSteam).noquote() << line;
+        if (!error.isEmpty())
+            qCWarning(lcSteam).noquote() << error;
+    }
 }
 
 qint64 LibraryStore::steamPid() const
@@ -2141,10 +2160,13 @@ void LibraryStore::applySteamHistory(const ScanResult &result)
             ids.append(added.id);
     }
     // Written even if a session wasn't: the total was seen, and the session can't be told again.
-    if (const QString error = PlayHistory::writeSeen(m_dataDir, result.historySeen); !error.isEmpty())
+    if (const QString error = PlayHistory::writeSeen(m_dataDir, result.historySeen, result.historySeenTimes);
+        !error.isEmpty())
         qCWarning(lcSteam).noquote() << error;
-    if (!ids.isEmpty())
+    if (!ids.isEmpty()) {
+        syncHistory(ids);
         emit historyChanged(ids);
+    }
 }
 
 QList<HeroicEntry> LibraryStore::applyHeroicPlay(const ScanResult &result)

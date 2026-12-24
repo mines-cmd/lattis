@@ -622,6 +622,7 @@ qt_add_qml_module(lattis
         src/library/library.h src/library/library.cpp
         src/library/gridlines.h src/library/gridlines.cpp
         src/library/playhistory.h src/library/playhistory.cpp
+        src/library/devicesync.h src/library/devicesync.cpp
         src/library/libraryoverview.h src/library/libraryoverview.cpp
         src/launch/launchsettings.h src/launch/launchsettings.cpp
         src/launch/launchcommand.h src/launch/launchcommand.cpp

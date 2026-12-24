@@ -111,6 +111,7 @@ set(LIBRARY_SOURCES
     ../src/library/offereddefaults.h ../src/library/offereddefaults.cpp
     ../src/library/libraryundo.h ../src/library/libraryundo.cpp
     ../src/library/playhistory.h ../src/library/playhistory.cpp
+    ../src/library/devicesync.h ../src/library/devicesync.cpp
     ../src/library/libraryoverview.h ../src/library/libraryoverview.cpp
     ../src/library/emulatorscreenshots.h ../src/library/emulatorscreenshots.cpp
     ../src/library/mediafolders.h ../src/library/mediafolders.cpp
@@ -518,6 +519,7 @@ lattis_test(gamesaves_test PRESETS
 lattis_test(library_overview_test
     SOURCES ../src/library/libraryoverview.h ../src/library/libraryoverview.cpp
             ../src/core/dateformat.h ../src/core/dateformat.cpp)
+lattis_test(devicesync_test PRESETS LIBS library_objects)
 lattis_test(play_history_test PRESETS
     SOURCES librarytestbase.h librarytestbase.cpp
     LIBS library_objects
