@@ -531,8 +531,9 @@ QVariantMap sessionMap(const Session &s)
 {
     const QString end = formatted(s.end);
     return {{QStringLiteral("end"), end},
-            {QStringLiteral("key"), s.gameId.isEmpty() ? end : s.gameId + u'|' + end},
+            {QStringLiteral("key"), (s.device.isEmpty() ? QString() : s.device + u'|') + (s.gameId.isEmpty() ? end : s.gameId + u'|' + end)},
             {QStringLiteral("gameId"), s.gameId},
+            {QStringLiteral("device"), s.device},
             {QStringLiteral("endMs"), s.end.toMSecsSinceEpoch()},
             {QStringLiteral("startMs"), s.start().toMSecsSinceEpoch()},
             {QStringLiteral("minutes"), s.minutes},

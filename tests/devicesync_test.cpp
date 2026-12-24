@@ -64,6 +64,8 @@ private slots:
     void exportKeepsOnlyOwnDiffSessionsFromSince();
     void syncGameEndToEnd();
     void unreadableDevicesAreSkipped();
+    void shownHistoryAndNames();
+    void savingTheSettings();
 };
 
 void DeviceSyncTest::diffKeepsWindows()
@@ -386,6 +388,76 @@ void DeviceSyncTest::unreadableDevicesAreSkipped()
     QVERIFY(DeviceSync::readOthers(folder, "me", "linux-x", nullptr).isEmpty());
     QVERIFY(DeviceSync::readOthers({}, "me", game, nullptr).isEmpty());
     QCOMPARE(DeviceSync::readDevices(folder, "me", nullptr).size(), 2);
+}
+
+void DeviceSyncTest::shownHistoryAndNames()
+{
+    QTemporaryDir dir;
+    const QString data = dir.filePath("data");
+    const QString state = dir.filePath("state");
+    const QString folder = dir.filePath("shared");
+    const QString game = QStringLiteral("steam-2527160");
+    QDir().mkpath(data);
+
+    // Off: no context, no device file made, the history as it is.
+    QVERIFY(!DeviceSync::context(data, state).on());
+    QVERIFY(!QFileInfo::exists(state + "/device.toml"));
+    File own;
+    own.sessions = {local(at(11, 32), 10, at(9, 0))};
+    QCOMPARE(DeviceSync::shown({}, game, own, nullptr).sessions.size(), 1);
+
+    writeFile(data + "/settings.toml",
+              QByteArray("[sync]\nfolder = \"") + folder.toUtf8() + "\"\ndevice_name = \"fedora\"\n");
+    const DeviceSync::Context sync = DeviceSync::context(data, state);
+    QVERIFY(sync.on());
+    QCOMPARE(sync.ownName, QStringLiteral("fedora"));
+    writeFile(DeviceSync::historyFile(folder, "zzz", game),
+              "[[session]]\nend = 2026-12-20T11:32:00Z\nminutes = 10\n");
+    writeFile(DeviceSync::deviceFolder(folder, "zzz") + "/device.toml", "name = \"fedora\"\nschema = 1\n");
+
+    // The other device's session explains the local one, which is gone.
+    const File explained = DeviceSync::shown(sync, game, own, nullptr);
+    QCOMPARE(explained.sessions.size(), 1);
+    QCOMPARE(explained.sessions.at(0).device, QStringLiteral("zzz"));
+    // Not a Steam game: untouched.
+    QCOMPARE(DeviceSync::shown(sync, "linux-game", own, nullptr).sessions.at(0).device, QString());
+
+    // Both devices are named fedora: the earlier id keeps the plain name.
+    const QMap<QString, QString> names = DeviceSync::shownNames(sync, nullptr);
+    QCOMPARE(names.size(), 2);
+    const bool ownFirst = sync.ownId < QStringLiteral("zzz");
+    QCOMPARE(names.value(sync.ownId), ownFirst ? QStringLiteral("fedora") : QStringLiteral("fedora (2)"));
+    QCOMPARE(names.value("zzz"), ownFirst ? QStringLiteral("fedora (2)") : QStringLiteral("fedora"));
+}
+
+void DeviceSyncTest::savingTheSettings()
+{
+    QTemporaryDir dir;
+    const QString file = dir.filePath("settings.toml");
+    const QDateTime first(QDate(2026, 12, 24), QTime(12, 0), QTimeZone::UTC);
+
+    // Turning it off with no file writes nothing.
+    QCOMPARE(DeviceSync::saveFolder(file, "", first), QString());
+    QVERIFY(!QFileInfo::exists(file));
+
+    QCOMPARE(DeviceSync::saveFolder(file, " /srv/sync ", first), QString());
+    SyncSettings settings = parseSyncSettings(readFile(file), "settings.toml", "/home/x").value;
+    QCOMPARE(settings.folder, QStringLiteral("/srv/sync"));
+    QCOMPARE(settings.since, first);
+
+    // Picked again later:  stays the first time's.
+    QCOMPARE(DeviceSync::saveFolder(file, "/srv/other", first.addDays(3)), QString());
+    settings = parseSyncSettings(readFile(file), "settings.toml", "/home/x").value;
+    QCOMPARE(settings.folder, QStringLiteral("/srv/other"));
+    QCOMPARE(settings.since, first);
+
+    QCOMPARE(DeviceSync::saveDeviceName(file, "Laptop"), QString());
+    QCOMPARE(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.deviceName, QStringLiteral("Laptop"));
+    QCOMPARE(DeviceSync::saveDeviceName(file, ""), QString());
+    QCOMPARE(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.deviceName, QString());
+
+    QCOMPARE(DeviceSync::saveFolder(file, "", first), QString());
+    QVERIFY(parseSyncSettings(readFile(file), "settings.toml", "/home/x").value.folder.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(DeviceSyncTest)

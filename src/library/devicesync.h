@@ -51,6 +51,29 @@ QList<PlayHistory::Session> readOthers(const QString &folder, const QString &own
 // Id -> name for every device given, `name (2)` for the later id (sorted) of two with the same name.
 QMap<QString, QString> displayNames(const QList<Device> &all);
 
+// What showing a game's history needs, read from settings.toml and the state dir; `folder` empty = sync is off.
+struct Context
+{
+    QString folder;
+    QString ownId;
+    QString ownName;
+
+    bool on() const { return !folder.isEmpty() && !ownId.isEmpty(); }
+};
+Context context(const QString &dataDir, const QString &stateDir);
+
+// The names the history shows for every device, this one included (so a name this device shares is suffixed too).
+QMap<QString, QString> shownNames(const Context &context, QStringList *log);
+
+// A Steam game's history as shown: its own sessions explained with the other devices'. Without sync, `local`.
+PlayHistory::File shown(const Context &context, const QString &gameId, const PlayHistory::File &local,
+                        QStringList *log);
+
+// Writes [sync] folder (empty removes it) and, the first time a folder is set, `since`. Returns an error.
+QString saveFolder(const QString &settingsFile, const QString &folder, const QDateTime &now);
+// Writes [sync] device_name (empty removes it, so the host name is used). Returns an error.
+QString saveDeviceName(const QString &settingsFile, const QString &name);
+
 // The sessions this device publishes: its own Steam diff sessions (those with a `from`) from `since` on.
 QList<PlayHistory::Session> exportable(const PlayHistory::File &explained, const QDateTime &since);
 

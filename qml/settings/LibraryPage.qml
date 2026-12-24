@@ -70,7 +70,19 @@ SettingsPage {
     readonly property string dataMovedTo: visible ? DataMove.movedTo : ""
     readonly property string dataLocked: visible ? DataMove.lockedText : ""
     readonly property real dataBytes: visible ? DataMove.bytes : -1
-    onVisibleChanged: if (visible && dataShown) DataMove.measure()
+    onVisibleChanged: {
+        if (visible && dataShown)
+            DataMove.measure()
+        if (visible && syncShown)
+            DeviceSyncSettings.refresh()
+    }
+    readonly property bool syncShown: matches(qsTr("Sync with other devices"), qsTr("Folder"), qsTr("This device's name"),
+                                              qsTr("Other devices"), qsTr("Play history"), qsTr("Syncthing"))
+    // DeviceSyncSettings is made on first use: not before this page is shown.
+    readonly property string syncFolder: visible ? DeviceSyncSettings.folder : ""
+    readonly property string syncName: visible ? DeviceSyncSettings.deviceName : ""
+    readonly property var syncDevices: visible ? DeviceSyncSettings.devices : []
+    readonly property var syncDuplicates: visible ? DeviceSyncSettings.duplicates : []
     readonly property bool backupShown: matches(qsTr("Backup"), qsTr("Back up library"), qsTr("Back up saves"),
                                                 qsTr("Import"), qsTr("Moved aside"), qsTr("Scheduled backups"),
                                                 qsTr("Every day"), qsTr("Every week"),
@@ -98,6 +110,11 @@ SettingsPage {
     readonly property int savesKeep: visible ? SavesSettings.keep : 5
 
     extras: [
+        LazyFolderDialog {
+            id: syncFolderDialog
+            title: qsTr("Choose the folder to share play history through")
+            onPicked: path => root.errorText = DeviceSyncSettings.setFolder(path)
+        },
         LazyFolderDialog {
             id: savesFolderDialog
             title: qsTr("Choose the folder for game save backups")
@@ -338,7 +355,7 @@ SettingsPage {
     ]
 
     SettingsNote {
-        visible: root.searching && root.tags.length + root.hiddenGames.length + root.removedGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown && !root.gameSavesShown && !root.colorsShown
+        visible: root.searching && root.tags.length + root.hiddenGames.length + root.removedGames.length + root.problems.length === 0 && !root.backupShown && !root.dataShown && !root.syncShown && !root.gameSavesShown && !root.colorsShown
         Layout.fillWidth: true
         text: qsTr("Nothing matches \"%1\".").arg(search.text.trim())
     }
@@ -396,6 +413,98 @@ SettingsPage {
             textFormat: Text.RichText
             text: root.dataLocked.replace("LATTIS_DATA", "<span style=\"font-family:" + Theme.font.monoFamily
                                                          + "\">LATTIS_DATA</span>")
+        }
+    }
+
+    SettingsSectionHeader { id: syncHeader; visible: root.syncShown; text: qsTr("Sync with other devices") }
+    SettingsNote {
+        visible: root.syncShown
+        Layout.fillWidth: true
+        Layout.bottomMargin: Theme.layout.spacing
+        text: qsTr("Shows which of your computers played a Steam game, and when. Steam's play time stays Steam's.")
+    }
+    SettingsCard {
+        visible: root.syncShown
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Theme.layout.spacing
+
+            SettingsLabeledRow {
+                label: qsTr("Folder")
+                note: qsTr("Use a folder that Syncthing or a similar tool keeps in sync on your computers. Only play history goes there.")
+            }
+            PathField {
+                Layout.fillWidth: true
+                path: root.syncFolder
+                missingText: qsTr("Off. Choose a folder to turn it on.")
+                editable: true
+                pickable: true
+                mayBeMissing: true
+                keepTail: true
+                onCopied: root.message(qsTr("Copied"), null)
+                onCommitted: p => root.errorText = DeviceSyncSettings.setFolder(p)
+                onPickRequested: syncFolderDialog.active = true
+
+                SettingsButton {
+                    visible: root.syncFolder !== ""
+                    flat: true
+                    text: qsTr("Turn off")
+                    onClicked: root.errorText = DeviceSyncSettings.setFolder("")
+                }
+            }
+        }
+        SettingsDivider { outset: true }
+        SettingsLabeledRow {
+            label: qsTr("This device's name")
+            note: qsTr("How its sessions are labelled on your other computers.")
+
+            SettingsTextField {
+                Layout.preferredWidth: 4 * Theme.settingsWindow.toolbarHeight
+                implicitHeight: Theme.controls.inputHeight
+                placeholderText: DeviceSyncSettings.defaultName
+                text: root.syncName
+                onEditingFinished: {
+                    if (text.trim() !== root.syncName)
+                        root.errorText = DeviceSyncSettings.setDeviceName(text)
+                    text = Qt.binding(() => root.syncName)
+                }
+            }
+        }
+        SettingsDivider { outset: true }
+        SettingsLabeledRow {
+            label: qsTr("Other devices")
+            note: root.syncDevices.length === 0 ? qsTr("Nothing from other devices yet.") : ""
+        }
+        Repeater {
+            model: root.syncDevices
+
+            RowLayout {
+                id: deviceRow
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.layout.spacing
+
+                PlainLabel {
+                    Layout.fillWidth: true
+                    text: deviceRow.modelData.name
+                    color: Theme.controls.labelColor
+                    font.pixelSize: Theme.controls.labelFontSize
+                    elide: Text.ElideRight
+                }
+                PlainLabel {
+                    visible: deviceRow.modelData.updated !== ""
+                    text: qsTr("Last updated %1").arg(deviceRow.modelData.updated)
+                    color: Theme.controls.descriptionColor
+                    font.pixelSize: Theme.controls.descriptionFontSize
+                }
+            }
+        }
+        SettingsStrip {
+            visible: root.syncDuplicates.length > 0
+            warning: true
+            text: qsTr("More than one device is named %1. Rename one so their sessions can be told apart.")
+                      .arg(root.syncDuplicates.join(", "))
         }
     }
 

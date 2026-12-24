@@ -88,7 +88,7 @@ AppDialog {
         selection = kept
         sessionModel.scope = gameId
         syncing = true
-        sessionModel.source = sessions.map(s => Object.assign({ gameId: "", source: "", manual: false }, s))
+        sessionModel.source = sessions.map(s => Object.assign({ gameId: "", source: "", device: "", deviceName: "", manual: false }, s))
         syncing = false
     }
 
@@ -168,7 +168,9 @@ AppDialog {
     }
 
     // A linked game's sessions each belong to one of its copies.
-    function deleteSessions(list) {
+    function deleteSessions(all) {
+        // Another device's sessions are its own to delete.
+        const list = all.filter(s => (s.device ?? "") === "")
         const id = gameId
         const deleted = []
         let error = ""
@@ -323,6 +325,7 @@ AppDialog {
                 text: qsTr("Delete session")
                 iconPath: Icons.deleteBin6Line
                 danger: true
+                enabled: (sessionMenu.session.device ?? "") === ""
                 onTriggered: root.deleteSession(sessionMenu.session)
             }
         }
@@ -401,7 +404,8 @@ AppDialog {
                 readonly property bool leaving: model.leaving
                 readonly property bool selected: root.selection[model.key] === true
                 readonly property var session: ({ end: model.end, key: model.key, gameId: model.gameId,
-                                                  source: model.source, startMs: model.startMs,
+                                                  source: model.source, device: model.device,
+                                                  deviceName: model.deviceName, startMs: model.startMs,
                                                   endMs: model.endMs, merged: model.merged, manual: model.manual,
                                                   minutes: model.minutes })
 
@@ -465,11 +469,24 @@ AppDialog {
                         color: Theme.palette.text
                         elide: Text.ElideRight
                     }
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: root.sessionTime(row.session)
-                        color: row.session.merged ? Theme.playHistory.noteColor : Theme.palette.text
-                        elide: Text.ElideRight
+                        spacing: Theme.layout.spacingSmall
+
+                        Label {
+                            Layout.fillWidth: row.session.device === ""
+                            text: root.sessionTime(row.session)
+                            color: row.session.merged ? Theme.playHistory.noteColor : Theme.palette.text
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            visible: row.session.device !== ""
+                            Layout.fillWidth: true
+                            text: qsTr("on %1").arg(row.session.deviceName)
+                            textFormat: Text.PlainText
+                            color: Theme.playHistory.noteColor
+                            elide: Text.ElideRight
+                        }
                     }
                     Label {
                         Layout.preferredWidth: Theme.playHistory.platformColumnWidth
@@ -508,7 +525,7 @@ AppDialog {
                     Item {
                         Layout.preferredWidth: Theme.playHistory.deleteSize
                         Layout.preferredHeight: Theme.playHistory.deleteSize
-                        opacity: rowHover.hovered ? 1 : 0
+                        opacity: rowHover.hovered && row.session.device === "" ? 1 : 0
                         Behavior on opacity { enabled: Motion.fades; MotionNumber { fade: true } }
 
                         Icon {
@@ -520,7 +537,7 @@ AppDialog {
                         MouseArea {
                             id: deleteMouse
                             anchors.fill: parent
-                            enabled: rowHover.hovered
+                            enabled: rowHover.hovered && row.session.device === ""
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: root.deleteSession(row.session)

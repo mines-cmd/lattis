@@ -122,6 +122,7 @@ public:
     ~LibraryStore() override;
 
     QString dataDir() const { return m_dataDir; }
+    QString stateDir() const { return m_stateDir; }
     const LibrarySnapshot &snapshot() const { return m_snapshot; }
 
     const LibraryVersion::Status &versionStatus() const { return m_versionStatus; }

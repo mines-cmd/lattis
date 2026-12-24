@@ -2,7 +2,9 @@
 
 #include "atomicwrite.h"
 #include "paths.h"
+#include "problems.h"
 #include "suggestion.h"
+#include "tomlpatch.h"
 #include "tomlsection.h"
 
 #include <QDir>
@@ -252,6 +254,82 @@ QList<PlayHistory::Session> exportable(const PlayHistory::File &explained, const
             out.append(session);
     }
     return out;
+}
+
+Context context(const QString &dataDir, const QString &stateDir)
+{
+    QFile file(dataDir + QStringLiteral("/settings.toml"));
+    const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    const SyncSettings settings = parseSyncSettings(bytes, QStringLiteral("settings.toml"), QDir::homePath()).value;
+    Context out;
+    if (settings.folder.isEmpty() || stateDir.isEmpty())
+        return out;
+    out.ownId = deviceId(stateDir);
+    out.folder = settings.folder;
+    out.ownName = thisName(settings);
+    return out;
+}
+
+QMap<QString, QString> shownNames(const Context &context, QStringList *log)
+{
+    QList<Device> all = readDevices(context.folder, context.ownId, log);
+    all.append({context.ownId, context.ownName, {}});
+    return displayNames(all);
+}
+
+PlayHistory::File shown(const Context &context, const QString &gameId, const PlayHistory::File &local,
+                        QStringList *log)
+{
+    if (!context.on() || !isSteamGame(gameId))
+        return local;
+    return PlayHistory::explain(local, readOthers(context.folder, context.ownId, gameId, log));
+}
+
+namespace {
+// Sets `key` of [sync] to the formatted value, or removes it for an empty one.
+bool patchSync(const QString &settingsFile, const QString &key, const QString &value, QString *error)
+{
+    if (!QFile::exists(settingsFile)) {
+        if (value.isEmpty())
+            return true;
+        if (QFile created(settingsFile); !created.open(QIODevice::WriteOnly)) {
+            *error = created.errorString();
+            return false;
+        }
+    }
+    return value.isEmpty() ? TomlPatch::removeValueInFile(settingsFile, QStringLiteral("sync"), key, error)
+                           : TomlPatch::setValueInFile(settingsFile, QStringLiteral("sync"), key, value, error);
+}
+
+QString saved(const QString &settingsFile, bool ok, const QString &error)
+{
+    Problems::saved(QStringLiteral("sync"), settingsFile, ok ? QString() : error);
+    return ok ? QString() : QStringLiteral("Couldn't save [sync] in settings.toml: %1").arg(error);
+}
+}
+
+QString saveFolder(const QString &settingsFile, const QString &folder, const QDateTime &now)
+{
+    const QString trimmed = folder.trimmed();
+    QString error;
+    bool ok = patchSync(settingsFile, QStringLiteral("folder"),
+                        trimmed.isEmpty() ? QString() : QString::fromUtf8(quoted(trimmed)), &error);
+    if (ok && !trimmed.isEmpty()) {
+        QFile file(settingsFile);
+        const QByteArray bytes = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        if (!parseSyncSettings(bytes, QStringLiteral("settings.toml"), QDir::homePath()).value.since.isValid())
+            ok = patchSync(settingsFile, QStringLiteral("since"), isoText(now), &error);
+    }
+    return saved(settingsFile, ok, error);
+}
+
+QString saveDeviceName(const QString &settingsFile, const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    QString error;
+    const bool ok = patchSync(settingsFile, QStringLiteral("device_name"),
+                              trimmed.isEmpty() ? QString() : QString::fromUtf8(quoted(trimmed)), &error);
+    return saved(settingsFile, ok, error);
 }
 
 QString syncGame(const QString &dataDir, const QString &stateDir, const QString &gameId, QStringList *log)

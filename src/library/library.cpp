@@ -1,3 +1,4 @@
+#include "devicesync.h"
 #include "library.h"
 #include "runlogged.h"
 #include "thumbnailcache.h"
@@ -4259,14 +4260,18 @@ QStringList copiesOf(const Game &g)
     return g.linked.isEmpty() ? QStringList{g.id} : g.linked + QStringList{g.id};
 }
 
-// The copies' histories as one: each session names its game when there's more than one.
-Parsed<PlayHistory::File> readCopies(const QString &dataDir, const QStringList &ids)
+// The copies' histories as one: each session names its game when there's more than one. Steam games' sessions
+// are explained with the other devices' ().
+Parsed<PlayHistory::File> readCopies(const QString &dataDir, const QStringList &ids, const DeviceSync::Context &sync)
 {
-    if (ids.size() == 1)
-        return PlayHistory::read(dataDir, ids.first());
     Parsed<PlayHistory::File> out;
     for (const QString &id : ids) {
-        const Parsed<PlayHistory::File> file = PlayHistory::read(dataDir, id);
+        Parsed<PlayHistory::File> file = PlayHistory::read(dataDir, id);
+        QStringList log;
+        file.value = DeviceSync::shown(sync, id, file.value, &log);
+        file.warnings += log;
+        if (ids.size() == 1)
+            return file;
         for (PlayHistory::Session s : file.value.sessions) {
             s.gameId = id;
             out.value.sessions.append(s);
@@ -4539,15 +4544,21 @@ QVariantMap Library::historyFor(const QString &id) const
     const auto it = std::find_if(m_games.cbegin(), m_games.cend(), [&](const Game &g) { return g.id == id; });
     if (it == m_games.cend())
         return {};
-    const Parsed<PlayHistory::File> file = readCopies(m_store.dataDir(), copiesOf(*it));
+    const DeviceSync::Context sync = DeviceSync::context(m_store.dataDir(), m_store.stateDir());
+    const Parsed<PlayHistory::File> file = readCopies(m_store.dataDir(), copiesOf(*it), sync);
     QVariantMap out = PlayHistory::summary(file.value, it->groupPlayMinutes, QDate::currentDate(),
                                            QLocale().firstDayOfWeek(), QTimeZone::systemTimeZone());
-    if (!it->linked.isEmpty()) {
+    const bool named = std::any_of(file.value.sessions.cbegin(), file.value.sessions.cend(),
+                                   [](const PlayHistory::Session &s) { return !s.device.isEmpty(); });
+    if (!it->linked.isEmpty() || named) {
+        const QMap<QString, QString> names = named ? DeviceSync::shownNames(sync, nullptr) : QMap<QString, QString>();
         QVariantList sessions = out.value(QStringLiteral("sessions")).toList();
         for (QVariant &s : sessions) {
             QVariantMap map = s.toMap();
             const Game *copy = game(map.value(QStringLiteral("gameId")).toString());
             map.insert(QStringLiteral("source"), copy ? copy->platformName : QString());
+            const QString device = map.value(QStringLiteral("device")).toString();
+            map.insert(QStringLiteral("deviceName"), device.isEmpty() ? QString() : names.value(device, device));
             s = map;
         }
         out.insert(QStringLiteral("sessions"), sessions);
@@ -4562,11 +4573,11 @@ namespace {
 // About 1 ms of parsing (some 450 sessions); a longer history is read on a worker thread.
 constexpr qint64 kPageHistorySyncBytes = 24 * 1024;
 
-PlayHistory::PageStats readPageStats(const QString &dataDir, const QStringList &ids, const QDate &today,
-                                     Qt::DayOfWeek firstDay)
+PlayHistory::PageStats readPageStats(const QString &dataDir, const QString &stateDir, const QStringList &ids,
+                                     const QDate &today, Qt::DayOfWeek firstDay)
 {
     // LocalTime, not systemTimeZone(): the first systemTimeZone() loads the zone database, about 3 ms.
-    return PlayHistory::pageStats(readCopies(dataDir, ids).value, today, firstDay, QTimeZone(QTimeZone::LocalTime));
+    return PlayHistory::pageStats(readCopies(dataDir, ids, DeviceSync::context(dataDir, stateDir)).value, today, firstDay, QTimeZone(QTimeZone::LocalTime));
 }
 
 QVariantMap pageHistoryMap(const PlayHistory::PageStats &s)
@@ -4594,14 +4605,14 @@ QVariantMap Library::pageHistory(const QString &id)
     for (const QString &copy : ids)
         bytes += QFileInfo(PlayHistory::path(dataDir, copy)).size();
     if (bytes <= kPageHistorySyncBytes)
-        return pageHistoryMap(readPageStats(dataDir, ids, today, firstDay));
+        return pageHistoryMap(readPageStats(dataDir, m_store.stateDir(), ids, today, firstDay));
 
     auto *watcher = new QFutureWatcher<PlayHistory::PageStats>(this);
     connect(watcher, &QFutureWatcher<PlayHistory::PageStats>::finished, this, [this, watcher, id] {
         emit pageHistoryReady(id, pageHistoryMap(watcher->result()));
         watcher->deleteLater();
     });
-    watcher->setFuture(runLogged(readPageStats, dataDir, ids, today, firstDay));
+    watcher->setFuture(runLogged(readPageStats, dataDir, m_store.stateDir(), ids, today, firstDay));
     return {{QStringLiteral("pending"), true}};
 }
 
@@ -5334,9 +5345,26 @@ Library::StatsInput Library::statsInput() const
     return in;
 }
 
+namespace {
+// PlayHistory::load() with the Steam games' sessions explained by the other devices'.
+void loadShown(const QString &dataDir, const QString &stateDir, QList<PlayHistory::StatsGame> *games)
+{
+    PlayHistory::load(dataDir, games);
+    const DeviceSync::Context sync = DeviceSync::context(dataDir, stateDir);
+    if (!sync.on())
+        return;
+    for (PlayHistory::StatsGame &game : *games) {
+        PlayHistory::File file;
+        file.sessions = game.sessions;
+        game.sessions = DeviceSync::shown(sync, game.historyId.isEmpty() ? game.id : game.historyId, file, nullptr).sessions;
+    }
+}
+}
+
 void Library::monthStats(int year, int month)
 {
     const QString dataDir = m_store.dataDir();
+    const QString stateDir = m_store.stateDir();
     const QDate today = QDate::currentDate();
     const Qt::DayOfWeek firstDay = QLocale().firstDayOfWeek();
     auto *watcher = new QFutureWatcher<QVariantMap>(this);
@@ -5345,7 +5373,7 @@ void Library::monthStats(int year, int month)
         watcher->deleteLater();
     });
     watcher->setFuture(runLogged([=, in = statsInput()]() mutable {
-        PlayHistory::load(dataDir, &in.games);
+        loadShown(dataDir, stateDir, &in.games);
         return PlayHistory::toVariantMap(
             PlayHistory::monthStats(in.games, year, month, today, firstDay, QTimeZone::systemTimeZone()), in.gameInfo,
             in.platformInfo);
@@ -5355,6 +5383,7 @@ void Library::monthStats(int year, int month)
 void Library::yearStats(int year)
 {
     const QString dataDir = m_store.dataDir();
+    const QString stateDir = m_store.stateDir();
     const QDate today = QDate::currentDate();
     const Qt::DayOfWeek firstDay = QLocale().firstDayOfWeek();
     auto *watcher = new QFutureWatcher<QVariantMap>(this);
@@ -5363,7 +5392,7 @@ void Library::yearStats(int year)
         watcher->deleteLater();
     });
     watcher->setFuture(runLogged([=, in = statsInput()]() mutable {
-        PlayHistory::load(dataDir, &in.games);
+        loadShown(dataDir, stateDir, &in.games);
         return PlayHistory::toVariantMap(
             PlayHistory::yearStats(in.games, year, today, firstDay, QTimeZone::systemTimeZone()), in.gameInfo,
             in.platformInfo);
